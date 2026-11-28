@@ -206,11 +206,26 @@
       button.setAttribute("aria-pressed", String(key === "all"));
       nav.appendChild(button);
     });
-    function pushAppBase() {
-      const manifest = document.querySelector('link[rel~="manifest"]');
-      const manifestUrl = manifest ? new URL(manifest.href, window.location.href) : new URL("./manifest.json", window.location.href);
-      if (manifestUrl.origin !== window.location.origin) throw new Error("돌이사이트 앱 주소를 확인할 수 없습니다.");
-      return new URL("./", manifestUrl);
+    function isInstalledWebApp() {
+      return window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: minimal-ui)").matches ||
+        window.navigator.standalone === true;
+    }
+    function isAppleMobileDevice() {
+      const ua = navigator.userAgent || "";
+      return /iphone|ipad|ipod/i.test(ua) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    }
+    function pushSupportMessage() {
+      if (!window.isSecureContext) return "보안 연결(HTTPS)에서만 푸시 알림을 사용할 수 있어요.";
+      if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) return "";
+      if (isAppleMobileDevice() && !isInstalledWebApp()) {
+        return "iPhone/iPad의 Safari 탭에서는 푸시를 받을 수 없어요. 공유 메뉴에서 돌이사이트를 홈 화면에 추가한 다음, 설치된 앱에서 알림을 켜 주세요.";
+      }
+      if (/DoldolAndroidApp\//.test(navigator.userAgent || "")) {
+        return "현재 Android 앱 내부에는 푸시 연결 기능이 제공되지 않아요. 웹 브라우저 또는 설치형 돌이사이트 앱에서 알림을 켜 주세요.";
+      }
+      return "현재 브라우저에서는 웹 푸시 기능을 사용할 수 없어요. 최신 Chrome, Edge 또는 지원되는 Safari나 설치형 앱을 이용해 주세요.";
     }
     function pushBase64UrlToBytes(value) {
       const padded = String(value).replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - String(value).length % 4) % 4);
@@ -227,29 +242,45 @@
       }, 4200);
     }
     async function getPushRegistration() {
-      const base = pushAppBase();
-      let registration = await navigator.serviceWorker.getRegistration(base.href);
-      if (!registration) registration = await navigator.serviceWorker.register(new URL("sw.js", base).href, { scope: base.pathname });
+      // Resolve the worker that controls the current page first. This works on
+      // nested routes and in the installed PWA without guessing a manifest path.
+      let registration = await navigator.serviceWorker.getRegistration();
+      if (registration) {
+        if (!registration.active) await navigator.serviceWorker.ready;
+        return await navigator.serviceWorker.getRegistration() || registration;
+      }
+
+      // On a first homepage visit, register the single site-wide worker using
+      // the manifest URL as the canonical root.
+      const manifest = document.querySelector('link[rel~="manifest"]');
+      if (!manifest) throw new Error("돌이사이트 시작 화면에서 서비스 워커를 준비한 뒤 다시 시도해 주세요.");
+      const manifestUrl = new URL(manifest.href, window.location.href);
+      if (manifestUrl.origin !== window.location.origin) throw new Error("돌이사이트 앱 주소를 확인할 수 없습니다.");
+      const base = new URL("./", manifestUrl);
+      registration = await navigator.serviceWorker.register(new URL("sw.js", base).href, { scope: base.pathname });
       await navigator.serviceWorker.ready;
-      return await navigator.serviceWorker.getRegistration(base.href) || registration;
+      return await navigator.serviceWorker.getRegistration() || registration;
     }
     async function refreshPushState() {
       if (!pushButton || !pushStatus) return;
-      if (!(("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window))) {
-        pushButton.textContent = "푸시 미지원";
+      const unsupported = pushSupportMessage();
+      if (unsupported) {
+        pushButton.textContent = isAppleMobileDevice() && !isInstalledWebApp() ? "앱 설치 후 사용" : "푸시 미지원";
+        pushButton.dataset.enabled = "false";
         pushButton.disabled = true;
-        pushStatus.textContent = "현재 브라우저에서는 푸시 알림을 사용할 수 없어요.";
+        pushStatus.textContent = unsupported;
         return;
       }
       try {
-        const registration = await navigator.serviceWorker.getRegistration(pushAppBase().href);
+        const registration = await navigator.serviceWorker.getRegistration();
         const subscription = registration ? await registration.pushManager.getSubscription() : null;
         if (subscription) {
           pushButton.textContent = "알림 끄기";
           pushButton.dataset.enabled = "true";
+          const surface = isInstalledWebApp() ? "설치형 앱" : "브라우저";
           pushStatus.textContent = Notification.permission === "denied"
-            ? "브라우저에서 알림 권한을 차단했어요. 아래 버튼으로 구독을 해제할 수도 있어요."
-            : "중요 알림을 이 기기로 받고 있어요. 언제든 끌 수 있어요.";
+            ? "이 기기의 브라우저 알림 권한이 차단되어 있어요. 구독을 해제하거나 시스템 설정에서 권한을 다시 허용해 주세요."
+            : surface + "에서 이 기기의 푸시 알림을 받고 있어요. 다른 기기나 브라우저에서도 받으려면 그곳에서 각각 켜 주세요.";
         } else if (Notification.permission === "denied") {
           pushButton.textContent = "권한 확인";
           pushButton.dataset.enabled = "false";
@@ -257,7 +288,7 @@
         } else {
           pushButton.textContent = "푸시 알림 켜기";
           pushButton.dataset.enabled = "false";
-          pushStatus.textContent = "출석·미션·업적·은행·증권·공유 캘린더의 중요한 소식을 알려드려요.";
+          pushStatus.textContent = "출석·미션·업적·은행·증권·공유 캘린더의 중요한 소식을 " + (isInstalledWebApp() ? "이 앱" : "이 브라우저") + "로 받아보세요.";
         }
         pushButton.disabled = false;
       } catch (error) {
@@ -272,9 +303,8 @@
       pushButton.disabled = true;
       pushButton.textContent = "설정 중…";
       try {
-        if (!(("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window))) {
-          throw new Error("현재 브라우저는 푸시 알림을 지원하지 않습니다.");
-        }
+        const unsupported = pushSupportMessage();
+        if (unsupported) throw new Error(unsupported);
         if (Notification.permission !== "granted" && Notification.permission !== "denied") {
           const permission = await Notification.requestPermission();
           if (permission !== "granted") throw new Error("알림 권한이 허용되지 않았습니다. 브라우저 알림 설정을 확인해 주세요.");
@@ -407,6 +437,13 @@
         if (!root || currentUserId !== userId) return;
         const count = Number(result.count || 0), badge = root.querySelector(".dn-count");
         badge.textContent = count > 99 ? "99+" : String(count); badge.hidden = count === 0;
+        try {
+          if (count > 0 && typeof navigator.setAppBadge === "function") {
+            Promise.resolve(navigator.setAppBadge(count)).catch(() => {});
+          } else if (count === 0 && typeof navigator.clearAppBadge === "function") {
+            Promise.resolve(navigator.clearAppBadge()).catch(() => {});
+          }
+        } catch (_) {}
         bell.setAttribute("aria-label",count ? "읽지 않은 알림 "+count+"개, 알림 센터 열기" : "알림 센터 열기");
         root.querySelector(".dn-unread-number").textContent = new Intl.NumberFormat("ko-KR").format(count);
         allRead.disabled = count === 0 || busy;
