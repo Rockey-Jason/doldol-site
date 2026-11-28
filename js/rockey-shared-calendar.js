@@ -700,51 +700,29 @@ async function openDetail(occurrence){
  $("detailDialog").showModal();
 }
 function openDayView(date){
- const selected=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12,0,0);
- state.selected=selected;state.month=new Date(selected.getFullYear(),selected.getMonth(),1);state.activeDay=dateKey(selected);
- render();
- $("dayViewDate").textContent=formatDate(selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+ const selected=dayStart(date);state.selected=selected;state.month=monthStart(selected);state.activeDay=dateKey(selected);
+ render();$("dayViewDate").textContent=formatCalendarDate(selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
  $("dayCommentForm").reset();state.pendingMentions=[];renderPendingMentions();$("tagSuggestions").hidden=true;
- renderDaySchedules();
- $("dayViewDialog").showModal();
- void loadDayComments();
+ renderDaySchedules();$("dayViewDialog").showModal();void loadDayComments();
 }
 function renderDaySchedules(){
- const host=$("dayScheduleGroups");host.replaceChildren();
- const day=state.selected,until=new Date(dayStart(day));until.setDate(until.getDate()+1);
- const rows=occurrencesBetween(dayStart(day),until);$("dayScheduleCount").textContent=rows.length+"개";
- const groups=new Map();
- state.members.forEach(member=>groups.set(member.member_user_id,{member,items:[]}));
- rows.forEach(item=>{
-  if(!groups.has(item.creator_id))groups.set(item.creator_id,{member:null,items:[]});
-  groups.get(item.creator_id).items.push(item);
- });
- if(!groups.size){
-  const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(empty);return;
- }
+ const host=$("dayScheduleGroups");host.replaceChildren();const rows=occurrencesForDay(state.selected);$("dayScheduleCount").textContent=rows.length+"개";
+ const groups=new Map();state.members.forEach(member=>groups.set(member.member_user_id,{member,items:[]}));
+ rows.forEach(item=>{if(!groups.has(item.creator_id))groups.set(item.creator_id,{member:null,items:[]});groups.get(item.creator_id).items.push(item);});
+ if(!groups.size){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(empty);return;}
  groups.forEach((entry,userId)=>{
-  const {member,items}=entry;
-  const group=document.createElement("section");group.className="day-schedule-group";
-  const head=document.createElement("div");head.className="day-schedule-owner";
-  const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=member?safeColor(member.member_color):"#8296AA";
-  const name=document.createElement("span");name.textContent=member?(member.display_name+(userId===state.user.id?" (나)":"")):"이전 참여자";
-  head.append(dot,name);group.append(head);
-  if(!items.length){
-   const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에 등록한 일정이 없습니다.";group.append(empty);
-  }
-  items.forEach(o=>{
+  const {member,items}=entry,group=document.createElement("section");group.className="day-schedule-group";
+  const head=document.createElement("div");head.className="day-schedule-owner";const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=member?safeColor(member.member_color):"#8296AA";
+  const name=document.createElement("span");name.textContent=member?(member.display_name+(userId===state.user.id?" (나)":"")):"이전 참여자";head.append(dot,name);group.append(head);
+  if(!items.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에 등록한 일정이 없습니다.";group.append(empty);}
+  items.forEach(event=>{
    const card=document.createElement("article");card.className="day-schedule-card";
-   const time=document.createElement("div");time.className="day-schedule-time";time.textContent=o.all_day?"종일":formatTime(o.occurrenceStart)+" – "+formatTime(o.occurrenceEnd);
-   const copy=document.createElement("div");copy.className="day-schedule-copy";
-   const title=document.createElement("strong");title.textContent=o.title;
-   const notes=document.createElement("p");notes.textContent=o.notes||"별도 메모가 없습니다.";
-   const tags=document.createElement("div");tags.className="day-schedule-tags";
-   [CATEGORY[o.category]||"일반",o.recurrence_frequency!=="none"?recurrenceDescription(o):"반복 없음"].forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag);});
+   const time=document.createElement("div");time.className="day-schedule-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+" – "+formatTime(event.occurrenceEnd);
+   const copy=document.createElement("div");copy.className="day-schedule-copy";const title=document.createElement("strong");title.textContent=event.title;
+   const notes=document.createElement("p");notes.textContent=event.notes||"별도 메모가 없습니다.";const tags=document.createElement("div");tags.className="day-schedule-tags";
+   [CATEGORY[event.category]||"일반",event.recurrence_frequency!=="none"?recurrenceDescription(event):"반복 없음"].forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag);});
    copy.append(title,notes,tags);card.append(time,copy);
-   if(userCanManage(o)){
-    const edit=document.createElement("button");edit.type="button";edit.className="day-schedule-edit";edit.textContent="수정";
-    edit.addEventListener("click",()=>{$("dayViewDialog").close();const base=state.events.find(e=>e.id===o.id)||o;openEventEditor(base);});card.append(edit);
-   }
+   if(userCanManage(event)){const edit=document.createElement("button");edit.type="button";edit.className="day-schedule-edit";edit.textContent="상세 / 수정";edit.addEventListener("click",()=>openDetail(event));card.append(edit);}
    group.append(card);
   });
   host.append(group);
@@ -858,28 +836,34 @@ async function postDayComment(event){
 }
 async function loadRoomData(){
  if(!state.room)return;
- const [mr,er,cr,pr]=await Promise.all([
-  state.sb.rpc("rockey_calendar_room_members",{p_room_id:state.room.id}),
-  state.sb.from(TABLES.events).select("*").eq("room_id",state.room.id).order("starts_at",{ascending:true}),
-  state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",state.room.id),
-  state.sb.from(TABLES.proposals).select("*").eq("room_id",state.room.id).order("created_at",{ascending:false}).limit(50)
+ const roomId=state.room.id,range=currentRange(),token=++state.rangeRequestToken;
+ const overrideFrom=civilDateFromKey(dateKey(range.from));overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
+ const [members,events,colors,proposals,overrides]=await Promise.all([
+  state.sb.rpc("rockey_calendar_room_members",{p_room_id:roomId}),
+  state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:roomId,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
+  state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",roomId).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
+  state.sb.from(TABLES.proposals).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(50),
+  state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
  ]);
- if(mr.error)throw mr.error;if(er.error)throw er.error;if(cr.error)throw cr.error;if(pr.error)throw pr.error;
- state.members=mr.data||[];state.memberMap=new Map(state.members.map(m=>[m.member_user_id,m]));state.roomRole=state.members.find(m=>m.member_user_id===state.user.id)?.role||"member";
- state.events=er.data||[];state.proposals=pr.data||[];
- state.dayColors=new Map((cr.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
+ if(state.room?.id!==roomId||token!==state.rangeRequestToken)return;
+ if(members.error)throw members.error;if(events.error)throw events.error;if(colors.error)throw colors.error;if(proposals.error)throw proposals.error;if(overrides.error)throw overrides.error;
+ state.members=members.data||[];state.memberMap=new Map(state.members.map(member=>[member.member_user_id,member]));
+ state.roomRole=state.members.find(member=>member.member_user_id===state.user.id)?.role||"member";
+ state.events=events.data||[];state.proposals=proposals.data||[];
+ state.overrides=new Map((overrides.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
+ state.dayColors=new Map((colors.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
  renderRoomHeader();render();
 }
 function subscribeRoom(roomId){
  if(state.channel)state.sb.removeChannel(state.channel);
  state.channel=state.sb.channel("rockey-calendar-room-"+roomId)
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.events,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.overrides,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.members,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
-   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.proposals,filter:"room_id=eq."+roomId},()=>{loadProposals().catch(console.error);})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.proposals,filter:"room_id=eq."+roomId},()=>{loadProposals().catch(console.error);})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayColors,filter:"room_id=eq."+roomId},payload=>{
    const row=payload.new||payload.old;if(!row?.calendar_date)return;
-   if(payload.eventType==="DELETE")state.dayColors.delete(row.calendar_date);
-   else if(isDateColor(row.color))state.dayColors.set(row.calendar_date,row.color.toUpperCase());
+   if(payload.eventType==="DELETE")state.dayColors.delete(row.calendar_date);else if(isDateColor(row.color))state.dayColors.set(row.calendar_date,row.color.toUpperCase());
    render();
   })
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayComments,filter:"room_id=eq."+roomId},()=>{if($("dayViewDialog").open)loadDayComments();})
