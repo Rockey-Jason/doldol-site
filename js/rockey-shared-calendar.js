@@ -184,7 +184,15 @@ function renderRoomHeader(){
  $("memberLock").hidden=state.members.length>=2;$("calendarSurface").hidden=state.members.length<2;
  $("addEventButton").hidden=state.members.length<2;
  $("proposeEventButton").hidden=state.members.length<2;$("manageProposalsButton").hidden=state.members.length<2;
- renderProposalButtonState();renderMembers();
+ renderProposalButtonState();renderMembers();renderMemberFilter();
+}
+function renderMemberFilter(){
+ const select=$("calendarMemberFilter");if(!select)return;
+ const current=state.filters.member||"all";select.replaceChildren();
+ const all=document.createElement("option");all.value="all";all.textContent="전체 참여자";select.append(all);
+ state.members.forEach(member=>{const option=document.createElement("option");option.value=member.member_user_id;option.textContent=member.display_name;select.append(option);});
+ select.value=[...select.options].some(option=>option.value===current)?current:"all";
+ state.filters.member=select.value;
 }
 function renderMembers(){
  const host=$("memberList");host.replaceChildren();
@@ -362,7 +370,9 @@ function toggleDateColorDate(key){
 }
 function renderDateColorToolbar(){
  const toolbar=$("dateColorToolbar");if(!toolbar)return;
- toolbar.hidden=!state.dateColorPanelOpen;
+ const colorAvailable=state.viewMode==="month";
+ $("openDateColorPanel").hidden=!colorAvailable;
+ toolbar.hidden=!state.dateColorPanelOpen||!colorAvailable;
  $("dateColorSelectionStatus").textContent=state.dateColorSelectionActive
   ? state.dateColorSelection.size+"개 날짜를 선택했어요. 원하는 날짜 칸을 눌러 추가하거나 해제하세요."
   : state.dateColorValue
@@ -696,10 +706,10 @@ async function openDetail(occurrence){
  $("editEventButton").hidden=!userCanManage(occurrence);$("detailDialog").showModal();
 }
 function openDayView(date){
- const selected=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12,0,0);
- state.selected=selected;state.month=new Date(selected.getFullYear(),selected.getMonth(),1);state.activeDay=dateKey(selected);
+ const selected=dayStart(date);
+ state.selected=selected;state.month=monthStart(selected);state.activeDay=dateKey(selected);
  render();
- $("dayViewDate").textContent=formatDate(selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+ $("dayViewDate").textContent=formatCalendarDate(selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
  $("dayCommentForm").reset();state.pendingMentions=[];renderPendingMentions();$("tagSuggestions").hidden=true;
  renderDaySchedules();
  $("dayViewDialog").showModal();
@@ -707,8 +717,7 @@ function openDayView(date){
 }
 function renderDaySchedules(){
  const host=$("dayScheduleGroups");host.replaceChildren();
- const day=state.selected,until=new Date(dayStart(day));until.setDate(until.getDate()+1);
- const rows=occurrencesBetween(dayStart(day),until);$("dayScheduleCount").textContent=rows.length+"개";
+ const rows=occurrencesForDay(state.selected);$("dayScheduleCount").textContent=rows.length+"개";
  const groups=new Map();
  state.members.forEach(member=>groups.set(member.member_user_id,{member,items:[]}));
  rows.forEach(item=>{
@@ -854,15 +863,20 @@ async function postDayComment(event){
 }
 async function loadRoomData(){
  if(!state.room)return;
- const [mr,er,cr,pr]=await Promise.all([
-  state.sb.rpc("rockey_calendar_room_members",{p_room_id:state.room.id}),
-  state.sb.from(TABLES.events).select("*").eq("room_id",state.room.id).order("starts_at",{ascending:true}),
-  state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",state.room.id),
-  state.sb.from(TABLES.proposals).select("*").eq("room_id",state.room.id).order("created_at",{ascending:false}).limit(50)
+ const roomId=state.room.id,range=currentRange(),token=++state.rangeRequestToken;
+ const overrideFrom=civilDateFromKey(dateKey(range.from));overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
+ const [mr,er,cr,pr,orr]=await Promise.all([
+  state.sb.rpc("rockey_calendar_room_members",{p_room_id:roomId}),
+  state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:roomId,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
+  state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",roomId).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
+  state.sb.from(TABLES.proposals).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(50),
+  state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
  ]);
- if(mr.error)throw mr.error;if(er.error)throw er.error;if(cr.error)throw cr.error;if(pr.error)throw pr.error;
+ if(state.room?.id!==roomId||token!==state.rangeRequestToken)return;
+ if(mr.error)throw mr.error;if(er.error)throw er.error;if(cr.error)throw cr.error;if(pr.error)throw pr.error;if(orr.error)throw orr.error;
  state.members=mr.data||[];state.memberMap=new Map(state.members.map(m=>[m.member_user_id,m]));state.roomRole=state.members.find(m=>m.member_user_id===state.user.id)?.role||"member";
  state.events=er.data||[];state.proposals=pr.data||[];
+ state.overrides=new Map((orr.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
  state.dayColors=new Map((cr.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
  renderRoomHeader();render();
 }
@@ -870,6 +884,7 @@ function subscribeRoom(roomId){
  if(state.channel)state.sb.removeChannel(state.channel);
  state.channel=state.sb.channel("rockey-calendar-room-"+roomId)
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.events,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.overrides,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.members,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
    .on("postgres_changes",{event:"*",schema:"public",table:TABLES.proposals,filter:"room_id=eq."+roomId},()=>{loadProposals().catch(console.error);})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayColors,filter:"room_id=eq."+roomId},payload=>{
@@ -897,7 +912,7 @@ function wire(){
  $("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);$("editEventButton").addEventListener("click",()=>{const e=state.detailOccurrence;$("detailDialog").close();openEventEditor(e);});
  $("eventScheduleType").addEventListener("change",setEventScheduleTypeUI);$("recurrenceFrequency").addEventListener("change",setRecurrenceUI);
  $("prevPeriod").addEventListener("click",()=>changePeriod(-1));$("nextPeriod").addEventListener("click",()=>changePeriod(1));
- $("goToday").addEventListener("click",()=>{state.selected=new Date();state.month=new Date(state.selected.getFullYear(),state.selected.getMonth(),1);render();});
+ $("goToday").addEventListener("click",()=>{state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);loadRoomData().catch(console.error);});
  $("openDateColorPanel").addEventListener("click",toggleDateColorPanel);
  $("dateColorSwatches").addEventListener("click",event=>{const button=event.target.closest("[data-date-color]");if(button)chooseDateColor(button.dataset.dateColor);});
  $("startDateColorSelection").addEventListener("click",beginDateColorSelection);
