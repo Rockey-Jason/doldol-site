@@ -147,7 +147,7 @@ function occurrencesBetween(from,to){
    if(!occursOn(e,cursor,baseStart,baseDay))continue;
    const start=new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate(),baseStart.getHours(),baseStart.getMinutes(),baseStart.getSeconds());
    const end=new Date(start.getTime()+duration);
-   const occurrence={...e,occurrenceDate:key,occurrenceStart:start,occurrenceEnd:end,creatorName:memberName(e.creator_id),creatorColor:userColor(e.creator_id)};
+   const occurrence={...e,occurrenceDate:key,occurrenceStart:start,occurrenceEnd:end,creatorName:state.memberMap.has(e.creator_id)?memberName(e.creator_id):"이전 참여자",creatorColor:userColor(e.creator_id)};
    items.push(occurrence);
   }
  });
@@ -289,7 +289,7 @@ function renderAgenda(){
   const group=document.createElement("section");group.className="agenda-group";
   const head=document.createElement("div");head.className="agenda-owner";
   const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=userColor(userId);
-  const name=document.createElement("span");name.textContent=memberName(userId)+(userId===state.user.id?" (나)":"");
+  const name=document.createElement("span");name.textContent=state.memberMap.has(userId)?memberName(userId)+(userId===state.user.id?" (나)":""):"이전 참여자";
   head.append(dot,name);group.append(head);
   items.forEach(o=>{const b=document.createElement("button");b.type="button";b.className="agenda-event";const time=document.createElement("span");time.className="agenda-time";time.textContent=o.all_day?"종일":formatTime(o.occurrenceStart)+"–"+formatTime(o.occurrenceEnd);const copy=document.createElement("span");copy.className="agenda-copy";const title=document.createElement("strong");title.textContent=o.title;const notes=document.createElement("small");notes.textContent=(CATEGORY[o.category]||"일반")+(o.notes?" · "+o.notes.slice(0,95):"");copy.append(title,notes);b.append(time,copy);b.addEventListener("click",()=>openDetail(o));group.append(b);});
   host.append(group);
