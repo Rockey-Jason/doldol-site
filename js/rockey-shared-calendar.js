@@ -612,6 +612,16 @@ async function deleteEvent(){
   button.disabled=false;
  }
 }
+async function skipEventOccurrence(){
+ const event=state.detailOccurrence;if(!event||!state.room||!userCanManage(event)||(event.recurrence_frequency||"none")==="none")return;
+ const dateLabel=formatCalendarDate(civilDateFromKey(event.occurrenceDate),{year:"numeric",month:"long",day:"numeric"});
+ if(!window.confirm("‘"+event.title+"’의 "+dateLabel+" 일정만 취소할까요? 다른 반복 날짜는 그대로 유지됩니다."))return;
+ const payload={room_id:state.room.id,event_id:event.id,occurrence_date:event.occurrenceDate,is_cancelled:true,title:null,notes:null,starts_at:null,ends_at:null,all_day:null,category:null,created_by:state.user.id,updated_by:state.user.id};
+ const button=$("skipOccurrenceButton");button.disabled=true;
+ try{const {error}=await state.sb.from(TABLES.overrides).upsert(payload,{onConflict:"event_id,occurrence_date"});if(error)throw error;$("detailDialog").close();await loadRoomData();notice(dateLabel+" 반복 일정만 취소했어요.");}
+ catch(error){console.error("[ROCKEY Calendar] 반복 일정 예외 저장 실패:",error);notice("이번 날짜를 취소하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);}
+ finally{button.disabled=false;}
+}
 function renderProposalButtonState(){
  const n=(state.proposals||[]).filter(p=>p.target_user_id===state.user?.id&&p.status==="pending").length;
  $("manageProposalsButton").textContent=n?"일정 제안 관리 · "+n:"일정 제안 관리";
@@ -630,10 +640,27 @@ function renderProposals(){
   const people=document.createElement("div");people.className="proposal-card-meta";people.textContent=memberName(p.proposer_id)+"님이 "+memberName(p.target_user_id)+"님에게 제안";
   const when=document.createElement("div");when.className="proposal-card-when";const start=new Date(p.starts_at),end=new Date(p.ends_at);when.textContent=(CATEGORY[p.category]||"일반")+" · "+formatDate(start,{year:"numeric",month:"long",day:"numeric",weekday:"short"})+" · "+(p.all_day?"종일":formatTime(start)+"–"+formatTime(end));
   const notes=document.createElement("p");notes.className="proposal-card-notes";notes.textContent=p.notes||"추가 설명이 없습니다.";card.append(top,people,when,notes);
-  if(p.status==="pending"&&p.target_user_id===state.user.id){const actions=document.createElement("div");actions.className="proposal-actions";const yes=document.createElement("button");yes.type="button";yes.className="primary";yes.textContent="승인하고 내 일정에 등록";const no=document.createElement("button");no.type="button";no.className="ghost";no.textContent="거절";yes.addEventListener("click",()=>respondToProposal(p,true,yes));no.addEventListener("click",()=>respondToProposal(p,false,no));actions.append(yes,no);card.append(actions);}
-  else if(p.status==="pending"){const waiting=document.createElement("div");waiting.className="proposal-waiting";waiting.textContent="상대방의 허락을 기다리고 있어요.";card.append(waiting);}
+  if(p.status==="pending"&&p.target_user_id===state.user.id){
+   const actions=document.createElement("div");actions.className="proposal-actions";
+   const yes=document.createElement("button");yes.type="button";yes.className="primary";yes.textContent="승인하고 내 일정에 등록";
+   const no=document.createElement("button");no.type="button";no.className="ghost";no.textContent="거절";
+   yes.addEventListener("click",()=>respondToProposal(p,true,yes));no.addEventListener("click",()=>respondToProposal(p,false,no));
+   actions.append(yes,no);card.append(actions);
+  }else if(p.status==="pending"&&p.proposer_id===state.user.id){
+   const waiting=document.createElement("div");waiting.className="proposal-waiting";waiting.textContent="상대방의 허락을 기다리고 있어요.";
+   const cancelButton=document.createElement("button");cancelButton.type="button";cancelButton.className="ghost";cancelButton.textContent="제안 취소";
+   cancelButton.addEventListener("click",()=>cancelEventProposal(p,cancelButton));
+   const actions=document.createElement("div");actions.className="proposal-actions";actions.append(cancelButton);card.append(waiting,actions);
+  }
   host.append(card);
  });
+}
+async function cancelEventProposal(proposal,button){
+ if(!window.confirm("‘"+proposal.title+"’ 일정 제안을 취소할까요? 상대방에게도 취소 알림이 전달됩니다."))return;
+ button.disabled=true;
+ try{const {error}=await state.sb.rpc("rockey_calendar_cancel_event_proposal",{p_proposal_id:proposal.id});if(error)throw error;await loadProposals();notice("일정 제안을 취소했어요.");}
+ catch(error){console.error("[ROCKEY Calendar] 일정 제안 취소 실패:",error);notice("일정 제안을 취소하지 못했어요. "+(error.message||"다시 시도해 주세요."),true);}
+ finally{button.disabled=false;}
 }
 async function openProposalInbox(){
  if(!state.room||state.members.length<2)return;$("proposalDialog").showModal();
@@ -646,13 +673,14 @@ async function respondToProposal(p,accept,button){
   await Promise.all([loadProposals(),loadRoomData()]);notice(accept?"일정 제안을 승인하고 내 일정에 등록했어요.":"일정 제안을 거절했어요.");
  }catch(e){notice(e.message||"일정 제안을 처리하지 못했어요.",true);}finally{button.disabled=false;}
 }
-function recurrenceDescription(e){
- const f=e.recurrence_frequency||"none";if(f==="none")return "반복 없음";
- if(f==="daily")return "매일 반복";
- if(f==="weekly")return "매주 "+(e.recurrence_weekdays||[]).map(n=>WEEKDAYS[n]).join("·")+"요일";
- if(f==="monthly")return "매달 "+(e.recurrence_month_day||new Date(e.starts_at).getDate())+"일";
- if(f==="yearly")return "매년 "+(e.recurrence_month||new Date(e.starts_at).getMonth()+1)+"월 "+(e.recurrence_month_day||new Date(e.starts_at).getDate())+"일";
- if(f==="interval_days")return (e.recurrence_interval||1)+"일마다 반복";
+function recurrenceDescription(event){
+ const frequency=event.recurrence_frequency||"none",base=seoulParts(new Date(event.starts_at));
+ if(frequency==="none")return "반복 없음";
+ if(frequency==="daily")return "매일 반복";
+ if(frequency==="weekly")return "매주 "+(event.recurrence_weekdays||[]).map(day=>WEEKDAYS[day]).join("·")+"요일";
+ if(frequency==="monthly")return "매달 "+(event.recurrence_month_day||base.day)+"일";
+ if(frequency==="yearly")return "매년 "+(event.recurrence_month||base.month)+"월 "+(event.recurrence_month_day||base.day)+"일";
+ if(frequency==="interval_days")return (event.recurrence_interval||1)+"일마다 반복";
  return "반복 일정";
 }
 function addDetailTag(text){const s=document.createElement("span");s.className="detail-tag";s.textContent=text;$("detailMeta").append(s);}
@@ -660,10 +688,16 @@ async function openDetail(occurrence){
  state.detail=occurrence;state.detailOccurrence=occurrence;$("detailTitle").textContent=occurrence.title;$("detailMeta").replaceChildren();
  addDetailTag(formatDate(occurrence.occurrenceStart,{year:"numeric",month:"long",day:"numeric",weekday:"long"}));
  addDetailTag(occurrence.all_day?"종일":formatTime(occurrence.occurrenceStart)+" – "+formatTime(occurrence.occurrenceEnd));
- addDetailTag(CATEGORY[occurrence.category]||"일반");addDetailTag(occurrence.creatorName);if(occurrence.proposed_by)addDetailTag("제안 등록 · "+memberName(occurrence.proposed_by));
+ addDetailTag(CATEGORY[occurrence.category]||"일반");addDetailTag(occurrence.creatorName);
+ if(occurrence.proposed_by)addDetailTag("제안 등록 · "+memberName(occurrence.proposed_by));
  if(occurrence.recurrence_frequency!=="none")addDetailTag(recurrenceDescription(occurrence));
+ if(occurrence.reminder_minutes_before)addDetailTag("알림 "+(occurrence.reminder_minutes_before===1440?"하루 전":occurrence.reminder_minutes_before===60?"1시간 전":occurrence.reminder_minutes_before+"분 전"));
+ if(occurrence.isOccurrenceOverride)addDetailTag("이 날짜만 변경됨");
  $("detailNotes").textContent=occurrence.notes||"등록된 메모가 없습니다.";
- $("editEventButton").hidden=!userCanManage(occurrence);$("detailDialog").showModal();
+ const manage=userCanManage(occurrence),repeating=(occurrence.recurrence_frequency||"none")!=="none";
+ $("editEventButton").hidden=!manage;$("editEventButton").textContent=repeating?"반복 일정 전체 수정":"일정 수정";
+ $("editOccurrenceButton").hidden=!(manage&&repeating);$("skipOccurrenceButton").hidden=!(manage&&repeating);
+ $("detailDialog").showModal();
 }
 function openDayView(date){
  const selected=new Date(date.getFullYear(),date.getMonth(),date.getDate(),12,0,0);
