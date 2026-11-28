@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v80-cross-platform-push-20261128";
+const CACHE_NAME = "doldol-site-pwa-v81-cross-platform-push-badges-20261128";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -132,10 +132,24 @@ self.addEventListener("push", (event) => {
     data,
     vibrate: [120, 50, 120]
   };
-  event.waitUntil(self.registration.showNotification(
+  const tasks = [self.registration.showNotification(
     typeof payload.title === "string" ? payload.title : "돌이사이트 알림",
     options
-  ));
+  )];
+
+  // Keep the installed PWA's icon badge aligned while the app is in the
+  // background. Browsers without the Badging API simply skip this step.
+  const unreadCount = data.unreadCount;
+  if (Number.isInteger(unreadCount) && unreadCount >= 0) {
+    try {
+      if (unreadCount > 0 && typeof self.navigator.setAppBadge === "function") {
+        tasks.push(self.navigator.setAppBadge(unreadCount));
+      } else if (unreadCount === 0 && typeof self.navigator.clearAppBadge === "function") {
+        tasks.push(self.navigator.clearAppBadge());
+      }
+    } catch (_) {}
+  }
+  event.waitUntil(Promise.allSettled(tasks));
 });
 
 self.addEventListener("notificationclick", (event) => {
