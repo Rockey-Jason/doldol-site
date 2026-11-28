@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v79-global-push-20261128";
+const CACHE_NAME = "doldol-site-pwa-v80-cross-platform-push-20261128";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -24,7 +24,7 @@ const APP_SHELL = [
   scopedUrl("manifest.json"),
   scopedUrl("offline.html"),
   scopedUrl("js/pwa-install.js?v=20261128-pwa-install-2"),
-  scopedUrl("js/dori-notification-center.js?v=20261128-global-push-1"),
+  scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
   scopedUrl("css/dori-foundation.css?v=20261116-premium-ui-2"),
   scopedUrl("css/home.css?v=20261128-home-css-2")
 ];
@@ -88,7 +88,7 @@ self.addEventListener("fetch", (event) => {
       const foundationLink = hasFoundation ? "" : '<link rel="stylesheet" href="' + base + 'css/dori-foundation.css?v=20261116-premium-ui-2">';
       const syncBootstrap = hasCloudSync ? "" : '<script src="' + base + 'js/supabase.min.js?v=2.117.2"><\/script>' +
         '<script src="' + base + 'js/dori-cloud-sync.js?v=20261101-4"><\/script>';
-      const notificationBootstrap = hasNotificationCenter ? "" : '<script src="' + base + 'js/dori-notification-center.js?v=20261128-global-push-1"><\/script>';
+      const notificationBootstrap = hasNotificationCenter ? "" : '<script src="' + base + 'js/dori-notification-center.js?v=20261128-global-push-2"><\/script>';
       const bootstrap = foundationLink + syncBootstrap + notificationBootstrap;
       if (html.includes("</head>")) html = html.replace("</head>", bootstrap + "</head>");
       else html = bootstrap + html;
