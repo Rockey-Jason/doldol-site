@@ -85,7 +85,7 @@ function renderRoomHeader(){
  const label=document.createElement("span");label.className="member-label";label.textContent=state.members.length+"명 참여";mini.append(label);
  $("memberCount").textContent=state.members.length+"명";
  $("roomInviteButton").hidden=state.roomRole!=="owner";$("lockedInviteButton").hidden=state.roomRole!=="owner";
- $("leaveRoomButton").hidden=state.roomRole!=="member";
+ $("leaveRoomButton").hidden=false;$("leaveRoomButton").textContent=state.roomRole==="owner"?"방 나가기 · 방장":"방 나가기";
  $("memberLock").hidden=state.members.length>=2;$("calendarSurface").hidden=state.members.length<2;
  $("addEventButton").hidden=state.members.length<2;
  $("proposeEventButton").hidden=state.members.length<2;$("manageProposalsButton").hidden=state.members.length<2;
@@ -337,14 +337,21 @@ async function sendRoomInvite(user){
  }catch(e){notice(e.message||"초대하지 못했어요.",true);}
 }
 async function leaveRoom(){
- if(!state.room||state.roomRole!=="member")return;
- const roomId=state.room.id,roomName=state.room.name;
- if(!confirm('"'+roomName+'" 방에서 나갈까요? 나간 뒤에는 이 캘린더의 일정과 댓글을 볼 수 없습니다.'))return;
+ if(!state.room)return;
+ const roomId=state.room.id,roomName=state.room.name,isOwner=state.roomRole==="owner",others=state.members.length-1;
+ const promptText=isOwner
+  ?(others>0
+    ?'"'+roomName+'" 방에서 나갈까요? 가장 먼저 참여한 다른 구성원에게 방장 권한을 넘긴 뒤 나갑니다.'
+    :'"'+roomName+'" 방에서 나가면 혼자 남은 방과 모든 일정이 함께 삭제됩니다. 계속할까요?')
+  :'"'+roomName+'" 방에서 나갈까요? 나간 뒤에는 이 캘린더의 일정과 댓글을 볼 수 없습니다.';
+ if(!confirm(promptText))return;
  try{
   const {error}=await state.sb.rpc("rockey_calendar_leave_room",{p_room_id:roomId});if(error)throw error;
   if(state.channel)state.sb.removeChannel(state.channel);state.channel=null;
   state.room=null;state.proposals=[];state.events=[];state.members=[];state.memberMap.clear();
-  await loadRooms();notice('"'+roomName+'" 캘린더에서 나왔어요.');
+  await loadRooms();
+  if(state.room)notice('"'+roomName+'" 캘린더에서 나왔어요.');
+  else $("emptyState").querySelector("strong").textContent='"'+roomName+'" 캘린더에서 나왔어요.';
  }catch(e){notice(e.message||"캘린더에서 나가지 못했어요.",true);}
 }
 async function createRoom(ev){
@@ -381,12 +388,12 @@ function setCategoryScheduleUI(){
  $("allDayField").hidden=isDateOnly;if(isDateOnly)$("allDay").checked=true;
  const noRecurrence=category==="deadline"||category==="memo";$("recurrenceBox").hidden=noRecurrence;
  if(noRecurrence&&previous!==category)$("recurrenceFrequency").value="none";
- if(category==="birthday"&&previous!=="birthday"&&!state.editing)$("recurrenceFrequency").value="yearly";
+ if(category==="birthday")$("recurrenceFrequency").value="yearly";
  const hints={general:"일정이 진행되는 날짜와 시간 범위를 선택하세요.",meeting:"회의가 시작되는 시각과 끝나는 시각을 각각 지정하세요.",study:"공부를 시작할 시각과 마칠 시각을 지정하세요.",game:"함께할 게임 시간대를 지정하세요.",event:"행사가 진행되는 날짜와 시간 범위를 선택하세요.",deadline:"마감 날짜만 선택하면 됩니다. 시간은 자동으로 종일 처리됩니다.",birthday:"생일이나 기념일 날짜를 선택하세요. 매년 반복이 기본으로 설정됩니다.",memo:"메모를 표시할 날짜만 선택하세요. 시간이나 반복 설정은 사용하지 않습니다."};
  $("eventScheduleHint").textContent=hints[category]||hints.general;
  const locked=!!state.editing&&!userCanManage(state.editing);
  $("eventStart").disabled=isDateOnly||locked;$("eventEnd").disabled=isDateOnly||locked;$("eventDate").disabled=!isDateOnly||locked;
- $("allDay").disabled=locked;$("recurrenceFrequency").disabled=locked;$("recurrenceInterval").disabled=locked;$("recurrenceUntil").disabled=locked;$("recurrenceMonthDay").disabled=locked;$("recurrenceMonth").disabled=locked;$("recurrenceYearDay").disabled=locked;
+ $("allDay").disabled=locked;$("recurrenceFrequency").disabled=locked||category==="birthday";$("recurrenceInterval").disabled=locked;$("recurrenceUntil").disabled=locked;$("recurrenceMonthDay").disabled=locked;$("recurrenceMonth").disabled=locked;$("recurrenceYearDay").disabled=locked;
  document.querySelectorAll("#weekdayOptions input").forEach(box=>box.disabled=locked);
  setRecurrenceUI();state.eventFormLastCategory=category;
 }
