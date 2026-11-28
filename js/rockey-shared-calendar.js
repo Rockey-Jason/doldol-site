@@ -377,6 +377,7 @@ function fillEventTargetUsers(selectedId){
 function setEventScheduleTypeUI(){
  const recurring=$("eventScheduleType").value==="recurring";
  const locked=!!state.editing&&!userCanManage(state.editing);
+ $("eventScheduleType").disabled=locked;
  $("singleScheduleFields").hidden=recurring;$("recurringScheduleFields").hidden=!recurring;
  $("eventStart").disabled=recurring||locked;$("eventEnd").disabled=recurring||locked;$("singleAllDay").disabled=recurring||locked;
  $("recurrenceStart").disabled=!recurring||locked;$("recurrenceEnd").disabled=!recurring||locked;$("recurrenceAllDay").disabled=!recurring||locked;
