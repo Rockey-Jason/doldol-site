@@ -197,6 +197,20 @@ async function checkSocialInteraction(
       ) {
         return { eligible: true, reason: "calendar_event_proposal_response" };
       }
+
+      const actorId = metadata.actor_id;
+      if (
+        status === "cancelled" &&
+        isUuid(actorId) &&
+        actorId !== notification.user_id &&
+        (
+          (proposal.proposer_id === actorId && proposal.target_user_id === notification.user_id) ||
+          (proposal.target_user_id === actorId && proposal.proposer_id === notification.user_id)
+        )
+      ) {
+        return { eligible: true, reason: "calendar_event_proposal_cancelled_by_other_user" };
+      }
+
       return { eligible: false, reason: "calendar_event_proposal_wrong_recipient" };
     }
 
