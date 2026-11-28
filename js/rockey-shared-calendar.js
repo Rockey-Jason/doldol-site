@@ -1,8 +1,76 @@
+function render(){
+ if(!state.room)return;
+ const range=currentRange();state.occurrences=occurrencesBetween(range.from,range.to);
+ if(state.members.length>=2){
+  if(state.viewMode==="week")renderWeek(range);
+  else if(state.viewMode==="day")renderCalendarDay();
+  else renderMonth(range);
+ }
+ renderAgenda();renderPeriodTitle();renderDateColorToolbar();
+}
+function renderPeriodTitle(){
+ const monthName=new Intl.DateTimeFormat("ko-KR",{month:"long",timeZone:"UTC"}).format(state.month);
+ if(state.viewMode==="month"){
+  $("periodTitle").textContent=monthName;
+  $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기";
+ }else if(state.viewMode==="week"){
+  const range=currentRange(),last=new Date(range.to);last.setUTCDate(last.getUTCDate()-1);
+  $("periodTitle").textContent=formatCalendarDate(range.from,{month:"short",day:"numeric"})+" – "+formatCalendarDate(last,{month:"short",day:"numeric"});
+  $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 주간 보기";
+ }else{
+  $("periodTitle").textContent=formatCalendarDate(state.selected,{month:"long",day:"numeric"});
+  $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 일간 보기";
+ }
+ document.querySelectorAll("[data-view-mode]").forEach(button=>{
+  const active=button.dataset.viewMode===state.viewMode;
+  button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));
+ });
+}
+function renderWeek(range){
+ const host=$("calendarSurface");host.replaceChildren();host.classList.add("week-view-host");
+ const grid=document.createElement("div");grid.className="week-grid";
+ const today=dateKey(civilDateFromKey(seoulDateKey(new Date())));
+ for(let i=0;i<7;i++){
+  const day=new Date(range.from);day.setUTCDate(day.getUTCDate()+i);const key=dateKey(day);
+  const column=document.createElement("section");column.className="week-day"+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
+  const head=document.createElement("button");head.type="button";head.className="week-day-head";
+  const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
+  const number=document.createElement("strong");number.textContent=day.getUTCDate();
+  head.append(weekday,number);head.addEventListener("click",()=>openDayView(day));column.append(head);
+  const list=document.createElement("div");list.className="week-day-events";
+  const events=occurrencesForDay(day);
+  events.forEach(event=>{
+   const button=document.createElement("button");button.type="button";button.className="week-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
+   const time=document.createElement("small");time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart);
+   const title=document.createElement("span");title.textContent=event.title;button.append(time,title);
+   button.addEventListener("click",()=>openDetail(event));list.append(button);
+  });
+  if(!events.length){const empty=document.createElement("span");empty.className="week-day-empty";empty.textContent="일정 없음";list.append(empty);}
+  column.append(list);grid.append(column);
+ }
+ host.append(grid);
+}
+function renderCalendarDay(){
+ const host=$("calendarSurface");host.replaceChildren();host.classList.add("single-day-view-host");
+ const day=state.selected,events=occurrencesForDay(day);
+ const head=document.createElement("div");head.className="single-day-view-head";
+ const title=document.createElement("strong");title.textContent=formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+ const count=document.createElement("span");count.textContent=events.length+"개 일정";head.append(title,count);host.append(head);
+ if(!events.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 등록된 일정이 없어요.";host.append(empty);return;}
+ const list=document.createElement("div");list.className="single-day-events";
+ events.forEach(event=>{
+  const button=document.createElement("button");button.type="button";button.className="single-day-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
+  const time=document.createElement("span");time.className="single-day-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+" – "+formatTime(event.occurrenceEnd);
+  const copy=document.createElement("span");copy.className="single-day-copy";const name=document.createElement("strong");name.textContent=event.title;const meta=document.createElement("small");meta.textContent=memberName(event.creator_id)+" · "+(CATEGORY[event.category]||"일반");copy.append(name,meta);button.append(time,copy);
+  button.addEventListener("click",()=>openDetail(event));list.append(button);
+ });
+ host.append(list);
+}
 (() => {
 "use strict";
 const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
-const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",proposals:"rockey_calendar_event_proposals",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
+const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",proposals:"rockey_calendar_event_proposals",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
 const $=id=>document.getElementById(id);
 const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
@@ -83,20 +151,24 @@ function renderRoomList(){
 }
 async function openRoom(roomId){
  const room=state.rooms.find(r=>r.id===roomId);if(!room)return;
- state.room=room;state.events=[];state.proposals=[];state.members=[];state.dayColors.clear();state.memberMap.clear();state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;state.selected=new Date();state.month=new Date(state.selected.getFullYear(),state.selected.getMonth(),1);
+ state.room=room;state.events=[];state.proposals=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
  $("activeRoomName").textContent=room.name;$("activeRoomDescription").textContent=room.description||"초대된 참여자와 일정을 공유합니다.";
  try{
-  const [membersResult,eventsResult,colorsResult,proposalsResult]=await Promise.all([
+  const range=currentRange(),overrideFrom=civilDateFromKey(dateKey(range.from));
+  overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
+  const [membersResult,eventsResult,colorsResult,proposalsResult,overridesResult]=await Promise.all([
    state.sb.rpc("rockey_calendar_room_members",{p_room_id:room.id}),
-   state.sb.from(TABLES.events).select("*").eq("room_id",room.id).order("starts_at",{ascending:true}),
-   state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",room.id),
-   state.sb.from(TABLES.proposals).select("*").eq("room_id",room.id).order("created_at",{ascending:false}).limit(50)
+   state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:room.id,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
+   state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",room.id).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
+   state.sb.from(TABLES.proposals).select("*").eq("room_id",room.id).order("created_at",{ascending:false}).limit(50),
+   state.sb.from(TABLES.overrides).select("*").eq("room_id",room.id).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
   ]);
-  if(membersResult.error)throw membersResult.error;if(eventsResult.error)throw eventsResult.error;if(colorsResult.error)throw colorsResult.error;if(proposalsResult.error)throw proposalsResult.error;
+  if(membersResult.error)throw membersResult.error;if(eventsResult.error)throw eventsResult.error;if(colorsResult.error)throw colorsResult.error;if(proposalsResult.error)throw proposalsResult.error;if(overridesResult.error)throw overridesResult.error;
   state.members=membersResult.data||[];state.members.forEach(m=>state.memberMap.set(m.member_user_id,m));
   state.roomRole=state.members.find(m=>m.member_user_id===state.user.id)?.role||"member";
   state.events=eventsResult.data||[];state.proposals=proposalsResult.data||[];
+  state.overrides=new Map((overridesResult.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
   state.dayColors=new Map((colorsResult.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
   renderRoomHeader();render();
   subscribeRoom(room.id);
@@ -127,54 +199,102 @@ function renderMembers(){
  });
 }
 function currentRange(){
- const first=new Date(state.month.getFullYear(),state.month.getMonth(),1);
- const from=new Date(first);from.setDate(first.getDate()-first.getDay());
- const to=new Date(from);to.setDate(to.getDate()+42);return {from,to};
+ const selected=dayStart(state.selected);
+ if(state.viewMode==="day"){
+  const to=new Date(selected);to.setUTCDate(to.getUTCDate()+1);return {from:selected,to};
+ }
+ if(state.viewMode==="week"){
+  const from=new Date(selected);from.setUTCDate(from.getUTCDate()-from.getUTCDay());
+  const to=new Date(from);to.setUTCDate(to.getUTCDate()+7);return {from,to};
+ }
+ const first=monthStart(state.month);
+ const from=new Date(first);from.setUTCDate(from.getUTCDate()-from.getUTCDay());
+ const to=new Date(from);to.setUTCDate(to.getUTCDate()+42);return {from,to};
 }
-function occursOn(e,day,baseStart,baseDay){
+function occursOn(e,day,baseDay){
  const freq=e.recurrence_frequency||"none",diff=dateDiff(day,baseDay);
  if(diff<0)return false;
  if(freq==="none")return diff===0;
  const interval=Math.max(1,Number(e.recurrence_interval)||1);
- if(freq==="daily")return diff%interval===0;
- if(freq==="interval_days")return diff%interval===0;
+ if(freq==="daily"||freq==="interval_days")return diff%interval===0;
  if(freq==="weekly"){
-  const anchorSunday=new Date(baseDay);anchorSunday.setDate(anchorSunday.getDate()-anchorSunday.getDay());
-  const currentSunday=new Date(day);currentSunday.setDate(currentSunday.getDate()-currentSunday.getDay());
+  const anchorSunday=new Date(baseDay);anchorSunday.setUTCDate(anchorSunday.getUTCDate()-anchorSunday.getUTCDay());
+  const currentSunday=new Date(day);currentSunday.setUTCDate(currentSunday.getUTCDate()-currentSunday.getUTCDay());
   const weekDiff=Math.floor(dateDiff(currentSunday,anchorSunday)/7);
-  const days=Array.isArray(e.recurrence_weekdays)&&e.recurrence_weekdays.length?e.recurrence_weekdays:[baseDay.getDay()];
-  return weekDiff>=0&&weekDiff%interval===0&&days.includes(day.getDay());
+  const days=Array.isArray(e.recurrence_weekdays)&&e.recurrence_weekdays.length?e.recurrence_weekdays:[baseDay.getUTCDay()];
+  return weekDiff>=0&&weekDiff%interval===0&&days.includes(day.getUTCDay());
  }
  if(freq==="monthly"){
-  const monthDiff=(day.getFullYear()-baseDay.getFullYear())*12+(day.getMonth()-baseDay.getMonth());
-  const target=Number(e.recurrence_month_day)||baseDay.getDate();
-  return monthDiff>=0&&monthDiff%interval===0&&day.getDate()===target;
+  const monthDiff=(day.getUTCFullYear()-baseDay.getUTCFullYear())*12+(day.getUTCMonth()-baseDay.getUTCMonth());
+  const target=Math.min(Number(e.recurrence_month_day)||baseDay.getUTCDate(),new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth()+1,0)).getUTCDate());
+  return monthDiff>=0&&monthDiff%interval===0&&day.getUTCDate()===target;
  }
  if(freq==="yearly"){
-  const yearDiff=day.getFullYear()-baseDay.getFullYear();
-  const targetMonth=(Number(e.recurrence_month)||baseDay.getMonth()+1)-1;
-  const targetDay=Number(e.recurrence_month_day)||baseDay.getDate();
-  return yearDiff>=0&&yearDiff%interval===0&&day.getMonth()===targetMonth&&day.getDate()===targetDay;
+  const yearDiff=day.getUTCFullYear()-baseDay.getUTCFullYear();
+  const targetMonth=(Number(e.recurrence_month)||baseDay.getUTCMonth()+1)-1;
+  const daysInMonth=new Date(Date.UTC(day.getUTCFullYear(),targetMonth+1,0)).getUTCDate();
+  const targetDay=Math.min(Number(e.recurrence_month_day)||baseDay.getUTCDate(),daysInMonth);
+  return yearDiff>=0&&yearDiff%interval===0&&day.getUTCMonth()===targetMonth&&day.getUTCDate()===targetDay;
  }
  return false;
 }
 function occurrencesBetween(from,to){
- const items=[];
- state.events.forEach(e=>{
-  const baseStart=new Date(e.starts_at),baseEnd=new Date(e.ends_at),baseDay=dayStart(baseStart);
+ const items=[],rangeStart=seoulDateTime(dateKey(from),"00:00"),rangeEnd=seoulDateTime(dateKey(to),"00:00");
+ const pushOccurrence=(event,occurrenceDate,start,end)=>{
+  const override=state.overrides.get(event.id+"::"+occurrenceDate);
+  if(override?.is_cancelled)return;
+  const effectiveStart=override?.starts_at?new Date(override.starts_at):start;
+  const effectiveEnd=override?.ends_at?new Date(override.ends_at):end;
+  if(effectiveEnd<=rangeStart||effectiveStart>=rangeEnd)return;
+  items.push({
+   ...event,
+   title:override?.title??event.title,
+   notes:override?.notes??event.notes,
+   all_day:override?.all_day??event.all_day,
+   category:override?.category??event.category,
+   occurrenceDate,
+   occurrenceStart:effectiveStart,
+   occurrenceEnd:effectiveEnd,
+   creatorName:state.memberMap.has(event.creator_id)?memberName(event.creator_id):"이전 참여자",
+   creatorColor:userColor(event.creator_id),
+   isOccurrenceOverride:!!override
+  });
+ };
+ state.events.forEach(event=>{
+  const baseStart=new Date(event.starts_at),baseEnd=new Date(event.ends_at);
+  const baseKey=seoulDateKey(baseStart),baseDay=civilDateFromKey(baseKey);
   const duration=Math.max(60000,baseEnd-baseStart);
-  const until=e.recurrence_until?String(e.recurrence_until):null;
-  for(let cursor=dayStart(from);cursor<to;cursor.setDate(cursor.getDate()+1)){
+  const until=event.recurrence_until?String(event.recurrence_until):null;
+  if((event.recurrence_frequency||"none")==="none"){
+   pushOccurrence(event,baseKey,baseStart,baseEnd);
+   return;
+  }
+  const scanFrom=new Date(from);
+  scanFrom.setUTCDate(scanFrom.getUTCDate()-Math.min(366,Math.ceil(duration/86400000)));
+  for(let cursor=dayStart(scanFrom);cursor<to;cursor.setUTCDate(cursor.getUTCDate()+1)){
    const key=dateKey(cursor);
-   if(until&&key>until)continue;
-   if(!occursOn(e,cursor,baseStart,baseDay))continue;
-   const start=new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate(),baseStart.getHours(),baseStart.getMinutes(),baseStart.getSeconds());
+   if(key<baseKey||(until&&key>until)||!occursOn(event,cursor,baseDay))continue;
+   const start=seoulDateTime(key,seoulTimeString(baseStart));
    const end=new Date(start.getTime()+duration);
-   const occurrence={...e,occurrenceDate:key,occurrenceStart:start,occurrenceEnd:end,creatorName:state.memberMap.has(e.creator_id)?memberName(e.creator_id):"이전 참여자",creatorColor:userColor(e.creator_id)};
-   items.push(occurrence);
+   pushOccurrence(event,key,start,end);
   }
  });
  return items.sort((a,b)=>a.occurrenceStart-b.occurrenceStart);
+}
+function filteredOccurrences(){
+ const query=String(state.filters.query||"").trim().toLocaleLowerCase("ko-KR");
+ return state.occurrences.filter(event=>{
+  if(state.filters.category!=="all"&&event.category!==state.filters.category)return false;
+  if(state.filters.member!=="all"&&event.creator_id!==state.filters.member)return false;
+  if(query&&!((event.title||"").toLocaleLowerCase("ko-KR").includes(query)||(event.notes||"").toLocaleLowerCase("ko-KR").includes(query)))return false;
+  return true;
+ });
+}
+function occurrencesForDay(day){
+ const key=dateKey(day),from=seoulDateTime(key,"00:00"),until=civilDateFromKey(key);
+ until.setUTCDate(until.getUTCDate()+1);
+ const to=seoulDateTime(dateKey(until),"00:00");
+ return filteredOccurrences().filter(event=>event.occurrenceStart<to&&event.occurrenceEnd>from);
 }
 function occurrenceKey(o){return o.id+"::"+o.occurrenceDate;}
 function render(){
