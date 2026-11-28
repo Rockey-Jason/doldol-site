@@ -97,13 +97,36 @@ async function checkSocialInteraction(
 
     const { data, error } = await admin
       .from("dori_bank_transactions")
-      .select("transaction_ref,transfer_ref,tx_type")
+      .select("transaction_ref,transfer_ref,tx_type,account_number,counterparty_account")
       .eq("transaction_ref", transactionRef)
       .eq("transfer_ref", transferRef)
       .maybeSingle();
     if (error) throw error;
-    if (!data || !["transfer_in", "transfer_out"].includes(data.tx_type)) {
+    if (
+      !data ||
+      !["transfer_in", "transfer_out"].includes(data.tx_type) ||
+      typeof data.account_number !== "string" ||
+      typeof data.counterparty_account !== "string" ||
+      !data.counterparty_account.trim()
+    ) {
       return { eligible: false, reason: "transfer_not_verified" };
+    }
+
+    const accountNumbers = [...new Set([data.account_number, data.counterparty_account])];
+    const { data: accountOwners, error: ownersError } = await admin
+      .from("dori_bank_accounts")
+      .select("account_number,auth_user_id")
+      .in("account_number", accountNumbers)
+      .eq("status", "active");
+    if (ownersError) throw ownersError;
+
+    const ownerIds = new Set(
+      (accountOwners || [])
+        .map((account) => account.auth_user_id)
+        .filter((userId) => isUuid(userId)),
+    );
+    if (!ownerIds.has(notification.user_id) || ownerIds.size < 2) {
+      return { eligible: false, reason: "transfer_is_not_between_distinct_users" };
     }
     return { eligible: true, reason: "user_transfer" };
   }
