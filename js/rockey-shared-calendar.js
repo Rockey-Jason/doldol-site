@@ -83,7 +83,8 @@ function renderRoomList(){
 }
 async function openRoom(roomId){
  const room=state.rooms.find(r=>r.id===roomId);if(!room)return;
- state.rangeRequestToken++;state.room=room;state.events=[];state.proposals=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();
+ const requestToken=++state.rangeRequestToken;
+ state.room=room;state.events=[];state.proposals=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
@@ -97,6 +98,7 @@ async function openRoom(roomId){
    state.sb.from(TABLES.proposals).select("*").eq("room_id",room.id).order("created_at",{ascending:false}).limit(50),
    state.sb.from(TABLES.overrides).select("*").eq("room_id",room.id).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
   ]);
+  if(state.room?.id!==room.id||requestToken!==state.rangeRequestToken)return;
   if(membersResult.error)throw membersResult.error;if(eventsResult.error)throw eventsResult.error;if(colorsResult.error)throw colorsResult.error;if(proposalsResult.error)throw proposalsResult.error;if(overridesResult.error)throw overridesResult.error;
   state.members=membersResult.data||[];state.members.forEach(m=>state.memberMap.set(m.member_user_id,m));
   state.roomRole=state.members.find(m=>m.member_user_id===state.user.id)?.role||"member";
@@ -104,7 +106,10 @@ async function openRoom(roomId){
   state.overrides=new Map((overridesResult.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
   state.dayColors=new Map((colorsResult.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
   renderRoomHeader();render();subscribeRoom(room.id);
- }catch(e){console.error("[ROCKEY Calendar]",e);notice("캘린더 데이터를 불러오지 못했어요. "+(e.message||"잠시 후 다시 시도해 주세요."),true);}
+ }catch(e){
+  if(state.room?.id!==room.id||requestToken!==state.rangeRequestToken)return;
+  console.error("[ROCKEY Calendar]",e);notice("캘린더 데이터를 불러오지 못했어요. "+(e.message||"잠시 후 다시 시도해 주세요."),true);
+ }
 }
 function renderRoomHeader(){
  const mini=$("memberMini");mini.replaceChildren();
