@@ -758,12 +758,35 @@ function renderProposals(){
   const card=document.createElement("article");card.className="proposal-card";const top=document.createElement("div");top.className="proposal-card-top";
   const title=document.createElement("strong");title.className="proposal-card-title";title.textContent=p.title;const status=document.createElement("span");status.className="proposal-status "+p.status;status.textContent=({pending:"승인 대기",accepted:"승인 완료",declined:"거절됨",cancelled:"요청 취소"})[p.status]||p.status;top.append(title,status);
   const people=document.createElement("div");people.className="proposal-card-meta";people.textContent=memberName(p.proposer_id)+"님이 "+memberName(p.target_user_id)+"님에게 제안";
-  const when=document.createElement("div");when.className="proposal-card-when";const start=new Date(p.starts_at),end=new Date(p.ends_at);when.textContent=(CATEGORY[p.category]||"일반")+" · "+formatDate(start,{year:"numeric",month:"long",day:"numeric",weekday:"short"})+" · "+(p.all_day?"종일":formatTime(start)+"–"+formatTime(end));
+  const when=document.createElement("div");when.className="proposal-card-when";const start=new Date(p.starts_at),end=new Date(p.ends_at);when.textContent=(CATEGORY[p.category]||"일반")+" · "+formatDate(start,{year:"numeric",month:"long",day:"numeric",weekday:"short"})+" · "+(p.all_day?"종일":formatTime(start)+"–"+formatTime(end))+(p.recurrence_frequency!=="none"?" · "+recurrenceDescription(p):"");
   const notes=document.createElement("p");notes.className="proposal-card-notes";notes.textContent=p.notes||"추가 설명이 없습니다.";card.append(top,people,when,notes);
-  if(p.status==="pending"&&p.target_user_id===state.user.id){const actions=document.createElement("div");actions.className="proposal-actions";const yes=document.createElement("button");yes.type="button";yes.className="primary";yes.textContent="승인하고 내 일정에 등록";const no=document.createElement("button");no.type="button";no.className="ghost";no.textContent="거절";yes.addEventListener("click",()=>respondToProposal(p,true,yes));no.addEventListener("click",()=>respondToProposal(p,false,no));actions.append(yes,no);card.append(actions);}
-  else if(p.status==="pending"){const waiting=document.createElement("div");waiting.className="proposal-waiting";waiting.textContent="상대방의 허락을 기다리고 있어요.";card.append(waiting);}
+  if(p.status==="pending"&&p.target_user_id===state.user.id){
+   const actions=document.createElement("div");actions.className="proposal-actions";
+   const yes=document.createElement("button");yes.type="button";yes.className="primary";yes.textContent="승인하고 내 일정에 등록";
+   const no=document.createElement("button");no.type="button";no.className="ghost";no.textContent="거절";
+   yes.addEventListener("click",()=>respondToProposal(p,true,yes));no.addEventListener("click",()=>respondToProposal(p,false,no));
+   actions.append(yes,no);card.append(actions);
+  }else if(p.status==="pending"&&p.proposer_id===state.user.id){
+   const waiting=document.createElement("div");waiting.className="proposal-waiting";waiting.textContent="상대방의 허락을 기다리고 있어요.";
+   const cancel=document.createElement("button");cancel.type="button";cancel.className="ghost";cancel.textContent="제안 취소";cancel.addEventListener("click",()=>cancelEventProposal(p,cancel));
+   const actions=document.createElement("div");actions.className="proposal-actions";actions.append(cancel);card.append(waiting,actions);
+  }
   host.append(card);
  });
+}
+async function cancelEventProposal(proposal,button){
+ const message="‘"+proposal.title+"’ 일정 제안을 취소할까요? 상대방에게도 취소 알림이 전달됩니다.";
+ if(!window.confirm(message))return;
+ button.disabled=true;
+ try{
+  const {error}=await state.sb.rpc("rockey_calendar_cancel_event_proposal",{p_proposal_id:proposal.id});
+  if(error)throw error;
+  await loadProposals();
+  notice("일정 제안을 취소했어요.");
+ }catch(error){
+  console.error("[ROCKEY Calendar] 일정 제안 취소 실패:",error);
+  notice("일정 제안을 취소하지 못했어요. "+(error.message||"다시 시도해 주세요."),true);
+ }finally{button.disabled=false;}
 }
 async function openProposalInbox(){
  if(!state.room||state.members.length<2)return;$("proposalDialog").showModal();
