@@ -4,24 +4,47 @@ const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",proposals:"rockey_calendar_event_proposals",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
 const $=id=>document.getElementById(id);
-const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],dayColors:new Map(),memberMap:new Map(),selected:new Date(),month:new Date(new Date().getFullYear(),new Date().getMonth(),1),channel:null,editing:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general"};
+const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
 const CATEGORY={general:"일반",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모"};
 
 const FREQUENCY={none:"일반 일정",daily:"매일",weekly:"매주",monthly:"매달",yearly:"매년",interval_days:"X일마다"};
 const pad=n=>String(n).padStart(2,"0");
-const dateKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
-const dayStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
-const dateDiff=(a,b)=>Math.round((Date.UTC(a.getFullYear(),a.getMonth(),a.getDate())-Date.UTC(b.getFullYear(),b.getMonth(),b.getDate()))/86400000);
-const escapeHtml=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KST_PARTS_FORMAT=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function seoulParts(value){
+ const parts=Object.fromEntries(KST_PARTS_FORMAT.formatToParts(value).filter(p=>p.type!=="literal").map(p=>[p.type,Number(p.value)]));
+ return {year:parts.year,month:parts.month,day:parts.day,hour:parts.hour,minute:parts.minute,second:parts.second};
+}
+function seoulDateKey(value){const p=seoulParts(value);return p.year+"-"+pad(p.month)+"-"+pad(p.day);}
+function dateKey(d){return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate());}
+function civilDateFromKey(key){
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key||""));
+ return m?new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]))):new Date(NaN);
+}
+function dayStart(d){return civilDateFromKey(dateKey(d));}
+function monthStart(d){return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1));}
+function dateDiff(a,b){return Math.round((Date.UTC(a.getUTCFullYear(),a.getUTCMonth(),a.getUTCDate())-Date.UTC(b.getUTCFullYear(),b.getUTCMonth(),b.getUTCDate()))/86400000);}
+function seoulWeekday(value){return civilDateFromKey(seoulDateKey(value)).getUTCDay();}
+function seoulDateTime(dayKey,time){
+ const normalized=/^\d{2}:\d{2}(?::\d{2})?$/.test(String(time||""))?String(time):"09:00";
+ return new Date(dayKey+"T"+normalized+(normalized.length===5?":00":"")+"+09:00");
+}
+function seoulTimeString(value){const p=seoulParts(value);return pad(p.hour)+":"+pad(p.minute);}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const safeColor=v=>/^#[0-9a-f]{6}$/i.test(String(v||""))?v:"#76B7E8";
 const DATE_COLOR_VALUES=["#5B8DEF","#62B98A","#E5BE62","#DD8295","#A18AE0","#52B8C8","#E49A60","#8296AA"];
 const isDateColor=v=>DATE_COLOR_VALUES.includes(String(v||"").toUpperCase());
 function hexToRgba(hex,alpha){const value=String(hex||"").replace("#","");if(!/^[0-9a-f]{6}$/i.test(value))return "rgba(255,255,255,.08)";const n=parseInt(value,16);return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+alpha+")";}
 function formatDate(d,options){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",...options}).format(d);}
+function formatCalendarDate(d,options){return new Intl.DateTimeFormat("ko-KR",{timeZone:"UTC",...options}).format(d);}
 function formatTime(d){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);}
-function localInputValue(d){return dateKey(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes());}
-function parseInputDate(value){return new Date(value);}
+function localInputValue(d){return seoulDateKey(d)+"T"+seoulTimeString(d);}
+function parseInputDate(value){
+ const m=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(String(value||""));
+ return m?seoulDateTime(m[1],m[2]):new Date(NaN);
+}
+state.selected=civilDateFromKey(seoulDateKey(new Date()));
+state.month=monthStart(state.selected);
 function notice(message,isError=false){const node=$("notice");node.textContent=message;node.className="notice show"+(isError?" error":"");}
 function clearNotice(){$("notice").className="notice";$("notice").textContent="";}
 function showLoginRequired(){notice("로키 공유 캘린더를 사용하려면 돌이사이트에 로그인해 주세요.",true);$("loginLink").hidden=false;}
