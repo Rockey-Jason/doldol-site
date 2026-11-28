@@ -204,22 +204,69 @@ function occurrenceKey(o){return o.id+"::"+o.occurrenceDate;}
 function render(){
  if(!state.room)return;
  const range=currentRange();state.occurrences=occurrencesBetween(range.from,range.to);
- if(state.members.length>=2)renderMonth(range);
+ if(state.members.length>=2){
+  if(state.viewMode==="week")renderWeek(range);else if(state.viewMode==="day")renderCalendarDay();else renderMonth(range);
+ }
  renderAgenda();renderPeriodTitle();renderDateColorToolbar();
 }
 function renderPeriodTitle(){
- $("periodTitle").textContent=new Intl.DateTimeFormat("ko-KR",{month:"long"}).format(state.month);
- $("periodCaption").textContent=state.month.getFullYear()+"년 · 월간 보기";
+ const monthName=new Intl.DateTimeFormat("ko-KR",{month:"long",timeZone:"UTC"}).format(state.month);
+ if(state.viewMode==="month"){$("periodTitle").textContent=monthName;$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기";}
+ else if(state.viewMode==="week"){
+  const range=currentRange(),last=new Date(range.to);last.setUTCDate(last.getUTCDate()-1);
+  $("periodTitle").textContent=formatCalendarDate(range.from,{month:"short",day:"numeric"})+" – "+formatCalendarDate(last,{month:"short",day:"numeric"});
+  $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 주간 보기";
+ }else{$("periodTitle").textContent=formatCalendarDate(state.selected,{month:"long",day:"numeric"});$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 일간 보기";}
+ document.querySelectorAll("[data-view-mode]").forEach(button=>{const active=button.dataset.viewMode===state.viewMode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
+}
+function renderWeek(range){
+ const host=$("calendarSurface");host.classList.remove("single-day-view-host");host.classList.add("week-view-host");host.replaceChildren();
+ const grid=document.createElement("div");grid.className="week-grid";const today=seoulDateKey(new Date());
+ for(let i=0;i<7;i++){
+  const day=new Date(range.from);day.setUTCDate(day.getUTCDate()+i);const key=dateKey(day);
+  const col=document.createElement("section");col.className="week-day"+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
+  const head=document.createElement("button");head.type="button";head.className="week-day-head";
+  const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
+  const number=document.createElement("strong");number.textContent=day.getUTCDate();head.append(weekday,number);
+  head.addEventListener("click",()=>openDayView(day));col.append(head);
+  const list=document.createElement("div");list.className="week-day-events";
+  const events=occurrencesForDay(day);
+  events.forEach(event=>{
+   const button=document.createElement("button");button.type="button";button.className="week-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
+   const time=document.createElement("small");time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart);
+   const title=document.createElement("span");title.textContent=event.title;button.append(time,title);
+   button.addEventListener("click",()=>openDetail(event));list.append(button);
+  });
+  if(!events.length){const empty=document.createElement("span");empty.className="week-day-empty";empty.textContent="일정 없음";list.append(empty);}
+  col.append(list);grid.append(col);
+ }
+ host.append(grid);
+}
+function renderCalendarDay(){
+ const host=$("calendarSurface");host.classList.remove("week-view-host");host.classList.add("single-day-view-host");host.replaceChildren();
+ const day=state.selected,events=occurrencesForDay(day),head=document.createElement("div");head.className="single-day-view-head";
+ const title=document.createElement("strong");title.textContent=formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+ const count=document.createElement("span");count.textContent=events.length+"개 일정";head.append(title,count);host.append(head);
+ if(!events.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 등록된 일정이 없어요.";host.append(empty);return;}
+ const list=document.createElement("div");list.className="single-day-events";
+ events.forEach(event=>{
+  const button=document.createElement("button");button.type="button";button.className="single-day-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
+  const time=document.createElement("span");time.className="single-day-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+" – "+formatTime(event.occurrenceEnd);
+  const copy=document.createElement("span");copy.className="single-day-copy";const name=document.createElement("strong");name.textContent=event.title;
+  const meta=document.createElement("small");meta.textContent=memberName(event.creator_id)+" · "+(CATEGORY[event.category]||"일반");copy.append(name,meta);button.append(time,copy);
+  button.addEventListener("click",()=>openDetail(event));list.append(button);
+ });
+ host.append(list);
 }
 function renderMonth(range){
  const host=$("calendarSurface");host.replaceChildren();
  const weekdays=document.createElement("div");weekdays.className="weekday-row";WEEKDAYS.forEach(day=>{const item=document.createElement("span");item.textContent=day;weekdays.append(item);});host.append(weekdays);
- const grid=document.createElement("div");grid.className="month-grid";const today=dateKey(new Date());
+ const grid=document.createElement("div");grid.className="month-grid";const today=seoulDateKey(new Date());
  for(let i=0;i<42;i++){
-  const d=new Date(range.from);d.setDate(d.getDate()+i);const key=dateKey(d);
+  const d=new Date(range.from);d.setUTCDate(d.getUTCDate()+i);const key=dateKey(d);
   const cell=document.createElement("div");cell.tabIndex=0;cell.setAttribute("role","button");
-  cell.className="month-day"+(d.getMonth()!==state.month.getMonth()?" outside":"")+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
-  cell.setAttribute("aria-label",formatDate(d,{year:"numeric",month:"long",day:"numeric"}));
+  cell.className="month-day"+(d.getUTCMonth()!==state.month.getUTCMonth()?" outside":"")+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
+  cell.setAttribute("aria-label",formatCalendarDate(d,{year:"numeric",month:"long",day:"numeric"}));
   const color=state.dayColors.get(key);
   if(color&&isDateColor(color)){
    cell.classList.add("has-date-color");
@@ -231,14 +278,14 @@ function renderMonth(range){
    cell.classList.add("date-color-pick");
    if(state.dateColorSelection.has(key))cell.classList.add("date-color-picked");
   }
-  const num=document.createElement("span");num.className="day-number";num.textContent=d.getDate();cell.append(num);
-  const dayEvents=state.occurrences.filter(o=>o.occurrenceDate===key);
+  const num=document.createElement("span");num.className="day-number";num.textContent=d.getUTCDate();cell.append(num);
+  const dayEvents=occurrencesForDay(d);
   const list=document.createElement("div");list.className="day-events";
   dayEvents.slice(0,3).forEach(o=>{
    const chip=document.createElement("button");chip.type="button";chip.className="event-chip";chip.style.setProperty("--event-color",safeColor(o.creatorColor));
    const title=document.createElement("span");title.className="chip-title";title.textContent=o.title;
    chip.append(title);chip.title=o.title+" · 눌러서 그날의 전체 일정 보기";
-   chip.setAttribute("aria-label",formatDate(d,{year:"numeric",month:"long",day:"numeric"})+"의 전체 일정 보기: "+o.title);
+   chip.setAttribute("aria-label",formatCalendarDate(d,{year:"numeric",month:"long",day:"numeric"})+"의 전체 일정 보기: "+o.title);
    chip.addEventListener("click",event=>{event.stopPropagation();openDayView(d);});
    list.append(chip);
   });
@@ -328,24 +375,46 @@ async function finishDateColorSelection(){
 }
 function renderAgenda(){
  const host=$("agendaList");host.replaceChildren();
- const dayKey=dateKey(state.selected);$("selectedDateLabel").textContent=formatDate(state.selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
- const rows=state.occurrences.filter(o=>o.occurrenceDate===dayKey);
- if(!rows.length){const e=document.createElement("div");e.className="empty-state";e.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(e);return;}
- const groups=new Map();rows.forEach(o=>{if(!groups.has(o.creator_id))groups.set(o.creator_id,[]);groups.get(o.creator_id).push(o);});
+ $("selectedDateLabel").textContent=formatCalendarDate(state.selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+ const rows=occurrencesForDay(state.selected);
+ if(!rows.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(empty);return;}
+ const groups=new Map();rows.forEach(event=>{if(!groups.has(event.creator_id))groups.set(event.creator_id,[]);groups.get(event.creator_id).push(event);});
  groups.forEach((items,userId)=>{
   const group=document.createElement("section");group.className="agenda-group";
-  const head=document.createElement("div");head.className="agenda-owner";
-  const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=userColor(userId);
-  const name=document.createElement("span");name.textContent=state.memberMap.has(userId)?memberName(userId)+(userId===state.user.id?" (나)":""):"이전 참여자";
-  head.append(dot,name);group.append(head);
-  items.forEach(o=>{const b=document.createElement("button");b.type="button";b.className="agenda-event";const time=document.createElement("span");time.className="agenda-time";time.textContent=o.all_day?"종일":formatTime(o.occurrenceStart)+"–"+formatTime(o.occurrenceEnd);const copy=document.createElement("span");copy.className="agenda-copy";const title=document.createElement("strong");title.textContent=o.title;const notes=document.createElement("small");notes.textContent=(CATEGORY[o.category]||"일반")+(o.notes?" · "+o.notes.slice(0,95):"");copy.append(title,notes);b.append(time,copy);b.addEventListener("click",()=>openDetail(o));group.append(b);});
+  const head=document.createElement("div");head.className="agenda-owner";const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=userColor(userId);
+  const name=document.createElement("span");name.textContent=state.memberMap.has(userId)?memberName(userId)+(userId===state.user.id?" (나)":""):"이전 참여자";head.append(dot,name);group.append(head);
+  items.forEach(event=>{
+   const button=document.createElement("button");button.type="button";button.className="agenda-event";
+   const time=document.createElement("span");time.className="agenda-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+"–"+formatTime(event.occurrenceEnd);
+   const copy=document.createElement("span");copy.className="agenda-copy";const title=document.createElement("strong");title.textContent=event.title;
+   const notes=document.createElement("small");notes.textContent=(CATEGORY[event.category]||"일반")+(event.notes?" · "+event.notes.slice(0,95):"");
+   copy.append(title,notes);button.append(time,copy);button.addEventListener("click",()=>openDetail(event));group.append(button);
+  });
   host.append(group);
  });
 }
-function changePeriod(delta){
- state.month=new Date(state.month.getFullYear(),state.month.getMonth()+delta,1);
- const lastDay=new Date(state.month.getFullYear(),state.month.getMonth()+1,0).getDate();
- state.selected=new Date(state.month.getFullYear(),state.month.getMonth(),Math.min(state.selected.getDate(),lastDay));
+async function changePeriod(delta){
+ const current=dayStart(state.selected);let next;
+ if(state.viewMode==="day"){next=new Date(current);next.setUTCDate(next.getUTCDate()+delta);}
+ else if(state.viewMode==="week"){next=new Date(current);next.setUTCDate(next.getUTCDate()+7*delta);}
+ else{
+  const target=new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth()+delta,1));
+  const last=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
+  next=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth(),Math.min(current.getUTCDate(),last)));
+ }
+ state.selected=dayStart(next);state.month=monthStart(state.selected);
+ await loadRoomData().catch(error=>notice("기간 데이터를 불러오지 못했어요. "+(error.message||""),true));
+}
+async function setCalendarView(mode){
+ if(!["month","week","day"].includes(mode)||state.viewMode===mode)return;
+ if(state.dateColorSelectionActive)cancelDateColorSelection();
+ state.viewMode=mode;if(mode==="month")state.month=monthStart(state.selected);
+ await loadRoomData().catch(error=>notice("보기 데이터를 불러오지 못했어요. "+(error.message||""),true));
+}
+function applyCalendarFilters(){
+ state.filters.query=$("calendarSearch").value.trim();
+ state.filters.category=$("calendarCategoryFilter").value;
+ state.filters.member=$("calendarMemberFilter").value;
  render();
 }
 function openCreateRoom(){
