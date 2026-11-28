@@ -4,7 +4,7 @@ const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",proposals:"rockey_calendar_event_proposals",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
 const $=id=>document.getElementById(id);
-const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0};
+const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,proposalRequestToken:0,dayCommentRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
 const CATEGORY={general:"일반",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모"};
 
@@ -63,7 +63,12 @@ async function loadRooms(preferredId){
  if(error)throw error;
  state.rooms=data||[];
  renderRoomList();
- if(!state.rooms.length){state.room=null;state.events=[];state.members=[];state.memberMap.clear();$("workspace").hidden=true;$("emptyState").hidden=false;return;}
+ if(!state.rooms.length){
+  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
+  state.rangeRequestToken++;state.proposalRequestToken++;state.dayCommentRequestToken++;
+  state.room=null;state.events=[];state.members=[];state.proposals=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
+  state.activeDay=null;$("workspace").hidden=true;$("emptyState").hidden=false;return;
+ }
  $("emptyState").hidden=true;$("workspace").hidden=false;
  const next=state.rooms.find(r=>r.id===preferredId)||state.rooms.find(r=>r.id===state.room?.id)||state.rooms[0];
  await openRoom(next.id);
@@ -81,12 +86,36 @@ function renderRoomList(){
  });
  const add=document.createElement("button");add.type="button";add.className="room-card room-add";add.textContent="＋ 새 캘린더 만들기";add.addEventListener("click",openCreateRoom);host.append(add);
 }
+async function recoverUnavailableRoom(roomId){
+ if(state.room?.id!==roomId)return;
+ if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
+ state.rangeRequestToken++;state.proposalRequestToken++;state.dayCommentRequestToken++;
+ state.room=null;state.events=[];state.members=[];state.proposals=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();state.activeDay=null;
+ try{
+  await loadRooms();
+  notice("현재 캘린더의 참여 권한이 변경되어 목록을 새로 불러왔어요.",true);
+ }catch(error){
+  console.error("[ROCKEY Calendar] 참여 권한 갱신 실패:",error);
+  notice("캘린더 참여 권한을 확인하지 못했어요. 페이지를 새로고침해 주세요.",true);
+ }
+}
 async function openRoom(roomId){
  const room=state.rooms.find(r=>r.id===roomId);if(!room)return;
- const requestToken=++state.rangeRequestToken;
- state.room=room;state.events=[];state.proposals=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();
+ const changingRoom=state.room?.id!==roomId;
+ const requestToken=++state.rangeRequestToken,proposalToken=++state.proposalRequestToken;
+ if(changingRoom){
+  state.dayCommentRequestToken++;
+  ["eventDialog","detailDialog","dayViewDialog","proposalDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
+  state.activeDay=null;state.pendingMentions=[];
+ }
+ if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
+ state.room=room;state.events=[];state.proposals=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
+ $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();
+ $("calendarSurface").hidden=true;$("memberLock").hidden=true;$("addEventButton").hidden=true;$("proposeEventButton").hidden=true;$("manageProposalsButton").hidden=true;
+ $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;
+ $("memberCount").textContent="불러오는 중";$("liveState").textContent="연결 중";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
  $("activeRoomName").textContent=room.name;$("activeRoomDescription").textContent=room.description||"초대된 참여자와 일정을 공유합니다.";
  try{
@@ -99,10 +128,12 @@ async function openRoom(roomId){
    state.sb.from(TABLES.overrides).select("*").eq("room_id",room.id).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
   ]);
   if(state.room?.id!==room.id||requestToken!==state.rangeRequestToken)return;
+  if(membersResult.error?.code==="42501"){await recoverUnavailableRoom(room.id);return;}
   if(membersResult.error)throw membersResult.error;if(eventsResult.error)throw eventsResult.error;if(colorsResult.error)throw colorsResult.error;if(proposalsResult.error)throw proposalsResult.error;if(overridesResult.error)throw overridesResult.error;
   state.members=membersResult.data||[];state.members.forEach(m=>state.memberMap.set(m.member_user_id,m));
   state.roomRole=state.members.find(m=>m.member_user_id===state.user.id)?.role||"member";
-  state.events=eventsResult.data||[];state.proposals=proposalsResult.data||[];
+  state.events=eventsResult.data||[];
+  if(proposalToken===state.proposalRequestToken)state.proposals=proposalsResult.data||[];
   state.overrides=new Map((overridesResult.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
   state.dayColors=new Map((colorsResult.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
   renderRoomHeader();render();subscribeRoom(room.id);
@@ -478,16 +509,32 @@ async function leaveRoom(){
 }
 async function createRoom(ev){
  ev.preventDefault();const name=$("roomName").value.trim(),description=$("roomDescription").value.trim();if(name.length<2)return;
- const btn=$("createRoomSubmit");btn.disabled=true;
+ const btn=$("createRoomSubmit");if(btn.disabled)return;btn.disabled=true;
+ let roomId=null,sent=0;const failed=[];
  try{
   const {data,error}=await state.sb.rpc("rockey_calendar_create_room",{p_name:name,p_description:description});if(error)throw error;
-  const roomId=data;let sent=0,failed=[];
-  for(const user of state.selectedRoomUsers){const res=await state.sb.rpc("rockey_calendar_invite_user",{p_room_id:roomId,p_target_user_id:user.found_user_id});if(res.error)failed.push(user.display_name);else sent++;}
-  $("roomDialog").close();await loadRooms(roomId);
-  if(failed.length)notice("캘린더를 만들었지만 일부 초대에 실패했어요: "+failed.join(", "),true);
-  else notice("공유 캘린더를 만들었어요."+(sent?" "+sent+"명에게 초대 알림을 보냈습니다.":" 초대할 사용자를 추가해 주세요."));
- }catch(e){notice(e.message||"캘린더를 만들지 못했어요.",true);}
- finally{btn.disabled=false;}
+  roomId=data;
+  for(const user of [...state.selectedRoomUsers]){
+   try{
+    const res=await state.sb.rpc("rockey_calendar_invite_user",{p_room_id:roomId,p_target_user_id:user.found_user_id});
+    if(res.error)failed.push(user.display_name);else sent++;
+   }catch(inviteError){console.error("[ROCKEY Calendar] 방 생성 후 초대 실패:",inviteError);failed.push(user.display_name);}
+  }
+  $("roomDialog").close();state.selectedRoomUsers=[];renderSelectedRoomUsers();
+  try{await loadRooms(roomId);}catch(refreshError){
+   console.error("[ROCKEY Calendar] 생성한 방 화면 반영 실패:",refreshError);
+   notice("캘린더는 생성됐지만 화면을 새로 불러오지 못했어요. 새로고침하면 확인할 수 있어요.",true);return;
+  }
+  if(failed.length)notice("캘린더를 만들었어요. 다만 다음 사용자에게는 초대하지 못했어요: "+failed.join(", "),true);
+  else notice("공유 캘린더를 만들었어요."+(sent?" "+sent+"명에게 초대를 보냈습니다.":" 초대할 사용자를 추가해 주세요."));
+ }catch(e){
+  console.error("[ROCKEY Calendar] 캘린더 생성 실패:",e);
+  if(roomId){
+   $("roomDialog").close();
+   try{await loadRooms(roomId);notice("캘린더 생성은 완료됐어요. 일부 후속 작업을 확인해 주세요.",true);}
+   catch(refreshError){notice("캘린더 생성은 완료됐지만 화면에 반영하지 못했어요. 새로고침해 주세요.",true);}
+  }else notice(e.message||"캘린더를 만들지 못했어요.",true);
+ }finally{btn.disabled=false;}
 }
 function openInviteDialog(){if(state.roomRole!=="owner")return;$("inviteUserSearch").value="";$("inviteSearchResults").replaceChildren();$("inviteDialog").showModal();$("inviteUserSearch").focus();}
 function openNewAtHour(day,hour){
@@ -634,8 +681,11 @@ function renderProposalButtonState(){
 }
 async function loadProposals(){
  if(!state.room)return;
- const {data,error}=await state.sb.from(TABLES.proposals).select("*").eq("room_id",state.room.id).order("created_at",{ascending:false}).limit(50);
- if(error)throw error;state.proposals=data||[];renderProposalButtonState();if($("proposalDialog").open)renderProposals();
+ const roomId=state.room.id,token=++state.proposalRequestToken;
+ const {data,error}=await state.sb.from(TABLES.proposals).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(50);
+ if(error)throw error;
+ if(state.room?.id!==roomId||token!==state.proposalRequestToken)return;
+ state.proposals=data||[];renderProposalButtonState();if($("proposalDialog").open)renderProposals();
 }
 function renderProposals(){
  const host=$("proposalList");host.replaceChildren();const rows=state.proposals||[];
@@ -736,24 +786,31 @@ function renderDaySchedules(){
 }
 async function loadDayComments(){
  if(!state.room||!state.activeDay||!state.user)return;
+ const roomId=state.room.id,commentDate=state.activeDay,token=++state.dayCommentRequestToken;
+ const isCurrent=()=>state.room?.id===roomId&&state.activeDay===commentDate&&state.dayCommentRequestToken===token&&$("dayViewDialog").open;
  const host=$("dayCommentList");host.innerHTML='<div class="empty-state">하루 공유 댓글을 불러오는 중이에요.</div>';
  try{
   const {data:comments,error}=await state.sb.from(TABLES.dayComments)
    .select("id,room_id,comment_date,author_id,body,created_at")
-   .eq("room_id",state.room.id).eq("comment_date",state.activeDay).order("created_at",{ascending:true});
+   .eq("room_id",roomId).eq("comment_date",commentDate).order("created_at",{ascending:true});
   if(error)throw error;
+  if(!isCurrent())return;
   state.dayComments=comments||[];
   if(state.dayComments.length){
-   const readResult=await state.sb.rpc("rockey_calendar_mark_day_comments_read",{p_room_id:state.room.id,p_comment_date:state.activeDay});
+   const readResult=await state.sb.rpc("rockey_calendar_mark_day_comments_read",{p_room_id:roomId,p_comment_date:commentDate});
+   if(!isCurrent())return;
    if(readResult.error)console.warn("[ROCKEY Calendar] 읽음 기록 저장 실패:",readResult.error.message);
    const ids=state.dayComments.map(comment=>comment.id);
    const {data:reads,error:readError}=await state.sb.from(TABLES.dayReads)
-    .select("comment_id,reader_id,read_at").eq("room_id",state.room.id).in("comment_id",ids);
+    .select("comment_id,reader_id,read_at").eq("room_id",roomId).in("comment_id",ids);
    if(readError)throw readError;
+   if(!isCurrent())return;
    state.dayReads=reads||[];
   }else state.dayReads=[];
+  if(!isCurrent())return;
   renderDayComments();
  }catch(error){
+  if(!isCurrent())return;
   console.error("[ROCKEY Calendar] 하루 댓글 조회 실패:",error);
   host.innerHTML='<div class="empty-state">공유 댓글을 불러오지 못했어요. 연결을 확인해 주세요.</div>';
  }
@@ -825,24 +882,31 @@ function insertMention(member){
 async function postDayComment(event){
  event.preventDefault();const body=$("dayCommentBody").value.trim();
  if(!body||!state.room||!state.activeDay)return;
+ const roomId=state.room.id,commentDate=state.activeDay;
  const mentioned=state.pendingMentions.filter(member=>body.includes("@"+member.display_name)).map(member=>member.member_user_id);
- const button=$("postDayComment");button.disabled=true;
+ const button=$("postDayComment");if(button.disabled)return;button.disabled=true;
  try{
   const {error}=await state.sb.rpc("rockey_calendar_post_day_comment",{
-   p_room_id:state.room.id,p_comment_date:state.activeDay,p_body:body,p_mentioned_user_ids:mentioned
+   p_room_id:roomId,p_comment_date:commentDate,p_body:body,p_mentioned_user_ids:mentioned
   });
   if(error)throw error;
-  $("dayCommentBody").value="";state.pendingMentions=[];renderPendingMentions();$("tagSuggestions").hidden=true;
-  await loadDayComments();
+  if(state.room?.id===roomId&&state.activeDay===commentDate){
+   if($("dayCommentBody").value.trim()===body){
+    $("dayCommentBody").value="";state.pendingMentions=[];renderPendingMentions();$("tagSuggestions").hidden=true;
+   }
+   if($("dayViewDialog").open)await loadDayComments();
+  }else notice("댓글을 등록했어요. 선택했던 날짜의 공유 댓글에 저장됐어요.");
  }catch(error){
   console.error("[ROCKEY Calendar] 댓글 작성 실패:",error);
-  const message=document.createElement("div");message.className="empty-state";message.style.color="#ffb7bd";message.textContent="댓글을 등록하지 못했어요. "+(error.message||"다시 시도해 주세요.");
-  $("dayCommentList").prepend(message);
+  if(state.room?.id===roomId&&state.activeDay===commentDate&&$("dayViewDialog").open){
+   const message=document.createElement("div");message.className="empty-state";message.style.color="#ffb7bd";message.textContent="댓글을 등록하지 못했어요. "+(error.message||"다시 시도해 주세요.");
+   $("dayCommentList").prepend(message);
+  }else notice("댓글을 등록하지 못했어요. "+(error.message||"다시 시도해 주세요."),true);
  }finally{button.disabled=false;}
 }
 async function loadRoomData(){
  if(!state.room)return;
- const roomId=state.room.id,range=currentRange(),token=++state.rangeRequestToken;
+ const roomId=state.room.id,range=currentRange(),token=++state.rangeRequestToken,proposalToken=++state.proposalRequestToken;
  const overrideFrom=civilDateFromKey(dateKey(range.from));overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
  const [members,events,colors,proposals,overrides]=await Promise.all([
   state.sb.rpc("rockey_calendar_room_members",{p_room_id:roomId}),
@@ -852,29 +916,43 @@ async function loadRoomData(){
   state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
  ]);
  if(state.room?.id!==roomId||token!==state.rangeRequestToken)return;
+ if(members.error?.code==="42501"){await recoverUnavailableRoom(roomId);return;}
  if(members.error)throw members.error;if(events.error)throw events.error;if(colors.error)throw colors.error;if(proposals.error)throw proposals.error;if(overrides.error)throw overrides.error;
  state.members=members.data||[];state.memberMap=new Map(state.members.map(member=>[member.member_user_id,member]));
  state.roomRole=state.members.find(member=>member.member_user_id===state.user.id)?.role||"member";
- state.events=events.data||[];state.proposals=proposals.data||[];
+ state.events=events.data||[];
+ if(proposalToken===state.proposalRequestToken)state.proposals=proposals.data||[];
  state.overrides=new Map((overrides.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
  state.dayColors=new Map((colors.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
  renderRoomHeader();render();
 }
+function refreshRoomData(roomId=state.room?.id){
+ if(!roomId||state.room?.id!==roomId)return Promise.resolve();
+ return loadRoomData().catch(error=>{
+  console.error("[ROCKEY Calendar] 최신 데이터 동기화 실패:",error);
+  if(state.room?.id===roomId)notice("캘린더 최신 내용을 불러오지 못했어요. "+(error.message||"연결 상태를 확인해 주세요."),true);
+ });
+}
 function subscribeRoom(roomId){
  if(state.channel)state.sb.removeChannel(state.channel);
- state.channel=state.sb.channel("rockey-calendar-room-"+roomId)
-  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.events,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
-  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.overrides,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
-  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.members,filter:"room_id=eq."+roomId},()=>{loadRoomData().catch(console.error);})
-  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.proposals,filter:"room_id=eq."+roomId},()=>{loadProposals().catch(console.error);})
+ const channel=state.sb.channel("rockey-calendar-room-"+roomId);state.channel=channel;
+ channel
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.events,filter:"room_id=eq."+roomId},()=>{void refreshRoomData(roomId);})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.overrides,filter:"room_id=eq."+roomId},()=>{void refreshRoomData(roomId);})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.members,filter:"room_id=eq."+roomId},()=>{void refreshRoomData(roomId);})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.proposals,filter:"room_id=eq."+roomId},()=>{loadProposals().catch(error=>{console.error(error);if(state.room?.id===roomId)notice("일정 제안 목록을 새로 불러오지 못했어요.",true);});})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayColors,filter:"room_id=eq."+roomId},payload=>{
+   if(state.room?.id!==roomId)return;
    const row=payload.new||payload.old;if(!row?.calendar_date)return;
    if(payload.eventType==="DELETE")state.dayColors.delete(row.calendar_date);else if(isDateColor(row.color))state.dayColors.set(row.calendar_date,row.color.toUpperCase());
    render();
   })
-  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayComments,filter:"room_id=eq."+roomId},()=>{if($("dayViewDialog").open)loadDayComments();})
-  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayReads,filter:"room_id=eq."+roomId},()=>{if($("dayViewDialog").open)loadDayComments();})
-  .subscribe(status=>{$("liveState").textContent=status==="SUBSCRIBED"?"실시간 연결":"연결 중";});
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayComments,filter:"room_id=eq."+roomId},()=>{if(state.room?.id===roomId&&$("dayViewDialog").open)void loadDayComments();})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayReads,filter:"room_id=eq."+roomId},()=>{if(state.room?.id===roomId&&$("dayViewDialog").open)void loadDayComments();})
+  .subscribe(status=>{
+   if(state.channel!==channel||state.room?.id!==roomId)return;
+   $("liveState").textContent=status==="SUBSCRIBED"?"실시간 연결":status==="CHANNEL_ERROR"?"연결 오류":status==="TIMED_OUT"?"연결 지연":status==="CLOSED"?"연결 종료":"연결 중";
+  });
 }
 function fillRecurrenceSelectors(){
  const monthDay=$("recurrenceMonthDay"),yearDay=$("recurrenceYearDay"),month=$("recurrenceMonth");
@@ -918,11 +996,19 @@ async function init(){
   fillRecurrenceSelectors();wire();const sb=getClient();const {data:{session},error}=await sb.auth.getSession();if(error)throw error;
   if(!session?.user){$("loginLink").hidden=false;showLoginRequired();$("roomList").innerHTML='<div class="empty-state">로그인한 뒤 내 공유 캘린더와 초대를 확인할 수 있어요.</div>';return;}
   state.user=session.user;$("loginLink").hidden=true;
-  await loadRooms(new URLSearchParams(location.search).get("room"));
-  if(new URLSearchParams(location.search).get("joined")==="1")notice("공유 캘린더 참여가 완료됐어요.");
-   if(new URLSearchParams(location.search).get("proposals")==="1"&&state.room)setTimeout(()=>{void openProposalInbox();},180);
+  const params=new URLSearchParams(location.search);
+  await loadRooms(params.get("room"));
+  const dateParam=params.get("date");
+  if(state.room&&/^\d{4}-\d{2}-\d{2}$/.test(dateParam||"")){
+   const targetDate=civilDateFromKey(dateParam);
+   if(Number.isFinite(targetDate.getTime())&&dateKey(targetDate)===dateParam){
+    state.selected=targetDate;state.month=monthStart(targetDate);await loadRoomData();
+   }
+  }
+  if(params.get("joined")==="1")notice("공유 캘린더 참여가 완료됐어요.");
+  if(params.get("proposals")==="1"&&state.room)setTimeout(()=>{void openProposalInbox();},180);
   sb.auth.onAuthStateChange((_event,next)=>{if(!next?.user){location.href="./login.html";}});
-  window.addEventListener("focus",()=>{if(state.room)loadRoomData().catch(console.error);});
+  window.addEventListener("focus",()=>{if(state.room)void refreshRoomData(state.room.id);});
  }catch(e){console.error("[ROCKEY Calendar]",e);notice("공유 캘린더를 초기화하지 못했어요. "+(e.message||"연결 상태를 확인해 주세요."),true);}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else void init();
