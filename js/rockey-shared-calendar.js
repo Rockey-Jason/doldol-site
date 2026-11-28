@@ -313,7 +313,7 @@ function render(){
 }
 function renderPeriodTitle(){
  $("periodTitle").textContent=new Intl.DateTimeFormat("ko-KR",{month:"long"}).format(state.month);
- $("periodCaption").textContent=state.month.getFullYear()+"년 · 월간 보기";
+ $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기";
 }
 function renderMonth(range){
  const host=$("calendarSurface");host.classList.remove("week-view-host","single-day-view-host");host.replaceChildren();
