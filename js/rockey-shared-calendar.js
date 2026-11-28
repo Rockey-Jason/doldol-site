@@ -639,7 +639,7 @@ function renderProposals(){
   const card=document.createElement("article");card.className="proposal-card";const top=document.createElement("div");top.className="proposal-card-top";
   const title=document.createElement("strong");title.className="proposal-card-title";title.textContent=p.title;const status=document.createElement("span");status.className="proposal-status "+p.status;status.textContent=({pending:"승인 대기",accepted:"승인 완료",declined:"거절됨",cancelled:"요청 취소"})[p.status]||p.status;top.append(title,status);
   const people=document.createElement("div");people.className="proposal-card-meta";people.textContent=memberName(p.proposer_id)+"님이 "+memberName(p.target_user_id)+"님에게 제안";
-  const when=document.createElement("div");when.className="proposal-card-when";const start=new Date(p.starts_at),end=new Date(p.ends_at);when.textContent=(CATEGORY[p.category]||"일반")+" · "+formatDate(start,{year:"numeric",month:"long",day:"numeric",weekday:"short"})+" · "+(p.all_day?"종일":formatTime(start)+"–"+formatTime(end));
+  const when=document.createElement("div");when.className="proposal-card-when";const start=new Date(p.starts_at),end=new Date(p.ends_at);when.textContent=(CATEGORY[p.category]||"일반")+" · "+formatDate(start,{year:"numeric",month:"long",day:"numeric",weekday:"short"})+" · "+(p.all_day?"종일":formatTime(start)+"–"+formatTime(end))+(p.recurrence_frequency!=="none"?" · "+recurrenceDescription(p):"");
   const notes=document.createElement("p");notes.className="proposal-card-notes";notes.textContent=p.notes||"추가 설명이 없습니다.";card.append(top,people,when,notes);
   if(p.status==="pending"&&p.target_user_id===state.user.id){
    const actions=document.createElement("div");actions.className="proposal-actions";
