@@ -65,6 +65,7 @@ async function loadRooms(preferredId){
  renderRoomList();
  if(!state.rooms.length){
   if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
+  ["eventDialog","detailDialog","dayViewDialog","proposalDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
   state.rangeRequestToken++;state.proposalRequestToken++;state.dayCommentRequestToken++;
   state.room=null;state.events=[];state.members=[];state.proposals=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
   state.activeDay=null;$("workspace").hidden=true;$("emptyState").hidden=false;return;
@@ -89,6 +90,7 @@ function renderRoomList(){
 async function recoverUnavailableRoom(roomId){
  if(state.room?.id!==roomId)return;
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
+ ["eventDialog","detailDialog","dayViewDialog","proposalDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
  state.rangeRequestToken++;state.proposalRequestToken++;state.dayCommentRequestToken++;
  state.room=null;state.events=[];state.members=[];state.proposals=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();state.activeDay=null;
  try{
@@ -975,7 +977,7 @@ function wire(){
  document.querySelectorAll("[data-view-mode]").forEach(button=>button.addEventListener("click",()=>setCalendarView(button.dataset.viewMode)));
  $("calendarSearch").addEventListener("input",applyCalendarFilters);$("calendarCategoryFilter").addEventListener("change",applyCalendarFilters);$("calendarMemberFilter").addEventListener("change",applyCalendarFilters);
  $("clearCalendarFilters").addEventListener("click",()=>{$("calendarSearch").value="";$("calendarCategoryFilter").value="all";$("calendarMemberFilter").value="all";applyCalendarFilters();});
- $("goToday").addEventListener("click",()=>{state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);loadRoomData().catch(console.error);});
+ $("goToday").addEventListener("click",()=>{state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);void refreshRoomData();});
  $("openDateColorPanel").addEventListener("click",toggleDateColorPanel);
  $("dateColorSwatches").addEventListener("click",event=>{const button=event.target.closest("[data-date-color]");if(button)chooseDateColor(button.dataset.dateColor);});
  $("startDateColorSelection").addEventListener("click",beginDateColorSelection);
@@ -1006,7 +1008,7 @@ async function init(){
    }
   }
   if(params.get("joined")==="1")notice("공유 캘린더 참여가 완료됐어요.");
-  if(params.get("proposals")==="1"&&state.room)setTimeout(()=>{void openProposalInbox();},180);
+  if(params.get("proposals")==="1"&&state.room){const proposalRoomId=state.room.id;setTimeout(()=>{if(state.room?.id===proposalRoomId)void openProposalInbox();},180);}
   sb.auth.onAuthStateChange((_event,next)=>{if(!next?.user){location.href="./login.html";}});
   window.addEventListener("focus",()=>{if(state.room)void refreshRoomData(state.room.id);});
  }catch(e){console.error("[ROCKEY Calendar]",e);notice("공유 캘린더를 초기화하지 못했어요. "+(e.message||"연결 상태를 확인해 주세요."),true);}
