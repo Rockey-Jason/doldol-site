@@ -317,6 +317,42 @@ body{
  .day-number{width:21px;height:21px;border-radius:7px}.event-chip{padding:3px 3px;border-radius:4px}
  .side-panel{padding:12px}.footer{padding-top:9px}
 }
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.calendar-tools-row{display:grid;gap:9px;padding:11px 13px;border-bottom:1px solid rgba(145,179,211,.12);background:rgba(4,14,26,.24)}
+.view-mode-buttons{display:flex;gap:5px}
+.view-mode-btn{min-width:42px;min-height:31px;padding:6px 11px;border:1px solid rgba(145,179,211,.16);border-radius:9px;color:#a9bfd3;background:rgba(14,33,54,.65);font-size:9px;transition:background .2s,border-color .2s,color .2s}
+.view-mode-btn.active{border-color:rgba(229,200,121,.42);color:#f0dfa9;background:rgba(132,101,39,.18);box-shadow:inset 0 0 0 1px rgba(229,200,121,.06)}
+.calendar-filter-controls{display:grid;grid-template-columns:minmax(140px,1.5fr) minmax(105px,.8fr) minmax(105px,.8fr) auto;gap:6px;align-items:center}
+.calendar-filter-controls .control{min-height:34px;padding:7px 9px;font-size:9px}
+.calendar-search-wrap{min-width:0}
+.calendar-filter-reset{min-height:34px;padding:6px 9px;font-size:9px}
+.week-view-host,.single-day-view-host{min-height:440px}
+.week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:430px;border:1px solid rgba(145,177,207,.1);border-radius:11px;overflow:hidden}
+.week-day{min-width:0;border-right:1px solid rgba(145,177,207,.09);background:rgba(4,14,26,.18)}
+.week-day:last-child{border-right:0}
+.week-day.today{background:rgba(215,189,120,.045)}
+.week-day.selected{box-shadow:inset 0 0 0 1px rgba(139,194,234,.3)}
+.week-day-head{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:9px 6px;border:0;border-bottom:1px solid rgba(145,177,207,.13);color:#a9bfd3;background:rgba(18,41,65,.55);font-size:9px}
+.week-day-head strong{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;color:#e7eff8;font-weight:400}
+.week-day.today .week-day-head strong{color:#17263c;background:#d7bd78}
+.week-day-events{display:grid;align-content:start;gap:5px;padding:6px 4px}
+.week-event{display:grid;gap:3px;width:100%;min-width:0;padding:6px 5px;border:0;border-left:2px solid var(--event-color,#76B7E8);border-radius:5px;color:#e4edf6;background:color-mix(in srgb,var(--event-color,#76B7E8) 15%,transparent);text-align:left}
+.week-event small{color:#9eb5ca;font-size:7px}
+.week-event span{font-size:8px;line-height:1.4;overflow-wrap:anywhere}
+.week-day-empty{padding:12px 3px;color:#7189a2;text-align:center;font-size:8px}
+.single-day-view-host{padding:14px}
+.single-day-view-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 6px 13px;border-bottom:1px solid rgba(145,177,207,.12);color:#e2edf6}
+.single-day-view-head strong{font-size:13px;font-weight:400}
+.single-day-view-head span{color:#90a8c0;font-size:9px}
+.single-day-events{display:grid;gap:7px;padding-top:12px}
+.single-day-event{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid rgba(145,179,211,.13);border-left:3px solid var(--event-color,#76B7E8);border-radius:10px;color:#dceaf6;background:rgba(5,17,31,.38);text-align:left}
+.single-day-event:hover{background:rgba(24,49,74,.58)}
+.single-day-time{flex:0 0 116px;color:#94aec5;font-size:9px}
+.single-day-copy{min-width:0;display:grid;gap:4px}
+.single-day-copy strong{font-size:10px;font-weight:400;overflow-wrap:anywhere}
+.single-day-copy small{color:#829bb5;font-size:8px}
+@media(max-width:780px){.calendar-filter-controls{grid-template-columns:1fr 1fr}.calendar-search-wrap{grid-column:1/-1}.calendar-filter-reset{justify-self:start}.week-grid{min-width:630px}.week-view-host{overflow-x:auto}.week-day{min-height:360px}}
+@media(max-width:560px){.calendar-tools-row{padding:9px}.calendar-filter-controls{grid-template-columns:1fr 1fr}.calendar-filter-controls .control{font-size:8px}.single-day-view-host{padding:10px}.single-day-event{gap:7px;padding:10px}.single-day-time{flex-basis:82px;font-size:8px}}
 @media(prefers-reduced-motion:reduce){
  .hero:before,.live-state:before{animation:none!important}
  .month-day{animation:none!important}
@@ -334,6 +370,19 @@ body{
 <header class="surface room-head"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription"></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions"><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="proposeEventButton" hidden>다른 사람 일정 제안</button><button class="ghost" id="manageProposalsButton" hidden>일정 제안 관리</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
 <div class="workspace">
 <section class="surface calendar-panel"><div class="calendar-head"><div class="month-label"><strong id="periodTitle">불러오는 중</strong><span id="periodCaption"></span></div><div class="calendar-controls"><button class="today-btn calendar-font-toggle" id="toggleCalendarFontPanel" type="button" aria-expanded="false" aria-controls="calendarFontPanel">글씨 크기</button><button class="today-btn date-color-open" id="openDateColorPanel" type="button" aria-expanded="false">날짜 색상 표시</button><button class="icon-btn" id="prevPeriod" type="button" aria-label="이전 달">‹</button><button class="icon-btn" id="nextPeriod" type="button" aria-label="다음 달">›</button><button class="today-btn" id="goToday" type="button">오늘</button></div></div>
+<div class="calendar-tools-row">
+ <div class="view-mode-buttons" role="group" aria-label="캘린더 보기 방식">
+  <button class="view-mode-btn active" type="button" data-view-mode="month" aria-pressed="true">월</button>
+  <button class="view-mode-btn" type="button" data-view-mode="week" aria-pressed="false">주</button>
+  <button class="view-mode-btn" type="button" data-view-mode="day" aria-pressed="false">일</button>
+ </div>
+ <div class="calendar-filter-controls">
+  <label class="calendar-search-wrap"><span class="sr-only">일정 검색</span><input id="calendarSearch" class="control" type="search" maxlength="80" placeholder="선택 기간의 일정 검색"></label>
+  <label><span class="sr-only">계획 종류 필터</span><select class="control" id="calendarCategoryFilter"><option value="all">전체 종류</option><option value="general">일반 일정</option><option value="meeting">회의</option><option value="study">공부</option><option value="game">게임</option><option value="event">행사</option><option value="deadline">마감</option><option value="birthday">생일</option><option value="memo">메모</option></select></label>
+  <label><span class="sr-only">참여자 필터</span><select class="control" id="calendarMemberFilter"><option value="all">전체 참여자</option></select></label>
+  <button class="ghost calendar-filter-reset" id="clearCalendarFilters" type="button">초기화</button>
+ </div>
+</div>
 <div class="calendar-font-panel" id="calendarFontPanel" hidden aria-label="로키 공유 캘린더 전용 글씨 크기 설정">
  <div class="calendar-font-panel-copy"><strong>캘린더 글씨 크기</strong><span>글자 크기만 바뀌고 글꼴과 굵기는 그대로 유지돼요. 이 설정은 이 캘린더에만 적용됩니다.</span></div>
  <div class="calendar-font-panel-current"><label for="calendarFontRange">현재 크기</label><output id="calendarFontValue" for="calendarFontRange">100%</output></div>
@@ -390,7 +439,7 @@ body{
 <dialog class="modal" id="eventDialog"><div class="modal-head"><h2 id="eventDialogTitle">새 일정 추가</h2><button class="close" type="button" data-close="eventDialog">×</button></div><form class="form" id="eventForm">
 <div class="field full"><label for="eventTitle">일정 제목</label><input class="control" id="eventTitle" maxlength="120" required placeholder="예: 수학 공부, 프로젝트 회의"></div>
 <div class="field full" id="eventTargetField" hidden><label for="eventTargetUser">일정을 등록할 사람</label><select class="control" id="eventTargetUser" required></select><span class="field-hint">상대방이 승인해야 그 사람의 일정으로 등록됩니다.</span></div>
-<div class="field full"><label for="eventScheduleType">일정 방식</label><select class="control" id="eventScheduleType"><option value="single">그날 일정</option><option value="recurring">반복 일정</option></select><span class="field-hint">선택한 방식에 필요한 입력 항목만 표시됩니다.</span></div>
+<div class="field full" id="eventScheduleModeField"><label for="eventScheduleType">일정 방식</label><select class="control" id="eventScheduleType"><option value="single">그날 일정</option><option value="recurring">반복 일정</option></select><span class="field-hint">선택한 방식에 필요한 입력 항목만 표시됩니다.</span></div>
 <section class="field full schedule-mode-panel" id="singleScheduleFields"><div class="recurrence-title">그날 일정</div><div class="event-time-grid"><div class="field"><label for="eventStart">시작 날짜 및 시간</label><input class="control" id="eventStart" type="datetime-local" required></div><div class="field"><label for="eventEnd">종료 날짜 및 시간</label><input class="control" id="eventEnd" type="datetime-local" required></div></div><label class="field-hint"><input type="checkbox" id="singleAllDay"> 종일 일정</label></section>
 <section class="field full schedule-mode-panel" id="recurringScheduleFields" hidden><div class="recurrence-title">반복 일정</div><div class="event-time-grid"><div class="field"><label for="recurrenceStart">첫 일정 시작 날짜 및 시간</label><input class="control" id="recurrenceStart" type="datetime-local" disabled></div><div class="field"><label for="recurrenceEnd">첫 일정 종료 날짜 및 시간</label><input class="control" id="recurrenceEnd" type="datetime-local" disabled></div></div><label class="field-hint"><input type="checkbox" id="recurrenceAllDay" disabled> 종일 반복 일정</label><div class="recurrence-options" style="margin-top:9px"><label for="recurrenceFrequency">반복 방식</label><select class="control" id="recurrenceFrequency" disabled><option value="daily">매일</option><option value="weekly">매주</option><option value="monthly">매달</option><option value="yearly">매년</option><option value="interval_days">X일마다</option></select><span id="recurrenceSummary" class="field-hint">반복 방식을 선택해 주세요.</span></div>
 <div id="weekdayOptions" class="weekday-picker" hidden><label><input type="checkbox" value="0">일</label><label><input type="checkbox" value="1">월</label><label><input type="checkbox" value="2">화</label><label><input type="checkbox" value="3">수</label><label><input type="checkbox" value="4">목</label><label><input type="checkbox" value="5">금</label><label><input type="checkbox" value="6">토</label></div>
@@ -400,7 +449,7 @@ body{
 <div class="recurrence-options" id="recurrenceUntilOptions" hidden style="margin-top:8px"><label class="field-hint" for="recurrenceUntil">반복 종료일 (선택)</label><input class="control" id="recurrenceUntil" type="date" disabled></div></section>
 <div class="field"><label for="eventCategory">계획 종류</label><select class="control" id="eventCategory"><option value="general">일반 일정</option><option value="meeting">회의</option><option value="study">공부</option><option value="game">게임</option><option value="event">행사</option><option value="deadline">마감</option><option value="birthday">생일</option><option value="memo">메모</option></select></div>
 <div class="field" id="eventColorPreviewField"><label for="eventColorPreview">내 일정 색상</label><div class="control" id="eventColorPreview" aria-live="polite">내 계정의 고유 색상으로 표시됩니다.</div></div>
-<div class="field full"><label for="eventNotes">메모 및 설명</label><textarea class="control" id="eventNotes" maxlength="4000" placeholder="일정에 필요한 내용과 메모를 적어 주세요."></textarea></div><div class="form-actions"><button class="danger" id="deleteEventButton" type="button" hidden>일정 삭제</button><div style="display:flex;gap:7px;margin-left:auto"><button class="ghost" type="button" data-close="eventDialog">취소</button><button class="primary" type="submit" id="saveEventButton">저장하기</button></div></div></form></dialog>
+<div class="field full"><label for="eventNotes">메모 및 설명</label><textarea class="control" id="eventNotes" maxlength="4000" placeholder="일정에 필요한 내용과 메모를 적어 주세요."></textarea></div><div class="field full" id="eventReminderField"><label for="eventReminder">일정 알림</label><select class="control" id="eventReminder"><option value="0">알림 없음</option><option value="5">5분 전</option><option value="10">10분 전</option><option value="15">15분 전</option><option value="30">30분 전</option><option value="60">1시간 전</option><option value="1440">하루 전</option></select><span class="field-hint">설정하면 캘린더 참여자에게 사이트 내부 알림이 전달돼요. 개인 일정 알림은 푸시로 발송되지 않습니다.</span></div><div class="form-actions"><button class="danger" id="deleteEventButton" type="button" hidden>일정 삭제</button><div style="display:flex;gap:7px;margin-left:auto"><button class="ghost" type="button" data-close="eventDialog">취소</button><button class="primary" type="submit" id="saveEventButton">저장하기</button></div></div></form></dialog>
 
 <dialog class="modal day-modal" id="dayViewDialog" aria-labelledby="dayViewTitle">
 <div class="modal-head"><div><h2 id="dayViewTitle">그날의 일정</h2><div class="field-hint" id="dayViewDate">날짜를 선택하세요.</div></div><button class="close" type="button" data-close="dayViewDialog" aria-label="닫기">×</button></div>
@@ -417,10 +466,10 @@ body{
 </div></dialog>
 <dialog class="modal" id="proposalDialog"><div class="modal-head"><div><h2>일정 제안 관리</h2><div class="field-hint">회원님에게 온 제안을 승인하거나, 내가 보낸 요청의 상태를 확인할 수 있어요.</div></div><button class="close" type="button" data-close="proposalDialog" aria-label="닫기">×</button></div><div class="proposal-list" id="proposalList"><div class="empty-state">일정 제안을 불러오고 있어요.</div></div><div class="form-actions" style="padding:0 18px 16px"><button class="ghost" type="button" data-close="proposalDialog">닫기</button></div></dialog>
 
-<dialog class="modal" id="detailDialog"><div class="modal-head"><h2>일정 상세</h2><button class="close" type="button" data-close="detailDialog">×</button></div><div class="detail-body"><h3 id="detailTitle" style="margin:0;font-size:17px;font-weight:400"></h3><div class="detail-meta" id="detailMeta"></div><div class="detail-notes" id="detailNotes"></div><div class="form-actions" style="margin-top:16px"><button class="ghost" type="button" data-close="detailDialog">닫기</button><button class="primary" id="editEventButton" type="button" hidden>일정 수정</button></div></div></dialog>
+<dialog class="modal" id="detailDialog"><div class="modal-head"><h2>일정 상세</h2><button class="close" type="button" data-close="detailDialog">×</button></div><div class="detail-body"><h3 id="detailTitle" style="margin:0;font-size:17px;font-weight:400"></h3><div class="detail-meta" id="detailMeta"></div><div class="detail-notes" id="detailNotes"></div><div class="form-actions detail-action-row" style="margin-top:16px;flex-wrap:wrap"><button class="ghost" type="button" data-close="detailDialog">닫기</button><button class="ghost" id="skipOccurrenceButton" type="button" hidden>이번 날짜만 취소</button><button class="ghost" id="editOccurrenceButton" type="button" hidden>이번 날짜만 수정</button><button class="primary" id="editEventButton" type="button" hidden>일정 전체 수정</button></div></div></dialog>
 
 <script src="js/supabase.min.js?v=2.117.2"></script>
-<script src="js/rockey-shared-calendar.js?v=20261128-delete-event-fix-1"></script>
+<script src="js/rockey-shared-calendar.js?v=20261128-calendar-complete-1"></script>
 <script src="js/rockey-calendar-invites.js?v=20261123-2"></script>
 <script src="js/rockey-calendar-mention-alerts.js?v=20261123-3"></script>
 <script src="js/dori-text-scale.js?v=20261126-font-scale-stability-1"></script>
