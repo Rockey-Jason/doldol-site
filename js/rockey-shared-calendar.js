@@ -453,6 +453,38 @@ async function saveEvent(ev){
  }catch(e){console.error(e);notice("일정을 저장하지 못했어요. "+(e.message||"권한과 네트워크를 확인해 주세요."),true);}
  finally{btn.disabled=false;state.editing=null;state.eventMode="own";}
 }
+async function deleteEvent(){
+ const event=state.editing;
+ if(!event||!state.room||!userCanManage(event)||state.eventMode==="proposal")return;
+ const recurring=(event.recurrence_frequency||"none")!=="none";
+ const message=recurring
+  ? "‘"+event.title+"’은 반복 일정입니다.\n삭제하면 반복 규칙과 이 일정의 모든 반복 날짜가 함께 삭제됩니다.\n정말 삭제할까요?"
+  : "‘"+event.title+"’ 일정을 삭제할까요?\n삭제한 일정은 복구할 수 없습니다.";
+ if(!window.confirm(message))return;
+ const button=$("deleteEventButton");
+ button.disabled=true;
+ try{
+  const {data,error}=await state.sb.from(TABLES.events)
+   .delete().eq("id",event.id).eq("room_id",state.room.id)
+   .select("id").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error("일정 삭제 권한이 없거나 이미 삭제된 일정입니다.");
+  $("eventDialog").close();
+  state.editing=null;state.eventMode="own";
+  try{
+   await loadRoomData();
+   notice(recurring?"반복 일정 전체를 삭제했어요.":"일정을 삭제했어요.");
+  }catch(refreshError){
+   console.error("[ROCKEY Calendar] 삭제 후 새로고침 실패:",refreshError);
+   notice("일정은 삭제했지만 화면을 새로고침하지 못했어요. 페이지를 새로고침해 주세요.",true);
+  }
+ }catch(error){
+  console.error("[ROCKEY Calendar] 일정 삭제 실패:",error);
+  notice("일정을 삭제하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);
+ }finally{
+  button.disabled=false;
+ }
+}
 function renderProposalButtonState(){
  const n=(state.proposals||[]).filter(p=>p.target_user_id===state.user?.id&&p.status==="pending").length;
  $("manageProposalsButton").textContent=n?"일정 제안 관리 · "+n:"일정 제안 관리";
