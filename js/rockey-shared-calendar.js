@@ -259,7 +259,7 @@ function renderCalendarDay(){
  host.append(list);
 }
 function renderMonth(range){
- const host=$("calendarSurface");host.replaceChildren();
+ const host=$("calendarSurface");host.classList.remove("week-view-host","single-day-view-host");host.replaceChildren();
  const weekdays=document.createElement("div");weekdays.className="weekday-row";WEEKDAYS.forEach(day=>{const item=document.createElement("span");item.textContent=day;weekdays.append(item);});host.append(weekdays);
  const grid=document.createElement("div");grid.className="month-grid";const today=seoulDateKey(new Date());
  for(let i=0;i<42;i++){
@@ -313,7 +313,8 @@ function toggleDateColorDate(key){
 }
 function renderDateColorToolbar(){
  const toolbar=$("dateColorToolbar");if(!toolbar)return;
- toolbar.hidden=!state.dateColorPanelOpen;
+ const colorAvailable=state.viewMode==="month";
+ $("openDateColorPanel").hidden=!colorAvailable;toolbar.hidden=!state.dateColorPanelOpen||!colorAvailable;
  $("dateColorSelectionStatus").textContent=state.dateColorSelectionActive
   ? state.dateColorSelection.size+"개 날짜를 선택했어요. 원하는 날짜 칸을 눌러 추가하거나 해제하세요."
   : state.dateColorValue
@@ -882,10 +883,16 @@ function wire(){
  $("roomInviteButton").addEventListener("click",openInviteDialog);$("lockedInviteButton").addEventListener("click",openInviteDialog);
   $("leaveRoomButton").addEventListener("click",leaveRoom);$("proposeEventButton").addEventListener("click",()=>openEventEditor(null,null,"proposal"));$("manageProposalsButton").addEventListener("click",openProposalInbox);
  $("addEventButton").addEventListener("click",()=>openEventEditor());$("addEventFromDayButton").addEventListener("click",()=>{$("dayViewDialog").close();openEventEditor();});$("eventForm").addEventListener("submit",saveEvent);$("deleteEventButton").addEventListener("click",deleteEvent);
- $("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);$("editEventButton").addEventListener("click",()=>{const e=state.detailOccurrence;$("detailDialog").close();openEventEditor(e);});
+ $("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);
+ $("editEventButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(state.events.find(row=>row.id===event.id)||event);});
+ $("editOccurrenceButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(event,null,"own",true);});
+ $("skipOccurrenceButton").addEventListener("click",skipEventOccurrence);
  $("eventScheduleType").addEventListener("change",setEventScheduleTypeUI);$("recurrenceFrequency").addEventListener("change",setRecurrenceUI);
  $("prevPeriod").addEventListener("click",()=>changePeriod(-1));$("nextPeriod").addEventListener("click",()=>changePeriod(1));
- $("goToday").addEventListener("click",()=>{state.selected=new Date();state.month=new Date(state.selected.getFullYear(),state.selected.getMonth(),1);render();});
+ document.querySelectorAll("[data-view-mode]").forEach(button=>button.addEventListener("click",()=>setCalendarView(button.dataset.viewMode)));
+ $("calendarSearch").addEventListener("input",applyCalendarFilters);$("calendarCategoryFilter").addEventListener("change",applyCalendarFilters);$("calendarMemberFilter").addEventListener("change",applyCalendarFilters);
+ $("clearCalendarFilters").addEventListener("click",()=>{$("calendarSearch").value="";$("calendarCategoryFilter").value="all";$("calendarMemberFilter").value="all";applyCalendarFilters();});
+ $("goToday").addEventListener("click",()=>{state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);loadRoomData().catch(console.error);});
  $("openDateColorPanel").addEventListener("click",toggleDateColorPanel);
  $("dateColorSwatches").addEventListener("click",event=>{const button=event.target.closest("[data-date-color]");if(button)chooseDateColor(button.dataset.dateColor);});
  $("startDateColorSelection").addEventListener("click",beginDateColorSelection);
