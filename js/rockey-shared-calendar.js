@@ -310,12 +310,12 @@ function renderPeriodTitle(){
 function renderMonth(range){
  const host=$("calendarSurface");host.replaceChildren();
  const weekdays=document.createElement("div");weekdays.className="weekday-row";WEEKDAYS.forEach(day=>{const item=document.createElement("span");item.textContent=day;weekdays.append(item);});host.append(weekdays);
- const grid=document.createElement("div");grid.className="month-grid";const today=dateKey(new Date());
+ const grid=document.createElement("div");grid.className="month-grid";const today=seoulDateKey(new Date());
  for(let i=0;i<42;i++){
-  const d=new Date(range.from);d.setDate(d.getDate()+i);const key=dateKey(d);
+  const d=new Date(range.from);d.setUTCDate(d.getUTCDate()+i);const key=dateKey(d);
   const cell=document.createElement("div");cell.tabIndex=0;cell.setAttribute("role","button");
-  cell.className="month-day"+(d.getMonth()!==state.month.getMonth()?" outside":"")+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
-  cell.setAttribute("aria-label",formatDate(d,{year:"numeric",month:"long",day:"numeric"}));
+  cell.className="month-day"+(d.getUTCMonth()!==state.month.getUTCMonth()?" outside":"")+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
+  cell.setAttribute("aria-label",formatCalendarDate(d,{year:"numeric",month:"long",day:"numeric"}));
   const color=state.dayColors.get(key);
   if(color&&isDateColor(color)){
    cell.classList.add("has-date-color");
@@ -327,14 +327,14 @@ function renderMonth(range){
    cell.classList.add("date-color-pick");
    if(state.dateColorSelection.has(key))cell.classList.add("date-color-picked");
   }
-  const num=document.createElement("span");num.className="day-number";num.textContent=d.getDate();cell.append(num);
-  const dayEvents=state.occurrences.filter(o=>o.occurrenceDate===key);
+  const num=document.createElement("span");num.className="day-number";num.textContent=d.getUTCDate();cell.append(num);
+  const dayEvents=occurrencesForDay(d);
   const list=document.createElement("div");list.className="day-events";
   dayEvents.slice(0,3).forEach(o=>{
    const chip=document.createElement("button");chip.type="button";chip.className="event-chip";chip.style.setProperty("--event-color",safeColor(o.creatorColor));
    const title=document.createElement("span");title.className="chip-title";title.textContent=o.title;
    chip.append(title);chip.title=o.title+" · 눌러서 그날의 전체 일정 보기";
-   chip.setAttribute("aria-label",formatDate(d,{year:"numeric",month:"long",day:"numeric"})+"의 전체 일정 보기: "+o.title);
+   chip.setAttribute("aria-label",formatCalendarDate(d,{year:"numeric",month:"long",day:"numeric"})+"의 전체 일정 보기: "+o.title);
    chip.addEventListener("click",event=>{event.stopPropagation();openDayView(d);});
    list.append(chip);
   });
@@ -424,8 +424,8 @@ async function finishDateColorSelection(){
 }
 function renderAgenda(){
  const host=$("agendaList");host.replaceChildren();
- const dayKey=dateKey(state.selected);$("selectedDateLabel").textContent=formatDate(state.selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
- const rows=state.occurrences.filter(o=>o.occurrenceDate===dayKey);
+ $("selectedDateLabel").textContent=formatCalendarDate(state.selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+ const rows=occurrencesForDay(state.selected);
  if(!rows.length){const e=document.createElement("div");e.className="empty-state";e.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(e);return;}
  const groups=new Map();rows.forEach(o=>{if(!groups.has(o.creator_id))groups.set(o.creator_id,[]);groups.get(o.creator_id).push(o);});
  groups.forEach((items,userId)=>{
@@ -438,10 +438,24 @@ function renderAgenda(){
   host.append(group);
  });
 }
-function changePeriod(delta){
- state.month=new Date(state.month.getFullYear(),state.month.getMonth()+delta,1);
- const lastDay=new Date(state.month.getFullYear(),state.month.getMonth()+1,0).getDate();
- state.selected=new Date(state.month.getFullYear(),state.month.getMonth(),Math.min(state.selected.getDate(),lastDay));
+async function changePeriod(delta){
+ const next=new Date(state.selected);
+ if(state.viewMode==="day")next.setUTCDate(next.getUTCDate()+delta);
+ else if(state.viewMode==="week")next.setUTCDate(next.getUTCDate()+7*delta);
+ else next.setUTCMonth(next.getUTCMonth()+delta);
+ state.selected=dayStart(next);state.month=monthStart(state.selected);
+ await loadRoomData().catch(error=>notice("기간 데이터를 불러오지 못했어요. "+(error.message||""),true));
+}
+async function setCalendarView(mode){
+ if(!["month","week","day"].includes(mode)||state.viewMode===mode)return;
+ state.viewMode=mode;
+ if(mode==="month")state.month=monthStart(state.selected);
+ await loadRoomData().catch(error=>notice("보기 데이터를 불러오지 못했어요. "+(error.message||""),true));
+}
+function applyCalendarFilters(){
+ state.filters.query=$("calendarSearch").value.trim();
+ state.filters.category=$("calendarCategoryFilter").value;
+ state.filters.member=$("calendarMemberFilter").value;
  render();
 }
 function openCreateRoom(){
