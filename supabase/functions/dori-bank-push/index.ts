@@ -169,6 +169,67 @@ async function checkSocialInteraction(
       }
       return { eligible: false, reason: "self_mention_or_missing_author" };
     }
+    if (kind === "calendar_event_proposal" && isUuid(metadata.proposal_id)) {
+      const status = typeof metadata.status === "string" ? metadata.status : "";
+      const { data: proposal, error: proposalError } = await admin
+        .from("rockey_calendar_event_proposals")
+        .select("id,proposer_id,target_user_id,status")
+        .eq("id", metadata.proposal_id)
+        .maybeSingle();
+      if (proposalError) throw proposalError;
+
+      if (
+        !proposal ||
+        !isUuid(proposal.proposer_id) ||
+        !isUuid(proposal.target_user_id) ||
+        proposal.proposer_id === proposal.target_user_id ||
+        proposal.status !== status
+      ) {
+        return { eligible: false, reason: "calendar_event_proposal_not_verified" };
+      }
+
+      if (status === "pending" && proposal.target_user_id === notification.user_id) {
+        return { eligible: true, reason: "calendar_event_proposal_received" };
+      }
+      if (
+        (status === "accepted" || status === "declined") &&
+        proposal.proposer_id === notification.user_id
+      ) {
+        return { eligible: true, reason: "calendar_event_proposal_response" };
+      }
+      return { eligible: false, reason: "calendar_event_proposal_wrong_recipient" };
+    }
+
+    if (
+      kind === "calendar_owner_changed" &&
+      isUuid(metadata.room_id) &&
+      isUuid(metadata.previous_owner) &&
+      metadata.previous_owner !== notification.user_id
+    ) {
+      const { data: room, error: roomError } = await admin
+        .from("rockey_calendar_rooms")
+        .select("id,owner_id")
+        .eq("id", metadata.room_id)
+        .maybeSingle();
+      if (roomError) throw roomError;
+      if (!room || room.owner_id !== notification.user_id) {
+        return { eligible: false, reason: "calendar_owner_change_not_verified" };
+      }
+
+      const { data: membership, error: memberError } = await admin
+        .from("rockey_calendar_members")
+        .select("room_id,user_id,role")
+        .eq("room_id", metadata.room_id)
+        .eq("user_id", notification.user_id)
+        .eq("role", "owner")
+        .maybeSingle();
+      if (memberError) throw memberError;
+      if (membership) {
+        return { eligible: true, reason: "calendar_owner_transfer" };
+      }
+      return { eligible: false, reason: "calendar_owner_membership_not_verified" };
+    }
+
   }
 
   if (notification.category === "stock") {
