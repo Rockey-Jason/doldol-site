@@ -27,7 +27,7 @@ function renderPeriodTitle(){
  });
 }
 function renderWeek(range){
- const host=$("calendarSurface");host.replaceChildren();host.classList.add("week-view-host");
+ const host=$("calendarSurface");host.classList.remove("single-day-view-host");host.classList.add("week-view-host");host.replaceChildren();
  const grid=document.createElement("div");grid.className="week-grid";
  const today=dateKey(civilDateFromKey(seoulDateKey(new Date())));
  for(let i=0;i<7;i++){
@@ -51,7 +51,7 @@ function renderWeek(range){
  host.append(grid);
 }
 function renderCalendarDay(){
- const host=$("calendarSurface");host.replaceChildren();host.classList.add("single-day-view-host");
+ const host=$("calendarSurface");host.classList.remove("week-view-host");host.classList.add("single-day-view-host");host.replaceChildren();
  const day=state.selected,events=occurrencesForDay(day);
  const head=document.createElement("div");head.className="single-day-view-head";
  const title=document.createElement("strong");title.textContent=formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
@@ -316,7 +316,7 @@ function renderPeriodTitle(){
  $("periodCaption").textContent=state.month.getFullYear()+"년 · 월간 보기";
 }
 function renderMonth(range){
- const host=$("calendarSurface");host.replaceChildren();
+ const host=$("calendarSurface");host.classList.remove("week-view-host","single-day-view-host");host.replaceChildren();
  const weekdays=document.createElement("div");weekdays.className="weekday-row";WEEKDAYS.forEach(day=>{const item=document.createElement("span");item.textContent=day;weekdays.append(item);});host.append(weekdays);
  const grid=document.createElement("div");grid.className="month-grid";const today=seoulDateKey(new Date());
  for(let i=0;i<42;i++){
@@ -449,10 +449,17 @@ function renderAgenda(){
  });
 }
 async function changePeriod(delta){
- const next=new Date(state.selected);
- if(state.viewMode==="day")next.setUTCDate(next.getUTCDate()+delta);
- else if(state.viewMode==="week")next.setUTCDate(next.getUTCDate()+7*delta);
- else next.setUTCMonth(next.getUTCMonth()+delta);
+ const current=dayStart(state.selected);
+ let next;
+ if(state.viewMode==="day"){
+  next=new Date(current);next.setUTCDate(next.getUTCDate()+delta);
+ }else if(state.viewMode==="week"){
+  next=new Date(current);next.setUTCDate(next.getUTCDate()+7*delta);
+ }else{
+  const targetMonth=new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth()+delta,1));
+  const lastDay=new Date(Date.UTC(targetMonth.getUTCFullYear(),targetMonth.getUTCMonth()+1,0)).getUTCDate();
+  next=new Date(Date.UTC(targetMonth.getUTCFullYear(),targetMonth.getUTCMonth(),Math.min(current.getUTCDate(),lastDay)));
+ }
  state.selected=dayStart(next);state.month=monthStart(state.selected);
  await loadRoomData().catch(error=>notice("기간 데이터를 불러오지 못했어요. "+(error.message||""),true));
 }
