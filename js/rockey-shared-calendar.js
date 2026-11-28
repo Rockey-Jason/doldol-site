@@ -534,22 +534,29 @@ function openDayView(date){
 function renderDaySchedules(){
  const host=$("dayScheduleGroups");host.replaceChildren();
  const day=state.selected,until=new Date(dayStart(day));until.setDate(until.getDate()+1);
- const rows=occurrencesBetween(dayStart(day),until);
- $("dayScheduleCount").textContent=rows.length+"개";
- state.members.forEach(member=>{
-  const items=rows.filter(o=>o.creator_id===member.member_user_id);
+ const rows=occurrencesBetween(dayStart(day),until);$("dayScheduleCount").textContent=rows.length+"개";
+ const groups=new Map();
+ state.members.forEach(member=>groups.set(member.member_user_id,{member,items:[]}));
+ rows.forEach(item=>{
+  if(!groups.has(item.creator_id))groups.set(item.creator_id,{member:null,items:[]});
+  groups.get(item.creator_id).items.push(item);
+ });
+ if(!groups.size){
+  const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(empty);return;
+ }
+ groups.forEach((entry,userId)=>{
+  const {member,items}=entry;
   const group=document.createElement("section");group.className="day-schedule-group";
   const head=document.createElement("div");head.className="day-schedule-owner";
-  const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=safeColor(member.member_color);
-  const name=document.createElement("span");name.textContent=member.display_name+(member.member_user_id===state.user.id?" (나)":"");
+  const dot=document.createElement("span");dot.className="agenda-color";dot.style.background=member?safeColor(member.member_color):"#8296AA";
+  const name=document.createElement("span");name.textContent=member?(member.display_name+(userId===state.user.id?" (나)":"")):"이전 참여자";
   head.append(dot,name);group.append(head);
   if(!items.length){
    const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에 등록한 일정이 없습니다.";group.append(empty);
   }
   items.forEach(o=>{
    const card=document.createElement("article");card.className="day-schedule-card";
-   const time=document.createElement("div");time.className="day-schedule-time";
-   time.textContent=o.all_day?"종일":formatTime(o.occurrenceStart)+" – "+formatTime(o.occurrenceEnd);
+   const time=document.createElement("div");time.className="day-schedule-time";time.textContent=o.all_day?"종일":formatTime(o.occurrenceStart)+" – "+formatTime(o.occurrenceEnd);
    const copy=document.createElement("div");copy.className="day-schedule-copy";
    const title=document.createElement("strong");title.textContent=o.title;
    const notes=document.createElement("p");notes.textContent=o.notes||"별도 메모가 없습니다.";
@@ -558,8 +565,7 @@ function renderDaySchedules(){
    copy.append(title,notes,tags);card.append(time,copy);
    if(userCanManage(o)){
     const edit=document.createElement("button");edit.type="button";edit.className="day-schedule-edit";edit.textContent="수정";
-    edit.addEventListener("click",()=>{$("dayViewDialog").close();const base=state.events.find(e=>e.id===o.id)||o;openEventEditor(base);});
-    card.append(edit);
+    edit.addEventListener("click",()=>{$("dayViewDialog").close();const base=state.events.find(e=>e.id===o.id)||o;openEventEditor(base);});card.append(edit);
    }
    group.append(card);
   });
