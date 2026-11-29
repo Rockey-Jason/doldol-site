@@ -93,6 +93,17 @@ test("shipping queue enforces both packet and quantity capacity while in transit
   assert.equal(acceptShipmentPayload(packetLimited,{id:"ironPlate",qty:1}),false);
   assert.equal(packetLimited.shipmentQueue.length,MAX_LOGISTICS_QUEUE_PACKETS);
 });
+test("shipping FIFO enforces packet and unit limits during an active shipment",()=>{
+  const shipping={contractItemId:"ironPlate",contractBatchSize:20,shipmentInTransit:{itemID:"ironPlate",quantity:20,remainingSeconds:8}};
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:MAX_LOGISTICS_QUEUE_UNITS}),true);
+  assert.equal(shipmentQueueUnits(shipping),MAX_LOGISTICS_QUEUE_UNITS);
+  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:1}),false);
+  const packetLimited={contractItemId:"ironPlate",contractBatchSize:20};
+  for(let i=0;i<MAX_LOGISTICS_QUEUE_PACKETS;i++)assert.equal(acceptShipmentPayload(packetLimited,{id:"ironPlate",qty:1}),true);
+  assert.equal(acceptShipmentPayload(packetLimited,{id:"ironPlate",qty:1}),false);
+  assert.equal(packetLimited.shipmentQueue.length,MAX_LOGISTICS_QUEUE_PACKETS);
+});
+
 test("freight contract completes after travel time and pays by quantity, quality and provenance",()=>{
   const natural={contractItemId:"ironPlate",contractBatchSize:2};
   acceptShipmentPayload(natural,{id:"ironPlate",qty:2,meta:{quality:100,purity:100,synthetic:false}});
@@ -155,7 +166,7 @@ test("logistics save validator rejects malformed merger packets and invalid sort
 
 test("shipping validator checks contract and in-transit cargo fields",()=>{
   const valid=validateLogisticsState({buildings:[{
-    uid:"shipping",type:"catalog_shipping_center",contractItemId:"ironPlate",
+    uid:"shipping",type:"catalog_shipping_center",contractItemId:"ironPlate",contractBatchSize:10,
     shipmentInTransit:{itemID:"ironPlate",quantity:10,remainingSeconds:3}
   }],resources:{ironPlate:{name:"Iron Plate"}}});
   assert.equal(valid.valid,true);
