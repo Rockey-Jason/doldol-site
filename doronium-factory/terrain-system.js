@@ -181,7 +181,7 @@ export function makeMineDeposits(seed=827142){
       if(!cluster.length)continue;
       const rare=random()<.18,options=rare?geology.rareOreTypes:geology.oreTypes.filter(type=>!geology.rareOreTypes.includes(type));
       const type=options.length?options[Math.floor(random()*options.length)]:geology.oreTypes[0];
-      const rareScale=rare?.55:1;
+      const rareScale=rare ? 0.55 : 1;
       const veinId="VEIN-"+worldSeed+"-"+geology.level+"-"+String(veinIndex+1).padStart(2,"0");
       for(let cellIndex=0;cellIndex<cluster.length;cellIndex++){
         const {x,z}=cluster[cellIndex],amount=Math.max(2,Math.round((geology.baseAmount+Math.floor(random()*geology.amountSpread))*rareScale));
