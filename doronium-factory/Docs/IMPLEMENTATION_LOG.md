@@ -136,3 +136,12 @@ The camera is now obstruction-aware for tested world geometry and resource occup
 - Source implementation is committed on main; CI/browser verification is being checked before marking Phase 3 complete.
 - Phase 4 is the industrial network stage (power topology, fluid network and complete material logistics).
 - Phase 5 is the final stage: cross-system progression and transaction integration, canonical Doronium data migration, failure/repair and packaging/contract coverage, save compatibility, performance/security audits, and final browser/device release verification.
+### Confirmed Phase 3 verification results
+
+- Doronium Factory validation run [#2099](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196) — **success** (both static/runtime validation and browser regression jobs).
+- Node test logs: existing core runtime tests **54/54 passed**, new geology tests **6/6 passed**.
+- Doronium Factory Systems Tests [#112](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325209) and Dori Site Quality Gate [#816](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325186) — **success**.
+- Playwright verified 72 generated mine deposits across the five layers (16/11/16/15/14), generated ore extraction and metadata transfer, and v5→v6 migration. Desktop WebGL and mobile-emulation WebGL both passed.
+- The existing 36,000-tick virtual soak produced 296 iron plates with ore/coal balance checks preserved. This is accelerated simulation, not a wall-clock hour. The 390×844 mobile profile is emulation, not physical hardware.
+- Browser screenshots: artifact [15309643346](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196#artifacts).
+- The overall Phase 3 spec matrix remains **Conflict** only for the unresolved 2048m×2048m coordinate migration and canonical Doronium-ID mismatch. The implemented five-layer deterministic mining foundation has passed its current CI coverage.
