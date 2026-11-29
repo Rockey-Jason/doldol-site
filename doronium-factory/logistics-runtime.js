@@ -130,7 +130,7 @@ export function acceptShipmentPayload(building,payload){
 export function advanceShipment(building,deltaSeconds,unitPrice=0){
   const transit=building?.shipmentInTransit;
   if(!transit||typeof transit!=="object")return null;
-  transit.remainingSeconds=Math.max(0,finite(transit.remainingSeconds)-clamp(deltaSeconds,0,10,0));
+  transit.remainingSeconds=Math.max(0,finite(transit.remainingSeconds)-clamp(deltaSeconds,0,3600,0));
   if(transit.remainingSeconds>1e-9)return null;
   const quality=clamp(transit.quality,0,100,90);
   const purity=clamp(transit.purity,0,100,90);
