@@ -1,5 +1,5 @@
 /* Versioned local/cloud save envelopes with checksum, read-back and three recovery copies. */
-export const SAVE_SCHEMA_VERSION=4;
+export const SAVE_SCHEMA_VERSION=5;
 export const SAVE_BACKUP_COUNT=3;
 export function checksumText(value){
  let hash=0x811c9dc5;
@@ -8,7 +8,7 @@ export function checksumText(value){
 }
 export function createSaveEnvelope(state,savedAt=new Date().toISOString()){
  const serialized=JSON.stringify(state);
- return {game:"doronium-factory",version:3,schemaVersion:SAVE_SCHEMA_VERSION,gameVersion:"v4.5-web-adaptation",savedAt,checksum:checksumText(serialized),state};
+ return {game:"doronium-factory",version:3,schemaVersion:SAVE_SCHEMA_VERSION,gameVersion:"v5.0-final-integration",savedAt,checksum:checksumText(serialized),state};
 }
 export function validateSaveEnvelope(envelope,maxSchemaVersion=SAVE_SCHEMA_VERSION){
  if(!envelope||typeof envelope!=="object"||!envelope.state||typeof envelope.state!=="object")return {valid:false,reason:"INVALID_ENVELOPE"};

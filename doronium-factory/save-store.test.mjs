@@ -7,7 +7,7 @@ function memoryStorage(){
  return {getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key),dump:()=>new Map(data)};
 }
 
-test("save envelope checksum detects tampering and permits legacy compatible saves",()=>{
+test("Phase 5 writes save schema version 5",()=>{\n const envelope=createSaveEnvelope({runtime:{schemaVersion:5},inventory:{}}, "2026-11-29T00:00:00.000Z");\n assert.equal(envelope.schemaVersion,5);\n assert.equal(envelope.gameVersion,"v5.0-final-integration");\n assert.equal(validateSaveEnvelope(envelope).valid,true);\n});\n\ntest("save envelope checksum detects tampering and permits legacy compatible saves",()=>{
  const state={version:1,runtime:{schemaVersion:4},inventory:{wood:10}};
  const envelope=createSaveEnvelope(state,"2026-11-03T00:00:00.000Z");
  assert.equal(decodeSave(JSON.stringify(envelope)).valid,true);
@@ -29,14 +29,14 @@ test("future schema is rejected without rewriting the existing save",()=>{
  const storage=memoryStorage(),key="factory";
  const old={version:3,schemaVersion:4,state:{runtime:{schemaVersion:4},inventory:{wood:10}}};
  storage.setItem(key,JSON.stringify(old));
- storage.setItem(key+"_backup_1",JSON.stringify({version:3,schemaVersion:5,state:{runtime:{schemaVersion:5}}}));
+ storage.setItem(key+"_backup_1",JSON.stringify({version:3,schemaVersion:6,state:{runtime:{schemaVersion:6}}}));
  assert.equal(readBestSave(storage,key).source,key);
  assert.equal(validateSaveEnvelope({version:3,schemaVersion:99,state:{} }).reason,"UNSUPPORTED_FUTURE_SCHEMA");
 });
 
 test("future primary data blocks rollback to an older backup",()=>{
  const storage=memoryStorage(),key="factory";
- storage.setItem(key,JSON.stringify({version:3,schemaVersion:5,savedAt:"2026-11-03T00:00:00.000Z",state:{runtime:{schemaVersion:5}}}));
+ storage.setItem(key,JSON.stringify({version:3,schemaVersion:6,savedAt:"2026-11-03T00:00:00.000Z",state:{runtime:{schemaVersion:5}}}));
  storage.setItem(key+"_backup_1",JSON.stringify(createSaveEnvelope({inventory:{wood:99}},"2026-11-02T00:00:00.000Z")));
  const result=readBestSave(storage,key);
  assert.equal(result.valid, false);
