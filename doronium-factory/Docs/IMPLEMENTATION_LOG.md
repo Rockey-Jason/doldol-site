@@ -144,3 +144,26 @@ The camera is now obstruction-aware for tested world geometry and resource occup
 - Advanced fluid pressure, thermal exchange, contamination, leaks/ruptures, one-way valves and per-edge branch flow are not yet simulated.
 - Full cable/port-authored power topology, complete multi-port machine routing and a global ownership/provenance ledger for every conveyor/storage/shipping transfer remain open.
 - Phase 5 is the **final** stage: cross-system integration, canonical Doronium identifiers/save migration, complete production failure/repair and packaging/contracts, inventory ownership and progression/economy reconciliation, security/performance audits and final release/device sign-off. There is no Phase 6.
+
+## 2026-11-29 — Phase 5 final integration and release verification
+
+1. **Save/runtime schema v5:** new saves advertise `v5.0-final-integration`. Existing local and Supabase keys remain stable. Old runtime saves receive a custody journal during hydration.
+2. **Doronium alias migration:** remaps legacy IDs across item stacks, reservation records, quantity/meta/stat maps, machine selection/filter/input/output records and mine elevator buffers. Duplicate quantity keys merge; elevator-stack quality and purity are quantity weighted. Re-running the migration is idempotent.
+3. **Live machine failure/repair:** connected the validated shared failure profile and saved deterministic RNG to the actual fixed-step production tick. Failure grade outcome applies condition loss and progress rollback, pauses/breaks the machine, preserves committed inputs and active process metadata, and can be repaired from both machine detail and management views by paying D. Repair restores 100% condition and records the repair tick.
+4. **Custody event journal:** added a bounded 512-entry event history with monotonic event IDs, tick, item/quantity, from/to owner, reason, source Stack lineage, quality/purity/synthetic. Instrumented acquisition/spend, machine supply/process/output/collection and committed conveyor segment transfers. The journal is not yet a fully reconciled global inventory ledger for all storage/elevator/shipping and automatic logistics.
+5. **Regression additions:** added alias migration/idempotency, conveyor edge custody, bounded-journal and tamper tests, save schema v5 tests, and browser tests for forced failure, preserved in-progress recipe state, paid repair, and machine supply→consume→produce→collect custody.
+6. **Final code commit:** `d03912f5eaedb399b2aed9c79d346c8389d822e7`.
+
+### Phase 5 verification
+
+- Doronium Factory validation [#46267464389](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389) — **success**. Static/runtime contracts and browser regression passed. Desktop and mobile-emulation renderers both reported WebGL; browser result was `PASS`.
+- Doronium Factory Systems Tests [#46267464360](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464360) — **success**, including the Phase 5 stability/persistence/provenance/determinism/stress script.
+- Dori Site Quality Gate [#46267464359](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464359), ROCKEY deployment [#46267464508](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464508), and Pages build/deployment [#46267463775](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267463775) — **success**.
+- Catalog audit: 294 resources, 273 total recipes (256 catalog recipes), 75 buildings, 18 research records, and 0 data warnings.
+- Virtual soak: 36,000 fixed 0.1-second ticks (about 32,400 simulated seconds), 296 iron plates, ore-equivalent balance 50,000 and coal-equivalent balance 30,000. This is not a wall-clock hour soak.
+- Mobile viewport 390×844 verified touch controls and movement in browser emulation only. It is not physical Android/iOS validation.
+- Desktop/mobile-emulation screenshots: artifact [15312905648](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389/artifacts/15312905648).
+
+### Final release boundary
+
+Phase 5 is the last of the five planned stages and the current game deployment succeeded. The overall v4.5.0 specification remains Partial/Conflict: full B9 canonical Doronium catalog/Infinity manifest alignment, machine-specific FailureProfiles/residue/repair recipes, full global custody reconciliation, advanced power/fluid topology, shipping contracts, 192×160 versus 2048m×2048m world scale, and physical-device performance/soak tests remain open. No Phase 6 is planned.

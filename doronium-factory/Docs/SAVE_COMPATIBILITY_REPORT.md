@@ -1,6 +1,6 @@
 # Doronium Factory — Save Compatibility & Recovery Report
 
-- 점검일: 2026-11-03
+- 점검일: 2026-11-29
 - 현재 게임 키: `doronium_factory_infinite_industry_local_v1`
 - 계정별 로컬 키: `doronium_factory_infinite_industry_local_v1_<Supabase user id>`
 - 클라우드 키: `doronium_factory_infinite_industry_v1`
@@ -14,7 +14,7 @@
 | Envelope | local `game/version/savedAt/checksum/state`; 이전 버전은 envelope 내부 schemaVersion이 없을 수 있음 | 기존 envelope를 계속 읽고 새 envelope만 schemaVersion을 추가 |
 | Checksum | `factory.js`의 FNV-1a 32-bit hex | `save-store.js`에서 동일 문자열/UTF-16 code unit 계산 방식 유지 |
 | World | `worldVersion: 4` | 기존 `hydrateState()` 좌표/노드 migration을 변경하지 않음 |
-| Runtime | `runtime.schemaVersion: 4` (없는 경우 legacy inventory로 ItemStack migration) | runtime이 없는 기존 세이브는 기존 inventory/meta를 기반으로 1회 migration |
+| Runtime | `runtime.schemaVersion: 5` (없는 경우 legacy inventory로 ItemStack migration) | 기존 runtime은 보존하고 새 custody journal 기본값을 추가. runtime이 없는 기존 세이브는 기존 inventory/meta를 기반으로 migration |
 | Player / Buildings | 좌표, layer, camera, buildings, flatten/foundation | 기존 값을 merge하고 새 기능 필드만 기본값으로 추가 |
 | Inventory | aggregate quantity map + meta에서 ItemStack으로 migration | 기존 수량보다 새 ItemStack 총량을 줄이지 않음 |
 | Research / Quest | 연구 ID, progress, questIndex, chapter, flags | ID와 순서를 바꾸지 않음 |
@@ -22,10 +22,10 @@
 
 ## 새 저장 계약
 
-- Save schema: 4
-- gameVersion: `v4.5-web-adaptation`
+- Save schema: 5
+- gameVersion: `v5.0-final-integration`
 - 저장 envelope: `game/version/schemaVersion/gameVersion/savedAt/checksum/state`
-- 저장 전 Runtime와 Skill ledger를 검증한다.
+- 저장 전 Runtime, Skill ledger, bounded custody journal를 검증한다.
 - 저장 순서: immutable snapshot → JSON serialize → checksum → temporary key → read-back verify → backup rotation → main key → read-back verify → temp cleanup.
 - 최근 정상 스냅샷 최대 3개를 `_backup_1..3`에 보관한다.
 - 메인 데이터가 손상/누락되면 timestamp가 가장 최신인 checksum-valid main/temp/backup 후보에서 복구한다.
@@ -42,6 +42,8 @@
 6. skill 필드가 없는 저장은 시작 스킬 상태로 migration하되, 기존 연구 tier/chapter/mine depth/crystal biome 발견이 명백할 때만 그 milestone ClaimID를 복구한다.
 7. 같은 milestone ClaimID는 중복 지급하지 않는다.
 8. 클라우드 저장 실패 시 로컬 저장을 성공한 것으로 오인하지 않는다. UI에는 로컬/클라우드 상태를 별도로 표시한다.
+9. Doronium alias remapping은 ItemStack/reservation, inventory/meta/stats, machine variant/filter/input/output queue 및 mine elevator buffer에 적용한다. alias와 canonical ID가 함께 있으면 quantity merge를 수행하고 elevator quality/purity는 quantity-weighted로 보존한다.
+10. 이전 runtime 세이브에는 빈 custody journal을 추가한다. 이후 계측된 이동은 event ID를 이어서 저장한다. 기존 실제 사용자 데이터의 일괄 migration 실행을 의미하지 않는다.
 
 ## 테스트 기대값
 
@@ -55,3 +57,15 @@
 - 스킬 point / stack / failure RNG / event ID 저장 후 이어짐
 
 실제 계정 데이터에 대해 자동 migration을 수행했다는 의미는 아니다. 테스트 데이터와 실제 사용자 세이브는 구분한다.
+
+
+## Phase 5 save/runtime schema v5 verification
+
+- New envelope schema is **5** and the game version marker is `v5.0-final-integration`.
+- Runtime schema is **5**. It retains the existing deterministic failure PRNG/event state and adds a bounded custody journal with monotonic event IDs and a 512-event retained-history limit.
+- The save key, per-account suffix, Supabase `dori_cloud_storage` table and storage key, and `worldVersion` are unchanged.
+- Legacy Doronium identifier migration is performed within the loaded save state as described above. The alias remap does not assert that the whole current item/recipe catalog matches the B9 canonical manifest.
+- CI proof on final code commit: [Doronium validation #46267464389](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389) and [Phase 5 systems/persistence tests #46267464360](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464360), both successful.
+- Browser screenshots are in [artifact 15312905648](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389/artifacts/15312905648).
+
+This report documents code compatibility logic and synthetic/test fixtures. It does not claim that an actual user's cloud/local save has been fetched, migrated or rewritten by these tests.
