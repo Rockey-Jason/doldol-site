@@ -74,3 +74,28 @@ The corresponding commit/Actions/Pages run IDs and their results must be filled 
 ## Known remaining scope
 
 See `SPEC_GAP_MATRIX.md`. Overall v4.5.0 Gate remains Partial/Conflict while FluidNetwork, contract shipping, full FailureProfiles/outcomes, power topology, blueprints, all skill effect integrations, Lore/story audio, canonical Infinity power units and real-hardware soak checks remain incomplete.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 1 & Phase 2
+
+- Work branch: `project-infinity/phase1-fluid-networks-20261129`.
+- Verified source commit: `495c2e9ea94bdfae471e287e8793f22947e8fe3d`.
+- CI: [GitHub Actions run #46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057) — `validate-web-game` success; `browser-regression` success.
+- Node/static checks: JavaScript syntax validation passed for factory/runtime/mine/renderer/E2E modules; **73/73** unit tests passed across mine system, fluid runtime and existing factory systems.
+- Browser regression:
+  - Desktop WebGL renderer and mobile-emulation WebGL renderer initialized.
+  - Audit confirmed **8 fluid infrastructure facility types** and **5 independent mine instances**.
+  - Mine migration, independent generated deposit records, per-mine manual mining statistics, mine-scoped elevator buffer isolation and underground reticle/Use mining assertions passed.
+  - Fluid UI, finite pump-source extraction, tank headroom/capacity and fluid-state validation assertions passed.
+  - Existing construction, mining, machine, resource, Fusion and inventory safety checks remained green.
+  - Virtual soak executed **36,000 fixed simulation ticks** and produced **296 iron plates**, with production ledger consistency assertions preserved.
+  - Mobile-emulation viewport **390×844** verified touch HUD/movement. This is browser emulation, not a physical device test.
+- Fluid implementation performance: full fluid source/network validation was moved out of the per-tick path and is performed before persistence; runtime ticks calculate flow/pressure/supply only.
+- Save compatibility: existing local storage key, cloud key/table and save envelope/checksum/backup design are retained. World data migrates to `worldVersion: 6`; old mine deposits and level-only elevator buffers are assigned to the legacy player's nearest/primary mine, while additional mines remain independently generated.
+- No production deployment occurred in this branch. GitHub Pages deploys from `main`; merge and post-deployment verification remain pending.
+- Physical Android/iOS, low-end physical PC, thermal/memory soak and real wall-clock 60-minute tests remain unverified.
+
+### Explicitly incomplete after this pass
+
+- Fluid behavior is a deterministic game model, not continuous fluid dynamics. Full steam/condensation, chemical conversion networks, contamination-source/refinement contracts and broad process recipe integration remain open.
+- Full logistics contracts/rail freight, power NetworkID battery/transmission topology, canonical Infinity power/ID alignment and other pre-existing v4.5 conflict gates remain open.
