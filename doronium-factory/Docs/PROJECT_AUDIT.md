@@ -106,3 +106,31 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - Mine worlds are independently generated within the existing finite 40×24 underground dimensions and 5 levels; this does not resolve the separate canonical 2048m×2048m surface-world scale conflict.
 - Actual Android/iOS, low-end physical PC, thermal/memory soak and wall-clock one-hour tests remain Not Verifiable from GitHub CI.
 - Production, shipping contracts, global power topology/batteries/transmission and canonical Infinity manifest/power units remain separate Partial/Conflict gates.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 3 re-audit: Advanced logistics
+
+### Implemented baseline
+
+- New `logistics-runtime.js` and `logistics-runtime.test.mjs` provide deterministic, renderer-independent logistics payload, FIFO queue, sorting, routing, freight and persistence-validation primitives.
+- The existing sorter now supports exact item ID, resource category, minimum quality and minimum purity rules. A matching packet uses its forward outlet; rejected material uses the alternate reject outlet.
+- The merger retains a bounded FIFO queue of up to **24 packets / 5,000 item units**, preserving each packet's quality, purity, synthetic provenance and source stack reference.
+- The distributor checks all adjacent output ports and chooses an available port using a persisted round-robin cursor. Occupied or non-accepting exits are skipped.
+- The shipping center uses a selected product and batch-size contract. Incoming matching packets enter a bounded FIFO backlog; wrong products are rejected. A completed batch enters timed transit, and payout occurs only on arrival.
+- Oversized belt packets are split against the remaining contract capacity. The exact batch is sent and the remainder stays queued for a future batch; no cargo is dropped.
+- Freight can queue while another batch is in transit. Once arrival is resolved, the next FIFO batch is loaded during the same powered logistics tick.
+- Recipe machines can use `warehouse` or `belt_only` input mode. Belt-only recipes draw only from their own conveyor input buffers; inventory auto-pull and manual warehouse supply are disabled. Provenance checks use the actual feed source.
+- Logistics buildings obey the 80% powered-operation threshold and factory automation pause. Cargo cannot be accepted while the equipment is unpowered or globally paused.
+- Save-time validation covers sorter settings, merger packet/unit limits, shipment queue contents/product identity, shipment progress, in-transit product/quantity/time and machine feed mode. Deconstruction returns queued/output/input cargo; an in-transit shipping building cannot be removed.
+
+### Verification
+
+- Latest verified code commit: `634f08bbd0ffb6b356ef7799184dc207225ab77e`.
+- GitHub Actions [run #46233071157](https://github.com/Rockey-Jason/doldol-site/actions/runs/46233071157) — both `validate-web-game` and `browser-regression` succeeded.
+- Node suite: **85/85 passed** (logistics tests 35–46, plus fluid, mine, inventory, factory, Fusion, simulation and save suites).
+- Browser regression initialized desktop and mobile-emulation WebGL; verified logistics, fluid, five independent mines, migration, resource accounting and all retained factory E2E assertions.
+- Virtual soak: **36,000** fixed ticks, **296** iron plates produced, production ledger/inventory reconciliation preserved. Mobile viewport 390×844 remains browser emulation, not physical hardware.
+
+### Phase 3 boundary
+
+This is a game-level deterministic facility-to-facility logistics and timed freight contract baseline. There are no rendered trucks/trains, physical road/rail routefinding, external freight hubs, dynamic market demand or continuous multi-city shipping simulation in this pass. The broader contract shipping, rail freight and industrial logistics scope should remain Partial until those elements are implemented and tested.
