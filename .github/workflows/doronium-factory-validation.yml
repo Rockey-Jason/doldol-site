@@ -84,6 +84,11 @@ jobs:
           grep -q 'beltAdaptive' doronium-factory/factory.js
           grep -q 'function harvestMineDeposit' doronium-factory/factory.js
           grep -q 'function enterMine' doronium-factory/factory.js
+          grep -q 'createMineRegistry' doronium-factory/factory.js
+          grep -q 'function activeMine' doronium-factory/factory.js
+          grep -q 'validateMineRegistry' doronium-factory/factory.js
+          grep -q 'mineId' doronium-factory/factory.js
+          grep -q 'getMineLevel' doronium-factory/world3d.js
           grep -q 'function notifyNewMission' doronium-factory/factory.js
           grep -q 'function renderCatalog' doronium-factory/factory.js
           grep -q 'function renderFactory' doronium-factory/factory.js
