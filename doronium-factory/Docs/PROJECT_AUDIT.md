@@ -16,12 +16,14 @@
 | Terrain | `terrain-system.js`, 192×160 tile world, 8 biomes, 5 mine levels, world generation v6 with deterministic connected mineral veins and v5→v6 save merge | Conflict with canonical 2048m×2048m coordinate world; migration deferred |
 | Items | `simulation-core.js`, ItemStack, per-stack reservation, split/merge, metadata-preserving consumption and validation | Partial |
 | Data validation | `game-data-validation.js` | Implemented for present static registries; not the complete spec registry |
-| Production | `production-runtime.js`, 75 installable building definitions, 273 resources and 256 catalog recipes | Partial |
+| Production | `production-runtime.js`, 75 installable building definitions, 294 resource definitions, 273 total recipes (256 catalog recipes) | Partial |
 | Failure | `failure-runtime.js` | Partial; primitives and deterministic RNG exist, but no live machine profiles/outcomes are active |
 | Skill | `skill-runtime.js` | Partial; 20-node graph/runtime and some live modifiers |
 | Save | `save-store.js` | Checksum/backup/recovery layer; browser local save/reload restoration verified; authenticated cloud session not exercised |
 | Cloud | Supabase `dori_cloud_storage`, existing per-account key | Partial; schema compatibility checked in code, external session not exercised here |
-| Power / logistics | `factory-systems.js`, local power networks, transformer/battery allocation and one-cell-per-tick conveyor reservations | Partial; full cable-port topology and global transport ownership ledger remain open |\n| Fluids | `fluid-runtime.js`, pipe-connected networks, 12 L/s network bottleneck, powered pump, tank persistence, valve isolation and recipe-buffer delivery | Partial; pressure/temperature/contamination/leaks/branch routing are not yet simulated |\n| Tests | Node tests and Playwright WebGL regression | Doronium validation #2125 passed 54 core + 6 geology + 9 fluid unit tests and desktop/mobile-emulation WebGL regression; systems #135 and quality/deploy/Pages runs also passed; virtual soak is not wall-clock soak |
+| Power / logistics | `factory-systems.js`, local power networks, transformer/battery allocation and one-cell-per-tick conveyor reservations | Partial; full cable-port topology and global transport ownership ledger remain open |
+| Fluids | `fluid-runtime.js`, pipe-connected networks, 12 L/s network bottleneck, powered pump, tank persistence, valve isolation and recipe-buffer delivery | Partial; pressure/temperature/contamination/leaks/branch routing are not yet simulated |
+| Tests | Node tests and Playwright WebGL regression | Doronium validation #2125 passed 54 core + 6 geology + 9 fluid unit tests and desktop/mobile-emulation WebGL regression; systems #135 and quality/deploy/Pages runs also passed; virtual soak is not wall-clock soak |
 
 ## Confirmed code facts
 
