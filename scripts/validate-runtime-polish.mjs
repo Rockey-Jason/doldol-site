@@ -197,7 +197,8 @@ assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
 assert.ok(factoryIndex.includes('href="./factory.css?v=16"'),
   "The updated factory stylesheet must use a fresh cache version.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=69"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=70"'),
+assert.ok(factory.includes("WORLD_GENERATION_VERSION") && factory.includes("mineGeologyForLevel"), "The factory must use the versioned mine-geology generator.");
   "The updated factory controller must use the current cache version.");
 assert.ok(factoryIndex.includes('rel="preconnect" href="https://cdn.jsdelivr.net"'),
   "The factory must warm the shared font CDN connection.");
