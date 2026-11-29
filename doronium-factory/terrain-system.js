@@ -101,7 +101,33 @@ export function biomeGroundColor(biome){
     highlands:0x687477,frost:0x81939a,crystal:0x3f6670,volcanic:0x5b4540})[biome]||0x3d674d;
 }
 
-export function makeMineDeposits(){
+export const WORLD_GENERATION_VERSION = 6;
+
+export const MINE_GEOLOGY = Object.freeze([
+  {level:1,name:"상부 퇴적층",rockColor:0x3c4141,floorColor:0x4b5050,lampColor:0xf0c76c,oreTypes:["stone","copperOre","ironOre","leadOre"],rareOreTypes:["leadOre"],clusterCount:5,baseAmount:12,amountSpread:8},
+  {level:2,name:"철·탄층",rockColor:0x39434c,floorColor:0x424d58,lampColor:0x9edcf0,oreTypes:["ironOre","coal","quartz","nickelOre","aluminumOre","magnetite"],rareOreTypes:["aluminumOre","magnetite"],clusterCount:5,baseAmount:11,amountSpread:8},
+  {level:3,name:"석영 변성층",rockColor:0x3b4250,floorColor:0x454e5c,lampColor:0xb59afb,oreTypes:["quartz","goldOre","coal","chromiumOre","nickelOre"],rareOreTypes:["chromiumOre"],clusterCount:5,baseAmount:10,amountSpread:7},
+  {level:4,name:"심부 금속층",rockColor:0x48404a,floorColor:0x50475a,lampColor:0xffc77a,oreTypes:["goldOre","diamond","titaniumOre","magnetite"],rareOreTypes:["diamond","titaniumOre"],clusterCount:5,baseAmount:8,amountSpread:7},
+  {level:5,name:"초심부 결정층",rockColor:0x3f3d56,floorColor:0x484663,lampColor:0x78dff4,oreTypes:["diamondOre","neodymiumOre","quartz","goldOre"],rareOreTypes:["diamondOre","neodymiumOre"],clusterCount:5,baseAmount:7,amountSpread:6}
+].map(profile=>Object.freeze({...profile,oreTypes:Object.freeze([...profile.oreTypes]),rareOreTypes:Object.freeze([...profile.rareOreTypes])})));
+
+export function mineGeologyForLevel(level){
+  const normalized=clamp(Math.floor(Number(level)||1),1,MINE_LEVELS);
+  return MINE_GEOLOGY[normalized-1];
+}
+
+function mineSeedRandom(seed){
+  let state=(Number(seed)>>>0)||0x9e3779b9;
+  return ()=>{
+    state=(state+0x6d2b79f5)>>>0;
+    let value=state;
+    value=Math.imul(value^(value>>>15),value|1);
+    value^=value+Math.imul(value^(value>>>7),value|61);
+    return ((value^(value>>>14))>>>0)/4294967296;
+  };
+}
+
+export function makeMineDeposits(seed=827142){
   const rows=[
     [1,8,12,"stone",48,-18],[1,10,7,"copperOre",30,-26],[1,12,15,"ironOre",28,-34],
     [1,19,12,"stone",52,-20],[1,22,8,"copperOre",32,-29],[1,31,12,"ironOre",34,-36],
@@ -116,8 +142,63 @@ export function makeMineDeposits(){
     [4,8,12,"titaniumOre",13,-146],[4,30,12,"magnetite",20,-160],
     [5,15,12,"neodymiumOre",9,-194],[5,34,12,"diamondOre",5,-208]
   ];
-  return Object.fromEntries(rows.map(([level,x,z,type,amount,depthY],i)=>{
+  const deposits=Object.fromEntries(rows.map(([level,x,z,type,amount,depthY],index)=>{
     const key=mineDepositKey(level,x,z);
-    return [key,{level,x,z,type,amount,max:amount,cooldown:0,depthY,seed:((level*73856093)^(x*19349663)^(z*83492791)^(i*2654435761))>>>0}];
+    return [key,{level,x,z,type,amount,max:amount,cooldown:0,depthY,seed:((level*73856093)^(x*19349663)^(z*83492791)^(index*2654435761))>>>0}];
   }));
+
+  const worldSeed=(Number(seed)>>>0)||827142;
+  const random=mineSeedRandom(worldSeed^0xa511e9b3);
+  const directions=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(const geology of MINE_GEOLOGY){
+    const occupied=new Set(Object.values(deposits)
+      .filter(node=>node.level===geology.level)
+      .map(node=>node.x+","+node.z));
+    const allTunnelCells=[];
+    for(let z=1;z<MINE_H-1;z++)for(let x=1;x<MINE_W-1;x++){
+      const key=x+","+z;
+      if(mineTunnelAt(x,z)&&!occupied.has(key))allTunnelCells.push({x,z});
+    }
+    for(let veinIndex=0;veinIndex<geology.clusterCount&&allTunnelCells.length;veinIndex++){
+      const startIndex=Math.floor(random()*allTunnelCells.length);
+      const startCell=allTunnelCells.splice(startIndex,1)[0];
+      const targetSize=2+Math.floor(random()*3);
+      const frontier=[startCell],frontierKeys=new Set([startCell.x+","+startCell.z]),cluster=[];
+      while(frontier.length&&cluster.length<targetSize){
+        const pickIndex=Math.floor(random()*frontier.length);
+        const cell=frontier.splice(pickIndex,1)[0],key=cell.x+","+cell.z;
+        frontierKeys.delete(key);
+        if(occupied.has(key))continue;
+        occupied.add(key);
+        cluster.push(cell);
+        const shuffled=directions.map(direction=>({direction,sort:random()})).sort((a,b)=>a.sort-b.sort);
+        for(const {direction} of shuffled){
+          const nx=cell.x+direction[0],nz=cell.z+direction[1],nextKey=nx+","+nz;
+          if(!mineTunnelAt(nx,nz)||occupied.has(nextKey)||frontierKeys.has(nextKey))continue;
+          frontier.push({x:nx,z:nz});frontierKeys.add(nextKey);
+        }
+      }
+      if(!cluster.length)continue;
+      const rare=random()<.18,options=rare?geology.rareOreTypes:geology.oreTypes.filter(type=>!geology.rareOreTypes.includes(type));
+      const type=options.length?options[Math.floor(random()*options.length)]:geology.oreTypes[0];
+      const rareScale=rare?.55:1;
+      const veinId="VEIN-"+worldSeed+"-"+geology.level+"-"+String(veinIndex+1).padStart(2,"0");
+      for(let cellIndex=0;cellIndex<cluster.length;cellIndex++){
+        const {x,z}=cluster[cellIndex],amount=Math.max(2,Math.round((geology.baseAmount+Math.floor(random()*geology.amountSpread))*rareScale));
+        const key=mineDepositKey(geology.level,x,z),oreSeed=Math.floor(random()*0xffffffff)>>>0;
+        const floorY=mineFloorY(geology.level);
+        deposits[key]={
+          level:geology.level,x,z,type,amount,max:amount,cooldown:0,
+          depthY:Number((floorY+7+random()*18).toFixed(2)),seed:oreSeed,
+          quality:Math.min(99,84+geology.level*2+Math.floor(random()*8)),
+          purity:Math.min(99,86+geology.level+Math.floor(random()*8)),
+          generated:true,veinId,veinIndex:cellIndex,veinSize:cluster.length
+        };
+      }
+      for(let i=allTunnelCells.length-1;i>=0;i--){
+        if(occupied.has(allTunnelCells[i].x+","+allTunnelCells[i].z))allTunnelCells.splice(i,1);
+      }
+    }
+  }
+  return deposits;
 }
