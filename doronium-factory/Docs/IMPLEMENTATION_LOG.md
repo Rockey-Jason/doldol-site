@@ -156,3 +156,21 @@ This is a deterministic game-level quality and throughput approximation, not a c
 ### Fluid Phase 5 limitations
 
 The phase-change model uses deterministic game-equivalent litres and fixed-step thermal ramps. It does not calculate actual steam volume expansion, latent heat, gas compressibility, two-phase equilibrium, CFD or a complete multi-stage chemical plant network. The converter model must not be described as a physically accurate steam simulator.
+
+
+## 2026-11-29 — PROJECT INFINITY Global PHASE 1: Fluid System completion work
+
+- Roadmap stage: Global PHASE 1 — Complete Fluid System. This numbering is distinct from the internal Fluid Phase 4/5 milestones recorded earlier.
+- Advanced the fluid runtime state to schema version 4 while retaining the existing game and cloud save keys.
+- Added per-pipe local pressure/rating checks, flow capacity reduced by condition, pressure/flow wear, bounded leakage and persistent pipe diagnostics.
+- Added pump operating wear, a persisted BROKEN state that blocks further extraction, and a repair API.
+- Added repair actions and material costs in the facility inspector: pipe = one iron plate + one wire; pump = three iron plates + two wire.
+- Limited heater/cooler operation to real network throughput, configured device throughput and the existing 80% power gate; heaters only heat and coolers only cool.
+- Blended tank temperature by stored and incoming fluid volume and carried converter output temperature into downstream networks.
+- Added leak contaminant mass accounting separately from filter capture and cumulative network-loss diagnostics.
+- Added pump, pipe and thermal configuration validation, plus global fluid validation in the E2E audit.
+- Prevented demolition of non-empty tanks as well as non-empty boiler/condenser buffers.
+- Expanded unit and browser regression coverage for shared distributor supply, pump breakdown/repair, pipe leak volume and contaminant mass, thermal throughput limits and fluid-preserving demolition.
+- Updated factory runtime import/cache versions and fluid diagnostics UI.
+- CI state for the resulting commit must be checked before this phase is called verified. The previous Fluid Phase 5 CI run does not verify these new changes.
+- Model boundary: deterministic litre-based gameplay flow, not continuous CFD, exact steam expansion/compressibility, or a complete chemical kinetics solver.
