@@ -274,7 +274,10 @@ function showStoryIntro(action="new"){
  pendingStoryAction=action;
  gameSessionStarted=false;clearAdventureInput();
  $("main-menu").hidden=true;
- const el=$("story-intro");if(el)el.hidden=false;
+ const el=$("story-intro");if(el){el.hidden=false;el.style.display=""}
+ $("story-start-button").onclick=startCampaign;
+ $("story-next-button").onclick=advancePrologue;
+ $("story-skip-button").onclick=finishCampaignIntro;
  storySceneIndex=0;renderPrologueScene();
  $("story-start-button").hidden=false;
  $("story-next-button").hidden=true;
@@ -305,7 +308,8 @@ function startGameSession(options={}){
  scheduleWorldFrame();
 }
 function finishCampaignIntro(){
- $("story-intro").hidden=true;
+ const storyOverlay=$("story-intro");
+ if(storyOverlay){storyOverlay.hidden=true;storyOverlay.style.display="none";}
  S.campaign??={};S.campaign.introSeen=true;S.campaign.prologueVersion=2;
  markStoryViewed();markDirty();
  const action=pendingStoryAction;pendingStoryAction="none";
@@ -1731,9 +1735,6 @@ function wireControls(){
  $("continue-game-button")?.addEventListener("click",continueSavedGame);
  $("new-game-button")?.addEventListener("click",startNewGame);
  $("main-menu-story-button")?.addEventListener("click",replayStoryFromMenu);
- $("story-start-button")?.addEventListener("click",startCampaign);
- $("story-next-button")?.addEventListener("click",advancePrologue);
- $("story-skip-button")?.addEventListener("click",finishCampaignIntro);
  $("panel-close")?.addEventListener("click",closeControlPanel);
  $("mobile-hud-toggle")?.addEventListener("click",()=>{
   const root=$("game-root"),button=$("mobile-hud-toggle");
