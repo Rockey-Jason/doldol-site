@@ -166,16 +166,22 @@ function generateDeposits(mineID,level,seed,tunnels,mineIndex){
     if(placed.length>=veinCount)break;
     if(placed.some(p=>Math.abs(p.x-start.x)+Math.abs(p.z-start.z)<4))continue;
     const type=pool[Math.floor(random()*pool.length)],veinId=mineID+"_L"+level+"_V"+String(placed.length+1).padStart(2,"0");
-    const veinLength=2+Math.floor(random()*4),direction=random()<.5?[1,0]:[0,1];
+    const veinLength=2+Math.floor(random()*4),veinWidth=placed.length%2===1?"wide":"narrow";
+    const veinSpanCells=veinWidth==="wide"?2:1,direction=random()<.5?[1,0]:[0,1];
+    const perpendicular=direction[0]?[0,1]:[1,0];
     let x=start.x,z=start.z,added=0;
     for(let step=0;step<veinLength;step++){
-      const key=cellKey(x,z);
-      if(tunnels[key]||x<1||z<1||x>=MINE_W-1||z>=MINE_H-1)break;
-      const amount=RARE_ORES.has(type)?2+Math.floor(random()*5):6+Math.floor(random()*12);
-      const depthY=Number((mineFloorY(level)+7+random()*23).toFixed(1));
-      deposits[key]={mineId:mineID,level,x,z,type,amount,max:amount,cooldown:0,depthY,
-        seed:Math.floor(random()*0xffffffff)>>>0,veinId,discovered:false,exposed:false,hostRock:true};
-      added++;if(random()<.28)break;
+      for(let lane=0;lane<veinSpanCells;lane++){
+        const vx=x+perpendicular[0]*lane,vz=z+perpendicular[1]*lane,key=cellKey(vx,vz);
+        if(vx<1||vz<1||vx>=MINE_W-1||vz>=MINE_H-1||tunnels[key]||deposits[key])continue;
+        const amount=RARE_ORES.has(type)?2+Math.floor(random()*5):6+Math.floor(random()*12);
+        const depthY=Number((mineFloorY(level)+7+random()*23).toFixed(1));
+        deposits[key]={mineId:mineID,level,x:vx,z:vz,type,amount,max:amount,cooldown:0,depthY,
+          seed:Math.floor(random()*0xffffffff)>>>0,veinId,veinWidth,veinSpanCells,veinLength,
+          discovered:false,exposed:false,hostRock:true};
+        added++;
+      }
+      if(random()<.28)break;
       x+=direction[0]*(random()<.2?2:1);z+=direction[1]*(random()<.2?2:1);
     }
     if(added)placed.push(start);
