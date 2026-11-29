@@ -61,7 +61,7 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 71, "48 new installable machine definitions plus legacy facilities must be registered");
+  assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
@@ -73,7 +73,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 71, "Legacy facilities and all 48 additional catalogue machine definitions must be registered");
+  assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
@@ -140,6 +140,15 @@ try {
   assert.equal(expandedSystems.transformer.count, 1, "A transformer must register in the factory grid");
   assert.ok(expandedSystems.transformer.near > 0, "A nearby machine must receive power through a connected transformer");
   assert.equal(expandedSystems.transformer.far, 0, "A remote machine outside the grid must be disconnected");
+  const fluidNetwork = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidNetworkTest());
+  assert.ok(fluidNetwork.connected.powerRatio >= 0.8, "An industrial fluid pump must be powered by the local connected generation network");
+  assert.ok(fluidNetwork.connected.receiverLiters >= 1, "Oil must travel from the resource node through the pipe network into a refinery input");
+  assert.ok(fluidNetwork.connected.tankLiters > 0, "A fluid network must store surplus in its connected tank");
+  assert.ok(fluidNetwork.connected.sourceRemaining < 100, "The pump must debit the real source resource stock");
+  assert.ok(fluidNetwork.restoredTankLiters > 0, "Fluid tank contents must survive a game save hydration");
+  assert.equal(fluidNetwork.blocked.receiverLiters, 0, "A closed valve must prevent fluid from reaching a downstream machine");
+  assert.equal(fluidNetwork.blocked.deliveries, 0, "A closed valve must split the fluid topology without deliveries");
+  assert.equal(fluidNetwork.blocked.sourceRemaining, 100, "A disconnected pump must not drain a source when no demand or tank is reachable");
   await openPanel(desktop, "research");
   assert.equal(await desktop.locator("[data-skill]").count(), 20, "All twenty specialization nodes must be visible");
   await desktop.locator('[data-skill="FIELD_SURVEYOR"]').click();
