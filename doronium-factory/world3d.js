@@ -1,10 +1,11 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
+import { createAdaptivePerformanceController, detectFactoryDeviceProfile } from "./performance-runtime.js?v=1";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
 
-function createFallbackWorld(canvas) {
+function createFallbackWorld(canvas, options = {}) {
   const ctx = canvas.getContext("2d");
   let cx=64, cy=52, zoom=1, width=1, height=1;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -32,7 +33,8 @@ function createFallbackWorld(canvas) {
     ctx.fillStyle="#d8e8ec";ctx.font="11px sans-serif";ctx.textAlign="left";ctx.fillText("WebGL 미지원 · 호환 모드",12,height-14);
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
-  return {backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null},pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},inspect(){return {machineCount:0,beltCount:0,beltItemMeshes:0,viewMode:"map",playerVisible:true,firstPersonHandsVisible:false,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5}},get zoom(){return zoom;}};
+  let fallbackMode=options.performanceMode;if(!["auto","performance","quality"].includes(fallbackMode)){try{fallbackMode=window.localStorage.getItem("doronium_factory_graphics_mode")||"auto"}catch{fallbackMode="auto"}}
+  return {backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null},pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},setPerformanceMode(mode){if(!["auto","performance","quality"].includes(mode))return false;fallbackMode=mode;try{window.localStorage.setItem("doronium_factory_graphics_mode",mode)}catch{}return true;},getPerformanceMode(){return fallbackMode;},inspectPerformance(){return {mode:fallbackMode,modeLabel:fallbackMode==="auto"?"자동 최적화":fallbackMode==="performance"?"성능 우선":"화질 우선",deviceClass:"fallback",deviceLabel:"호환 그래픽",tierLabel:"호환 모드",fps:0,averageFrameMs:0,averageRenderMs:0,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),basePixelRatio:Math.min(window.devicePixelRatio||1,1.5),shadowEnabled:false,renderFps:30,drawCalls:0,triangles:0,geometries:0,textures:0};},inspect(){return {machineCount:0,beltCount:0,beltItemMeshes:0,viewMode:"map",playerVisible:true,firstPersonHandsVisible:false,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5}},get zoom(){return zoom;}};
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -134,26 +136,39 @@ export function createCrystalViewer(canvas,id,appearance={}){
   return {dispose(){alive=false;cancelAnimationFrame(raf);if(observer)observer.disconnect();model.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose());}});pedestal.geometry.dispose();pedestal.material.dispose();trim.geometry.dispose();trim.material.dispose();floor.geometry.dispose();floor.material.dispose();renderer.dispose();}};
 }
 
-export function createWorld3D(canvas, getState) {
-  if (!THREE) return createFallbackWorld(canvas);
+export function createWorld3D(canvas, getState, options = {}) {
+  if (!THREE) return createFallbackWorld(canvas, options);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x071522);
   scene.fog = new THREE.FogExp2(0x071522, 0.00092);
   const compactDevice = window.matchMedia("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-  const memoryGB = Number(navigator.deviceMemory) || 4;
-  const cpuCores = Number(navigator.hardwareConcurrency) || 4;
-  const lowEndDevice = compactDevice || memoryGB <= 4 || cpuCores <= 4;
-  const highEndDevice = !compactDevice && memoryGB >= 12 && cpuCores >= 8;
-  const shadowsEnabled = highEndDevice;
-  const basePixelRatio = Math.min(Number(window.devicePixelRatio) || 1, compactDevice ? .88 : lowEndDevice ? 1.0 : highEndDevice ? 1.2 : 1.05);
-  const minPixelRatio = Math.min(basePixelRatio, compactDevice ? .55 : lowEndDevice ? .6 : .65);
-  let currentPixelRatio = basePixelRatio, slowFrames = 0, fastFrames = 0, renderCount = 0, rebuildCount = 0;
-  let perfFrameTotal=0,perfFrameCount=0,measuredFps=60,measuredFrameMs=16.67;
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+  const deviceProfile = detectFactoryDeviceProfile({
+    isMobile: compactDevice,
+    memoryGB: Number(navigator.deviceMemory) || 4,
+    cpuCores: Number(navigator.hardwareConcurrency) || 4,
+    devicePixelRatio: Number(window.devicePixelRatio) || 1,
+    saveData: connection.saveData === true,
+    slowConnection: ["slow-2g", "2g"].includes(connection.effectiveType)
+  });
+  const lowEndDevice = deviceProfile.deviceClass === "mobile" || deviceProfile.deviceClass === "low";
+  const highEndDevice = deviceProfile.deviceClass === "high";
+  let savedMode = options.performanceMode;
+  if (!["auto", "performance", "quality"].includes(savedMode)) {
+    try { savedMode = window.localStorage.getItem("doronium_factory_graphics_mode") || "auto"; }
+    catch { savedMode = "auto"; }
+  }
+  const performanceController = createAdaptivePerformanceController({profile:deviceProfile,mode:savedMode});
+  const initialPerformance = performanceController.getSettings();
+  const shadowsEnabled = initialPerformance.shadows;
+  const basePixelRatio = initialPerformance.basePixelRatio;
+  let currentPixelRatio = initialPerformance.pixelRatio, renderCount = 0, rebuildCount = 0;
+  let lastRenderAt = 0, lastRenderDurationMs = 0, lastRenderIntervalMs = 0, measuredRenderFps = 60;
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({canvas, antialias:!compactDevice && memoryGB >= 8 && cpuCores >= 8, alpha:false, powerPreference:"high-performance"}); }
-  catch (error) { console.warn("WebGL unavailable; using the compatibility renderer.", error); return createFallbackWorld(canvas); }
+  try { renderer = new THREE.WebGLRenderer({canvas, antialias:!compactDevice && deviceProfile.memoryGB >= 8 && deviceProfile.cpuCores >= 8, alpha:false, powerPreference:"high-performance"}); }
+  catch (error) { console.warn("WebGL unavailable; using the compatibility renderer.", error); return createFallbackWorld(canvas, options); }
   renderer.setPixelRatio(currentPixelRatio);
-  renderer.shadowMap.enabled = shadowsEnabled;
+  renderer.shadowMap.enabled = initialPerformance.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -192,7 +207,7 @@ export function createWorld3D(canvas, getState) {
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
   const ambient = new THREE.HemisphereLight(0xb9e6ef,0x15242a,1.65); scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffe4b8,2.7);
-  sun.position.set(-420,720,360); sun.castShadow=shadowsEnabled; sun.shadow.mapSize.set(shadowsEnabled?512:256,shadowsEnabled?512:256);
+  sun.position.set(-420,720,360); sun.castShadow=initialPerformance.shadows; sun.shadow.mapSize.set(initialPerformance.shadows?512:256,initialPerformance.shadows?512:256);
   sun.shadow.camera.left=-900; sun.shadow.camera.right=900; sun.shadow.camera.top=900; sun.shadow.camera.bottom=-900;
   sun.shadow.bias=-0.00025; scene.add(sun);
   const fill = new THREE.DirectionalLight(0x4a9fc1,0.8); fill.position.set(450,260,-500); scene.add(fill);
@@ -808,7 +823,11 @@ export function createWorld3D(canvas, getState) {
     return [s.sceneRevision||0,stateIdentityRevision,s.worldVersion,s.player?.layer,s.player?.mineLevel,machines].join(";");
   }
   function render(state){
-    if(!state)return;resizeIfNeeded();const sig=signature(state);if(sig!==lastSignature){rebuild(state);lastSignature=sig;rebuildCount++;}
+    if(!state)return;
+    const renderRequestAt=performance.now();
+    const targetInterval=1000/performanceController.getSettings().renderFps;
+    if(lastRenderAt>0&&renderRequestAt-lastRenderAt<targetInterval-1)return;
+    resizeIfNeeded();const sig=signature(state);if(sig!==lastSignature){rebuild(state);lastSignature=sig;rebuildCount++;}
     renderCount++;
     activeViewMode=state.player?.viewMode==="map"?"map":state.player?.viewMode==="third"?"third":"first";
     const inMine=state.player?.layer==="mine";stateLayerForPicking=inMine?"mine":"surface";
@@ -821,7 +840,7 @@ export function createWorld3D(canvas, getState) {
     if(showHover){const h=surfaceY(state,hover.x,hover.y);hoverRoot.position.set(hover.x*32,h+2.2,hover.y*32);const color=state.canBuildPreview?0x6de4bb:0xf2a46e;hoverFillMaterial.color.setHex(color);hoverEdgeMaterial.color.setHex(color);}
     if(inMine){activeViewMode=state.player?.viewMode==="third"?"third":"first";updateGameCamera(state);if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";}
     else if(activeViewMode==="map"){if(playerModel)playerModel.visible=true;firstPersonRig.visible=false;}else updateGameCamera(state);
-    const t=performance.now()*.001;if(shadowsEnabled&&renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
+    const t=performance.now()*.001;if(deviceProfile.supportsShadows&&renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
     if(!inMine&&!state.paused)machineRoot.children.forEach(g=>{
       const a=g.userData||{},b=a.stateRef;if(!b)return;syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);const running=b.status==="RUNNING";
       if(a.fan&&running){if(a.type==="wind")a.fan.rotation.z=t*2.8;else a.fan.rotation.y=t*2.5;}
@@ -849,32 +868,45 @@ export function createWorld3D(canvas, getState) {
       g.position.y=d.baseY+Math.sin(t*2.8+d.phase)*.08;
     });
     if(playerModel){const m=state.playerMotion||{x:state.player.x,z:state.player.y,moving:false};const base=state.player?.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,Math.floor(m.x+.5),Math.floor(m.z+.5));playerModel.position.set(m.x*32,base+1+(Number(m.y)||0)+Math.sin(t*3)*(m.moving ? .13 : .025),m.z*32);if(playerRing){playerRing.position.set(m.x*32,base+2+(Number(m.y)||0),m.z*32);playerRing.visible=state.player?.layer!=="mine";}playerModel.rotation.y=m.yaw??m.facing??0;const swing=m.moving ? Math.sin(t*9)*.48 : Math.sin(t*1.5)*.035;(playerModel.userData.legs||[]).forEach((leg,i)=>leg.rotation.x=swing*(i%2?-1:1));(playerModel.userData.arms||[]).forEach((arm,i)=>arm.rotation.x=m.moving?Math.sin(t*9+i*Math.PI)*.38:0);}
+    const renderStarted=performance.now();
     renderer.render(scene,camera);
+    const renderFinished=performance.now();
+    lastRenderDurationMs=Math.max(0,renderFinished-renderStarted);
+    if(lastRenderAt>0){
+      lastRenderIntervalMs=Math.max(0,renderStarted-lastRenderAt);
+      if(lastRenderIntervalMs>0)measuredRenderFps=measuredRenderFps*.78+(1000/lastRenderIntervalMs)*.22;
+    }
+    lastRenderAt=renderStarted;
   }
   function resizeIfNeeded(){const r=canvas.getBoundingClientRect();if(Math.abs(r.width-width)>1||Math.abs(r.height-height)>1)resize();}
+  function applyPerformanceSettings(){
+    const settings=performanceController.getSettings();
+    if(Math.abs(settings.pixelRatio-currentPixelRatio)>.005){
+      currentPixelRatio=settings.pixelRatio;
+      renderer.setPixelRatio(currentPixelRatio);
+      resize();
+    }
+    if(renderer.shadowMap.enabled!==settings.shadows){
+      renderer.shadowMap.enabled=settings.shadows;
+      sun.castShadow=settings.shadows;
+      sun.shadow.mapSize.set(settings.shadows?512:256,settings.shadows?512:256);
+      renderer.shadowMap.needsUpdate=true;
+    }
+  }
+  function setPerformanceMode(mode){
+    const changed=performanceController.setMode(mode);
+    if(!changed)return false;
+    applyPerformanceSettings();
+    try{window.localStorage.setItem("doronium_factory_graphics_mode",mode)}catch{}
+    return true;
+  }
   function adaptPerformanceFrame(frameMs){
-    if(!Number.isFinite(frameMs)||frameMs<=0||frameMs>250)return;
-    perfFrameTotal+=frameMs;perfFrameCount++;
-    if(perfFrameTotal>=1000){
-      measuredFps=perfFrameCount*1000/perfFrameTotal;
-      measuredFrameMs=perfFrameTotal/perfFrameCount;
-      perfFrameTotal=0;perfFrameCount=0;
-    }
-    if(frameMs>21){slowFrames++;fastFrames=0;}
-    else if(frameMs<15.5){fastFrames++;slowFrames=0;}
-    else{slowFrames=Math.max(0,slowFrames-1);fastFrames=0;}
-    if(slowFrames>=24){
-      if(currentPixelRatio>minPixelRatio+.005){
-        currentPixelRatio=Math.max(minPixelRatio,Math.round(currentPixelRatio*.86*100)/100);
-        renderer.setPixelRatio(currentPixelRatio);resize();
-      }else if(renderer.shadowMap.enabled){
-        renderer.shadowMap.enabled=false;sun.castShadow=false;
-      }
-      slowFrames=0;fastFrames=0;
-    }else if(fastFrames>=240&&currentPixelRatio<basePixelRatio){
-      currentPixelRatio=Math.min(basePixelRatio,Math.round((currentPixelRatio+.035)*100)/100);
-      renderer.setPixelRatio(currentPixelRatio);resize();fastFrames=0;slowFrames=0;
-    }
+    const changed=performanceController.observeFrame({
+      frameMs,
+      renderMs:lastRenderDurationMs,
+      renderIntervalMs:lastRenderIntervalMs
+    });
+    if(changed)applyPerformanceSettings();
   }
   function pickTile(clientX,clientY){if(stateLayerForPicking==="mine")return null;const r=canvas.getBoundingClientRect();pointer.x=((clientX-r.left)/r.width)*2-1;pointer.y=-((clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=terrainChunks.length?raycaster.intersectObjects(terrainChunks,false)[0]:null;if(!hit?.point)return null;const x=Math.floor(hit.point.x/32+.5),z=Math.floor(hit.point.z/32+.5);return x>=0&&z>=0&&x<WORLD_W&&z<WORLD_H?{x,y:z,z}:null;}
   function pan(dx,dy){const scale=1/zoom;target.x=clamp(target.x-dx*1.6*scale,0,(WORLD_W-1)*32);target.z=clamp(target.z-dy*1.6*scale,0,(WORLD_H-1)*32);cameraUpdate();}
@@ -882,5 +914,5 @@ export function createWorld3D(canvas, getState) {
   function center(x,y){target.set(x*32,terrainHeightAt(x,y),y*32);cameraUpdate();}
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:compactDevice?"mobile":lowEndDevice?"low":shadowsEnabled?"high":"balanced",undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return {fps:Math.round(measuredFps),averageFrameMs:Number(measuredFrameMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,setPerformanceMode,getPerformanceMode(){return performanceController.getMode();},inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:performanceController.getSettings().tier,undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){const settings=performanceController.getSettings();return {...settings,fps:Math.max(0,Math.round(measuredRenderFps)),averageRenderMs:Number(lastRenderDurationMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
 }
