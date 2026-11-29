@@ -14,7 +14,7 @@
 | 0 프로젝트 감사 | Partial | `Docs/PROJECT_AUDIT.md`, 본 문서, `SAVE_COMPATIBILITY_REPORT.md` | 기존 파일·저장 키·월드·CI를 조사했고 Unity/웹 차이를 기록 | 실제 Android/iOS 기기, 장시간 실제 실행, 전체 사용자 세이브 표본은 확인하지 못함 |
 | 1 Core Runtime / 데이터 | Partial | `simulation-core.js`, `game-data-validation.js`, `failure-runtime.js` | 0.1초 고정 간격, 18개 Stage trace, stack ID/예약/검증, 전체 활성 예약 원장의 stack별 합계 검증 및 초과 차감 fail-closed, 연구 그래프 검증, 저장 가능한 RNG/실패 이벤트 구조 | 모든 Stage의 별도 권위 처리기, 도메인 이벤트/RewardClaimID 전역 적용, Stack 소유권·provenance 완전 구현 미완 |
 | 2 플레이어·카메라·입력 | Partial | `factory.js`, `world3d.js`, `e2e/factory-smoke.mjs` | 1·3인칭/전략 시점, 실제 W/Space 이동·점프, blur/hidden/전환 입력 초기화, ≤0.2타일 충돌 substep, 저장 위치/광산 귀환/리스폰 안전 칸 복구, 장애물 감지 후 3인칭 카메라 자동 후퇴·부드러운 복귀, 경계 제한. CI #2082 Playwright 데스크톱/모바일 에뮬레이션 통과 | 실제 Android/iOS·게임패드, 저사양 실기기, 장시간 실제 실행과 더 넓은 카메라/충돌 edge-case 검증 미완 |
-| 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 두 대륙 192×160 타일, 8 바이옴, 높낮이 지형, 5층 지하 광산, Seed 기반 생성, 현재 정적 광산 데이터에 자연 도로늄 광맥 없음 | 사양의 2048m×2048m와 현재 타일 월드 실제 범위/좌표 체계가 다름. 기존 세이브/건물 무손실 월드 스케일 변환 정책 필요 |
+| 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 192×160 표면 월드와 8 바이옴 유지, 기존 5층 터널 통로 안에 시드 기반 연결 광맥 생성, 층별 지질·광물 분포·암석/조명 색상, 광석 품질/순도 메타데이터, v5→v6 저장 데이터 병합 및 기존 채굴량 보존, 생성 광맥 Node/Playwright 검증 | 명세의 2048m×2048m와 기존 타일 좌표 체계가 여전히 불일치해 월드 스케일 변환 정책 필요. 정식 ID 마이그레이션 전까지 자연 도로늄 광맥은 생성하지 않음. 실제 단말/장시간 성능 검증 미완 |
 | 4 인벤토리·아이템·제작 트랜잭션 | Partial | simulation-core.js, factory.js, fusion-runtime.js | ItemStack 단위 수량/품질/순도/synthetic, split/merge, 5000 상한, per-stack reservation, 전체 활성 예약 원장의 stack별 aggregate 검증, 잘못된 예약 상태에서 fail-closed 원자적 차감. 퓨전 예약 재료는 판매·제작·생존·수확·건설·연료 사용에서 잠기며, 수동 기계 투입은 실제 소비된 스택의 품질/순도/synthetic 메타데이터를 보존 | owner-domain, NeverSplit/NeverMerge 정책, 컨베이어/창고/배송의 모든 소유권 이전 원자성, 메타데이터 추적의 모든 자동 물류 경로 적용 미완 |
 | 5 기계·생산 | Partial | `production-runtime.js`, `factory.js`, `failure-runtime.js` | 전력 gate, ramp 온도/압력, 안전범위, wear, completion buffer 1개, 결정론적 hazard 계산기 | 실제 MachineData 기반 FailureProfile·등급별 결과가 미등록이므로 게임 내 고장 롤/자원 손실/잔류물 적용은 비활성. 정비 레시피/재개 경계 미완 |
 | 6 전력·물류·유체·저장 | Partial | `factory.js`, `simulation-core.js` | 단순 전력 총량, 벨트 인접 이동, 창고·시장·기계 출력 전달, 로컬 저장 백업 | NetworkID·배터리/변압기 그래프, Sorter/Splitter/Merger/루프 교착, 별도 Fluid graph·탱크·밸브·예약·오염 미구현 |
@@ -73,3 +73,14 @@
 - 배포는 Pages workflow의 성공 결과를 별도로 확인한다.
 
 **완료 선언 기준:** 위 Phase 중 Partial/Conflict/Missing이 하나라도 남아 있으면 전체 v4.5.0 완성이라고 보고하지 않는다. 각 Gate를 통과한 구체 기능만 Implemented로 승격한다.
+
+## 2026-11-29 Phase 3 — Seeded geology and mine-resource generation
+
+- terrain-system.js: Added world generation version 6 and five distinct geological strata. Each depth produces deterministic, connected 2–4-cell mineral veins from the world seed, only on existing walkable tunnel cells.
+- Existing hand-placed deposits, including the starter stone vein, retain their original coordinates, quantities and depths. Generated nodes carry vein identity, size, seed, quality and purity.
+- world3d.js: Mine wall, floor and lighting palettes now vary by stratum; each newly generated ore type has its own mineral tint. The mining HUD names the active stratum.
+- factory.js: The world seed drives mine generation. The v5→v6 migration merges missing generated nodes while preserving saved amounts (including zero/depleted amounts) on existing deposits. Extracted quality/purity are copied into ItemStack metadata.
+- Added terrain-system.test.mjs for seed determinism, seed variation, reachable tunnel placement, ore profiles, connected clusters, five-layer coverage and unchanged starter deposit. Playwright now checks generated mineral extraction and legacy-save migration.
+- World size remains 192×160; no destructive coordinate conversion was attempted. Natural Doronium veins remain disabled until the canonical Doronum ID migration is resolved.
+- The fifth phase is the final release/integration phase. Phase 4 is reserved for industrial networks (power topology, fluids and complete logistics); Phase 5 combines the full game systems, data migrations, balance, performance/security review and release verification.
+- CI verification: pending the Phase 3 browser and runtime regression result.
