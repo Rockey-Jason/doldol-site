@@ -208,13 +208,15 @@ export function validateLogisticsState({buildings=[],resources=null}={}){
       const shipmentQueue=Array.isArray(building.shipmentQueue)?building.shipmentQueue:[];
       if(shipmentQueue.length>MAX_LOGISTICS_QUEUE_PACKETS)errors.push("shipment-packet-capacity:"+building.uid);
       if(shipmentQueueUnits(building)>MAX_LOGISTICS_QUEUE_UNITS)errors.push("shipment-unit-capacity:"+building.uid);
+      if((progress>0||shipmentQueue.length>0||building.shipmentInTransit)&&!building.contractItemId)errors.push("missing-shipping-contract-item:"+building.uid);
       for(const payload of shipmentQueue){
         if(!normalizeLogisticsPayload(payload))errors.push("invalid-shipment-queue-payload:"+building.uid);
         else if(payload.id!==building.contractItemId)errors.push("shipment-queue-product-mismatch:"+building.uid);
       }
       const transit=building.shipmentInTransit;
       if(transit!==undefined&&transit!==null){
-        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!Number.isFinite(Number(transit.quantity))||!(Number(transit.quantity)>0)||Number(transit.quantity)>batchSize||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
+        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!Number.isFinite(Number(transit.quantity))||Number(transit.quantity)!==batchSize||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
+        else if(transit.itemID!==building.contractItemId)errors.push("shipment-transit-contract-mismatch:"+building.uid);
         else if(resources&&!resources[transit.itemID])errors.push("invalid-shipment-transit-item:"+building.uid);
       }
     }
