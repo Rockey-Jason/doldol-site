@@ -143,6 +143,7 @@ test("empty tanks can accept fluid and never exceed their configured capacity",(
   closeTo(reservoir.fluidAmount,3);
   assert.equal(reservoir.fluidType,"water");
   closeTo(result.totals.storedLiters,3);
-  closeTo(result.totals.overflowLiters,5);
+  closeTo(result.totals.overflowLiters,0);
+  closeTo(100-result.totals.producedLiters,97);
   assert.ok(reservoir.fluidAmount<=reservoir.fluidCapacityL);
 });
