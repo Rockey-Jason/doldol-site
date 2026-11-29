@@ -47,7 +47,7 @@ try {
   capture(menuPage, "title-menu");
   // Keep this guest-mode menu test independent of Supabase availability; Three.js remains untouched.
   await menuPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm", route => route.abort());
-  await menuPage.goto(baseURL + "?debug-modal=1", { waitUntil: "domcontentloaded", timeout: 45000 });
+  await menuPage.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 45000 });
   await menuPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
   await menuPage.waitForFunction(() => {
     const button = document.querySelector("#new-game-button");
@@ -114,16 +114,6 @@ try {
   assert.ok(modalLayer > titleLayer, "New-game confirmation must be displayed above the title menu");
   await menuPage.locator('[data-modal-action="1"]').focus();
   await menuPage.locator('[data-modal-action="1"]').press("Enter");
-  await menuPage.waitForTimeout(150);
-  const confirmationDebug = await menuPage.evaluate(() => ({
-    trace: window.__doriModalTrace || null,
-    menuHidden: document.querySelector("#main-menu")?.hidden,
-    modalOpen: document.querySelector("#modal-overlay")?.classList.contains("show"),
-    storyHidden: document.querySelector("#story-intro")?.hidden,
-    pointerLock: document.pointerLockElement?.id || null,
-    fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
-  }));
-  console.log("DORONIUM_MODAL_CONFIRM_DEBUG", JSON.stringify(confirmationDebug));
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuContext.close();
