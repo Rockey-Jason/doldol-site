@@ -1942,6 +1942,9 @@ if(E2E_MODE){
    const stockAtFailure=pumpSource.amount;
    const pumpStopped=resolveFluidNetworks({buildings:pumpBuildings,worldNodes:{"0,0":pumpSource},deltaSeconds:1,state:pumpFirst.state,
     getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const pumpBrokeAtFailure=testPump.status==="BROKEN"&&testPump.condition===0;
+   const pumpFailureCountAtFailure=testPump.pumpFailureCount||0;
+   const pumpStoppedWithoutExtraction=Math.abs(pumpSource.amount-stockAtFailure)<1e-9;
    const pumpRepair=repairFluidFacility(testPump);
    const pumpResumed=resolveFluidNetworks({buildings:pumpBuildings,worldNodes:{"0,0":pumpSource},deltaSeconds:1,state:pumpStopped.state,
     getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
@@ -1971,10 +1974,10 @@ if(E2E_MODE){
     sharedDistributorCount:shared.networks[0]?.distributorCount||0,
     sharedSourceRemaining:sharedSource.amount,sharedValidation:validateFluidState({buildings:sharedBuildings,worldNodes:{"0,0":sharedSource},networks:shared.networks}),
     pumpDelivered:pumpFirst.deliveries["integrity-pump-consumer"]?.water||0,
-    pumpBroke:testPump.status==="BROKEN"&&testPump.condition===0,
+    pumpBroke:pumpBrokeAtFailure,
     pumpStoppedDelivery:pumpStopped.deliveries["integrity-pump-consumer"]?.water||0,
-    pumpStockUnchanged:Math.abs(pumpSource.amount-stockAtFailure)<1e-9,
-    pumpFailureCount:testPump.pumpFailureCount||0,pumpRepair,pumpResumed:pumpResumed.deliveries["integrity-pump-consumer"]?.water||0,
+    pumpStockUnchanged:pumpStoppedWithoutExtraction,
+    pumpFailureCount:pumpFailureCountAtFailure,pumpRepair,pumpResumed:pumpResumed.deliveries["integrity-pump-consumer"]?.water||0,
     leakL:leak.networks[0]?.leakedL||0,leakDeliveredL:leak.networks[0]?.deliveredL||0,
     leakContaminantMG:leak.networks[0]?.leakedContaminantsMG||0,leakTotal:leak.metrics.totalLeakedContaminantsMG||0,
     leakValidation:validateFluidState({buildings:[leakingPipe],worldNodes:{"0,0":leakSource},networks:leak.networks}),
