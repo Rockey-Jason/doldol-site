@@ -279,7 +279,8 @@ try {
   assert.equal(soak.ledger.coalBalance, 30000, "Coal + in-process and finished-plate equivalent must be conserved");
 
   const fusionSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.prepareFusionTest());
-  assert.ok(fusionSetup.power.gen >= 40 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have sufficient power");
+  assert.ok(fusionSetup.power.gen >= 5000 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have at least 5 MW generation");
+  assert.equal(fusionSetup.readiness.passed, true, "The Fusion test rig must pass the transformer, battery, sensor and cooling interlocks: " + fusionSetup.readiness.failures.join(" / "));
   await openPanel(desktop, "factory");
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
