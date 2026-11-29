@@ -39,7 +39,10 @@ export function readBestSave(storage,key,maxSchemaVersion=SAVE_SCHEMA_VERSION){
   if(!raw)continue;
   const decoded=decodeSave(raw,maxSchemaVersion);
   if(decoded.valid)valid.push({...decoded,source:candidateKey,priority});
-  else if(decoded.reason==="UNSUPPORTED_FUTURE_SCHEMA")future.push({...decoded,source:candidateKey,priority,raw});
+  else if(decoded.reason==="UNSUPPORTED_FUTURE_SCHEMA"){
+   const futureEnvelope=JSON.parse(raw);
+   future.push({...decoded,source:candidateKey,priority,raw,savedAt:futureEnvelope.savedAt||futureEnvelope.state?.lastSavedAt||null});
+  }
  }
  valid.sort((a,b)=>{
   const timeA=Date.parse(a.savedAt||"")||0,timeB=Date.parse(b.savedAt||"")||0;
