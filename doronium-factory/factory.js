@@ -7,6 +7,7 @@ import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commi
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
 import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=1";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
+import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=1";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -53,7 +54,7 @@ const RESOURCE={
  doronium_void:{name:"보이드 도로늄",icon:"🌌",price:6000,kind:"doronium"},
  infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"}
 };
-const VARIANTS=["doronium_normal","doronium_blue","doronium_red","doronium_iron","doronium_orange","doronium_thermal","doronium_cold","doronium_black","doronium_clear","doronium_special","doronium_limited","doronium_crystal","doronium_resonant","doronium_prismatic","doronium_void"];
+const VARIANTS=[...CANONICAL_DORONIUM_IDS];
 const BUILDINGS=[
 {id:"belt",name:"컨베이어 벨트",icon:"➜",cat:"logistics",cost:12,materials:{wood:1},desc:"평탄화한 산업 기초 타일 위에 설치하는 표준 운송 벨트입니다. X 키로 방향을 바꾸세요.",unlock:null,kind:"belt",power:0},
 {id:"beltAdaptive",name:"자연 적응형 컨베이어",icon:"〰️",cat:"logistics",cost:55,materials:{wood:2,ironPlate:1},desc:"경사와 단차를 따라가며 별도 평탄화나 기초 타일 없이 설치할 수 있습니다.",unlock:"logistics",kind:"belt",power:0},
@@ -77,7 +78,7 @@ const BUILDINGS=[
 {id:"cooling",name:"초전도 냉각탑",icon:"❄️",cat:"power",cost:950,materials:{ironPlate:10,circuit:4},desc:"고압 설비와 퓨전 반응로의 열을 안정화합니다.",unlock:"pressure",kind:"cooling",power:5},
 {id:"fusion",name:"인피니티 퓨전 설비",icon:"🌌",cat:"advanced",cost:12000,materials:{ironPlate:100,circuit:50,quartz:30},desc:"15종의 정식 도로늄을 각 100개씩 투입해 7단계 퓨전을 수행합니다.",unlock:"fusion",kind:"fusion",power:40},
 {id:"relay",name:"행성 안정화 릴레이",icon:"📡",cat:"advanced",cost:1500,materials:{ironPlate:25,circuit:15,doronium_normal:10},desc:"행성 에너지 노드에 설치하는 안정화 장치입니다.",unlock:"relay",kind:"relay",power:3},
-{id:"core",name:"중앙 안정화 코어",icon:"💠",cat:"advanced",cost:4800,materials:{ironPlate:45,circuit:30,doronium_special:5},desc:"인피니티 도로늄을 장착해 행성의 에너지 네트워크를 동기화합니다.",unlock:"infinity",kind:"core",power:12}
+{id:"core",name:"중앙 안정화 코어",icon:"💠",cat:"advanced",cost:4800,materials:{ironPlate:45,circuit:30,doronium_special_edition:5},desc:"인피니티 도로늄을 장착해 행성의 에너지 네트워크를 동기화합니다.",unlock:"infinity",kind:"core",power:12}
 ];
 // Correct the relay's materials without relying on malformed external data.
 
@@ -88,20 +89,20 @@ circuit:{name:"산업 회로 조립",inputs:{ironPlate:1,wire:2},output:"circuit
 doronium:{name:"도로늄 공명 합성",inputs:{doriMeat:10},output:"doronium_normal",qty:1,time:42,temp:1800,pressure:1000}
 };
 const VARIANT_RECIPES={
-doronium_blue:{name:"냉각 결정화",inputs:{doronium_normal:3,quartz:2,water:8},time:35},
-doronium_red:{name:"열 안정 결정화",inputs:{doronium_normal:3,coal:5,ironPlate:1},time:35},
-doronium_iron:{name:"철 원자 격자",inputs:{doronium_normal:3,ironPlate:4},time:38},
-doronium_orange:{name:"전도 공명",inputs:{doronium_normal:3,wire:5,copperOre:2},time:38},
-doronium_thermal:{name:"열 에너지 봉인",inputs:{doronium_normal:4,coal:7,quartz:1},time:42},
-doronium_cold:{name:"저온 위상 고정",inputs:{doronium_normal:4,water:15,quartz:2},time:42},
-doronium_black:{name:"에너지 흡수 결정",inputs:{doronium_normal:5,coal:12,circuit:2},time:48},
-doronium_clear:{name:"광학 투명화",inputs:{doronium_normal:4,quartz:8,water:5},time:48},
-doronium_special:{name:"고급 분자 재배열",inputs:{doronium_normal:5,circuit:5,diamond:1},time:55},
-doronium_limited:{name:"한정 공명 공정",inputs:{doronium_normal:8,goldOre:8,circuit:8},time:65},
-doronium_crystal:{name:"결정 격자 성장",inputs:{doronium_normal:5,diamond:2,quartz:8},time:58},
-doronium_resonant:{name:"공명 주파수 각인",inputs:{doronium_normal:7,circuit:8,quartz:5},time:60},
-doronium_prismatic:{name:"프리즘 분광 분리",inputs:{doronium_normal:8,goldOre:5,diamond:3},time:68},
-doronium_void:{name:"공허 압축",inputs:{doronium_normal:10,doronium_black:2,circuit:10,coal:15},time:75}
+ doronium_yellow:{name:"황다도로늄 합성",inputs:{doronium_normal:1,gold:2,quartz:1},output:"doronium_yellow",qty:1,time:45,temp:700,pressure:300,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_ultra:{name:"울트라 도로늄 합성",inputs:{doronium_normal:3,diamond:1,titaniumPlate:2},output:"doronium_ultra",qty:1,time:90,temp:1200,pressure:1000,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_blue:{name:"블루 도로늄 저온 결정화",inputs:{doronium_normal:1,coldCrystal:2,quartz:2},output:"doronium_blue",qty:1,time:60,temp:400,pressure:200,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_red:{name:"레드 도로늄 열압축",inputs:{doronium_normal:1,heatCrystal:2,chromium:2},output:"doronium_red",qty:1,time:60,temp:1400,pressure:500,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_iron:{name:"아이언 도로늄 격자 강화",inputs:{doronium_normal:1,steelPlate:3,magnetite:2},output:"doronium_iron",qty:1,time:75,temp:900,pressure:700,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_orange:{name:"오렌지 도로늄 전도 공명",inputs:{doronium_normal:1,copperWire:10,gold:1},output:"doronium_orange",qty:1,time:55,temp:800,pressure:400,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_slightly_rusted:{name:"약간 녹슨 도로늄 제어 반응",inputs:{doronium_normal:1,ironOre:1,water:1},output:"doronium_slightly_rusted",qty:1,time:40,temp:null,pressure:null,usesTemperature:false,usesPressure:false,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_rusted:{name:"녹슨 도로늄 제어 반응",inputs:{doronium_normal:1,ironOre:2,water:3},output:"doronium_rusted",qty:1,time:60,temp:null,pressure:null,usesTemperature:false,usesPressure:false,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_translucent:{name:"반투명 도로늄 광학 정제",inputs:{doronium_normal:1,quartz:4,diamond:1},output:"doronium_translucent",qty:1,time:90,temp:650,pressure:500,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_thermal_crystal:{name:"열 도로늄 결정 봉인",inputs:{doronium_normal:1,heatCrystal:3},output:"doronium_thermal_crystal",qty:1,time:75,temp:1100,pressure:600,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_cold_crystal:{name:"냉 도로늄 결정 고정",inputs:{doronium_normal:1,coldCrystal:3},output:"doronium_cold_crystal",qty:1,time:75,temp:250,pressure:400,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_black:{name:"블랙 도로늄 흡수 압축",inputs:{doronium_normal:1,carbonPowder:5,diamond:1},output:"doronium_black",qty:1,time:100,temp:1000,pressure:800,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_special_edition:{name:"도로늄 스페셜 에디션 정밀 공명",inputs:{doronium_normal:1,doronium_yellow:1,advancedCircuit:5},output:"doronium_special_edition",qty:1,time:120,temp:1100,pressure:900,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
+ doronium_limited_edition:{name:"도로늄 리미티드 에디션 봉인 공정",inputs:{doronium_normal:1,doronium_ultra:1,doronium_translucent:1,advancedCircuit:8},output:"doronium_limited_edition",qty:1,time:180,temp:1600,pressure:1200,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false}
 };
 
 const RESEARCH=[
@@ -119,24 +120,16 @@ const RESEARCH=[
 {id:"variant",name:"결정 변환 기술",icon:"💎",tier:4,cost:4800,need:{doronium_normal:3,circuit:10},time:180,desc:"특수 도로늄 변환 연구로를 해금합니다.",requires:["resonance"]},
 {id:"purity",name:"초고순도 정제",icon:"✨",tier:4,cost:6200,need:{doronium_blue:2,circuit:12},time:190,desc:"고순도 도로늄 생산 보정 연구.",requires:["variant"]},
 {id:"automation",name:"완전 자동화 프로토콜",icon:"🤖",tier:4,cost:7600,need:{circuit:20,ironPlate:25},time:200,desc:"자동 공급 및 기계 효율 +15%.",requires:["variant"]},
-{id:"fusion",name:"인피니티 퓨전 이론",icon:"🌌",tier:5,cost:12000,need:{doronium_special:5,circuit:30},time:240,desc:"인피니티 퓨전 설비의 설계도를 해금합니다.",requires:["purity","automation"]},
-{id:"relay",name:"행성 릴레이 공학",icon:"📡",tier:5,cost:16000,need:{doronium_resonant:5,circuit:35},time:260,desc:"행성 안정화 릴레이를 해금합니다.",requires:["fusion"]},
-{id:"infinity",name:"무한 결정 구조",icon:"♾️",tier:6,cost:25000,need:{doronium_prismatic:10,doronium_resonant:3},time:300,desc:"중앙 안정화 코어와 최종 프로토콜을 해금합니다.",requires:["relay"]},
-{id:"planet",name:"행성 안정화 프로토콜",icon:"🌍",tier:7,cost:40000,need:{doronium_void:3,circuit:30},time:360,desc:"행성 에너지 네트워크 최종 동기화.",requires:["infinity"]}
+{id:"fusion",name:"인피니티 퓨전 이론",icon:"🌌",tier:5,cost:12000,need:{doronium_special_edition:5,circuit:30},time:240,desc:"인피니티 퓨전 설비의 설계도를 해금합니다.",requires:["purity","automation"]},
+{id:"relay",name:"행성 릴레이 공학",icon:"📡",tier:5,cost:16000,need:{doronium_limited_edition:5,circuit:35},time:260,desc:"행성 안정화 릴레이를 해금합니다.",requires:["fusion"]},
+{id:"infinity",name:"무한 결정 구조",icon:"♾️",tier:6,cost:25000,need:{doronium_ultra:10,doronium_translucent:3},time:300,desc:"중앙 안정화 코어와 최종 프로토콜을 해금합니다.",requires:["relay"]},
+{id:"planet",name:"행성 안정화 프로토콜",icon:"🌍",tier:7,cost:40000,need:{doronium_limited_edition:3,doronium_ultra:2,circuit:30},time:360,desc:"행성 에너지 네트워크 최종 동기화.",requires:["infinity"]}
 ];
 // Fix canonical ingredient keys for a few research entries.
 
 
 
-const FUSION_STAGES=[
-{name:"물질·공명 분석",temp:500,pressure:100,power:5,time:20},
-{name:"에너지 분리",temp:1200,pressure:500,power:10,time:25},
-{name:"분자 평형",temp:1800,pressure:1000,power:15,time:30},
-{name:"초고압 압축",temp:2500,pressure:5000,power:22,powerUnused:0,time:35},
-{name:"결정 융합",temp:3500,pressure:10000,power:28,time:40},
-{name:"결정 핵 형성",temp:4500,pressure:15000,power:34,time:50},
-{name:"인피니티 결정화",temp:5000,pressure:20000,power:40,time:60}
-];
+
 /* Expand the live runtime while retaining every legacy save identifier. */
 Object.assign(RESOURCE,CATALOG_ITEMS);
 Object.assign(RECIPES,CATALOG_RECIPES);
@@ -151,7 +144,9 @@ for(const machine of CATALOG_MACHINES){
  if(machine.itemId==="machine_solar_panel"){definition.kind="power";definition.generation="solar";definition.gen=10}
  if(machine.itemId==="machine_wind_turbine"){definition.kind="power";definition.generation="wind";definition.gen=13}
  if(machine.itemId==="machine_thermal_generator"){definition.kind="power";definition.generation="coal";definition.gen=28}
- if(machine.itemId==="machine_doronium_generator"){definition.kind="power";definition.generation="doronium";definition.gen=48}
+ if(machine.itemId==="machine_doronium_generator"){definition.kind="power";definition.generation="doronium";definition.gen=1000}
+ if(machine.itemId==="machine_energy_battery"){definition.kind="powerStorage";definition.power=0;definition.batteryStorage={capacityKJ:200000,maxInputKW:250,maxOutputKW:500}}
+ if(machine.itemId==="machine_large_energy_battery"){definition.kind="powerStorage";definition.power=0;definition.batteryStorage={capacityKJ:500000,maxInputKW:1000,maxOutputKW:2500}}
  definition.defaultRecipe=Object.values(CATALOG_RECIPES).find(recipe=>recipe.station===definition.catalogStation)?.id||null;
  BUILDINGS.push(definition);
 }
@@ -163,7 +158,7 @@ for(const definition of BUILDINGS){
  if(definition.id==="belt")definition.catalogItemId="machine_conveyor";
 }
 const catalogFusion=BUILDINGS.find(definition=>definition.id==="fusion");
-if(catalogFusion){catalogFusion.catalogItemId="machine_doronium_fusion"}
+if(catalogFusion){catalogFusion.catalogItemId="machine_doronium_fusion";catalogFusion.power=50;catalogFusion.powerPriority=1}
 const CATALOG_VALIDATION=validateCatalog();
 if(!CATALOG_VALIDATION.valid)console.error("Doronium catalogue validation failed",CATALOG_VALIDATION.errors);
 const DATA_VALIDATION=validateGameData({resources:RESOURCE,recipes:RECIPES,variantRecipes:VARIANT_RECIPES,buildings:BUILDINGS,research:RESEARCH});
@@ -379,48 +374,17 @@ function unlockOk(b){return !b.unlock||S.research.includes(b.unlock)}
 function buildingDef(id){return BUILDINGS.find(b=>b.id===id)}
 function buildingAt(x,y){ensureBuildingIndex();return buildingIndex.get(surfaceKey(x,y))||null}
 function tileNode(x,y){return S.nodes[x+","+y]||null}
-function currentPower(){
- const daylight=(S.seconds%86400)/86400,sun=daylight>.25&&daylight<.78?1:.22,weather=weatherNow();
- let gen=0,totalUsed=0;const sources=[],transformers=[],loads=[];
- for(const b of S.buildings){
-  const d=buildingDef(b.type);if(!d)continue;
-  const generation=d.generation||({solar:"solar",wind:"wind",coalgen:"coal"}[b.type]);
-  if(generation==="solar"){const amount=(d.gen||8)*sun*(weather==="Storm"?.45:weather==="Rain"?.72:1);gen+=amount;sources.push(b)}
-  else if(generation==="wind"){const amount=(d.gen||8)*(weather==="Storm"?1.4:weather==="Clear"?.9:1.05);gen+=amount;sources.push(b)}
-  else if(generation==="coal"||generation==="doronium"){const amount=b.fuelTimer>0?(d.gen||0):0;gen+=amount;if(amount>0)sources.push(b)}
-  else{
-   const load=b.type==="fusion"?(S.fusionJob?FUSION_STAGES[S.fusionJob.stage]?.power||40:4):Math.max(0,Number(d.power)||0);
-   if(load>0){totalUsed+=load;loads.push({building:b,load})}
-  }
-  if(b.type==="catalog_transformer")transformers.push(b);
- }
- const distance=(a,b)=>Math.hypot((a.x||0)-(b.x||0),(a.y||0)-(b.y||0));
- const connectedTransformers=new Set(),networkRange=14,sourceRange=9;
- let expanded=true;
- while(expanded){
-  expanded=false;
-  for(const transformer of transformers){
-   if(connectedTransformers.has(transformer))continue;
-   const connectedToSource=sources.some(source=>distance(source,transformer)<=networkRange);
-   const connectedToTransformer=[...connectedTransformers].some(other=>distance(other,transformer)<=networkRange);
-   if(connectedToSource||connectedToTransformer){connectedTransformers.add(transformer);expanded=true}
-  }
- }
- const networkActive=transformers.length>0;
- const isConnected=building=>{
-  if(!networkActive)return true;
-  if(sources.some(source=>distance(source,building)<=sourceRange))return true;
-  return [...connectedTransformers].some(transformer=>distance(transformer,building)<=networkRange);
- };
- let connectedUsed=0,unconnectedUsed=0,connectedCount=0;
- const localRatios={};
- for(const {building,load} of loads){
-  if(isConnected(building)){connectedUsed+=load;connectedCount++;localRatios[building.uid]=1}
-  else{unconnectedUsed+=load;localRatios[building.uid]=0}
- }
- const ratio=connectedUsed===0?1:Math.min(1,gen/connectedUsed);
- for(const entry of loads)if(localRatios[entry.building.uid]>0)localRatios[entry.building.uid]=ratio;
- return {gen,used:connectedUsed,totalUsed,unconnectedUsed,ratio,raw:gen-totalUsed,localRatios,network:{active:networkActive,transformers:transformers.length,connectedTransformers:connectedTransformers.size,connectedConsumers:connectedCount,disconnectedConsumers:loads.length-connectedCount,range:networkRange}};
+function currentPower(deltaSeconds=0,commitBattery=false){
+ const activeStage=S.fusionJob?FUSION_STAGES[S.fusionJob.stage]:null;
+ return resolveFactoryPower({
+  buildings:S.buildings,
+  getDefinition:buildingDef,
+  seconds:S.seconds,
+  weather:weatherNow(),
+  deltaSeconds,
+  commitBattery,
+  fusionStagePowerKW:activeStage?.power??null
+ });
 }
 function powerRatioForBuilding(building,power){
  const snapshot=power||currentPower();
