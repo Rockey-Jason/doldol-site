@@ -10,6 +10,7 @@ import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, val
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=2";
 import { FLUID_TYPES, FLUID_TYPE_INFO, FLUID_FACILITY_TYPES, createFluidState, resolveFluidNetworks, setFluidType, setFluidValve, validateFluidState } from "./fluid-runtime.js?v=1";
+import { MAX_LOGISTICS_QUEUE_PACKETS, MAX_LOGISTICS_QUEUE_UNITS, normalizeLogisticsPayload, logisticsQueueUnits, canEnqueueLogisticsPayload, enqueueLogisticsPayload, dequeueLogisticsPayload, sorterMatchesPayload, chooseRoundRobinRoute, canAcceptShipmentPayload, acceptShipmentPayload, advanceShipment, validateLogisticsState } from "./logistics-runtime.js?v=1";
 
 let createClient = null;
 
@@ -155,6 +156,7 @@ const RESEARCH=[
 Object.assign(RESOURCE,CATALOG_ITEMS);
 Object.assign(RECIPES,CATALOG_RECIPES);
 const FLUID_ITEM_BY_TYPE=Object.freeze({water:"water",coolant:"coolant",steam:"steam",fuel:"fuel",chemical_solution:"chemicalSolution",liquid_doronium:"liquidDoronium",special_coolant:"specialCoolant"});
+const POWERED_LOGISTICS_TYPES=new Set(["catalog_sorter","catalog_merger","catalog_distributor","catalog_magnetic_inserter","catalog_shipping_center","catalog_quality_checker","catalog_auto_quality_checker"]);
 function transferFluidTank(building,mode){
  if(building?.type!=="fluidTank")return false;
  const itemID=FLUID_ITEM_BY_TYPE[building.fluidType];if(!itemID||!RESOURCE[itemID]){toast("이 유체 종류는 창고 아이템과 연결되지 않았습니다.","warn");return false}
@@ -682,8 +684,8 @@ function renderMissions(){const chapters=["ACT I · THE RUINS","ACT II · HIDDEN
 function addInput(b,id,qty,meta={quality:90,purity:90,synthetic:false}){b.input??={};b.inputMeta??={};b.input[id]=(b.input[id]||0)+qty;const old=b.inputMeta[id]||{quality:90,purity:90,synthetic:false},before=b.input[id]-qty,total=b.input[id];b.inputMeta[id]={quality:(old.quality*before+meta.quality*qty)/total,purity:(old.purity*before+meta.purity*qty)/total,synthetic:old.synthetic||!!meta.synthetic};markDirty()}
 function recipeFor(b){const d=buildingDef(b.type);if(b.recipeId&&CATALOG_RECIPES[b.recipeId])return CATALOG_RECIPES[b.recipeId];if(d?.defaultRecipe&&CATALOG_RECIPES[d.defaultRecipe])return CATALOG_RECIPES[d.defaultRecipe];if(d?.recipe)return RECIPES[d.recipe];if(b.type==="variantLab")return VARIANT_RECIPES[b.variant||"doronium_blue"];return null}
 function recipeSupportsStation(recipe,station){return !!recipe&&(recipe.station===station||Array.isArray(recipe.stations)&&recipe.stations.includes(station))}
-function canConsumeRecipe(b,r){return Object.entries(r.inputs).every(([id,n])=>(b.input?.[id]||0)+availableItemCount(S,id)>=n)}
-function consumeRecipe(b,r){if(!canConsumeRecipe(b,r))return null;const inventoryNeed={};for(const[id,n]of Object.entries(r.inputs)){const buffered=Math.min(n,b.input?.[id]||0),remaining=n-buffered;if(remaining>0)inventoryNeed[id]=remaining}const reservations=reserveItemBatch(S,inventoryNeed,"recipe:"+String(b.uid||b.type));if(!reservations)return null;const committed=reservations.length?commitItemReservations(S,reservations):[];if(!committed){for(const id of reservations)releaseItemReservation(S,id);return null}let qsum=0,psum=0,weight=0,hasSynthetic=false;const absorb=m=>{qsum+=m.quality*m.quantity;psum+=m.purity*m.quantity;weight+=m.quantity;hasSynthetic=hasSynthetic||m.synthetic};for(const[id,n]of Object.entries(r.inputs)){const fromBuffer=Math.min(n,b.input?.[id]||0);if(fromBuffer>0){const m=b.inputMeta?.[id]||{quality:90,purity:90,synthetic:false};absorb({...m,quantity:fromBuffer});b.input[id]-=fromBuffer;if(b.input[id]<=0){delete b.input[id];delete b.inputMeta[id]}}}for(const stack of committed)absorb(stack);syncLegacyInventory(S);return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic}}
+function canConsumeRecipe(b,r){return Object.entries(r.inputs).every(([id,n])=>(b.input?.[id]||0)+(b.feedMode==="belt_only"?0:availableItemCount(S,id))>=n)}
+function consumeRecipe(b,r){if(!canConsumeRecipe(b,r))return null;const inventoryNeed={};for(const[id,n]of Object.entries(r.inputs)){const buffered=Math.min(n,b.input?.[id]||0),remaining=n-buffered;if(remaining>0&&b.feedMode!=="belt_only")inventoryNeed[id]=remaining}const reservations=reserveItemBatch(S,inventoryNeed,"recipe:"+String(b.uid||b.type));if(!reservations)return null;const committed=reservations.length?commitItemReservations(S,reservations):[];if(!committed){for(const id of reservations)releaseItemReservation(S,id);return null}let qsum=0,psum=0,weight=0,hasSynthetic=false;const absorb=m=>{qsum+=m.quality*m.quantity;psum+=m.purity*m.quantity;weight+=m.quantity;hasSynthetic=hasSynthetic||m.synthetic};for(const[id,n]of Object.entries(r.inputs)){const fromBuffer=Math.min(n,b.input?.[id]||0);if(fromBuffer>0){const m=b.inputMeta?.[id]||{quality:90,purity:90,synthetic:false};absorb({...m,quantity:fromBuffer});b.input[id]-=fromBuffer;if(b.input[id]<=0){delete b.input[id];delete b.inputMeta[id]}}}for(const stack of committed)absorb(stack);syncLegacyInventory(S);return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic}}
 function createOutput(b,id,qty,meta){const payload={id,qty,meta,stackID:"CS-"+String(b.uid||b.type)+"-"+S.tick+"-"+id};if(!commitCompletionBuffer(b,payload)){b.status="PAUSED_OUTPUT";return false}b.status="PAUSED_OUTPUT";S.stats.produced[id]=(S.stats.produced[id]||0)+qty;log(RESOURCE[id].name+" 생산 · "+fmt(qty)+"개");markDirty();return true}
 function isBridgeType(type){return ["catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)}
 function isBridgeBuilding(building){return !!building&&isBridgeType(building.type)}
@@ -1008,8 +1010,8 @@ function harvestNode(x,y,node){
  log(message+" 채집");toast(message);playTone(420,.07,"triangle");questCheck();renderAll();drawWorld();
 }
 function collectOutput(b){if(!b.output){toast("회수할 출력물이 없습니다.","warn");return}addItem(b.output.id,b.output.qty,b.output.meta,false);toast(RESOURCE[b.output.id].name+" "+fmt(b.output.qty)+"개 회수");log("출력 회수 · "+RESOURCE[b.output.id].name);clearCompletionBuffer(b);b.status="IDLE";markDirty();renderAll()}
-function supplyMachine(b){const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}let moved=0;for(const[id,n]of Object.entries(r.inputs)){const need=Math.max(0,n-(b.input?.[id]||0));const amount=Math.min(need,availableItemCount(S,id));if(amount>0){const m=takeItemDetailed(id,amount,"machine-supply:"+String(b.uid||b.type));if(!m)continue;addInput(b,id,amount,m);moved+=amount}}if(moved){toast("원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");renderMachineDetails();renderInventory()}
-function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);if(b.type==="relay"){const i=S.sites.relay.findIndex(p=>p.x===b.x&&p.y===b.y);if(i>=0)S.relaySites[i]=false}if(b.type==="core")S.corePlaced=false;selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
+function supplyMachine(b){const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}if(b.feedMode==="belt_only"){toast("이 설비는 컨베이어 전용 투입 모드입니다. 벨트로 원료를 공급하세요.","warn");return}let moved=0;for(const[id,n]of Object.entries(r.inputs)){const need=Math.max(0,n-(b.input?.[id]||0));const amount=Math.min(need,availableItemCount(S,id));if(amount>0){const m=takeItemDetailed(id,amount,"machine-supply:"+String(b.uid||b.type));if(!m)continue;addInput(b,id,amount,m);moved+=amount}}if(moved){toast("원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");renderMachineDetails();renderInventory()}
+function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}if(b.shipmentInTransit){toast("출하 화물이 운송 중입니다. 도착한 뒤 해체하세요.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}if(b.output)addItem(b.output.id,b.output.qty,b.output.meta||{},false);for(const[id,qty]of Object.entries(b.input||{}))if(qty>0)addItem(id,qty,b.inputMeta?.[id]||{},false);for(const payload of b.logisticsQueue||[])if(payload?.id&&payload.qty>0)addItem(payload.id,payload.qty,payload.meta||{},false);if(b.type==="catalog_shipping_center"&&Number(b.shipmentProgress||0)>0)addItem(b.contractItemId,Number(b.shipmentProgress),{quality:Number(b.shipmentQuality)||90,purity:Number(b.shipmentPurity)||90,synthetic:!!b.shipmentSynthetic},false);S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);if(b.type==="relay"){const i=S.sites.relay.findIndex(p=>p.x===b.x&&p.y===b.y);if(i>=0)S.relaySites[i]=false}if(b.type==="core")S.corePlaced=false;selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
 function chooseVariant(b){const choices=VARIANTS.filter(id=>id!=="doronium_normal");const body='<p>이 변환 연구로에서 제조할 결정 계열을 선택하세요. 레시피마다 원료와 처리 시간이 다릅니다.</p><select id="variant-select" class="modal-select">'+choices.map(id=>'<option value="'+id+'" '+(b.variant===id?"selected":"")+'>'+RESOURCE[id].name+'</option>').join("")+'</select>';showModal("결정 변환 레시피",body,[{label:"취소",cls:"secondary"},{label:"설정",cls:"primary",action:()=>{b.variant=$("variant-select").value;markDirty();renderMachineDetails();closeModal();toast("레시피 변경 완료")}}])}
 function startResearch(id){const r=RESEARCH.find(x=>x.id===id);if(!r||S.research.includes(id))return;if(!hasBuilding(S,"lab")){toast("먼저 기술 연구소를 건설하세요.","warn");return}if(r.requires&&!r.requires.every(v=>S.research.includes(v))){toast("선행 연구가 완료되지 않았습니다.","warn");return}if(S.activeResearch){toast("다른 연구가 이미 진행 중입니다.","warn");return}const missing=Object.entries(r.need||{}).filter(([item,qty])=>availableItemCount(S,item)<qty).map(([item,qty])=>{const have=availableItemCount(S,item);return (RESOURCE[item]?.name||item)+" "+fmt(qty)+"개 필요 (사용 가능 "+fmt(have)+"개, "+fmt(qty-have)+"개 부족)"});if(S.money<r.cost||missing.length){const details=missing.length?"필요 자원: "+missing.join(" / "):"필요 자원은 충분하지만 연구 자금 "+fmt(r.cost-S.money)+" D가 부족합니다.";toast("연구를 시작할 수 없습니다. "+details,"warn");showModal("연구 자원 부족",'<p>「'+r.name+'」 연구를 시작하려면 다음 조건이 필요합니다.</p><div class="research-requirements">'+researchNeedsHTML(r)+'</div><p>연구 비용 <b>'+fmt(r.cost)+' D</b> · 보유 자금 <b>'+fmt(S.money)+' D</b></p>',[{label:"확인",cls:"primary"}]);return}if(!takeItems(r.need)){toast("연구 원료 차감에 실패했습니다. 연구를 시작하지 않았습니다.","warn");return}S.money-=r.cost;S.activeResearch=id;S.researchProgress=0;log("연구 시작 · "+r.name);toast(r.name+" 연구를 시작합니다.");markDirty();renderResearch();renderHud();updateResearchCountdownDisplays()}
 function tickResearch(dt,power){
@@ -1123,7 +1125,7 @@ function finishPlanetary(){if(!S.coreInstalled||!S.relaySites.every(Boolean)){to
 function tickBuilding(b,dt,power){const d=buildingDef(b.type);if(!d)return;const localRatio=powerRatioForBuilding(b,power);
  if(b.type==="catalog_control_computer"){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  if(["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
- const automationControlled=d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"||["catalog_resource_copier","catalog_item_copier","catalog_auto_miner","catalog_oil_drill","catalog_dori_harvester","doriFarm"].includes(b.type);
+ const automationControlled=d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"||POWERED_LOGISTICS_TYPES.has(b.type)||["catalog_resource_copier","catalog_item_copier","catalog_auto_miner","catalog_oil_drill","catalog_dori_harvester","doriFarm"].includes(b.type);
  if(S.factoryAutomationPaused&&automationControlled){b.status="PAUSED_CONTROL";return}
  if(b.type==="coalgen"){if(b.fuelTimer<=0){if(takeItem("coal",1)){b.fuelTimer=24;log("화력 발전소 석탄 투입")}else b.status="NO_INPUT"}else{b.fuelTimer=Math.max(0,b.fuelTimer-dt);b.status="RUNNING"}return}if(d.generation==="coal"||d.generation==="doronium"){if(b.fuelTimer<=0){const fuel=d.generation==="coal"?"coal":"doronium_normal";if(takeItem(fuel,1)){b.fuelTimer=d.generation==="coal"?28:45;log(d.name+" 연료 투입 · "+RESOURCE[fuel].name)}else b.status="NO_INPUT"}else{b.fuelTimer=Math.max(0,b.fuelTimer-dt);b.status="RUNNING"}return}
  if(b.type==="catalog_resource_copier"||b.type==="catalog_item_copier"){
@@ -1143,6 +1145,24 @@ function tickBuilding(b,dt,power){const d=buildingDef(b.type);if(!d)return;const
    }
   }
   return;
+ }
+ if(POWERED_LOGISTICS_TYPES.has(b.type)){
+  if(localRatio<.8){b.logisticsPowerReady=false;b.status="PAUSED_POWER";return}
+  b.logisticsPowerReady=true;
+  if(b.type==="catalog_merger"){
+   if(!b.output){const packet=dequeueLogisticsPayload(b);if(packet){b.output=packet;b.outputDir=Number.isInteger(b.dir)?b.dir:1;b.status="MERGING";b.mergedPackets=(b.mergedPackets||0)+1;markDirty()}else b.status="IDLE"}
+   return;
+  }
+  if(b.type==="catalog_shipping_center"){
+   const delivered=advanceShipment(b,dt,RESOURCE[b.shipmentInTransit?.itemID]?.price||0);
+   if(delivered){S.money+=delivered.payout;S.stats.sold+=delivered.quantity;log("출하 계약 완료 · "+(RESOURCE[delivered.itemID]?.name||delivered.itemID)+" × "+fmt(delivered.quantity)+" · "+fmt(delivered.payout)+" D","good");markDirty()}
+   else b.status=b.shipmentInTransit?"IN_TRANSIT":Number(b.shipmentProgress||0)>0?"CONTRACT_LOADING":"CONTRACT_READY";
+   return;
+  }
+  if(b.type==="catalog_sorter"){b.status=b.output?"SORTING":"IDLE";return}
+  if(b.type==="catalog_distributor"){b.status=b.output?"DISTRIBUTING":"IDLE";return}
+  if(b.type==="catalog_magnetic_inserter"){b.status=b.output?"INSERTING":"IDLE";return}
+  if(b.type==="catalog_quality_checker"||b.type==="catalog_auto_quality_checker"){if(!b.output)b.status="IDLE";return}
  }
  if(d.kind==="power"||d.kind==="powerStorage"||d.kind==="utility"||b.type==="solar"||b.type==="wind"||b.type==="cooling"||b.type==="storage"||b.type==="warehouse"||b.type==="market"||isBeltType(b.type)||b.type==="relay"||b.type==="core"||b.type==="lab")return;
  const ratio=localRatio;
@@ -1224,17 +1244,116 @@ function tickMachine(b,dt,ratio){
  const meta={quality:qualityOut,purity:purityOut,synthetic:b.activeMeta.synthetic};
  if(createOutput(b,id,r.qty||1,meta)){b.progress=0;b.activeMeta=null;b.activeRecipe=null}
 }
+function canBufferMachineInput(target,item){
+ const total=Object.values(target.input||{}).reduce((sum,qty)=>sum+Math.max(0,Number(qty)||0),0);
+ return total+item.qty<=MAX_LOGISTICS_QUEUE_UNITS&&(Number(target.input?.[item.id]||0)+item.qty)<=MAX_LOGISTICS_QUEUE_UNITS;
+}
+function logisticsTargetCanAccept(target,item){
+ if(!target)return false;
+ if(isBeltType(target.type))return !target.item;
+ if(["storage","warehouse","market"].includes(target.type))return true;
+ if(POWERED_LOGISTICS_TYPES.has(target.type)&&target.logisticsPowerReady===false)return false;
+ if(target.type==="catalog_shipping_center")return canAcceptShipmentPayload(target,item);
+ if(target.type==="catalog_merger")return canEnqueueLogisticsPayload(target,item);
+ if(["catalog_sorter","catalog_distributor","catalog_magnetic_inserter","catalog_quality_checker","catalog_auto_quality_checker"].includes(target.type))return !target.output;
+ if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(target.type))return target.type!=="catalog_water_elevator"||["water","waterBottle","waterBucket","lavaBucket","crudeOil","oil"].includes(item.id);
+ const kind=buildingDef(target.type)?.kind;
+ if(["machine","reactor","variant"].includes(kind)||["machine","reactor","variantLab"].includes(target.type))return canBufferMachineInput(target,item);
+ return false;
+}
 function logisticsDirection(b,item){
- if(b.type==="catalog_sorter"&&b.filterItemId&&item.id!==b.filterItemId)return ((b.dir||1)+1)%4;
- if(b.type==="catalog_distributor"){
-  const choices=[0,1,2,3].map(offset=>((b.dir||1)+((b.distributionCursor||0)+offset))%4);
-  const route=choices.find(dir=>{
-   const vector=DIRS[dir],next=buildingAt(b.x+vector.x,b.y+vector.y);
-   return !!next&&(isBeltType(next.type)||["storage","warehouse","market","catalog_shipping_center","catalog_quality_checker","catalog_auto_quality_checker"].includes(next.type)||["machine","reactor","variantLab"].includes(buildingDef(next.type)?.kind));
-  });
-  if(route!==undefined){b.distributionCursor=((choices.indexOf(route)+1)%4);return route}
+ const base=((Number.isInteger(b.dir)?b.dir:Number(b.dir)||0)%DIRS.length+DIRS.length)%DIRS.length;
+ if(b.type==="catalog_sorter"){
+  const matches=sorterMatchesPayload({mode:b.sortMode||"item",filterItemId:b.filterItemId,filterCategory:b.filterCategory,minQuality:b.minQuality??90,minPurity:b.minPurity??90},item,RESOURCE);
+  return matches?base:(base+1)%DIRS.length;
  }
- return Number.isInteger(b.outputDir)?b.outputDir:(b.dir||1);
+ if(b.type==="catalog_distributor"){
+  const route=chooseRoundRobinRoute({baseDirection:base,cursor:b.distributionCursor||0,directions:DIRS,canAccept:direction=>{
+   const vector=DIRS[direction],next=buildingAt(b.x+vector.x,b.y+vector.y);
+   return logisticsTargetCanAccept(next,item);
+  }});
+  if(route){b.pendingDistributionCursor=route.nextCursor;return route.direction}
+ }
+ return Number.isInteger(b.outputDir)?b.outputDir:base;
+}
+function acceptFactoryLogisticsItem(target,item){
+ const type=target.type,copy=normalizeLogisticsPayload(item);if(!copy)return false;
+ if(POWERED_LOGISTICS_TYPES.has(type)&&target.logisticsPowerReady===false)return false;
+ if(type==="storage"||type==="warehouse"){
+  addItem(copy.id,copy.qty,copy.meta,false);log("물류 센터 회수 · "+(RESOURCE[copy.id]?.name||copy.id));return true;
+ }
+ if(type==="market"){
+  const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.8);
+  S.money+=earned;S.stats.sold+=copy.qty;log("산업 거래소 자동 거래 · "+fmt(earned)+" D");return true;
+ }
+ if(type==="catalog_shipping_center"){
+  if(!acceptShipmentPayload(target,copy))return false;
+  target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;
+  target.status=target.shipmentInTransit?"IN_TRANSIT":"CONTRACT_LOADING";
+  log("출하 계약 적재 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(target.shipmentProgress||0)+"/"+fmt(target.contractBatchSize||20));
+  return true;
+ }
+ if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
+  if(target.output)return false;
+  const quality=Number(copy.meta.quality??90),purity=Number(copy.meta.purity??90),threshold=type==="catalog_auto_quality_checker"?92:80;
+  if(quality>=threshold&&purity>=threshold){
+   target.output=copy;target.outputDir=target.dir??1;target.status="QUALITY_PASS";target.passed=(target.passed||0)+copy.qty;
+   log("품질 검사 통과 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity));
+  }else{
+   target.rejected=(target.rejected||0)+copy.qty;target.status="QUALITY_REJECTED";addItem(copy.id,copy.qty,copy.meta,false);
+   log("품질 검사 반려 · 창고 반환 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity),"warn");
+  }
+  return true;
+ }
+ const elevatorTypes=["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"];
+ if(elevatorTypes.includes(type)){
+  const fluidItems=new Set(["water","waterBottle","waterBucket","lavaBucket","crudeOil","oil"]);
+  if(type==="catalog_water_elevator"&&!fluidItems.has(copy.id))return false;
+  const level=clamp(Number(target.liftLevel)||1,1,MINE_LEVELS);
+  if((target.liftDirection||"down")==="up"){
+   addItem(copy.id,copy.qty,copy.meta,false);target.liftedUp=(target.liftedUp||0)+copy.qty;
+   log("수직 엘리베이터 · 창고 방향 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
+  }else{
+   storeInMineElevator(level,copy.id,copy.qty,copy.meta,target.mineId&&S.mines?.[target.mineId]?target.mineId:resolvePlayerMineID({surfacePosition:{x:target.x,y:target.y}},S.mines));
+   target.liftedDown=(target.liftedDown||0)+copy.qty;log("수직 엘리베이터 · 광산 "+level+"층 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
+  }
+  target.status="ELEVATING";return true;
+ }
+ if(type==="catalog_merger"){
+  if(!enqueueLogisticsPayload(target,copy))return false;
+  target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;target.status="MERGING";return true;
+ }
+ const routed=["catalog_sorter","catalog_distributor","catalog_magnetic_inserter"];
+ if(routed.includes(type)){
+  if(target.output)return false;
+  target.output=copy;target.outputDir=logisticsDirection(target,copy);
+  target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;
+  target.status=type==="catalog_sorter"?"SORTING":type==="catalog_distributor"?"DISTRIBUTING":"INSERTING";
+  return true;
+ }
+ const kind=buildingDef(type)?.kind;
+ if(["machine","reactor","variant"].includes(kind)||["machine","reactor","variantLab"].includes(type)){
+  if(!canBufferMachineInput(target,copy))return false;
+  addInput(target,copy.id,copy.qty,copy.meta);target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;target.status="WAITING_INPUT";return true;
+ }
+ return false;
+}
+function tickBelts(dt){
+ const pendingRoutes=new Map();
+ for(const building of S.buildings){
+  if(building.type!=="catalog_distributor"||!building.output)continue;
+  const route=chooseRoundRobinRoute({baseDirection:building.dir||0,cursor:building.distributionCursor||0,directions:DIRS,canAccept:direction=>{
+   const vector=DIRS[direction],target=buildingAt(building.x+vector.x,building.y+vector.y);
+   return logisticsTargetCanAccept(target,building.output);
+  }});
+  if(route){building.outputDir=route.direction;building.pendingDistributionCursor=route.nextCursor;pendingRoutes.set(building.uid,{payload:building.output,nextCursor:route.nextCursor,direction:route.direction})}
+ }
+ const moved=transferConveyorItems({buildings:S.buildings,getBuildingAt:(x,y)=>buildingAt(x,y),isBelt:isBeltType,directions:DIRS,deltaSeconds:dt,acceptItem:(target,item)=>acceptFactoryLogisticsItem(target,item)});
+ for(const building of S.buildings){
+  const pending=pendingRoutes.get(building.uid);
+  if(pending&&building.output!==pending.payload){building.distributionCursor=pending.nextCursor;building.lastDistributionDir=pending.direction;delete building.pendingDistributionCursor}
+ }
+ if(moved.beltMoves||moved.outputMoves||pendingRoutes.size)markDirty();
 }
 function ensureMineElevatorBuffer(level,mineID=S.player.mineId){
  S.mineElevatorBuffers??={};
@@ -1701,7 +1820,7 @@ function hydrateState(input){
 }
 function loadLocal(){const candidate=readBestSave(localStorage,activeLocalKey);if(!candidate)return null;if(candidate.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setSaveMessage("더 최신 버전의 저장 데이터입니다. 최신 게임 버전에서 열어 주세요.");if(!E2E_MODE)showModal("저장 데이터 버전 확인 필요","<p>이 저장 데이터는 현재 게임보다 새로운 버전에서 만들어졌습니다.</p><p>데이터를 덮어쓰지 않도록 저장을 잠갔습니다. 최신 게임 버전에서 다시 열어 주세요.</p>",[{label:"확인",cls:"primary"}]);return "future-schema-blocked"}if(!candidate.valid)return null;try{hydrateState(candidate.state);if(candidate.source!==activeLocalKey){restoreSaveCandidate(localStorage,activeLocalKey,candidate);if(!E2E_MODE)toast(candidate.source.includes("_backup_")?"이전 백업 저장 데이터에서 복구했습니다.":"임시 저장 데이터에서 복구했습니다.");}return candidate.savedAt||S.lastSavedAt||null}catch(error){console.warn("Local save candidate rejected",candidate.source,error);return null}}
 function setSaveMessage(value){$("save-message").textContent=value}
-function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const mines=validateMineRegistry(S.mines);if(!mines.valid)throw new Error("저장 전 광산 검증 실패: "+mines.errors.slice(0,8).join(", "));const fluids=validateFluidState({buildings:S.buildings,worldNodes:S.nodes,networks:S.fluidState?.networks||[]});if(!fluids.valid)throw new Error("저장 전 유체 검증 실패: "+fluids.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
+function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const logistics=validateLogisticsState({buildings:S.buildings,resources:RESOURCE});if(!logistics.valid)throw new Error("저장 전 물류 검증 실패: "+logistics.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const mines=validateMineRegistry(S.mines);if(!mines.valid)throw new Error("저장 전 광산 검증 실패: "+mines.errors.slice(0,8).join(", "));const fluids=validateFluidState({buildings:S.buildings,worldNodes:S.nodes,networks:S.fluidState?.networks||[]});if(!fluids.valid)throw new Error("저장 전 유체 검증 실패: "+fluids.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
 async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",CLOUD_KEY).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);toast("클라우드 저장 데이터를 불러왔습니다.");setCloud("online","클라우드 동기화")}else{setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
 async function initCloud(){try{const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm");createClient=mod.createClient;cloudClient=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"sb-scttowfhygcpdirrekqm-auth-token"}});const {data,error}=await cloudClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession){activeLocalKey=LOCAL_KEY+"_"+authSession.user.id;saveBlockedForFutureSchema=false;const accountLocal=loadLocal();if(!accountLocal)S=freshState();const found=await loadCloudForUser(authSession);if(!found){renderAll();await saveGame(true)}}else setCloud("","로그인 필요");cloudClient.auth.onAuthStateChange((event,session)=>{queueMicrotask(async()=>{const previous=authSession?.user?.id;authSession=session;if(session?.user?.id&&session.user.id!==previous){activeLocalKey=LOCAL_KEY+"_"+session.user.id;saveBlockedForFutureSchema=false;const accountLocal=loadLocal();if(!accountLocal)S=freshState();dirty=false;const found=await loadCloudForUser(session);if(!found){renderAll();await saveGame(true)}}else if(!session){activeLocalKey=LOCAL_KEY;saveBlockedForFutureSchema=false;const guestLocal=loadLocal();if(!guestLocal)S=freshState();renderAll();setCloud("","로그인 필요");saveLocal()}else if(event==="TOKEN_REFRESHED"){setCloud("online","클라우드 연결됨")}})});return true}catch(e){console.warn("Supabase client unavailable; using local save",e);cloudClient=null;authSession=null;setCloud("error","로컬 저장");return false}}
 async function saveGame(force=false){if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:CLOUD_KEY,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");toast("클라우드 저장에 실패했습니다. 이 기기 저장은 보존했습니다.","warn")}finally{cloudBusy=false}}
