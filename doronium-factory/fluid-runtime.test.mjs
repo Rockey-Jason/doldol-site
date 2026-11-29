@@ -147,3 +147,11 @@ test("fractional flow remains conserved over repeated fixed ticks",()=>{
   assert.ok(Math.abs(delivered-6)<1e-8);
   assert.ok(Math.abs(source.amount-(1-delivered/100))<1e-8);
 });
+
+test("a broken pipe cannot leak fluid beyond the finite network stock",()=>{
+  const broken=pipe("broken",1,0,"water",{condition:0,leakLps:999});
+  const buildings=[broken];
+  const result=resolver(buildings);
+  assert.equal(result.metrics.totalLeakedL,0);
+  assert.equal(result.metrics.totalDeliveredL,0);
+});
