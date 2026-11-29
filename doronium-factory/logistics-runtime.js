@@ -84,51 +84,77 @@ export function chooseRoundRobinRoute({baseDirection=0,cursor=0,directions=[],ca
   return null;
 }
 
+export function shipmentQueueUnits(building){
+  return (Array.isArray(building?.shipmentQueue)?building.shipmentQueue:[])
+    .reduce((sum,payload)=>sum+Math.max(0,Math.floor(finite(payload?.qty,0))),0);
+}
+
 export function canAcceptShipmentPayload(building,payload){
   const item=normalizeLogisticsPayload(payload);
-  if(!item||!building||building.shipmentInTransit)return false;
+  if(!item||!building)return false;
   if(!building.contractItemId||item.id!==building.contractItemId)return false;
-  const target=clamp(building.contractBatchSize,1,5000,20);
-  const loaded=Math.max(0,finite(building.shipmentProgress,0));
-  /* Do not accept a packet that would overfill this exact freight contract.
-     The upstream output stays in place until it fits a later contract size. */
-  return loaded+item.qty<=target;
+  const queue=Array.isArray(building.shipmentQueue)?building.shipmentQueue:[];
+  return queue.length<MAX_LOGISTICS_QUEUE_PACKETS&&shipmentQueueUnits(building)+item.qty<=MAX_LOGISTICS_QUEUE_UNITS;
 }
 
 export function acceptShipmentPayload(building,payload){
   const item=normalizeLogisticsPayload(payload);
-  if(!canAcceptShipmentPayload(building,item))return false;
-  const previous=Math.max(0,finite(building.shipmentProgress,0));
-  const next=previous+item.qty;
-  const oldQuality=finite(building.shipmentQuality,90);
-  const oldPurity=finite(building.shipmentPurity,90);
-  const qualityWeight=previous+item.qty;
-  building.shipmentProgress=next;
-  building.shipmentQuality=(oldQuality*previous+item.meta.quality*item.qty)/qualityWeight;
-  building.shipmentPurity=(oldPurity*previous+item.meta.purity*item.qty)/qualityWeight;
-  building.shipmentSynthetic=!!building.shipmentSynthetic||item.meta.synthetic;
-  building.shipmentLastStackID=item.stackID;
+  if(!item||!canAcceptShipmentPayload(building,item))return false;
+  building.shipmentQueue??=[];
+  building.shipmentQueue.push(item);
+  building.shipmentQueueUnits=shipmentQueueUnits(building);
+  building.status=building.shipmentInTransit?"IN_TRANSIT":"CONTRACT_LOADING";
+  return true;
+}
+
+/**
+ * Loads a bounded FIFO of matching products into the next contract batch.
+ * Oversized packets are split without discarding their remainder or metadata.
+ */
+export function loadShipmentQueue(building){
+  if(!building||building.shipmentInTransit)return {loaded:0,started:false};
+  building.shipmentQueue??=[];
   const target=clamp(building.contractBatchSize,1,5000,20);
-  if(next>=target){
-    const quantity=next;
+  let progress=clamp(building.shipmentProgress,0,target,0);
+  let quality=clamp(building.shipmentQuality,0,100,90);
+  let purity=clamp(building.shipmentPurity,0,100,90);
+  let synthetic=!!building.shipmentSynthetic,loaded=0,lastStackID=null;
+  while(progress<target-1e-9&&building.shipmentQueue.length){
+    const packet=normalizeLogisticsPayload(building.shipmentQueue[0]);
+    if(!packet||packet.id!==building.contractItemId)break;
+    const take=Math.min(packet.qty,target-progress);
+    const total=progress+take;
+    quality=(quality*progress+packet.meta.quality*take)/total;
+    purity=(purity*progress+packet.meta.purity*take)/total;
+    synthetic=synthetic||packet.meta.synthetic;
+    loaded+=take;progress=total;lastStackID=packet.stackID;
+    building.shipmentQueue[0].qty-=take;
+    if(building.shipmentQueue[0].qty<=0)building.shipmentQueue.shift();
+  }
+  building.shipmentProgress=progress;
+  building.shipmentQuality=quality;
+  building.shipmentPurity=purity;
+  building.shipmentSynthetic=synthetic;
+  building.shipmentQueueUnits=shipmentQueueUnits(building);
+  if(progress>=target-1e-9){
     building.shipmentInTransit={
       itemID:building.contractItemId,
-      quantity,
-      quality:building.shipmentQuality,
-      purity:building.shipmentPurity,
-      synthetic:!!building.shipmentSynthetic,
-      remainingSeconds:clamp(8+quantity*.35,8,90,15),
-      stackID:item.stackID
+      quantity:target,
+      quality,
+      purity,
+      synthetic,
+      remainingSeconds:clamp(8+target*.35,8,90,15),
+      stackID:lastStackID
     };
     building.shipmentProgress=0;
     building.shipmentQuality=90;
     building.shipmentPurity=90;
     building.shipmentSynthetic=false;
     building.status="IN_TRANSIT";
-  }else{
-    building.status="CONTRACT_LOADING";
+    return {loaded,started:true};
   }
-  return true;
+  building.status=loaded>0||building.shipmentQueue.length?"CONTRACT_LOADING":"CONTRACT_READY";
+  return {loaded,started:false};
 }
 
 export function advanceShipment(building,deltaSeconds,unitPrice=0){
@@ -178,9 +204,17 @@ export function validateLogisticsState({buildings=[],resources=null}={}){
       const rawProgress=Number(building.shipmentProgress??0),progress=finite(building.shipmentProgress,0);
       const batchSize=clamp(building.contractBatchSize,1,5000,20);
       if(!Number.isFinite(rawProgress)||progress<0||progress>batchSize||progress>MAX_LOGISTICS_QUEUE_UNITS)errors.push("invalid-shipment-progress:"+building.uid);
+      if(!Array.isArray(building.shipmentQueue)&&building.shipmentQueue!==undefined)errors.push("invalid-shipment-queue:"+building.uid);
+      const shipmentQueue=Array.isArray(building.shipmentQueue)?building.shipmentQueue:[];
+      if(shipmentQueue.length>MAX_LOGISTICS_QUEUE_PACKETS)errors.push("shipment-packet-capacity:"+building.uid);
+      if(shipmentQueueUnits(building)>MAX_LOGISTICS_QUEUE_UNITS)errors.push("shipment-unit-capacity:"+building.uid);
+      for(const payload of shipmentQueue){
+        if(!normalizeLogisticsPayload(payload))errors.push("invalid-shipment-queue-payload:"+building.uid);
+        else if(payload.id!==building.contractItemId)errors.push("shipment-queue-product-mismatch:"+building.uid);
+      }
       const transit=building.shipmentInTransit;
       if(transit!==undefined&&transit!==null){
-        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!Number.isFinite(Number(transit.quantity))||!(Number(transit.quantity)>0)||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
+        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!Number.isFinite(Number(transit.quantity))||!(Number(transit.quantity)>0)||Number(transit.quantity)>batchSize||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
         else if(resources&&!resources[transit.itemID])errors.push("invalid-shipment-transit-item:"+building.uid);
       }
     }
