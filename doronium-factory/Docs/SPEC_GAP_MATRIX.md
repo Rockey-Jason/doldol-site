@@ -83,4 +83,16 @@
 - Added terrain-system.test.mjs for seed determinism, seed variation, reachable tunnel placement, ore profiles, connected clusters, five-layer coverage and unchanged starter deposit. Playwright now checks generated mineral extraction and legacy-save migration.
 - World size remains 192×160; no destructive coordinate conversion was attempted. Natural Doronium veins remain disabled until the canonical Doronum ID migration is resolved.
 - The fifth phase is the final release/integration phase. Phase 4 is reserved for industrial networks (power topology, fluids and complete logistics); Phase 5 combines the full game systems, data migrations, balance, performance/security review and release verification.
-- CI verification: pending the Phase 3 browser and runtime regression result.
+- Doronium Factory validation [#2099](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196) — **success**; static/runtime checks and desktop/mobile-emulation Playwright regression passed.
+- New geology unit tests: **6/6 passed**; existing core runtime suite: **54/54 passed**. Doronium Factory Systems Tests [#112](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325209) and Dori Site Quality Gate [#816](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325186) — **success**.
+- Browser audit generated **72 veins** across levels **16 / 11 / 16 / 15 / 14**. The existing accelerated 36,000-tick test produced 296 iron plates with its resource-ledger balances preserved; this is simulated time, not a real-time 60-minute device test.
+- Desktop WebGL and 390×844 mobile-emulation WebGL/touch controls passed. This is browser emulation, not physical Android/iOS testing. Screenshot artifact: [15309643346](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196#artifacts).
+## Five-stage delivery roadmap (Phase 5 is the final stage)
+
+1. **Phase 1 — Simulation and save foundations:** fixed-step runtime, inventory reservation integrity, durable save/reload and safe input lifecycle.
+2. **Phase 2 — Player and camera:** movement, collision, camera modes, safe restore/respawn and input cleanup.
+3. **Phase 3 — World and mining:** seeded geology, connected mineral veins, five underground strata, quality/purity-aware extraction and backwards-compatible deposit migration.
+4. **Phase 4 — Industrial networks:** complete power topology, fluid transport/storage/valves, and end-to-end conveyor/logistics ownership and flow.
+5. **Phase 5 — FINAL integration and release:** canonical Doronium ID migration, production/failure/repair/packaging/contract integration, economy and progression balance, save/security/performance audits, device/browser regression and release sign-off.
+
+No Phase 6 is planned: Phase 5 is the terminal completion and release stage.
