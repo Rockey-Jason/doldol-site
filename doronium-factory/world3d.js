@@ -50,7 +50,7 @@ const buildingColor = {
   minerCopper:0xb9794b, minerCoal:0x4c5866, doriFarm:0x3d8b69, smelter:0x9a6149,
   wiremill:0x9a8a5a, assembler:0x5e829e, lab:0x796ca4, market:0x9b895e,
   reactor:0x2d91a4, variantLab:0x4b91a8, cooling:0x5e9eb4, fusion:0x6254a4,
-  relay:0x4e9fa7, core:0x8b72c5
+  relay:0x4e9fa7, core:0x8b72c5, fluidPipe:0x41a7bd, fluidTank:0x397f9c, fluidValve:0xb38d5e, fluidPump:0x2b8fbd
 };
 const crystalSpecs={
  doronium_normal:{color:0x63d8e8,shape:"octa",emissive:0x0a5265},
@@ -742,6 +742,38 @@ export function createWorld3D(canvas, getState) {
       makeBox(g,0,8,0,23,12,23,main);anim.orb=makeCrystal(g,"infinity",0,26,0,7);
       for(let i=0;i<3;i++)ring(10+i*4,.65,23+i*4,i%2?mats.gold:mats.cyan);
       for(let i=0;i<4;i++)lamp(Math.cos(i*Math.PI/2)*13,18,Math.sin(i*Math.PI/2)*13,0x8c70ff,.55);
+    } else if(b.type==="fluidPipe"){
+      const pipeMaterial=mat(0x2d9bb4,.62,.28,0x0b526d);
+      for(const y of [5,8])pipe(-16,y,0,16,y,0,1.5,pipeMaterial);
+      for(const x of [-16,16])pipe(x,5,0,x,8,0,1.5,mats.trim);
+      makeCyl(g,0,6.4,0,3.1,.9,mats.gold,12);
+      lamp(0,8,0,0x43d8ed,.28);
+    } else if(b.type==="fluidTank"){
+      makeCyl(g,0,15,0,10,24,main,18);
+      makeCyl(g,0,27,0,10.3,1.5,mats.trim,18);
+      makeCyl(g,0,3,0,10.3,1.4,dark,18);
+      for(const y of [8,21]){const band=new THREE.Mesh(new THREE.TorusGeometry(9.9,.72,8,36),mats.gold);band.position.y=y;band.rotation.x=Math.PI/2;g.add(band);}
+      makeCyl(g,0,30,0,2,5,mats.trim,10);
+      pipe(0,24,0,0,30,0,1.4,mats.gold);
+      lamp(0,17,0,0x54d9e7,.36);
+    } else if(b.type==="fluidValve"){
+      const brass=mat(0xc18b45,.72,.25);
+      pipe(-16,5,0,16,5,0,1.8,mats.cyan);
+      makeCyl(g,0,5,0,4,5,brass,12);
+      const wheel=new THREE.Mesh(new THREE.TorusGeometry(5,.8,8,24),new THREE.MeshStandardMaterial({color:b.valveOpen===false?0xd46d67:0x5bd6a9,metalness:.68,roughness:.28}));
+      wheel.rotation.x=Math.PI/2;wheel.position.y=11;g.add(wheel);
+      makeCyl(g,0,9,0,.8,4,mats.trim,8);
+      lamp(0,12,0,b.valveOpen===false?0xe56c63:0x58dfb0,.32);
+    } else if(b.type==="fluidPump"){
+      makeBox(g,0,5,0,24,6,24,dark);
+      makeBox(g,0,12,0,18,11,18,main);
+      makeCyl(g,0,23,0,5,9,mats.trim,14);
+      makeCyl(g,0,28,0,3,2,mats.gold,12);
+      pipe(-16,5,0,-7,5,0,2,mats.cyan);
+      pipe(7,5,0,16,5,0,2,mats.cyan);
+      const rotor=new THREE.Mesh(new THREE.TorusGeometry(6,.7,8,24),new THREE.MeshStandardMaterial({color:0x59dce9,metalness:.55,roughness:.28}));
+      rotor.position.y=19;rotor.rotation.x=Math.PI/2;g.add(rotor);anim.rings.push(rotor);
+      lamp(0,22,0,0x48cfe5,.52);
     } else if(b.type==="storage"||b.type==="warehouse"){
       makeBox(g,0,13,0,23,18,23,main);makeBox(g,0,23,0,19,2,19,mats.trim);
       for(const x of [-7,0,7])for(const z of [-7,0,7]){makeBox(g,x,8,z,5.5,8,5.5,((x+z)/7)%2?mats.gold:mats.steel);makeBox(g,x,12,z,4.6,.8,4.6,mats.trim);}
