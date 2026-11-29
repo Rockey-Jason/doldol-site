@@ -91,3 +91,25 @@
 | Fluid Phase 5 — Steam generation and condensation | **Implemented (baseline; CI pending)** | `fluid-runtime.js` schema 3; installable boiler/condenser; finite input/output buffers; temperature ramps and 95% condenser recovery with explicit loss ledger; impurity carry-through; output port connected to the existing typed network; save validation; dedicated unit tests and 500-tick browser E2E. | New commit's CI must pass before marking verified. Accurate steam expansion/latent heat/CFD, gas compressibility and complete multi-stage chemical plants remain Partial. |
 
 **Release boundary:** Fluid Phase 5 is added to PR #54 on `project-infinity/phase1-fluid-networks-20261129`; it remains a review branch and is not deployed to Pages until merged to `main` and deployment is verified.
+
+
+## 2026-11-29 — PROJECT INFINITY Global PHASE 1: Complete Fluid System gate
+
+This is the overall Project Infinity PHASE 1 roadmap gate, not the internal Fluid Phase 4/5 milestone numbering.
+
+| Roadmap requirement | Implementation gate | Evidence added |
+|---|---|---|
+| Seven fluid types and independent typed networks | Seven fluid IDs; compatible physical adjacency; type separation; closed-valve isolation | fluid-runtime.js and fluid-runtime.test.mjs |
+| Pipes, pumps, valves, tanks, filters, coolers, heaters and distributors | Ten installable fluid facility types, including boiler and condenser | factory.js and fluid runtime |
+| Pressure and flow | Per-pipe pressure rating, flow rating and condition-aware throughput | pipe pressure/flow controls and runtime tests |
+| Facility consumption and shared supply | Priority tiers and proportional same-priority allocation from finite network stock | shared-distributor unit and browser scenarios |
+| Bounded tank storage | Capacity-limited tank storage and 10L inventory transfer | existing tank runtime, transfer UI and save validation |
+| Production slowdown under shortage | Actual fluid delivery remains connected to machine production progress | existing production coupling and regression coverage |
+| Pipe damage and leakage | Pressure/flow wear, damage-based finite leakage and a separate contaminant-loss ledger | pipe leak conservation tests and network diagnostics |
+| Pump failure and stopped flow | Operating wear; condition zero becomes BROKEN and blocks source extraction until repaired | pump failure/recovery unit and browser tests |
+| No infinite generation or teleportation | Physical adjacency, finite source/tank/converter buffers, finite flow limits and exact source draw | existing finite-source tests plus shared network accounting |
+| Multi-consumer accounting | Multiple facilities share the same graph without duplicating stock | explicit 20L shared-network scenario |
+
+**Verification state:** code and regression scenarios have been authored. The new commit's CI and browser jobs must pass before this gate is marked verified.
+
+**Simulation boundary:** this is a deterministic litre-based gameplay model. Continuous CFD, gas compressibility, exact steam expansion and latent heat, phase equilibrium, and complete multi-stage chemical kinetics remain outside this implementation. Passing this gate does not make the unrelated overall v4.5.0 specification matrix fully complete.
