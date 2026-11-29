@@ -141,6 +141,10 @@ try {
   assert.ok(expandedSystems.transformer.near > 0, "A nearby machine must receive power through a connected transformer");
   assert.equal(expandedSystems.transformer.far, 0, "A remote machine outside the grid must be disconnected");
   const fluidNetwork = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidNetworkTest());
+  assert.ok(fluidNetwork.fractional.firstTickRemainder > 0 && fluidNetwork.fractional.firstTickRemainder < 1, "Fractional litres must remain in the saved machine fluid buffer until a complete recipe unit is available");
+  assert.equal(fluidNetwork.fractional.restoredRemainder, fluidNetwork.fractional.firstTickRemainder, "Fractional machine fluid buffers must survive save hydration");
+  assert.equal(fluidNetwork.connected.receiverLiters, 1, "A refinery recipe must receive whole integral fluid units, not fractional item quantities");
+  assert.equal(fluidNetwork.connected.remainingRemainder, 0, "A complete recipe unit must clear the fluid remainder");
   assert.ok(fluidNetwork.connected.powerRatio >= 0.8, "An industrial fluid pump must be powered by the local connected generation network");
   assert.ok(fluidNetwork.connected.receiverLiters >= 1, "Oil must travel from the resource node through the pipe network into a refinery input");
   assert.ok(fluidNetwork.connected.tankLiters > 0, "A fluid network must store surplus in its connected tank");
