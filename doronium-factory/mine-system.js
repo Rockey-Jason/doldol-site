@@ -156,6 +156,7 @@ export function createMineRegistry(worldSeed=827142,entrances=MINE_ENTRANCES){
     const mine={
       id,name:String(entrance.name||("광산 "+(index+1))),
       entrance:{x,z},seed,currentLevel:1,
+      stats:{mined:{},totalMined:0,lastMinedAt:null},
       levels:{}
     };
     for(let level=1;level<=MINE_LEVELS;level++){
@@ -210,6 +211,7 @@ function normalizeStoredMine(baseMine,storedMine,id){
     id,
     entrance:cloneJSON(storedMine.entrance||baseMine.entrance),
     currentLevel:clamp(Math.floor(Number(storedMine.currentLevel)||Number(baseMine.currentLevel)||1),1,MINE_LEVELS),
+    stats:{mined:{...(baseMine.stats?.mined||{}),...(storedMine.stats?.mined||{})},totalMined:Math.max(0,Number(storedMine.stats?.totalMined)||0),lastMinedAt:storedMine.stats?.lastMinedAt||null},
     levels:{}
   };
   for(let level=1;level<=MINE_LEVELS;level++){
