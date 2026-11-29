@@ -255,6 +255,7 @@ function showMainMenu(options={}){
  gameSessionStarted=false;
  clearAdventureInput();
  if(document.pointerLockElement===canvas)document.exitPointerLock();
+ if(document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
  $("main-menu").hidden=false;
  $("story-intro").hidden=true;
  updateMainMenu();
@@ -1565,9 +1566,12 @@ function centerCamera(){camera.x=S.player.x+.5;camera.y=S.player.y+.5;world3d.ce
 function setZoom(z){camera.zoom=clamp(z,.55,1.8);world3d.setZoom(camera.zoom);$("zoom-value").textContent=Math.round(camera.zoom*100)+"%";drawWorld()}
 function bindModalActionDelegation(){
  if(modalActionsBound)return;
- document.addEventListener("click",event=>{
-  const button=event.target instanceof Element?event.target.closest("#modal-card [data-modal-action]"):null;
-  if(!button||!$("modal-overlay")?.classList.contains("show"))return;
+ window.addEventListener("click",event=>{
+  if(!E2E_MODE&&!isCoarsePointer()&&event.detail!==0)return;
+  const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+  const button=target?.closest?.("#modal-card [data-modal-action]")||null;
+  const modalOpen=!!$("modal-overlay")?.classList.contains("show");
+  if(!button||!modalOpen)return;
   event.preventDefault();event.stopImmediatePropagation();
   const action=activeModalActions[Number(button.dataset.modalAction)];
   if(action?.action)action.action();
@@ -1594,6 +1598,7 @@ function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"ca
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
  if($("story-intro")&&!$("story-intro").hidden)return $("story-intro").querySelector(".story-intro-content");
+ if($("main-menu")&&!$("main-menu").hidden)return $("main-menu");
  if(controlPanelOpen)return $("control-column");
  return null;
 }
@@ -1615,6 +1620,7 @@ function movePlayer(dx,dy){const origin=playerMotion.path.length?playerMotion.pa
 function wireControls(){
  if(!storyActionsBound){
   document.addEventListener("click",event=>{
+   if(!E2E_MODE&&!isCoarsePointer()&&event.detail!==0)return;
    const target=event.target instanceof Element?event.target.closest("#story-start-button,#story-next-button,#story-skip-button"):null;
    if(!target)return;
    event.preventDefault();event.stopPropagation();
@@ -1714,7 +1720,7 @@ function wireControls(){
  document.addEventListener("pointerlockerror",()=>toast("마우스 잠금이 지원되지 않습니다. 드래그로 시점을 조작하세요.","warn"));
  window.addEventListener("keydown",e=>{
   const k=e.key.toLowerCase(),isJumpKey=e.code==="Space"||k===" ";
-  if(!gameSessionStarted&&!E2E_MODE)return;
+  if(!gameSessionStarted&&!E2E_MODE&&!keyboardFocusScope())return;
   const editing=e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement;
   if(k==="escape"){
    e.preventDefault();
@@ -1756,7 +1762,7 @@ function wireControls(){
  // and all coarse-pointer touch interactions remain available.
  document.addEventListener("click",e=>{
   if(E2E_MODE||isCoarsePointer()||e.detail===0)return;
-  const control=e.target.closest?.("#game-root button,#game-root a[href],#game-root input,#game-root select,#game-root textarea,.modal-overlay button,.story-intro button");
+  const control=e.target.closest?.("#game-root button,#game-root a[href],#game-root input,#game-root select,#game-root textarea,.modal-overlay button,.story-intro button,.main-menu button,.main-menu a[href]");
   if(!control)return;
   e.preventDefault();e.stopImmediatePropagation();
   toast("PC 메뉴는 키보드로 조작할 수 있습니다.","warn");

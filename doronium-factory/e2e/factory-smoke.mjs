@@ -57,7 +57,8 @@ try {
     "Continue must be disabled when this browser has no played save");
   assert.equal(await menuPage.locator("#main-menu-story-button").isVisible(), false,
     "The replay-story option must stay hidden before the story has been seen");
-  await menuPage.locator("#new-game-button").click();
+  await menuPage.locator("#new-game-button").focus();
+  await menuPage.locator("#new-game-button").press("Enter");
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "The first story page must show its matching 2D illustration");
@@ -65,7 +66,8 @@ try {
   assert.ok(storyArt.includes("storyboard.svg"), "The story scene must render the bundled 2D art sprite");
   assert.equal(await menuPage.locator("#story-skip-button").isVisible(), true,
     "A first-time player must be able to skip the story");
-  await menuPage.locator("#story-skip-button").click();
+  await menuPage.locator("#story-skip-button").focus();
+  await menuPage.locator("#story-skip-button").press("Enter");
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
 
@@ -77,17 +79,20 @@ try {
   }, { timeout: 45000 });
   assert.equal(await menuPage.locator("#main-menu-story-button").isVisible(), true,
     "The story replay option must appear after the first complete/skip");
-  await menuPage.locator("#main-menu-story-button").click();
+  await menuPage.locator("#main-menu-story-button").focus();
+  await menuPage.locator("#main-menu-story-button").press("Enter");
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "Replay must begin at the first illustrated scene");
   assert.equal(await menuPage.locator("#story-skip-button").textContent(), "메뉴로 돌아가기",
     "Skipping a replay must return to the title menu, not restart gameplay");
-  await menuPage.locator("#story-skip-button").click();
+  await menuPage.locator("#story-skip-button").focus();
+  await menuPage.locator("#story-skip-button").press("Enter");
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "visible" });
 
-  await menuPage.locator("#continue-game-button").click();
+  await menuPage.locator("#continue-game-button").focus();
+  await menuPage.locator("#continue-game-button").press("Enter");
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
@@ -96,12 +101,19 @@ try {
     const button = document.querySelector("#new-game-button");
     return button && !button.disabled;
   }, { timeout: 45000 });
-  await menuPage.locator("#new-game-button").click();
+  const beforeConfirmation = await menuPage.evaluate(() => ({
+    pointerLock: document.pointerLockElement?.id || null,
+    fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
+  }));
+  console.log("DORONIUM_BEFORE_CONFIRMATION", JSON.stringify(beforeConfirmation));
+  await menuPage.locator("#new-game-button").focus();
+  await menuPage.locator("#new-game-button").press("Enter");
   await menuPage.locator("#modal-overlay.show").waitFor({ state: "visible" });
   const modalLayer = await menuPage.locator("#modal-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
   const titleLayer = await menuPage.locator("#main-menu").evaluate(el => Number(getComputedStyle(el).zIndex));
   assert.ok(modalLayer > titleLayer, "New-game confirmation must be displayed above the title menu");
-  await menuPage.locator('[data-modal-action="1"]').click();
+  await menuPage.locator('[data-modal-action="1"]').focus();
+  await menuPage.locator('[data-modal-action="1"]').press("Enter");
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuContext.close();
