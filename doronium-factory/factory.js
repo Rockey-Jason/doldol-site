@@ -433,7 +433,8 @@ function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,M
 
 function renderFactory(){
  const p=currentPower(),built=S.buildings.length;
- const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
+ const activeFluidNetworks=fluidNetworkSnapshot.networks.filter(network=>["RUNNING","STORED","FLOWING"].includes(network.status)).length;
+  const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["💧","유체 네트워크",activeFluidNetworks+"개 · "+Number(fluidNetworkSnapshot.totals.deliveredLiters||0).toFixed(1)+" L 이송"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
  $("operation-cards").innerHTML=lines.map(x=>'<div class="operation-card"><small>'+x[0]+" "+x[1]+'</small><strong>'+x[2]+'</strong><em>실시간 운영 지표</em></div>').join("");
  renderMachineDetails();renderEvents();
 }
@@ -1239,6 +1240,43 @@ function acceptFactoryLogisticsItem(target,item){
  }
  return false;
 }
+function tickFluids(dt,power){
+ const result=resolveFluidNetworks({
+  buildings:S.buildings,directions:DIRS,deltaSeconds:dt,
+  getFluidSource:pump=>{
+   const node=tileNode(pump.x,pump.y);
+   if(!node||node.amount<=0)return null;
+   const fluidID=node.type==="water"?"water":node.type==="oil"?"crudeOil":null;
+   return fluidID?{fluidID,available:node.amount,rateLps:Number(pump.fluidRateLps)||Number(buildingDef(pump.type)?.fluidRateLps)||8}:null;
+  },
+  getFluidDemand:building=>{
+   const recipe=recipeFor(building);if(!recipe)return [];
+   return Object.entries(recipe.inputs||{}).filter(([id])=>isFluidResource(id,RESOURCE[id])).map(([fluidID,required])=>({fluidID,required}));
+  },
+  getFluidBuffered:(building,fluidID)=>building.input?.[fluidID]||0,
+  getPowerRatio:pump=>powerRatioForBuilding(pump,power),
+  onSourceWithdraw:(pump,quantity)=>{
+   const node=tileNode(pump.x,pump.y);if(!node)return;
+   node.amount=Math.max(0,node.amount-quantity);
+   if(node.amount<=1e-9){node.amount=0;markSceneDirty()}
+   markDirty();
+  },
+  onDeliver:(building,fluidID,quantity)=>addInput(building,fluidID,quantity,{quality:98,purity:98,synthetic:false})
+ });
+ fluidNetworkSnapshot=result;
+ for(const pump of S.buildings.filter(building=>building.type==="fluidPump")){
+  const networkID=result.connectorNetworks[String(pump.uid)],network=result.networks.find(row=>row.id===networkID);
+  const node=tileNode(pump.x,pump.y),powerRatio=powerRatioForBuilding(pump,power);
+  if(powerRatio<.8)pump.fluidStatus="PAUSED_POWER";
+  else if(!node||node.amount<=0)pump.fluidStatus="DEPLETED";
+  else if(!network)pump.fluidStatus="DISCONNECTED";
+  else if(["MIXED_FLUID","UNKNOWN_TANK_FLUID","PIPE_REQUIRED"].includes(network.status))pump.fluidStatus=network.status;
+  else if(["RUNNING","STORED","FLOWING"].includes(network.status))pump.fluidStatus="RUNNING";
+  else pump.fluidStatus="IDLE";
+ }
+ if(result.deliveries.length||result.sourceDraws.length)markDirty();
+ return result;
+}
 function tickBelts(dt){
  const moved=transferConveyorItems({
   buildings:S.buildings,
@@ -1257,7 +1295,7 @@ function tick(dt){
   STATE_READ(){S.seconds+=dt;S.tick++;if(!E2E_MODE)updateSurvival(dt);if(S.tick%100===0)updateTreeGrowth(10);ensureCooldownIndex();for(const key of activeCooldownKeys){const node=S.nodes?.[key];if(!node||!(node.cooldown>0)){activeCooldownKeys.delete(key);continue}node.cooldown=Math.max(0,node.cooldown-dt);if(node.cooldown<=0)activeCooldownKeys.delete(key)}},
   PRODUCTION_STATE(){for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
   POWER_RESOLVE(){context.power=currentPower(dt,true)},
-  PRODUCTION_PROGRESS(){for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower())},
+  PRODUCTION_PROGRESS(){tickFluids(dt,context.power||currentPower());for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower())},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
   CONVEYOR_TRANSFER(){tickBelts(dt)},
   METRICS(){tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
