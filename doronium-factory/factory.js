@@ -1677,7 +1677,7 @@ if(E2E_MODE){
    buildingMaterialsValid:BUILDINGS.every(b=>Object.keys(b.materials||{}).every(id=>!!RESOURCE[id]))
   }),
   generatedMiningTest(){
-  const previous=structuredClone(S),previousMotion=structuredClone(playerMotion);
+  const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
   try{
    S=freshState();
    const deposit=Object.values(S.mineDeposits).find(node=>node.generated&&RESOURCE[node.type]);
