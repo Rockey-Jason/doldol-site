@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v82-home-app-shell-20261129";
+const CACHE_NAME = "doldol-site-pwa-v83-home-app-shell-20261129";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
