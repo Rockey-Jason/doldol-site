@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {makeMineDeposits,MINE_LEVELS} from "./terrain-system.js";
+import {makeMineDeposits,MINE_W,MINE_H,MINE_LEVELS} from "./terrain-system.js";
 import {
   MINE_ENTRANCES,createMineRegistry,getMine,getMineLevel,mineIdFromEntrance,
   mineTunnelAt,migrateMineRegistry,validateMineRegistry,
@@ -175,7 +175,7 @@ test("scanner discovers buried veins without exposing them; adjacent excavation 
   assert.equal(deposit.discovered,true);
   assert.equal(deposit.exposed,false,"Scanning must not excavate or transfer the ore");
   assert.equal(mineTunnelAt(layer,deposit.x,deposit.z),false);
-  const result=excavateMineCell(layer,deposit.x,deposit.z);
+  const result=excavateMineCell(layer,deposit.x,deposit.z,2.4);
   assert.equal(result.ok,true);
   assert.equal(result.deposit.type,deposit.type);
   assert.equal(deposit.exposed,true);
