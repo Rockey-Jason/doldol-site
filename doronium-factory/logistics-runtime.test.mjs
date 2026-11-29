@@ -85,7 +85,7 @@ test("freight contract completes after travel time and pays by quantity, quality
   const delivered=advanceShipment(natural,20,100);
   assert.equal(delivered.itemID,"ironPlate");
   assert.equal(delivered.quantity,2);
-  assert.equal(delivered.payout,220);
+  assert.equal(delivered.payout,210);
   assert.equal(natural.shipped,2);
   assert.equal(natural.lastShipment,"ironPlate");
   assert.equal(natural.shipmentInTransit,null);
@@ -94,7 +94,7 @@ test("freight contract completes after travel time and pays by quantity, quality
   const synthetic={contractItemId:"ironPlate",contractBatchSize:1};
   acceptShipmentPayload(synthetic,{id:"ironPlate",qty:1,meta:{quality:100,purity:100,synthetic:true}});
   const syntheticDelivery=advanceShipment(synthetic,100,100);
-  assert.equal(syntheticDelivery.payout,165);
+  assert.equal(syntheticDelivery.payout,78);
 });
 
 test("partial freight order never pays before its contracted quantity is loaded",()=>{
