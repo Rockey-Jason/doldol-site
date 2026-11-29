@@ -368,13 +368,6 @@ export function migrateMineRegistry({
       layer.deposits[key]=deposit;
     }
   }
-  for(let level=1;level<=MINE_LEVELS;level++){
-    const layer=target.levels[String(level)];
-    for(const [key,deposit] of Object.entries(generatedHiddenByLevel[String(level)]||{})){
-      if(layer.deposits[key]||layer.tunnels[key])continue;
-      layer.deposits[key]=deposit;
-    }
-  }
   target.legacyLayout=true;
   return registry;
 }
