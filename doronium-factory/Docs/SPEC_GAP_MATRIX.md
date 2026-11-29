@@ -113,3 +113,22 @@ This is the overall Project Infinity PHASE 1 roadmap gate, not the internal Flui
 **Verification state:** code and regression scenarios have been authored. The new commit's CI and browser jobs must pass before this gate is marked verified.
 
 **Simulation boundary:** this is a deterministic litre-based gameplay model. Continuous CFD, gas compressibility, exact steam expansion and latent heat, phase equilibrium, and complete multi-stage chemical kinetics remain outside this implementation. Passing this gate does not make the unrelated overall v4.5.0 specification matrix fully complete.
+
+
+## 2026-11-29 — PROJECT INFINITY Global PHASE 2: Mine Exploration gate
+
+| Roadmap requirement | Implementation gate | Evidence |
+|---|---|---|
+| Underground layers and natural caves | Five independent mines × five depth layers; deterministic irregular cave branches and accessible natural chambers | mine-system.js and mine generation tests |
+| Narrow/wide mineral veins hidden in rock | One-cell/two-cell clustered veins, stable vein IDs, discovered/exposed flags, no initial tunnel overlap | hidden vein generation and width assertions |
+| Underground lakes and streams | Per-level water cells and pool records, with still/stream metadata and 3D surface rendering | mine generation tests and WebGL audit |
+| Different rock geology | Full 40×24 cell geology map per level with five strata, hardness and depth | geology-cell audit and excavation tests |
+| Scanner reveals deposits | Scanner marks discovered state without opening tunnels or changing ore quantity | scan-versus-expose test and browser scenario |
+| Excavation reveals deposits | Adjacent-cell and rock-hardness constraints; successful opening updates tunnel map and exposes only the target deposit | excavation tests and E2E scenario |
+| Mining equipment | Mine-local excavator, drill, crusher, sorter and hauler with finite buffers and timed processing | machine chain test and browser scenario |
+| Mine-specific logistics | Sorted output enters a mine-level transport buffer and existing mine/level elevator inventory | transport/elevator tests and browser assertions |
+| Independent mines and save data | Mine IDs, level maps, geology, deposits, equipment, elevator buffers and statistics remain separate | mine isolation tests, migration tests, full registry validation |
+
+Verification status must be determined from the latest CI and browser regression results before marking this gate verified.
+
+Simulation boundary: the implementation is a deterministic grid-based game simulation, not continuous geological stress analysis, realistic voxel fracture mechanics, geophysical survey physics or hydrology CFD. This global PHASE 2 gate is separate from the later overall world/graphics and device-validation phases.
