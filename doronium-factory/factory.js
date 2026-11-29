@@ -1,8 +1,8 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=27";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=28";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=6";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, makeMineDeposits } from "./terrain-system.js?v=7";
-import { MINE_ENTRANCES, MINE_EQUIPMENT_CONFIG, createMineRegistry, getMine, getMineLevel, mineIdFromEntrance, mineCellKey, mineTunnelAt as isMineTunnel, migrateMineRegistry, resolvePlayerMineID, validateMineRegistry, scanMineVeins, excavateMineCell, installMineEquipment, tickMineEquipment, takeMineTransportBuffer } from "./mine-system.js?v=2";
+import { MINE_ENTRANCES, MINE_EQUIPMENT_CONFIG, createMineRegistry, getMine, getMineLevel, mineIdFromEntrance, mineCellKey, mineTunnelAt as isMineTunnel, migrateMineRegistry, resolvePlayerMineID, validateMineRegistry, scanMineVeins, excavateMineCell, installMineEquipment, tickMineEquipment, takeMineTransportBuffer } from "./mine-system.js?v=3";
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
@@ -38,6 +38,10 @@ const RESOURCE={
  ironOre:{name:"철광석",icon:"⛏️",price:8,kind:"raw"},copperOre:{name:"구리 광석",icon:"🟠",price:9,kind:"raw"},
  coal:{name:"석탄",icon:"⬛",price:6,kind:"raw"},water:{name:"물",icon:"💧",price:2,kind:"fluid"},
  quartz:{name:"석영",icon:"🔹",price:16,kind:"raw"},goldOre:{name:"금 광석",icon:"🟡",price:24,kind:"raw"},
+ leadOre:{name:"납 광석",icon:"⬛",price:11,kind:"raw"},magnetite:{name:"자철광",icon:"🪨",price:12,kind:"raw"},
+ nickelOre:{name:"니켈 광석",icon:"🟩",price:19,kind:"raw"},aluminumOre:{name:"알루미늄 광석",icon:"⬜",price:17,kind:"raw"},
+ chromiumOre:{name:"크롬 광석",icon:"🔩",price:27,kind:"raw"},titaniumOre:{name:"티타늄 광석",icon:"⚙️",price:39,kind:"raw"},
+ neodymiumOre:{name:"네오디뮴 광석",icon:"🟣",price:46,kind:"raw"},diamondOre:{name:"다이아몬드 원석",icon:"💎",price:65,kind:"rare"},
  diamond:{name:"다이아몬드",icon:"💠",price:80,kind:"rare"},ironPlate:{name:"철판",icon:"▰",price:25,kind:"part"},
  wire:{name:"구리 전선",icon:"〰️",price:18,kind:"part"},circuit:{name:"산업 회로",icon:"▦",price:95,kind:"part"},
  doriMeat:{name:"돌이 고기",icon:"🍖",price:55,kind:"special"},
@@ -786,7 +790,10 @@ function activeMine(){return getMine(S.mines,S.player.mineId)||getMine(S.mines,r
 function activeMineLevel(){return getMineLevel(S.mines,activeMine()?.id||S.player.mineId,S.player.mineLevel)}
 function mineDepositAt(mineID,level,x,z){return getMineLevel(S.mines,mineID,level)?.deposits?.[mineCellKey(x,z)]||null}
 function isWalkable(x,y){
- if(S.player.layer==="mine")return isMineTunnel(activeMineLevel(),x,y);
+ if(S.player.layer==="mine"){
+  if(!isMineTunnel(activeMineLevel(),x,y))return false;
+  return !(activeMineLevel()?.equipment||[]).some(machine=>machine.x===Math.round(x)&&machine.z===Math.round(y));
+ }
  if(x<0||y<0||x>=WORLD_W||y>=WORLD_H)return false;
  const building=buildingAt(x,y);if(building&&!isBridgeBuilding(building))return false;
  const node=tileNode(x,y);return !node||node.amount<=0||isBridgeBuilding(building);
@@ -811,7 +818,8 @@ function setViewMode(mode){
 }
 function isAdventureCellFree(x,z){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
- if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&isMineTunnel(activeMineLevel(),cx,cz);
+ if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&isMineTunnel(activeMineLevel(),cx,cz)&&
+  !(activeMineLevel()?.equipment||[]).some(machine=>machine.x===cx&&machine.z===cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
  if(cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||node.amount<=0);
@@ -1560,13 +1568,15 @@ function renderMinePanel(){
  const deposits=Object.values(level.deposits||{}),hidden=deposits.filter(node=>!node.exposed&&node.amount>0),discovered=hidden.filter(node=>node.discovered);
  const exposed=deposits.filter(node=>node.exposed&&node.amount>0),equipment=level.equipment||[],transport=level.transportBuffer||[];
  const water=Object.keys(level.waterCells||{}).length,rocks=Object.values(level.geology||{});
+ const minePowerDemand=equipment.reduce((sum,machine)=>sum+Math.max(0,Number(MINE_EQUIPMENT_CONFIG[machine.type]?.powerKW)||0),0);
+ const minePower=currentPower(),minePowerAvailable=Math.max(0,Number(minePower.gen||0)-Number(minePower.used||0));
  const byVein=new Map();for(const node of deposits){const row=byVein.get(node.veinId)||{type:node.type,hidden:0,exposed:0,amount:0};row.hidden+=node.exposed?0:1;row.exposed+=node.exposed?1:0;row.amount+=node.amount;byVein.set(node.veinId,row)}
  const transportCount=transport.reduce((sum,row)=>sum+Number(row.quantity||0),0);
  const elevator=elevatorBufferSummary(S.player.mineLevel,mine.id),elevatorCount=elevator.reduce((sum,row)=>sum+row.quantity,0);
  const equipmentOptions=Object.entries(MINE_EQUIPMENT_CONFIG).map(([id,cfg])=>'<option value="'+id+'">'+cfg.name+' · '+cfg.powerKW+' kW · '+Object.entries(cfg.cost).map(([item,n])=>(RESOURCE[item]?.name||item)+' '+n).join(" / ")+'</option>').join("");
  const mineOptions=mines.map(item=>'<option value="'+item.id+'" '+(item.id===mine.id?"selected":"")+'>'+item.name+'</option>').join("");
  const counts=Array.from({length:MINE_LEVELS},(_,i)=>'<span class="mine-level-chip '+(S.player.mineLevel===i+1?"active":"")+'">'+(i+1)+'층</span>').join("");
- el.innerHTML='<div class="mine-overview-grid"><div><small>선택 광산</small><strong>'+mine.name+'</strong></div><div><small>현재 층 / 심도</small><strong>'+S.player.mineLevel+'층 · '+Math.abs(level.floorY)+'m</strong></div><div><small>숨은 광맥</small><strong>'+byVein.size+'개 · 발견 '+new Set(discovered.map(v=>v.veinId)).size+'</strong></div><div><small>노출 광맥 / 지하수</small><strong>'+exposed.length+' / '+water+'칸</strong></div></div><div class="mine-level-strip">'+counts+'</div><label class="mine-field-label" for="mine-selected-id">독립 광산</label><select id="mine-selected-id" class="mine-field">'+mineOptions+'</select><div class="mine-action-row"><button type="button" class="action-button" id="mine-scan-button">⌕ 현재 위치 스캔</button><button type="button" class="action-button secondary" id="mine-scan-wide">광역 지질 조사</button></div><div class="mine-hint">스캐너는 숨은 광맥의 위치를 찾아 표시합니다. 발견된 암석은 곡괭이로 굴착해야 채굴할 수 있습니다.</div><div class="mine-equipment-heading"><strong>광산 전용 장비</strong><span>'+equipment.length+'대 설치</span></div><div class="mine-place-row"><select id="mine-equipment-type" class="mine-field">'+equipmentOptions+'</select><button type="button" class="action-button" id="mine-place-equipment">장비 설치</button></div><div class="mine-equipment-list">'+(equipment.map(machine=>{const cfg=MINE_EQUIPMENT_CONFIG[machine.type];return '<div class="mine-equipment-row"><span>'+cfg.icon+'</span><div><strong>'+cfg.name+'</strong><small>'+machine.x+','+machine.z+' · '+Math.round(machine.condition)+'% 내구도 · '+machine.totalProcessed+' 처리</small></div><b>'+machine.status+'</b></div>'}).join("")||'<div class="mine-empty">아직 설치된 장비가 없습니다.</div>')+'</div><div class="mine-transport-card"><div><strong>광산 운반 버퍼</strong><span>'+transportCount+'개</span></div><small>'+transport.slice(0,4).map(packet=>(RESOURCE[packet.itemID]?.name||packet.itemID)+' × '+packet.quantity).join(" · ")+'</small><button type="button" class="action-button secondary" id="mine-load-elevator" '+(transportCount<=0?"disabled":"")+' >엘리베이터로 이송</button></div><div class="mine-transport-card"><div><strong>지상 엘리베이터 버퍼</strong><span>'+elevatorCount+'개</span></div><small>'+elevator.slice(0,4).map(packet=>(RESOURCE[packet.id]?.name||packet.id)+' × '+packet.quantity).join(" · ")+'</small><small>지상에서 아이템 엘리베이터 상세 화면을 열고 이 광산·층의 재고를 회수할 수 있습니다.</small></div><div class="mine-stats-grid"><div><small>누적 채굴량</small><strong>'+fmt(mine.stats?.totalMined||0)+'개</strong></div><div><small>암석층 종류</small><strong>'+new Set(rocks.map(row=>row.type)).size+'종</strong></div><div><small>자연 동굴</small><strong>'+(level.chambers?.length||0)+'곳</strong></div><div><small>굴착 공간</small><strong>'+Object.keys(level.excavatedCells||{}).length+'칸</strong></div></div>';
+ el.innerHTML='<div class="mine-overview-grid"><div><small>선택 광산</small><strong>'+mine.name+'</strong></div><div><small>현재 층 / 심도</small><strong>'+S.player.mineLevel+'층 · '+Math.abs(level.floorY)+'m</strong></div><div><small>숨은 광맥</small><strong>'+byVein.size+'개 · 발견 '+new Set(discovered.map(v=>v.veinId)).size+'</strong></div><div><small>노출 광맥 / 지하수</small><strong>'+exposed.length+' / '+water+'칸</strong></div></div><div class="mine-level-strip">'+counts+'</div><label class="mine-field-label" for="mine-selected-id">독립 광산</label><select id="mine-selected-id" class="mine-field" '+(S.player.layer==="mine"?"disabled":"")+'>'+mineOptions+'</select><div class="mine-action-row"><button type="button" class="action-button" id="mine-scan-button">⌕ 현재 위치 스캔</button><button type="button" class="action-button secondary" id="mine-scan-wide">광역 지질 조사</button></div><div class="mine-hint">스캐너는 숨은 광맥의 위치를 찾아 표시합니다. 발견된 암석은 곡괭이로 굴착해야 채굴할 수 있습니다.</div><div class="mine-equipment-heading"><strong>광산 전용 장비</strong><span>'+equipment.length+'대 · 요구 '+minePowerDemand+' kW / 잉여 '+minePowerAvailable.toFixed(1)+' kW</span></div><div class="mine-place-row"><select id="mine-equipment-type" class="mine-field">'+equipmentOptions+'</select><button type="button" class="action-button" id="mine-place-equipment">장비 설치</button></div><div class="mine-equipment-list">'+(equipment.map(machine=>{const cfg=MINE_EQUIPMENT_CONFIG[machine.type];return '<div class="mine-equipment-row"><span>'+cfg.icon+'</span><div><strong>'+cfg.name+'</strong><small>'+machine.x+','+machine.z+' · '+Math.round(machine.condition)+'% 내구도 · '+machine.totalProcessed+' 처리</small></div><b>'+machine.status+'</b></div>'}).join("")||'<div class="mine-empty">아직 설치된 장비가 없습니다.</div>')+'</div><div class="mine-transport-card"><div><strong>광산 운반 버퍼</strong><span>'+transportCount+'개</span></div><small>'+transport.slice(0,4).map(packet=>(RESOURCE[packet.itemID]?.name||packet.itemID)+' × '+packet.quantity).join(" · ")+'</small><button type="button" class="action-button secondary" id="mine-load-elevator" '+(transportCount<=0?"disabled":"")+' >엘리베이터로 이송</button></div><div class="mine-transport-card"><div><strong>지상 엘리베이터 버퍼</strong><span>'+elevatorCount+'개</span></div><small>'+elevator.slice(0,4).map(packet=>(RESOURCE[packet.id]?.name||packet.id)+' × '+packet.quantity).join(" · ")+'</small><small>지상에서 아이템 엘리베이터 상세 화면을 열고 이 광산·층의 재고를 회수할 수 있습니다.</small></div><div class="mine-stats-grid"><div><small>누적 채굴량</small><strong>'+fmt(mine.stats?.totalMined||0)+'개</strong></div><div><small>암석층 종류</small><strong>'+new Set(rocks.map(row=>row.type)).size+'종</strong></div><div><small>자연 동굴</small><strong>'+(level.chambers?.length||0)+'곳</strong></div><div><small>굴착 공간</small><strong>'+Object.keys(level.excavatedCells||{}).length+'칸</strong></div></div>';
  const panel=$("panel-mine");
  if(panel&&!panel.dataset.bound){
   panel.dataset.bound="1";
@@ -1585,7 +1595,10 @@ function renderMinePanel(){
 }
 function tickMineOperations(dt,powerSnapshot){
  let changed=false,terrainChanged=false;
- const ratio=clamp(Number(powerSnapshot?.ratio??1),0,1);
+ const machines=Object.values(S.mines||{}).flatMap(mine=>Object.values(mine.levels||{}).flatMap(level=>level.equipment||[]));
+ const demandKW=machines.reduce((sum,machine)=>sum+Math.max(0,Number(MINE_EQUIPMENT_CONFIG[machine.type]?.powerKW)||0),0);
+ const availableKW=Math.max(0,Number(powerSnapshot?.gen||0)-Number(powerSnapshot?.used||0));
+ const ratio=demandKW>0?clamp(availableKW/demandKW,0,1):1;
  for(const mine of Object.values(S.mines||{}))for(const level of Object.values(mine.levels||{})){
   const result=tickMineEquipment(mine,level,dt,ratio,S.seconds);
   changed=changed||result.changed;terrainChanged=terrainChanged||!!result.terrainChanged;
@@ -2211,7 +2224,7 @@ if(E2E_MODE){
   setupMiningTest(){
    S=freshState();const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),layer=getMineLevel(S.mines,mineID,1);
    for(let z=12;z<=14;z++)layer.tunnels["8,"+z]=true;
-   layer.deposits["8,12"]={mineId:mineID,level:1,x:8,z:12,type:"stone",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+8,seed:12587};
+   layer.deposits["8,12"]={mineId:mineID,level:1,x:8,z:12,type:"stone",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+8,seed:12587,discovered:true,exposed:true,hostRock:false,veinId:mineID+"_L1_SMOKE"};
    const aimPitch=-Math.atan2((mineFloorY(1)+22)-(layer.deposits["8,12"].depthY+5),64);
    S.player={...S.player,x:8,y:14,mineId:mineID,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:aimPitch};S.survival={health:100,hunger:100,thirst:100};S.activeTool="pickaxe";
    playerMotion={x:8,z:14,y:0,velocityY:0,grounded:true,yaw:0,pitch:aimPitch,path:[],moving:false,facing:0,onArrive:null};
@@ -2257,7 +2270,14 @@ if(E2E_MODE){
    uniqueCrystalShapes:new Set(VARIANTS.map(id=>DORONIUM_CRYSTAL_MODEL_SHAPES[id])).size,
    allCrystalModels:VARIANTS.every(id=>DORONIUM_CRYSTAL_MODELS.includes(id)&&!!DORONIUM_CRYSTAL_MODEL_SHAPES[id]),
    researchCount:RESEARCH.length,
-   buildingCount:BUILDINGS.length,fluidFacilityCount:BUILDINGS.filter(definition=>FLUID_FACILITY_TYPES.includes(definition.id)).length,mineCount:Object.keys(S.mines||{}).length,mineRegistryValidation:validateMineRegistry(S.mines),worldWidth:WORLD_W,worldHeight:WORLD_H,outerResourceCount:Object.entries(S.nodes).filter(([key,n])=>{const [x,z]=key.split(",").map(Number);return (x>=128||z>=96)&&["wood","dori","water"].includes(n.type)}).length,mineLevels:MINE_LEVELS,biomeCount:new Set(Array.from({length:WORLD_H},(_,z)=>Array.from({length:WORLD_W},(_,x)=>biomeAt(x,z))).flat()).size,terrainHeightRange:[Math.min(...Array.from({length:WORLD_H},(_,z)=>Math.min(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z))))),Math.max(...Array.from({length:WORLD_H},(_,z)=>Math.max(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z)))))],surfaceHasExposedOre:Object.values(S.nodes).some(n=>["stone","ironOre","copperOre","coal","quartz","goldOre","diamond"].includes(n.type)),
+   buildingCount:BUILDINGS.length,fluidFacilityCount:BUILDINGS.filter(definition=>FLUID_FACILITY_TYPES.includes(definition.id)).length,
+   mineCount:Object.keys(S.mines||{}).length,mineRegistryValidation:validateMineRegistry(S.mines),
+   mineHiddenVeinCount:Object.values(S.mines||{}).reduce((sum,mine)=>sum+Object.values(mine.levels||{}).reduce((n,layer)=>n+Object.values(layer.deposits||{}).filter(deposit=>!deposit.exposed&&deposit.amount>0).length,0),0),
+   mineWaterCellCount:Object.values(S.mines||{}).reduce((sum,mine)=>sum+Object.values(mine.levels||{}).reduce((n,layer)=>n+Object.keys(layer.waterCells||{}).length,0),0),
+   mineGeologyCellCount:Object.values(S.mines||{}).reduce((sum,mine)=>sum+Object.values(mine.levels||{}).reduce((n,layer)=>n+Object.keys(layer.geology||{}).length,0),0),
+   mineEquipmentCount:Object.values(MINE_EQUIPMENT_CONFIG).length,
+   mineEquipmentMaterialsValid:Object.values(MINE_EQUIPMENT_CONFIG).every(config=>Object.keys(config.cost).every(id=>!!RESOURCE[id])),
+   worldWidth:WORLD_W,worldHeight:WORLD_H,outerResourceCount:Object.entries(S.nodes).filter(([key,n])=>{const [x,z]=key.split(",").map(Number);return (x>=128||z>=96)&&["wood","dori","water"].includes(n.type)}).length,mineLevels:MINE_LEVELS,biomeCount:new Set(Array.from({length:WORLD_H},(_,z)=>Array.from({length:WORLD_W},(_,x)=>biomeAt(x,z))).flat()).size,terrainHeightRange:[Math.min(...Array.from({length:WORLD_H},(_,z)=>Math.min(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z))))),Math.max(...Array.from({length:WORLD_H},(_,z)=>Math.max(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z)))))],surfaceHasExposedOre:Object.values(S.nodes).some(n=>["stone","ironOre","copperOre","coal","quartz","goldOre","diamond"].includes(n.type)),
    simulationStep:STEP,
    variantRecipeCount:Object.keys(VARIANT_RECIPES).length,
    variantRecipesValid:VARIANTS.filter(id=>id!=="doronium_normal").every(id=>!!VARIANT_RECIPES[id]&&Object.keys(VARIANT_RECIPES[id].inputs).every(k=>!!RESOURCE[k])),
