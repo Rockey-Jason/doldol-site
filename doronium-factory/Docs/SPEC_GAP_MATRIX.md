@@ -14,10 +14,10 @@
 | 0 프로젝트 감사 | Partial | `Docs/PROJECT_AUDIT.md`, 본 문서, `SAVE_COMPATIBILITY_REPORT.md` | 기존 파일·저장 키·월드·CI를 조사했고 Unity/웹 차이를 기록 | 실제 Android/iOS 기기, 장시간 실제 실행, 전체 사용자 세이브 표본은 확인하지 못함 |
 | 1 Core Runtime / 데이터 | Partial | `simulation-core.js`, `game-data-validation.js`, `failure-runtime.js` | 0.1초 상수, 18개 Stage trace, stack ID/예약/검증, 연구 그래프 검증, 저장 가능한 RNG/실패 이벤트 구조 | 모든 Stage의 별도 권위 처리기, 도메인 이벤트/RewardClaimID 전역 적용, Stack 소유권·provenance 완전 구현 미완 |
 | 2 플레이어·카메라·입력 | Partial | `factory.js`, `world3d.js`, `e2e/factory-smoke.mjs` | 1·3인칭/전략 시점, 프레임 기반 이동, 키보드/터치 HUD, 생존·채집 상호작용 | 실제 장치 입력/카메라 충돌·안전 복구 지점·게임패드 전체 검증 미완 |
-| 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 두 대륙 192×160 타일, 8 바이옴, 높낮이 지형, 5층 지하 광산, Seed 기반 생성, 현재 정적 광산 데이터에 자연 도로늄 광맥 없음 | 사양의 2048m×2048m와 현재 타일 월드 실제 범위/좌표 체계가 다름. 기존 세이브/건물 무손실 월드 스케일 변환 정책 필요 |
+| 3 월드·자원·채굴 | Partial / Conflict | `terrain-system.js`, `mine-system.js`, `world3d.js`, `factory.js` | 표면 192×160 타일 월드, 8 바이옴. 지하 5개 광산 인스턴스 × 5층, 광산별 Seed·터널·분기·광맥·매장량, 활성 광산 충돌/채굴, 광산별 채굴 통계 및 엘리베이터 재고 분리, 기존 mineDeposits 세이브 이전을 구현하고 CI 브라우저 회귀 검증 | 사양의 2048m×2048m 표면 월드와 현재 범위/좌표 체계는 여전히 다름. 광산은 기존 40×24·5층 유한 레이아웃이며 동적 무한 확장은 아님. 실제 기기에서 장시간 광산 탐험·저장 복원 검증 필요 |
 | 4 인벤토리·아이템·제작 트랜잭션 | Partial | simulation-core.js, factory.js, fusion-runtime.js | ItemStack 단위 수량/품질/순도/synthetic, split/merge, 5000 상한, per-stack reservation, 수량/할당 정합성 검증, 원자적 배치 소비. 퓨전 예약 재료는 판매·제작·생존·수확·건설·연료 사용에서 잠기며, 수동 기계 투입은 실제 소비된 스택의 품질/순도/synthetic 메타데이터를 보존 | owner-domain, NeverSplit/NeverMerge 정책, 컨베이어/창고/배송의 모든 소유권 이전 원자성, 메타데이터 추적의 모든 자동 물류 경로 적용 미완 |
 | 5 기계·생산 | Partial | `production-runtime.js`, `factory.js`, `failure-runtime.js` | 전력 gate, ramp 온도/압력, 안전범위, wear, completion buffer 1개, 결정론적 hazard 계산기 | 실제 MachineData 기반 FailureProfile·등급별 결과가 미등록이므로 게임 내 고장 롤/자원 손실/잔류물 적용은 비활성. 정비 레시피/재개 경계 미완 |
-| 6 전력·물류·유체·저장 | Partial | `factory.js`, `simulation-core.js` | 단순 전력 총량, 벨트 인접 이동, 창고·시장·기계 출력 전달, 로컬 저장 백업 | NetworkID·배터리/변압기 그래프, Sorter/Splitter/Merger/루프 교착, 별도 Fluid graph·탱크·밸브·예약·오염 미구현 |
+| 6 전력·물류·유체·저장 | Partial | `factory.js`, `fluid-runtime.js`, `simulation-core.js` | 기존 전력망·인접 벨트·저장 백업을 보존. 새 유체 전용 그래프, 7종 유체, 펌프/파이프/밸브/탱크/필터/냉각기/가열기/분배기, 압력·유량·전력 조건·유한 수원 차감·탱크 상한·파이프 누출, 생산 설비의 유체 수요·공급 비율 게이트, 대시보드와 저장 전 검증 구현 및 CI 통과 | 유체 물리 모델은 grid/path-distance 기반 근사. 전체 화학 변환/증기 상변환/오염 원천·필터 미디어/유체 예약 계약은 미완. 기존 전력은 여전히 NetworkID 배터리/변압기 전체 토폴로지가 아님 |
 | 7 연구·스킬 | Partial | `factory.js`, `skill-runtime.js`, `skill-runtime.test.mjs` | 18 연구 노드와 선행 DAG, 5 분야·20 스킬 노드, 고유 마일스톤 ClaimID, 총 15포인트 상한, 선행 조건·중복 구매 검증 | 스킬의 모든 효과가 실제 서브시스템에 연결된 것은 아님. 현재 스캐너 거리·채굴 속도·창고/버퍼 자금비 일부만 적용. 나머지 효과는 해당 시스템 구현 후 연결 필요 |
 | 8 건설·공장 상호작용 | Partial | `factory.js`, `terrain-system.js`, `world3d.js` | 평탄화/기초, 배치 비용·연구/지형 조건, 적응형 컨베이어, 시설 철거 | 포트 연결 미리보기, Blueprint, 멀티타일 footprint·건설 트랜잭션/환불 중복 검증 미완 |
 | 9 경제·포장·배송 | Partial | `factory.js` | 수동/자동 시장 판매, 생산 통계, 미션 자금 보상 | 계약/포장 단계, 배송 상태, Stack 제출 중복 차단, route risk, 운송 보험·배송 ledger 미구현 |
@@ -25,7 +25,7 @@
 | 11 스토리·ORBIT·퀘스트 | Partial | `factory.js`, `index.html` | 10개 메인 퀘스트, 5개 chapter label, 보상/대사/인트로/다음 임무 표시 | 사양의 Chapter 1–8/Act I–VI와 현재 5개 chapter 모델 대응 불완전. Lore Archive, 이벤트 기반 StoryRuntime, 컷신 skip/보상 ClaimID 전면 적용 미완 |
 | 12 Infinity Fusion / 엔딩 | Conflict | factory.js, fusion-runtime.js, simulation-core.js, e2e/factory-smoke.mjs | 기존 15개 변형에서 각 100개씩 per-stack 예약(총 1,500개), 각 Stack의 품질/순도 90 이상·비합성 확인, 공정 중 다른 사용 경로 잠금, 7단계 260초 진행, 성공 시 1,500개 일괄 확정 소비 후 출력 1개. 플레이어 취소·설비 유실·예약 오류 시 원료 반환, 재시작 가능, 창고 총량/사용 가능/예약량 구분 | B9의 정확한 15개 canonical ID와 기존 변형 ID가 불일치. Stage power는 canonical 0.5–5.0MW와 불일치. FailureProfile input outcome, CompletionBuffer, 저장 후 재접속 이어하기 E2E와 canonical manifest checksum은 미완 |
 | 13 UI·아트·애니메이션·오디오·접근성 | Partial | `index.html`, `factory.css`, `world3d.js`, `factory.js` | Three.js 환경/기계/결정, 모바일 HUD, 모션 감소 설정, 이벤트 Tone | 40개 챕터별 음악 자산/믹싱, 전체 UI 키보드 포커스·스크린리더, 실제 고장/성공 애니메이션과 효과음 트리거 미완 |
-| 14 성능·안정성·출시 | Partial | .github/workflows/doronium-factory-validation.yml, e2e/factory-smoke.mjs | Node 정적 검사/47개 단위 테스트, Playwright 데스크톱·모바일 에뮬레이션 WebGL, 가상 1시간(36,000 fixed tick) 회귀, 생산 ledger 보존, Fusion 취소/복구와 예약 우회(판매·생산·생존·수확·건설·연료) 및 per-stack metadata 회귀 검증. 검증 run #1125 성공 | 가상 1시간은 벽시계 60분 soak가 아님. 실제 Android/iOS·저사양 PC·장시간 메모리 누수 테스트 미완 |
+| 14 성능·안정성·출시 | Partial | .github/workflows/doronium-factory-validation.yml, e2e/factory-smoke.mjs | 2026-11-29 run [#46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057) 성공. Node 테스트 73/73, JS syntax checks, Playwright 데스크톱·모바일 에뮬레이션 WebGL, 5개 광산·legacy mine migration·광산별 채굴/엘리베이터 분리·유체망 UI 및 finite source/tank regression, virtual 36,000 fixed-tick production ledger stress 검증 | 가상 고정 틱은 벽시계 기준 60분 soak가 아님. 모바일은 브라우저 390×844 에뮬레이션이며 실제 Android/iOS·저사양 실기기·발열/메모리 장시간 검증은 미완 |
 
 ## 중요 사양 충돌과 안전 결정
 
@@ -50,3 +50,15 @@
 - 배포는 Pages workflow의 성공 결과를 별도로 확인한다.
 
 **완료 선언 기준:** 위 Phase 중 Partial/Conflict/Missing이 하나라도 남아 있으면 전체 v4.5.0 완성이라고 보고하지 않는다. 각 Gate를 통과한 구체 기능만 Implemented로 승격한다.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 1–2 gate update
+
+| Gate | 상태 | 통과 근거 | 남은 범위 |
+|---|---|---|---|
+| Phase 1 — Fluid network baseline | **Implemented (baseline)** | `fluid-runtime.js` + `fluid-runtime.test.mjs`; 7 fluid types; separate graph; finite source stock/tank; pump power gate; pressure/flow; valve; pipe wear/leak; thermal/filter primitives; consumer priority and machine-production coupling; fluid management UI; save-time validation. Run #46230882057 succeeded. | True CFD, full steam/chemical phase changes, complete contamination sourcing/filter media and every recipe conversion remain Partial. |
+| Phase 2 — Independent mine registry | **Implemented (baseline)** | `mine-system.js` + `mine-system.test.mjs`; 5 deterministic mine instances, 5 levels each, independent tunnel/deposit seeds, mine-specific stats and elevator buffers, player entry/exit/level and renderer state, legacy save migration to worldVersion 6. Run #46230882057 browser regression succeeded. | Physical-device long-session validation, expanded underground layout beyond existing 40×24 and 5 layers, mine rail/industrial logistics integration remain Partial. |
+
+**Latest verified branch commit:** `495c2e9ea94bdfae471e287e8793f22947e8fe3d`.
+**Latest Actions evidence:** [Doronium Factory validation #46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057) — `validate-web-game` and `browser-regression` both succeeded; Node 73/73.
+**Release boundary:** this work is on `project-infinity/phase1-fluid-networks-20261129`; it has not been merged to `main` or deployed to Pages. The existing deployed version remains the main-branch build until merge/deployment.
