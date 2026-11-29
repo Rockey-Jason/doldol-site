@@ -142,7 +142,7 @@ export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds
     const stored=batteries.reduce((s,b)=>s+b.building.storedEnergyKJ,0);batteryStoredKJ+=stored;
     for(const consumer of component.consumers){localRatios[consumer.uid]=result.ratios[consumer.uid]??0;allocatedPowerKW[consumer.uid]=result.allocation[consumer.uid]??0}
     connectedRequiredKW+=result.requiredKW;connectedAllocatedKW+=result.allocatedKW;
-    networks.push({id:component.id,generationKW,batteryAvailableKW:availableBatteryKW,availableKW:generationKW+availableBatteryKW,requiredKW:result.requiredKW,allocatedKW:result.allocatedKW,surplusKW:Math.max(0,generationKW-result.allocatedKW),batteryCount:batteries.length,storedEnergyKJ:stored,maxBatteryOutputKW:batteries.reduce((s,b)=>s+b.maxOutputKW,0),consumers:component.consumers.length});
+    networks.push({id:component.id,generationKW,batteryAvailableKW:availableBatteryKW,availableKW:generationKW+availableBatteryKW,requiredKW:result.requiredKW,allocatedKW:result.allocatedKW,surplusKW:Math.max(0,generationKW-result.allocatedKW),batteryCount:batteries.length,storedEnergyKJ:stored,maxBatteryOutputKW:batteries.reduce((s,b)=>s+b.maxOutputKW,0),transformerCount:component.hubs.filter(h=>h.kind==="transformer").length,consumers:component.consumers.length});
   }
   const totalUsed=consumers.reduce((s,c)=>s+c.loadKW,0),connectedCount=consumers.filter(c=>c.networkID!==undefined).length;
   return {gen:totalGenerationKW,used:connectedAllocatedKW,totalUsed,connectedRequiredKW,disconnectedRequiredKW,unconnectedUsed:disconnectedRequiredKW,ratio:totalUsed?clamp(connectedAllocatedKW/totalUsed,0,1):1,raw:totalGenerationKW-totalUsed,localRatios,allocatedPowerKW,consumerNetworks,networks,battery:{outputKW:batteryOutputKW,inputKW:batteryInputKW,storedEnergyKJ:batteryStoredKJ},network:{active:hubs.some(h=>h.kind==="transformer"),transformers:hubs.filter(h=>h.kind==="transformer").length,connectedTransformers:hubs.filter(h=>h.kind==="transformer").length,connectedConsumers:connectedCount,disconnectedConsumers:consumers.length-connectedCount,range:POWER_NETWORK_RANGE_M}};
@@ -198,14 +198,17 @@ export function evaluateFusionReadiness({power,fusion,cooling,transformer,contro
   const networkID=fusion&&power?.consumerNetworks?.[fusion.uid],network=(power?.networks||[]).find(n=>n.id===networkID);
   const requiredAvailableKW=network?Math.max(5000,(Number(network.requiredKW)||0)-50+5000):5000;
   if(!network||network.availableKW<requiredAvailableKW)failures.push("퓨전 전용 전력망에 기존 부하를 제외하고 5,000 kW의 여유 전력이 필요합니다.");
-  const batteryOutput=batteries.reduce((s,b)=>s+Math.max(0,Number(b.maxOutputKW)||0),0),batteryCharge=batteries.reduce((s,b)=>s+Math.max(0,Number(b.storedEnergyKJ)||0),0);
+  if(network&&Number(network.transformerCount||0)<1)failures.push("퓨전 전력망에 변압기가 연결되어 있지 않습니다.");
+  const batteryOutput=Math.max(0,Number(network?.maxBatteryOutputKW)||0),batteryCharge=Math.max(0,Number(network?.storedEnergyKJ)||0);
   if(batteryOutput<5000)failures.push("비상 배터리 출력 합계가 5,000 kW에 미달합니다.");
   if(batteryCharge<50000)failures.push("비상 배터리 저장량이 50,000 kJ에 미달합니다.");
   const powerStable=!!network&&network.availableKW>=requiredAvailableKW&&batteryOutput>=5000&&batteryCharge>=50000;
   const sensorOK=!!fusion&&Number(fusion.condition??100)>=90&&Math.abs(Number(fusion.pressureSensorOffset)||0)<=10&&Math.abs(Number(fusion.temperatureSensorOffset)||0)<=10;
   if(!sensorOK)failures.push("압력·온도 센서 교정 기준을 통과하지 못했습니다.");
-  const coolingOK=!!cooling&&!!controlComputer&&Number(cooling.condition??100)>=50&&(power?.localRatios?.[cooling.uid]??0)>=.8&&(power?.localRatios?.[controlComputer.uid]??0)>=.8;
-  if(!coolingOK)failures.push("비상 냉각 또는 자동 차단 회로의 전력 공급이 불안정합니다.");
+  const coolingAndControlConnected=!!network&&!!cooling&&!!controlComputer&&power?.consumerNetworks?.[cooling.uid]===networkID&&power?.consumerNetworks?.[controlComputer.uid]===networkID;
+  const coolingOK=coolingAndControlConnected&&Number(cooling.condition??100)>=50&&(power?.localRatios?.[cooling.uid]??0)>=.8&&(power?.localRatios?.[controlComputer.uid]??0)>=.8;
+  if(!coolingAndControlConnected)failures.push("냉각 설비와 통제 컴퓨터를 퓨전 전용 전력망에 연결해야 합니다.");
+  else if(!coolingOK)failures.push("비상 냉각 또는 자동 차단 회로의 전력 공급이 불안정합니다.");
   return {passed:failures.length===0,failures,tests:[
     {id:"power-stability",name:"전력 안정성",passed:powerStable,detail:network?"공급 여유 "+Math.floor(network.availableKW-Math.max(0,(Number(network.requiredKW)||0)-50))+" / 5,000 kW · 배터리 "+Math.floor(batteryCharge)+" kJ":"전용 전력망 미연결"},
     {id:"pressure-calibration",name:"압력 센서 교정",passed:sensorOK,detail:fusion?"설비 상태 "+Math.round(Number(fusion.condition??100))+"% · 센서 편차 확인":"퓨전 설비 없음"},
