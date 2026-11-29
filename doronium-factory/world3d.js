@@ -52,20 +52,20 @@ const buildingColor = {
 };
 const crystalSpecs={
  doronium_normal:{color:0x63d8e8,shape:"octa",emissive:0x0a5265},
+ doronium_yellow:{color:0xffd34f,shape:"crown",emissive:0x80600b},
+ doronium_ultra:{color:0x9b85ff,shape:"faceted",emissive:0x35227f},
  doronium_blue:{color:0x288ff0,shape:"hex",emissive:0x082a70},
  doronium_red:{color:0xf05a65,shape:"tetra",emissive:0x6a0b18},
  doronium_iron:{color:0x9aa9b7,shape:"dodeca",emissive:0x343b48},
  doronium_orange:{color:0xffa344,shape:"pent",emissive:0x703007},
- doronium_thermal:{color:0xff5937,shape:"icosa",emissive:0x8b1806},
- doronium_cold:{color:0x8feaff,shape:"spike",emissive:0x17618a},
- doronium_black:{color:0x343044,shape:"block",emissive:0x401274},
- doronium_clear:{color:0xc7f7ff,shape:"square",emissive:0x427c9b},
- doronium_special:{color:0xf4d66d,shape:"ring",emissive:0x76520b},
- doronium_limited:{color:0xe7b65c,shape:"crown",emissive:0x8a5412},
- doronium_crystal:{color:0x8aafff,shape:"faceted",emissive:0x332e90},
- doronium_resonant:{color:0x55e1c3,shape:"knot",emissive:0x075e54},
- doronium_prismatic:{color:0xd68aff,shape:"tri",emissive:0x592b8d},
- doronium_void:{color:0x5b3b86,shape:"void",emissive:0x230d4a},
+ doronium_slightly_rusted:{color:0xb77a48,shape:"block",emissive:0x5c2f16},
+ doronium_rusted:{color:0x81523d,shape:"square",emissive:0x3e211b},
+ doronium_translucent:{color:0xc7f7ff,shape:"tri",emissive:0x427c9b},
+ doronium_thermal_crystal:{color:0xff5937,shape:"icosa",emissive:0x8b1806},
+ doronium_cold_crystal:{color:0x8feaff,shape:"spike",emissive:0x17618a},
+ doronium_black:{color:0x343044,shape:"void",emissive:0x401274},
+ doronium_special_edition:{color:0xf4d66d,shape:"ring",emissive:0x76520b},
+ doronium_limited_edition:{color:0x55e1c3,shape:"knot",emissive:0x075e54},
  infinity:{color:0xb5f5ff,shape:"infinity",emissive:0x347bcb}
 };
 export const DORONIUM_CRYSTAL_MODELS=Object.keys(crystalSpecs);
@@ -98,7 +98,7 @@ function makeCrystal(parent,id,x,y,z,size=4,appearance={}){
  const glass=appearance.glass===true,crystalColor=appearance.color||spec.color;
  const material=glass
   ? new THREE.MeshPhysicalMaterial({color:new THREE.Color(crystalColor),metalness:.015,roughness:.065,transmission:.94,transparent:false,opacity:1,thickness:2.5,ior:1.52,attenuationColor:new THREE.Color(crystalColor),attenuationDistance:.82,emissive:spec.emissive,emissiveIntensity:.28,clearcoat:1,clearcoatRoughness:.035})
-  : new THREE.MeshPhysicalMaterial({color:spec.color,metalness:.4,roughness:.15,transmission:(id==="doronium_clear"||id==="doronium_cold") ? .22 : .03,transparent:id==="doronium_clear"||id==="doronium_cold"||id==="doronium_void",opacity:id==="doronium_clear" ? .78 : .95,emissive:spec.emissive,emissiveIntensity:.55,clearcoat:.9,clearcoatRoughness:.12});
+  : new THREE.MeshPhysicalMaterial({color:spec.color,metalness:.4,roughness:.15,transmission:(id==="doronium_translucent"||id==="doronium_cold_crystal") ? .22 : .03,transparent:id==="doronium_translucent"||id==="doronium_cold_crystal"||id==="doronium_black",opacity:id==="doronium_translucent" ? .78 : .95,emissive:spec.emissive,emissiveIntensity:.55,clearcoat:.9,clearcoatRoughness:.12});
  const mesh=new THREE.Mesh(crystalGeometry(id),material);mesh.position.set(x,y,z);mesh.scale.set(size,size*1.25,size);mesh.rotation.set(.18,.22,.08);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,24),new THREE.LineBasicMaterial({color:spec.color,transparent:true,opacity:.38}));mesh.add(edges);
  mesh.userData.baseScale=mesh.scale.clone();return mesh;

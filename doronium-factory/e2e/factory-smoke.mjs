@@ -58,8 +58,10 @@ try {
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
   assert.ok(audit.catalogItemCount >= 250, "The full item, equipment, machine and packaging catalogue must be registered");
   assert.ok(audit.catalogRecipeCount >= 200, "The full production, construction and packaging recipes must be registered");
-  assert.equal(audit.catalogMachineCount, 50, "All 50 machine designs must be registered in the encyclopedia");
-  assert.equal(audit.buildingCount, 69, "46 new installable machine definitions plus legacy facilities must be registered");
+  assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
+   assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
+   assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
+  assert.equal(audit.buildingCount, 71, "48 new installable machine definitions plus legacy facilities must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
@@ -71,7 +73,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 69, "Legacy facilities and all 46 additional catalogue machine definitions must be registered");
+  assert.equal(audit.buildingCount, 71, "Legacy facilities and all 48 additional catalogue machine definitions must be registered");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
@@ -277,7 +279,8 @@ try {
   assert.equal(soak.ledger.coalBalance, 30000, "Coal + in-process and finished-plate equivalent must be conserved");
 
   const fusionSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.prepareFusionTest());
-  assert.ok(fusionSetup.power.gen >= 40 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have sufficient power");
+  assert.ok(fusionSetup.power.gen >= 5000 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have at least 5 MW generation");
+  assert.equal(fusionSetup.readiness.passed, true, "The Fusion test rig must pass the transformer, battery, sensor and cooling interlocks: " + fusionSetup.readiness.failures.join(" / "));
   await openPanel(desktop, "factory");
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
@@ -349,9 +352,9 @@ try {
   assert.equal(provenance.suppliedMeta.purity, 75, "Machine input purity must preserve the actual consumed stack provenance");
   assert.equal(provenance.suppliedMeta.synthetic, false, "Machine input synthetic status must come from the actual consumed stacks");
   assert.equal(provenance.reservedStack[0].stack.quality, 99, "Reserved high-grade material must remain in its original stack");
-  assert.equal(provenance.stock, 3, "Manual supply must leave the reserved quantity untouched");
-  assert.equal(provenance.available, 0, "The remaining high-grade stack must remain locked");
-  assert.deepEqual(provenance.machineInput, { doronium_normal: 3, quartz: 2, water: 8 }, "Machine supply must transfer the intended recipe quantities");
+  assert.equal(provenance.stock, 5, "Manual supply must consume only one unit from the three unreserved normal Doronium units");
+  assert.equal(provenance.available, 2, "The three high-grade units must remain reserved while two free units remain available");
+  assert.deepEqual(provenance.machineInput, { doronium_normal: 1, quartz: 2, coldCrystal: 2 }, "Machine supply must transfer the canonical Blue Doronium recipe quantities");
   assert.equal(provenance.runtimeValid, true, "Provenance-preserving supply must maintain valid runtime state");
 
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop.png"), fullPage: true });

@@ -1,0 +1,217 @@
+/* Deterministic factory runtime helpers. All power is kW; battery charge is kJ. */
+export const POWER_NETWORK_RANGE_M = 14;
+export const POWER_DIRECT_RANGE_M = 9;
+export const CONVEYOR_STEP_SECONDS = 0.75;
+export const MIN_POWER_RATIO = 0.8;
+
+export const CANONICAL_DORONIUM_IDS = Object.freeze([
+  "doronium_normal","doronium_yellow","doronium_ultra","doronium_blue","doronium_red",
+  "doronium_iron","doronium_orange","doronium_slightly_rusted","doronium_rusted",
+  "doronium_translucent","doronium_thermal_crystal","doronium_cold_crystal",
+  "doronium_black","doronium_special_edition","doronium_limited_edition"
+]);
+export const DORONIUM_SAVE_ALIASES = Object.freeze({
+  doronium_thermal:"doronium_thermal_crystal", doronium_cold:"doronium_cold_crystal",
+  doronium_clear:"doronium_translucent", doronium_special:"doronium_special_edition",
+  doronium_limited:"doronium_limited_edition"
+});
+export const FUSION_STAGES = Object.freeze([
+  {id:"material-analysis",name:"물질·공명 분석",temp:500,pressure:100,power:500,time:20},
+  {id:"energy-separation",name:"에너지 분리",temp:1200,pressure:500,power:1000,time:25},
+  {id:"equilibrium",name:"분자 평형",temp:1800,pressure:1000,power:1500,time:30},
+  {id:"high-pressure-compression",name:"초고압 압축",temp:2500,pressure:5000,power:2500,time:35},
+  {id:"fusion",name:"결정 융합",temp:3500,pressure:10000,power:3500,time:40},
+  {id:"nucleus-formation",name:"결정 핵 형성",temp:4500,pressure:15000,power:4500,time:50},
+  {id:"infinite-crystallization",name:"인피니티 결정화",temp:5000,pressure:20000,power:5000,time:60}
+].map(Object.freeze));
+
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
+const distance=(a,b)=>Math.hypot((Number(a.x)||0)-(Number(b.x)||0),(Number(a.y)||0)-(Number(b.y)||0));
+
+export function migrateDoroniumSave(state){
+  if(!state||typeof state!=="object")return {migrated:false};
+  const remap=id=>DORONIUM_SAVE_ALIASES[id]||id;
+  let migrated=false;
+  const runtime=state.runtime;
+  for(const stack of runtime?.itemStacks||[]){const id=remap(stack.itemID);if(id!==stack.itemID){stack.itemID=id;migrated=true}}
+  for(const reservation of Object.values(runtime?.reservations||{})){const id=remap(reservation.itemID);if(id!==reservation.itemID){reservation.itemID=id;migrated=true}}
+  for(const field of ["inventory","meta"]){
+    const map=state[field];if(!map||typeof map!=="object")continue;
+    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
+      if(!(oldID in map))continue;
+      if(field==="inventory")map[newID]=(Number(map[newID])||0)+(Number(map[oldID])||0);
+      else if(!map[newID])map[newID]=map[oldID];
+      delete map[oldID];migrated=true;
+    }
+  }
+  for(const field of ["produced","gathered"]){
+    const map=state.stats?.[field];if(!map)continue;
+    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
+      if(!(oldID in map))continue;
+      map[newID]=(Number(map[newID])||0)+(Number(map[oldID])||0);delete map[oldID];migrated=true;
+    }
+  }
+  for(const building of state.buildings||[])if(building?.variant)building.variant=remap(building.variant);
+  return {migrated};
+}
+
+export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]){
+  const supply=Math.max(0,Number(generationKW)||0)+Math.max(0,Number(batterySupplyKW)||0);
+  const rows=consumers.map((item,index)=>({...item,uid:String(item.uid??index),loadKW:Math.max(0,Number(item.loadKW)||0),priority:Number(item.priority)||0}));
+  const allocation=Object.fromEntries(rows.map(row=>[row.uid,0]));
+  let remaining=supply;
+  for(const priority of [...new Set(rows.filter(r=>r.loadKW>0).map(r=>r.priority))].sort((a,b)=>a-b)){
+    const tier=rows.filter(r=>r.priority===priority&&r.loadKW>0),demand=tier.reduce((sum,r)=>sum+r.loadKW,0);
+    if(remaining<=0||demand<=0)continue;
+    const fraction=Math.min(1,remaining/demand);
+    for(const row of tier)allocation[row.uid]=row.loadKW*fraction;
+    remaining=Math.max(0,remaining-demand*fraction);
+    if(fraction<1)break;
+  }
+  const requiredKW=rows.reduce((sum,r)=>sum+r.loadKW,0);
+  const allocatedKW=Object.values(allocation).reduce((sum,n)=>sum+n,0);
+  return {allocation,ratios:Object.fromEntries(rows.map(r=>[r.uid,r.loadKW?clamp(allocation[r.uid]/r.loadKW,0,1):1])),requiredKW,allocatedKW,unusedKW:Math.max(0,supply-allocatedKW)};
+}
+
+function priorityOf(building,definition){
+  if(Number.isFinite(Number(building.powerPriority)))return Number(building.powerPriority);
+  if(Number.isFinite(Number(definition.powerPriority)))return Number(definition.powerPriority);
+  return ["cooling","catalog_rapid_cooler","catalog_control_computer","catalog_fan","catalog_air_conditioner","catalog_heater"].includes(building.type)?0:1;
+}
+
+/** Resolves connected local power islands, then allocates each island by priority.
+ * commitBattery must only be true in the single POWER_RESOLVE simulation stage. */
+export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds=0,weather="Clear",deltaSeconds=0,commitBattery=false,fusionStagePowerKW=null}={}){
+  const dt=Math.max(0,Number(deltaSeconds)||0),day=((Number(seconds)||0)%86400)/86400,sun=day>.25&&day<.78?1:.22;
+  const hubs=[],consumers=[];let totalGenerationKW=0;
+  for(const building of buildings){
+    const d=getDefinition(building.type);if(!d)continue;
+    const generation=d.generation||({solar:"solar",wind:"wind",coalgen:"coal"}[building.type]);
+    if(["solar","wind","coal","doronium"].includes(generation)){
+      const gen=generation==="solar"?(Number(d.gen)||8)*sun*(weather==="Storm"?.45:weather==="Rain"?.72:1)
+        :generation==="wind"?(Number(d.gen)||8)*(weather==="Storm"?1.4:weather==="Clear"?.9:1.05)
+        :(building.fuelTimer>0?Math.max(0,Number(d.gen)||0):0);
+      hubs.push({kind:"generator",building,outputKW:gen});totalGenerationKW+=gen;continue;
+    }
+    if(d.batteryStorage){
+      const c=d.batteryStorage,capacityKJ=Math.max(0,Number(c.capacityKJ)||0);
+      if(!Number.isFinite(Number(building.storedEnergyKJ)))building.storedEnergyKJ=0;
+      building.storedEnergyKJ=clamp(building.storedEnergyKJ,0,capacityKJ);
+      hubs.push({kind:"battery",building,capacityKJ,maxInputKW:Math.max(0,Number(c.maxInputKW)||0),maxOutputKW:Math.max(0,Number(c.maxOutputKW)||0)});
+      continue;
+    }
+    if(building.type==="catalog_transformer"||d.isTransformer){hubs.push({kind:"transformer",building});continue}
+    let loadKW=Math.max(0,Number(d.power)||0);
+    if(building.type==="fusion"&&fusionStagePowerKW!==null)loadKW=Math.max(0,Number(fusionStagePowerKW)||0);
+    if(loadKW>0)consumers.push({building,uid:String(building.uid),loadKW,priority:priorityOf(building,d)});
+  }
+
+  const parent=hubs.map((_,i)=>i);
+  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+  const union=(a,b)=>{const x=find(a),y=find(b);if(x!==y)parent[y]=x};
+  for(let i=0;i<hubs.length;i++)for(let j=i+1;j<hubs.length;j++)if(distance(hubs[i].building,hubs[j].building)<=POWER_NETWORK_RANGE_M)union(i,j);
+  const components=new Map();
+  hubs.forEach((hub,i)=>{const root=find(i);if(!components.has(root))components.set(root,{id:"power-"+root,hubs:[],consumers:[]});components.get(root).hubs.push(hub)});
+  const localRatios={},allocatedPowerKW={},consumerNetworks={};
+  let connectedRequiredKW=0,connectedAllocatedKW=0,disconnectedRequiredKW=0,batteryOutputKW=0,batteryInputKW=0,batteryStoredKJ=0;
+  for(const consumer of consumers){
+    let selected=null,bestDistance=Infinity;
+    hubs.forEach((hub,i)=>{const range=hub.kind==="transformer"?POWER_NETWORK_RANGE_M:POWER_DIRECT_RANGE_M,d=distance(hub.building,consumer.building);if(d<=range&&d<bestDistance){selected=find(i);bestDistance=d}});
+    if(selected===null){localRatios[consumer.uid]=0;allocatedPowerKW[consumer.uid]=0;consumerNetworks[consumer.uid]=null;disconnectedRequiredKW+=consumer.loadKW}
+    else{const component=components.get(selected);consumer.networkID=component.id;component.consumers.push(consumer);consumerNetworks[consumer.uid]=component.id}
+  }
+  const networks=[];
+  for(const component of components.values()){
+    const generators=component.hubs.filter(h=>h.kind==="generator"),batteries=component.hubs.filter(h=>h.kind==="battery");
+    const generationKW=generators.reduce((s,h)=>s+h.outputKW,0);
+    const availableBatteryKW=batteries.reduce((s,h)=>s+Math.min(h.maxOutputKW,dt>0?h.building.storedEnergyKJ*.95/dt:(h.building.storedEnergyKJ>0?h.maxOutputKW:0)),0);
+    const result=allocatePowerConsumers(generationKW,availableBatteryKW,component.consumers);
+    let remainingDraw=Math.max(0,result.allocatedKW-generationKW);
+    for(const battery of batteries){
+      const available=Math.min(battery.maxOutputKW,dt>0?battery.building.storedEnergyKJ*.95/dt:(battery.building.storedEnergyKJ>0?battery.maxOutputKW:0));
+      const draw=Math.min(available,remainingDraw);remainingDraw-=draw;batteryOutputKW+=draw;
+      if(commitBattery&&dt>0&&draw>0)battery.building.storedEnergyKJ=Math.max(0,battery.building.storedEnergyKJ-draw*dt/.95);
+    }
+    let surplus=Math.max(0,generationKW-result.allocatedKW);
+    for(const battery of batteries){
+      const room=Math.max(0,battery.capacityKJ-battery.building.storedEnergyKJ);
+      const charge=Math.min(battery.maxInputKW,dt>0?room/(dt*.92):0,surplus);
+      if(commitBattery&&dt>0&&charge>0)battery.building.storedEnergyKJ=Math.min(battery.capacityKJ,battery.building.storedEnergyKJ+charge*dt*.92);
+      surplus-=charge;batteryInputKW+=charge;
+    }
+    const stored=batteries.reduce((s,b)=>s+b.building.storedEnergyKJ,0);batteryStoredKJ+=stored;
+    for(const consumer of component.consumers){localRatios[consumer.uid]=result.ratios[consumer.uid]??0;allocatedPowerKW[consumer.uid]=result.allocation[consumer.uid]??0}
+    connectedRequiredKW+=result.requiredKW;connectedAllocatedKW+=result.allocatedKW;
+    networks.push({id:component.id,generationKW,batteryAvailableKW:availableBatteryKW,availableKW:generationKW+availableBatteryKW,requiredKW:result.requiredKW,allocatedKW:result.allocatedKW,surplusKW:Math.max(0,generationKW-result.allocatedKW),batteryCount:batteries.length,storedEnergyKJ:stored,maxBatteryOutputKW:batteries.reduce((s,b)=>s+b.maxOutputKW,0),transformerCount:component.hubs.filter(h=>h.kind==="transformer").length,consumers:component.consumers.length});
+  }
+  const totalUsed=consumers.reduce((s,c)=>s+c.loadKW,0),connectedCount=consumers.filter(c=>c.networkID!==undefined).length;
+  return {gen:totalGenerationKW,used:connectedAllocatedKW,totalUsed,connectedRequiredKW,disconnectedRequiredKW,unconnectedUsed:disconnectedRequiredKW,ratio:totalUsed?clamp(connectedAllocatedKW/totalUsed,0,1):1,raw:totalGenerationKW-totalUsed,localRatios,allocatedPowerKW,consumerNetworks,networks,battery:{outputKW:batteryOutputKW,inputKW:batteryInputKW,storedEnergyKJ:batteryStoredKJ},network:{active:hubs.some(h=>h.kind==="transformer"),transformers:hubs.filter(h=>h.kind==="transformer").length,connectedTransformers:hubs.filter(h=>h.kind==="transformer").length,connectedConsumers:connectedCount,disconnectedConsumers:consumers.length-connectedCount,range:POWER_NETWORK_RANGE_M}};
+}
+
+/** Transfers a conveyor payload at most one segment per tick. Occupancy is read
+ * before any moves, so update order cannot cause multi-hop movement or cloning. */
+export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem}={}){
+  if(typeof getBuildingAt!=="function"||typeof isBelt!=="function"||!Array.isArray(directions))throw new TypeError("Conveyor routing callbacks are required");
+  const belts=buildings.filter(b=>isBelt(b.type)).sort((a,b)=>String(a.uid).localeCompare(String(b.uid)));
+  const occupied=new Set(belts.filter(b=>!!b.item).map(b=>String(b.uid))),reserved=new Set(),moves=[];
+  const dt=Math.max(0,Number(deltaSeconds)||0);
+  for(const belt of belts){
+    if(!belt.item)continue;
+    belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt;
+    if(belt.moveTimer+1e-9<CONVEYOR_STEP_SECONDS)continue;
+    const index=((Number(belt.dir)||0)%directions.length+directions.length)%directions.length,dir=directions[index];
+    const target=getBuildingAt(belt.x+dir.x,belt.y+dir.y);
+    if(!target){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
+    if(isBelt(target.type)){
+      const id=String(target.uid);if(occupied.has(id)||reserved.has(id)){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
+      reserved.add(id);moves.push({from:belt,to:target,item:belt.item,belt:true});continue;
+    }
+    if(typeof acceptItem==="function"&&acceptItem(target,belt.item))moves.push({from:belt,item:belt.item,belt:false});
+    else belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);
+  }
+  for(const move of moves){if(move.from.item!==move.item)continue;if(move.belt)move.to.item=move.item;move.from.item=null;move.from.moveTimer=0}
+
+  const outputs=[];
+  for(const source of buildings){
+    if(isBelt(source.type)||!source.output)continue;
+    const index=((Number.isInteger(source.outputDir)?source.outputDir:(Number(source.dir)||0))%directions.length+directions.length)%directions.length,dir=directions[index];
+    const target=getBuildingAt(source.x+dir.x,source.y+dir.y);if(!target)continue;
+    if(isBelt(target.type)){
+      const id=String(target.uid);if(target.item||reserved.has(id))continue;
+      reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
+    }else if(typeof acceptItem==="function"&&acceptItem(target,source.output))outputs.push({source,target,item:source.output,belt:false});
+  }
+  for(const move of outputs){
+    if(move.source.output!==move.item)continue;
+    if(move.belt)move.target.item=move.item;
+    move.source.output=null;move.source.completionBuffer=null;move.source.status="IDLE";move.source.outputDir=null;
+  }
+  return {beltMoves:moves.length,outputMoves:outputs.length};
+}
+
+export function evaluateFusionReadiness({power,fusion,cooling,transformer,controlComputer,batteries=[]}={}){
+  const failures=[];
+  if(!fusion)failures.push("인피니티 퓨전 설비가 없습니다.");
+  if(!cooling)failures.push("초전도 냉각탑이 필요합니다.");
+  if(!transformer)failures.push("전용 전력망 변압기가 필요합니다.");
+  if(!controlComputer)failures.push("안전 인터록용 통제 컴퓨터가 필요합니다.");
+  const networkID=fusion&&power?.consumerNetworks?.[fusion.uid],network=(power?.networks||[]).find(n=>n.id===networkID);
+  const requiredAvailableKW=network?Math.max(5000,(Number(network.requiredKW)||0)-50+5000):5000;
+  if(!network||network.availableKW<requiredAvailableKW)failures.push("퓨전 전용 전력망에 기존 부하를 제외하고 5,000 kW의 여유 전력이 필요합니다.");
+  if(network&&Number(network.transformerCount||0)<1)failures.push("퓨전 전력망에 변압기가 연결되어 있지 않습니다.");
+  const batteryOutput=Math.max(0,Number(network?.maxBatteryOutputKW)||0),batteryCharge=Math.max(0,Number(network?.storedEnergyKJ)||0);
+  if(batteryOutput<5000)failures.push("비상 배터리 출력 합계가 5,000 kW에 미달합니다.");
+  if(batteryCharge<50000)failures.push("비상 배터리 저장량이 50,000 kJ에 미달합니다.");
+  const powerStable=!!network&&network.availableKW>=requiredAvailableKW&&batteryOutput>=5000&&batteryCharge>=50000;
+  const sensorOK=!!fusion&&Number(fusion.condition??100)>=90&&Math.abs(Number(fusion.pressureSensorOffset)||0)<=10&&Math.abs(Number(fusion.temperatureSensorOffset)||0)<=10;
+  if(!sensorOK)failures.push("압력·온도 센서 교정 기준을 통과하지 못했습니다.");
+  const coolingAndControlConnected=!!network&&!!cooling&&!!controlComputer&&power?.consumerNetworks?.[cooling.uid]===networkID&&power?.consumerNetworks?.[controlComputer.uid]===networkID;
+  const coolingOK=coolingAndControlConnected&&Number(cooling.condition??100)>=50&&(power?.localRatios?.[cooling.uid]??0)>=.8&&(power?.localRatios?.[controlComputer.uid]??0)>=.8;
+  if(!coolingAndControlConnected)failures.push("냉각 설비와 통제 컴퓨터를 퓨전 전용 전력망에 연결해야 합니다.");
+  else if(!coolingOK)failures.push("비상 냉각 또는 자동 차단 회로의 전력 공급이 불안정합니다.");
+  return {passed:failures.length===0,failures,tests:[
+    {id:"power-stability",name:"전력 안정성",passed:powerStable,detail:network?"공급 여유 "+Math.floor(network.availableKW-Math.max(0,(Number(network.requiredKW)||0)-50))+" / 5,000 kW · 배터리 "+Math.floor(batteryCharge)+" kJ":"전용 전력망 미연결"},
+    {id:"pressure-calibration",name:"압력 센서 교정",passed:sensorOK,detail:fusion?"설비 상태 "+Math.round(Number(fusion.condition??100))+"% · 센서 편차 확인":"퓨전 설비 없음"},
+    {id:"emergency-cooling",name:"비상 냉각·차단",passed:coolingOK,detail:coolingOK?"냉각·통제 회로 전력 확인":"냉각탑·통제 컴퓨터 연결 확인 필요"}
+  ]};
+}

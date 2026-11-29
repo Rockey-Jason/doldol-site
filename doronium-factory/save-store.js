@@ -36,21 +36,38 @@ export function readBestSave(storage,key,maxSchemaVersion=SAVE_SCHEMA_VERSION){
  const primaryRaw=storage.getItem(key);
  if(primaryRaw){
   const primary=decodeSave(primaryRaw,maxSchemaVersion);
-  if(primary.reason==="UNSUPPORTED_FUTURE_SCHEMA")return {...primary,source:key,blocked:true};
+  if(primary.reason==="UNSUPPORTED_FUTURE_SCHEMA"){
+   const primaryEnvelope=JSON.parse(primaryRaw);
+   return {...primary,source:key,savedAt:primaryEnvelope.savedAt||primaryEnvelope.state?.lastSavedAt||null,blocked:true};
+  }
  }
- const valid=[];
+ const valid=[],future=[];
  for(const [priority,candidateKey] of saveCandidateKeys(key).entries()){
   const raw=storage.getItem(candidateKey);
   if(!raw)continue;
   const decoded=decodeSave(raw,maxSchemaVersion);
   if(decoded.valid)valid.push({...decoded,source:candidateKey,priority});
+  else if(decoded.reason==="UNSUPPORTED_FUTURE_SCHEMA"){
+   const futureEnvelope=JSON.parse(raw);
+   future.push({...decoded,source:candidateKey,priority,raw,savedAt:futureEnvelope.savedAt||futureEnvelope.state?.lastSavedAt||null});
+  }
  }
- if(!valid.length)return null;
  valid.sort((a,b)=>{
   const timeA=Date.parse(a.savedAt||"")||0,timeB=Date.parse(b.savedAt||"")||0;
   return timeB-timeA||a.priority-b.priority;
  });
- return valid[0];
+ future.sort((a,b)=>{
+  const timeA=Date.parse(a.savedAt||"")||0,timeB=Date.parse(b.savedAt||"")||0;
+  return timeB-timeA||a.priority-b.priority;
+ });
+ // A newer-format recovery copy must never be silently bypassed in favor of
+ // an older save: doing so could overwrite data written by a newer game build.
+ if(future.length){
+  const newestFuture=future[0],futureTime=Date.parse(newestFuture.savedAt||"")||0;
+  const newestValid=valid[0],validTime=Date.parse(newestValid?.savedAt||"")||0;
+  if(!newestValid||(futureTime>0&&futureTime>=validTime))return {...newestFuture,blocked:true};
+ }
+ return valid[0]||null;
 }
 export function writeSaveEnvelope(storage,key,state,savedAt=new Date().toISOString()){
  const envelope=createSaveEnvelope(state,savedAt),raw=JSON.stringify(envelope);

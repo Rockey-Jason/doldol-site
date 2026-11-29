@@ -63,7 +63,7 @@ export function applyMachineWear(machine,recipe,deltaSeconds,powerRatio){
 export function commitCompletionBuffer(machine,payload){
   if(machine.output)return false;
   if(!payload||!payload.id||!Number.isSafeInteger(Number(payload.qty))||Number(payload.qty)<=0)return false;
-  machine.output={id:String(payload.id),qty:Number(payload.qty),meta:{...(payload.meta||{})}};
+  machine.output={id:String(payload.id),qty:Number(payload.qty),meta:{...(payload.meta||{})},stackID:payload.stackID?String(payload.stackID):null};
   return true;
 }
 export function clearCompletionBuffer(machine){

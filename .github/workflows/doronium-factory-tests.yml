@@ -1,0 +1,30 @@
+name: Doronium Factory Systems Tests
+
+on:
+  pull_request:
+    paths:
+      - "doronium-factory/**"
+      - "scripts/validate-doronium-factory.mjs"
+      - ".github/workflows/doronium-factory-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "doronium-factory/**"
+      - "scripts/validate-doronium-factory.mjs"
+      - ".github/workflows/doronium-factory-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Doronium Factory Phase 3-4 regression tests
+        run: node scripts/validate-doronium-factory.mjs
+      - name: Run Doronium Factory Phase 5 stability and recovery tests
+        run: node scripts/validate-doronium-phase5.mjs

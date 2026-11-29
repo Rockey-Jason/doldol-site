@@ -18,7 +18,7 @@ export function createRuntimeState(){
   return {schemaVersion:4,nextStackId:1,nextReservationId:1,itemStacks:[],reservations:{},reservationHistory:[],failureRngState:0x6d2b79f5,failureRngIndex:0,nextFailureEventId:1,failureEvents:[],tickStageOrder:[...TICK_STAGE_ORDER],lastTickStages:[],saveSnapshotRequested:false};
 }
 function normalizeStack(stack){
-  return {runtimeID:String(stack.runtimeID),itemID:String(stack.itemID),quantity:Math.max(0,Math.floor(Number(stack.quantity)||0)),
+  return {...stack,runtimeID:String(stack.runtimeID),itemID:String(stack.itemID),quantity:Math.max(0,Math.floor(Number(stack.quantity)||0)),
     quality:clamp(stack.quality??90,0,100),purity:clamp(stack.purity??90,0,100),
     synthetic:!!stack.synthetic,packaging:stack.packaging||null,createdTick:Math.max(0,Number(stack.createdTick)||0)};
 }
@@ -57,7 +57,7 @@ export function addItemStack(state,itemID,quantity,meta={}){
   if(!itemID||remaining<=0)return null;
   while(remaining>0){
     const qty=Math.min(ITEM_STACK_LIMIT,remaining),runtimeID="IS-"+rt.nextStackId++;
-    rt.itemStacks.push({runtimeID,itemID:String(itemID),quantity:qty,
+    rt.itemStacks.push({...meta,runtimeID,itemID:String(itemID),quantity:qty,
       quality:clamp(meta.quality??90,0,100),purity:clamp(meta.purity??90,0,100),
       synthetic:!!meta.synthetic,packaging:meta.packaging||null,createdTick:Math.max(0,Number(state.tick)||0)});
     if(firstID===null)firstID=runtimeID;remaining-=qty;
@@ -182,7 +182,8 @@ export function validateRuntimeState(state){
       }
     }
   }
-  const maxID=Math.max(0,...[...ids].map(id=>Number(id.replace(/^IS-/,""))||0));
+  let maxID=0;
+  for(const id of ids){const n=Number(String(id).replace(/^IS-/,""));if(Number.isSafeInteger(n)&&n>maxID)maxID=n}
   if(rt.nextStackId<=maxID)errors.push("stack-id-counter-not-advanced");
   if(!Number.isSafeInteger(rt.failureRngState)||rt.failureRngState<=0)errors.push("invalid-failure-rng-state");
   if(!Number.isSafeInteger(rt.failureRngIndex)||rt.failureRngIndex<0)errors.push("invalid-failure-rng-index");
@@ -239,10 +240,16 @@ export function runCanonicalTick(context,handlers={}){
   rt.lastTick=Number(context.state.tick)||0;
   return trace;
 }
+function deepFreeze(value,seen=new WeakSet()){
+  if(!value||typeof value!=="object"||seen.has(value))return value;
+  seen.add(value);
+  for(const key of Object.keys(value))deepFreeze(value[key],seen);
+  return Object.freeze(value);
+}
 export function createImmutableSaveSnapshot(state){
   const snapshot=clone(state);
   if(snapshot.runtime)snapshot.runtime.saveSnapshotRequested=false;
-  return Object.freeze(snapshot);
+  return deepFreeze(snapshot);
 }
 export function requestSaveSnapshot(state){
   const rt=ensureItemStacks(state);rt.saveSnapshotRequested=true;

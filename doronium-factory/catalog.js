@@ -139,6 +139,8 @@ const machineRows = [
   ["machine_wind_turbine","풍력 발전기","🌬️","power","wind_turbine",0],
   ["machine_thermal_generator","화력 발전기","♨️","power","thermal_generator",0],
   ["machine_doronium_generator","도로늄 발전기","🔷","power","doronium_generator",0],
+  ["machine_energy_battery","산업용 축전지","🔋","power","auto_crafting",0],
+  ["machine_large_energy_battery","대형 산업용 축전지","🔋","power","auto_crafting",0],
   ["machine_shape_converter","형태 변환기","💠","shapeConverter","shape_converter",14],
   ["machine_magnetic_inserter","자성 삽입기","🧲","magneticInserter","magnetic_inserter",10],
   ["machine_item_elevator","아이템 엘리베이터","↕️","elevator","item_elevator",3],
@@ -308,23 +310,23 @@ addRecipe("tree_permanent_growth","나무 영구 성장 촉진제 합성","auto_
 addRecipe("dori_hair_enchantment","돌이 털 인챈트","crafting",{doriMeat:1,doriFur:1},"enchantedDoriMeat",1,8,null,null);
 addRecipe("basic_doronium","돌이 고기 압축","compressor",{doriMeat:1},"doronium_normal",1,18,1000,180,{requiresNonSynthetic:true});
 addRecipe("doronium_10_to_1","돌이 털 인챈트 고기 10:1 압축","doronium_compressor",{enchantedDoriMeat:10},"doronium_normal",1,24,1000,180,{requiresNonSynthetic:true});
-addRecipe("yellow_doronium","황다도로늄 합성","ultra_compressor",{gold:1,diamond:1,doriMeat:3},"doronium_yellow",1,36,2000,1800,{requiresNonSynthetic:true});
-addRecipe("ultra_doronium","울트라 도로늄 합성","ultra_compressor",{obsidian:5,diamond:9,coldCrystal:1,heatCrystal:1,doriMeat:10},"doronium_ultra",1,55,4200,12000,{requiresNonSynthetic:true});
-addRecipe("blue_doronium","블루 도로늄 초저온 결정화","rapid_cooler",{doronium_normal:1,coldCrystal:1},"doronium_blue",1,16,-120,0);
-addRecipe("red_doronium","레드 도로늄 초고온 압축","ultra_compressor",{doronium_normal:1,heatCrystal:2},"doronium_red",1,20,2500,1600);
-addRecipe("iron_doronium","아이언 도로늄 합성","compressor",{iron:1,doronium_normal:2},"doronium_iron",1,18,350,400);
-addRecipe("orange_doronium","오렌지 도로늄 합성","compressor",{copper:1,doronium_normal:2},"doronium_orange",1,18,350,400);
-addRecipe("slightly_rusted_doronium","약간 녹슨 도로늄","crafting",{doronium_orange:1,water:1},"doronium_slightly_rusted",1,8,null,null);
-addRecipe("rusted_doronium","녹슨 도로늄","crafting",{doronium_slightly_rusted:1,water:1},"doronium_rusted",1,8,null,null);
-addRecipe("translucent_doronium","반투명 도로늄 압축","high_pressure_compressor",{water:5,doronium_normal:1,diamond:3},"doronium_translucent",1,32,900,1200);
-addRecipe("thermal_doronium_crystal","열 도로늄 결정체","high_pressure_compressor",{doronium_normal:3,heatCrystal:10},"doronium_thermal_crystal",1,30,1100,1200);
-addRecipe("cold_doronium_crystal","냉 도로늄 결정체","high_pressure_compressor",{doronium_normal:3,coldCrystal:10},"doronium_cold_crystal",1,30,-80,1200);
-addRecipe("black_doronium_coal","블랙 도로늄 · 석탄 경로","crafting",{coal:2,doronium_normal:1},"doronium_black",1,10,null,null);
-addRecipe("black_doronium_oil","블랙 도로늄 · 석유 경로","crafting",{oil:2,doronium_normal:1},"doronium_black",1,10,null,null);
-addRecipe("special_doronium","스페셜 도로늄 합성","doronium_compressor",{marble:2,doriMeat:20,gold:7,diamond:1,obsidian:3,heatCrystal:5,coldCrystal:5},"specialDoronium",1,70,2300,1800,{requiresNonSynthetic:true});
-addRecipe("special_edition","스페셜 에디션 형태 변환","shape_converter",{specialDoronium:1},"doronium_special_edition",1,45,1200,900);
-addRecipe("limited_doronium","리미티드 도로늄 합성","doronium_compressor",{obsidian:10,diamond:20,heatCrystal:10,coldCrystal:10,doriMeat:30,gold:5},"limitedDoronium",1,90,2600,2500,{requiresNonSynthetic:true});
-addRecipe("limited_edition","리미티드 에디션 형태 변환","shape_converter",{limitedDoronium:1},"doronium_limited_edition",1,55,1500,1200);
+addRecipe("yellow_doronium","황다도로늄 합성","ultra_compressor",{doronium_normal:1,gold:2,quartz:1},"doronium_yellow",1,45,700,300,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("ultra_doronium","울트라 도로늄 합성","ultra_compressor",{doronium_normal:3,diamond:1,titaniumPlate:2},"doronium_ultra",1,90,1200,1000,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("blue_doronium","블루 도로늄 초저온 결정화","rapid_cooler",{doronium_normal:1,coldCrystal:2,quartz:2},"doronium_blue",1,60,400,200,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("red_doronium","레드 도로늄 초고온 압축","ultra_compressor",{doronium_normal:1,heatCrystal:2,chromium:2},"doronium_red",1,60,1400,500,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("iron_doronium","아이언 도로늄 합성","compressor",{doronium_normal:1,steelPlate:3,magnetite:2},"doronium_iron",1,75,900,700,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("orange_doronium","오렌지 도로늄 합성","compressor",{doronium_normal:1,copperWire:10,gold:1},"doronium_orange",1,55,800,400,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("slightly_rusted_doronium","약간 녹슨 도로늄","crafting",{doronium_normal:1,ironOre:1,water:1},"doronium_slightly_rusted",1,40,null,null,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("rusted_doronium","녹슨 도로늄","crafting",{doronium_normal:1,ironOre:2,water:3},"doronium_rusted",1,60,null,null,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("translucent_doronium","반투명 도로늄 광학 정제","high_pressure_compressor",{doronium_normal:1,quartz:4,diamond:1},"doronium_translucent",1,90,650,500,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("thermal_doronium_crystal","열 도로늄 결정체","high_pressure_compressor",{doronium_normal:1,heatCrystal:3},"doronium_thermal_crystal",1,75,1100,600,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("cold_doronium_crystal","냉 도로늄 결정체","high_pressure_compressor",{doronium_normal:1,coldCrystal:3},"doronium_cold_crystal",1,75,250,400,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("black_doronium_coal","블랙 도로늄 · 표준 흡수 압축","high_pressure_compressor",{doronium_normal:1,carbonPowder:5,diamond:1},"doronium_black",1,100,1000,800,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("black_doronium_oil","블랙 도로늄 · 대체 정제 라인","refinery",{doronium_normal:1,carbonPowder:5,diamond:1},"doronium_black",1,100,1000,800,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("special_doronium","스페셜 도로늄 중간재 합성","doronium_compressor",{marble:2,doriMeat:20,gold:7,diamond:1,obsidian:3,heatCrystal:5,coldCrystal:5},"specialDoronium",1,70,2300,1800,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("special_edition","스페셜 에디션 정밀 공명","shape_converter",{doronium_normal:1,doronium_yellow:1,advancedCircuit:5},"doronium_special_edition",1,120,1100,900,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("limited_doronium","리미티드 도로늄 중간재 합성","doronium_compressor",{obsidian:10,diamond:20,heatCrystal:10,coldCrystal:10,doriMeat:30,gold:5},"limitedDoronium",1,90,2600,2500,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("limited_edition","리미티드 에디션 봉인 공정","shape_converter",{doronium_normal:1,doronium_ultra:1,doronium_translucent:1,advancedCircuit:8},"doronium_limited_edition",1,180,1600,1200,{requiresNonSynthetic:true,allowSyntheticInput:false});
 
 /* Craftable machine items: exact material bills from the supplied specification. */
 const machineRecipes = [
@@ -378,7 +380,9 @@ const machineRecipes = [
   ["machine_quality_checker","품질 검사기 제작","crafting",{ironPlate:10,glass:5,sensor:5,led:3,midCircuit:3},32],
   ["machine_auto_quality_checker","자동 품질 검사기 제작","auto_crafting",{steelPlate:20,titaniumPlate:10,sensor:10,led:5,advancedCircuit:5,controlModule:3,motor:2},60],
   ["machine_doronium_compressor","도로늄 압축기 제작","auto_crafting",{doronium_normal:30,titaniumPlate:25,steelPlate:30,machine_high_pressure_compressor:2,machine_ultra_compressor:1,advancedCircuit:15,controlModule:8,largeBattery:5,transformer:3,diamond:15},145],
-  ["machine_doronium_fusion","도로늄 융합기 제작","auto_crafting",{machine_doronium_compressor:1,machine_doronium_furnace:2,machine_ultra_compressor:3,titaniumPlate:40,advancedCircuit:20,controlModule:15,largeBattery:10,transformer:5,diamond:30,obsidian:30,gold:20,doronium_thermal_crystal:10,doronium_cold_crystal:10,doronium_ultra:5},240]
+  ["machine_doronium_fusion","도로늄 융합기 제작","auto_crafting",{machine_doronium_compressor:1,machine_doronium_furnace:2,machine_ultra_compressor:3,titaniumPlate:40,advancedCircuit:20,controlModule:15,largeBattery:10,transformer:5,diamond:30,obsidian:30,gold:20,doronium_thermal_crystal:10,doronium_cold_crystal:10,doronium_ultra:5},240],
+  ["machine_energy_battery","산업용 축전지 제작","auto_crafting",{largeBattery:1,steelPlate:8,copperWire:15,advancedCircuit:2},40],
+  ["machine_large_energy_battery","대형 산업용 축전지 제작","auto_crafting",{largeBattery:4,titaniumPlate:20,advancedCircuit:8,controlModule:4,insulatedWire:25},85]
 ];
 for (const [id,name,station,inputs,time] of machineRecipes) {
   const output=id;
@@ -512,17 +516,17 @@ export function validateCatalog() {
     for (const [ingredient,quantity] of Object.entries(recipe.inputs||{})) {
       if (!CATALOG_ITEMS[ingredient] && ![
         "wood","stone","water","ironOre","copperOre","coal","quartz","goldOre","diamond","ironPlate","wire","circuit","doriMeat",
-        "doronium_normal","doronium_blue","doronium_red","doronium_iron","doronium_orange","doronium_thermal","doronium_cold",
-        "doronium_black","doronium_clear","doronium_special","doronium_limited","doronium_crystal","doronium_resonant",
-        "doronium_prismatic","doronium_void","infinity"
+        "doronium_normal","doronium_yellow","doronium_ultra","doronium_blue","doronium_red",
+        "doronium_iron","doronium_orange","doronium_slightly_rusted","doronium_rusted","doronium_translucent",
+        "doronium_thermal_crystal","doronium_cold_crystal","doronium_black","doronium_special_edition","doronium_limited_edition","infinity"
       ].includes(ingredient)) errors.push("unknown-input:"+id+":"+ingredient);
       if (!Number.isInteger(quantity) || quantity<=0) errors.push("invalid-quantity:"+id+":"+ingredient);
     }
     if (!CATALOG_ITEMS[recipe.output] && ![
       "wood","stone","water","ironOre","copperOre","coal","quartz","goldOre","diamond","ironPlate","wire","circuit","doriMeat",
-      "doronium_normal","doronium_blue","doronium_red","doronium_iron","doronium_orange","doronium_thermal","doronium_cold",
-      "doronium_black","doronium_clear","doronium_special","doronium_limited","doronium_crystal","doronium_resonant",
-      "doronium_prismatic","doronium_void","infinity"
+      "doronium_normal","doronium_yellow","doronium_ultra","doronium_blue","doronium_red",
+        "doronium_iron","doronium_orange","doronium_slightly_rusted","doronium_rusted","doronium_translucent",
+        "doronium_thermal_crystal","doronium_cold_crystal","doronium_black","doronium_special_edition","doronium_limited_edition","infinity"
     ].includes(recipe.output)) errors.push("unknown-output:"+id+":"+recipe.output);
   }
   return {valid:errors.length===0,errors,itemCount:Object.keys(CATALOG_ITEMS).length,recipeCount:Object.keys(CATALOG_RECIPES).length,machineCount:CATALOG_MACHINES.length};
