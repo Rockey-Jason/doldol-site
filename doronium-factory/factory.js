@@ -689,7 +689,7 @@ function activeMine(){return getMine(S.mines,S.player.mineId)||getMine(S.mines,r
 function activeMineLevel(){return getMineLevel(S.mines,activeMine()?.id||S.player.mineId,S.player.mineLevel)}
 function mineDepositAt(mineID,level,x,z){return getMineLevel(S.mines,mineID,level)?.deposits?.[mineCellKey(x,z)]||null}
 function isWalkable(x,y){
- if(S.player.layer==="mine")return mineTunnelAt(activeMineLevel(),x,y);
+ if(S.player.layer==="mine")return isMineTunnel(activeMineLevel(),x,y);
  if(x<0||y<0||x>=WORLD_W||y>=WORLD_H)return false;
  const building=buildingAt(x,y);if(building&&!isBridgeBuilding(building))return false;
  const node=tileNode(x,y);return !node||node.amount<=0||isBridgeBuilding(building);
@@ -714,7 +714,7 @@ function setViewMode(mode){
 }
 function isAdventureCellFree(x,z){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
- if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(activeMineLevel(),cx,cz);
+ if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&isMineTunnel(activeMineLevel(),cx,cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
  if(cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||node.amount<=0);
@@ -1747,14 +1747,16 @@ if(E2E_MODE){
   setupSurvivalTest(){S=freshState();S.player={...S.player,x:72,y:52,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};S.survival={health:100,hunger:50,thirst:50};S.inventory.doriMeat=2;S.inventory.water=3;S.runtime=createRuntimeState();ensureItemStacks(S);playerMotion={x:72,z:52,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};renderAll();return structuredClone(S)},
   survivalTick(seconds,deplete=false){if(deplete){S.survival.hunger=0;S.survival.thirst=0}updateSurvival(Math.max(0,Number(seconds)||0));return structuredClone(S.survival)},
   setupMiningTest(){
-   S=freshState();S.player={...S.player,x:8,y:14,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:.06};S.survival={health:100,hunger:100,thirst:100};
-   const deposit=S.mineDeposits["1:8:12"];deposit.amount=12;S.activeTool="pickaxe";
+   S=freshState();const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),layer=getMineLevel(S.mines,mineID,1);
+   for(let z=12;z<=14;z++)layer.tunnels["8,"+z]=true;
+   layer.deposits["8,12"]={mineId:mineID,level:1,x:8,z:12,type:"stone",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+8,seed:12587};
+   S.player={...S.player,x:8,y:14,mineId,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:.06};S.survival={health:100,hunger:100,thirst:100};S.activeTool="pickaxe";
    playerMotion={x:8,z:14,y:0,velocityY:0,grounded:true,yaw:0,pitch:.06,path:[],moving:false,facing:0,onArrive:null};
    selectedBuild=null;selectedBuilding=null;world3d.center(8,14);renderAll();return structuredClone(S)
   },
-  mineTarget(){const before=itemCount("stone"),target=world3d.pickTarget(190);performAdventureAction();return {target,before,after:itemCount("stone"),node:S.mineDeposits["1:8:12"]?.amount}},
+  mineTarget(){const before=itemCount("stone"),target=world3d.pickTarget(190);performAdventureAction();return {target,before,after:itemCount("stone"),node:getMineLevel(S.mines,S.player.mineId,1)?.deposits["8,12"]?.amount}},
   selectTool:(tool)=>selectTool(tool),
-  toolGuard(){this.setupMiningTest();selectTool("axe");const before=itemCount("stone");harvestMineDeposit(S.mineDeposits["1:8:12"]);return {before,after:itemCount("stone"),tool:S.activeTool}},
+  toolGuard(){this.setupMiningTest();selectTool("axe");const before=itemCount("stone");harvestMineDeposit({mineId:S.player.mineId,level:1,x:8,z:12});return {before,after:itemCount("stone"),tool:S.activeTool}},
   constructionRules(){
    S=freshState();S.player={...S.player,viewMode:"map"};S.money=1000000;S.inventory={wood:200,stone:200,ironPlate:200,ironOre:100,coal:100,water:50};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research.push("logistics");
    const standardWithoutFoundation=placeBuilding("belt",75,50);
@@ -1805,13 +1807,16 @@ if(E2E_MODE){
   saveMigrationTest(){
    const previous=structuredClone(S);
    try{
-    S=freshState();
-    const original=structuredClone(S),newOre=Object.entries(original.mineDeposits).find(([,node])=>node.type==="aluminumOre");
-    const preserved=original.mineDeposits["1:8:12"];
-    if(!newOre||!preserved)throw new Error("The test map must include a new aluminum vein and a legacy ore vein");
-    const oldDeposits={...original.mineDeposits};delete oldDeposits[newOre[0]];oldDeposits["1:8:12"]={...preserved,amount:7};
-    hydrateState({...original,worldVersion:4,mineDeposits:oldDeposits});
-    return {newOreKey:newOre[0],newOrePresent:!!S.mineDeposits[newOre[0]],newOreType:S.mineDeposits[newOre[0]]?.type,legacyAmount:S.mineDeposits["1:8:12"]?.amount,worldVersion:S.worldVersion,saveValid:validateRuntimeState(S).valid};
+    const original=freshState(),legacyDeposits=makeMineDeposits(),primaryID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z);
+    const newOre=Object.entries(legacyDeposits).find(([,node])=>node.type==="aluminumOre");
+    const preserved=legacyDeposits["1:8:12"];
+    if(!newOre||!preserved)throw new Error("The legacy migration fixture must include an aluminum and a preserved ore deposit");
+    delete legacyDeposits[newOre[0]];legacyDeposits["1:8:12"]={...preserved,amount:7};
+    const legacy={...original,worldVersion:4,player:{...original.player,mineId:primaryID},mineDeposits:legacyDeposits};delete legacy.mines;
+    hydrateState(legacy);
+    const migrated=getMineLevel(S.mines,primaryID,1),newOreKey=mineCellKey(...newOre[0].split(":").slice(1).map(Number));
+    const independent=Object.values(S.mines).filter(m=>m.id!==primaryID).every(m=>Object.values(m.levels["1"].deposits).every(d=>d.mineId===m.id));
+    return {mineCount:Object.keys(S.mines).length,newOreKey:newOre[0],newOrePresent:!!migrated.deposits[newOreKey],newOreType:migrated.deposits[newOreKey]?.type,legacyAmount:migrated.deposits["8,12"]?.amount,worldVersion:S.worldVersion,independentMines:independent,saveValid:validateRuntimeState(S).valid,mineAudit:validateMineRegistry(S.mines).valid};
    }finally{S=previous;markSceneDirty();renderAll()}
   },
   expandedSystemsTest(){
