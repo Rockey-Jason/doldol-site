@@ -13,15 +13,15 @@
 | Entry | `doronium-factory/index.html` | Implemented |
 | Runtime | `factory.js`, ES module | Partial |
 | Renderer | `world3d.js`, Three.js 0.180.0 WebGL, compatibility fallback | Partial |
-| Terrain | `terrain-system.js`, 192×160 tile world, 8 biomes, 5 mine levels | Conflict with canonical 2048m×2048m coordinate world |
+| Terrain | `terrain-system.js`, 192×160 tile world, 8 biomes, 5 mine levels, world generation v6 with deterministic connected mineral veins and v5→v6 save merge | Conflict with canonical 2048m×2048m coordinate world; migration deferred |
 | Items | `simulation-core.js`, ItemStack, per-stack reservation, split/merge, metadata-preserving consumption and validation | Partial |
 | Data validation | `game-data-validation.js` | Implemented for present static registries; not the complete spec registry |
-| Production | `production-runtime.js` | Partial |
+| Production | `production-runtime.js`, 75 installable building definitions, 273 resources and 256 catalog recipes | Partial |
 | Failure | `failure-runtime.js` | Partial; primitives and deterministic RNG exist, but no live machine profiles/outcomes are active |
 | Skill | `skill-runtime.js` | Partial; 20-node graph/runtime and some live modifiers |
 | Save | `save-store.js` | Checksum/backup/recovery layer; browser local save/reload restoration verified; authenticated cloud session not exercised |
 | Cloud | Supabase `dori_cloud_storage`, existing per-account key | Partial; schema compatibility checked in code, external session not exercised here |
-| Tests | Node tests and Playwright WebGL regression | CI run #2082 passed static/runtime checks and desktop/mobile-emulation WebGL regression including camera obstruction and player recovery; virtual soak is not wall-clock soak |
+| Power / logistics | `factory-systems.js`, local power networks, transformer/battery allocation and one-cell-per-tick conveyor reservations | Partial; full cable-port topology and global transport ownership ledger remain open |\n| Fluids | `fluid-runtime.js`, pipe-connected networks, 12 L/s network bottleneck, powered pump, tank persistence, valve isolation and recipe-buffer delivery | Partial; pressure/temperature/contamination/leaks/branch routing are not yet simulated |\n| Tests | Node tests and Playwright WebGL regression | Doronium validation #2125 passed 54 core + 6 geology + 9 fluid unit tests and desktop/mobile-emulation WebGL regression; systems #135 and quality/deploy/Pages runs also passed; virtual soak is not wall-clock soak |
 
 ## Confirmed code facts
 
@@ -31,8 +31,8 @@
 - ItemStack split/merge uses a 5000-item stack ceiling. Reservation quantity/allocation invariants are validated. Reservation commits validate the full active ledger and aggregate allocations per physical stack before deduction. Manual machine supply records quality, purity and synthetic state from the exact consumed stacks rather than the aggregate inventory summary.
 - Machine processing includes power ratio gating, temperature/pressure ramp and safety bands, condition wear and one-result completion buffer.
 - Failure hazard calculation uses reference duration and exposure time. Actual grade outcomes are deliberately not applied without validated profiles.
-- Main static data defines 15 legacy Doronium variants, 18 research records, 23 building definitions, 10 main campaign quests and seven Infinity stages. The 15 legacy variant IDs do **not** match the exact B9 canonical Infinity manifest; see `SPEC_GAP_MATRIX.md`.
-- Current mine deposit list contains conventional mineral types (stone/copper/iron/coal/quartz/gold/diamond); it has no natural Doronium entries. Older prose claiming natural Doronium veins was incorrect.
+- Main static data defines 15 legacy Doronium variants, 18 research records, 75 installable building definitions (including four fluid-network devices), 10 main campaign quests and seven Infinity stages. The 15 legacy variant IDs do **not** match the exact B9 canonical Infinity manifest; see `SPEC_GAP_MATRIX.md`.
+- World generation is version 6: five geological strata create seeded connected mineral veins on existing tunnel cells, with quality/purity metadata; the v5→v6 merge preserves saved mined/depleted deposit amounts. Natural Doronium deposits remain disabled until canonical item-ID migration.
 - Local save key: `doronium_factory_infinite_industry_local_v1`; account suffix remains user-specific.
 - Supabase table/key remain `dori_cloud_storage` / `doronium_factory_infinite_industry_v1`.
 - Existing `worldVersion` migration logic is still in place. No global world-resize migration was made.
@@ -79,3 +79,15 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The same Playwright run retained the existing 36,000-tick virtual soak (296 iron plates; conserved 50,000 ore-equivalent and 30,000 coal-equivalent). It is not a real-time hour-long soak.
 - The screenshot artifact is [15308474583](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567652#artifacts). Site quality, ROCKEY and Pages deployment workflows also passed; see the implementation log for exact run IDs.
 - Physical Android/iOS devices and gamepads remain untested. Phase 2 remains **Partial** for real hardware and wider edge-case coverage.
+
+## 2026-11-29 — Phase 4 industrial network verification
+
+- Four installable fluid devices are now part of the 75-building runtime: pipe, 500 L tank, open/close valve, and powered pump on water or oil source tiles.
+- `fluid-runtime.js` builds adjacency-connected pipe networks. Closed valves split networks; mixed-fluid and unknown legacy tank contents fail closed. A connected network is bottlenecked at 12 L/s rather than incorrectly multiplying throughput by serial pipe count.
+- Pumps debit real surface resource amounts and require at least 80% local power. Fluid is delivered into recipe input buffers in whole units; fractional litres persist as per-building remainders and survive save hydration. Tanks retain fluid type and level in the ordinary building save record.
+- `world3d.js` adds recognisable 3D pipe, tank, valve and pump models. The machine detail view shows network state, tank amount, pump source/power and offers a live valve toggle.
+- Automated regressions cover fluid type checks, powered source-to-refinery transfer, storage and tank reload, closed-valve isolation, mixed-fluid rejection, pipe requirement, per-network flow bottleneck, priority allocation, tank capacity, and unknown legacy tank safety.
+- Doronium Factory validation [#2125](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210898) — **success**; core tests 54/54, geology 6/6, fluid 9/9 and browser Playwright passed.
+- Doronium Factory Systems Tests [#135](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210852), Dori Site Quality Gate [#843](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264215113), ROCKEY deployment [#1145](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264215165), and Pages build/deployment [#3872](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264214503) — **success**.
+- Artifact [15310614493](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210898#artifacts) contains desktop/mobile-emulation screenshots. Browser mobile is emulation, not a physical-device test; the 36,000-tick soak is not a real-time hour.
+- Phase 4 implementation is verified for its delivered foundation, but the full network specification remains Partial: pressure/thermal/contamination/leak dynamics, per-edge branch routing, complete cable-port topology and the global item ownership ledger are not closed. Phase 5 is the final integration/release stage.
