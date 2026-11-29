@@ -88,7 +88,11 @@ export function canAcceptShipmentPayload(building,payload){
   const item=normalizeLogisticsPayload(payload);
   if(!item||!building||building.shipmentInTransit)return false;
   if(!building.contractItemId||item.id!==building.contractItemId)return false;
-  return true;
+  const target=clamp(building.contractBatchSize,1,5000,20);
+  const loaded=Math.max(0,finite(building.shipmentProgress,0));
+  /* Do not accept a packet that would overfill this exact freight contract.
+     The upstream output stays in place until it fits a later contract size. */
+  return loaded+item.qty<=target;
 }
 
 export function acceptShipmentPayload(building,payload){
@@ -171,11 +175,12 @@ export function validateLogisticsState({buildings=[],resources=null}={}){
     }
     if(building.type==="catalog_shipping_center"){
       if(building.contractItemId&&resources&&!resources[building.contractItemId])errors.push("invalid-shipping-contract-item:"+building.uid);
-      const progress=finite(building.shipmentProgress,0);
-      if(progress<0||progress>MAX_LOGISTICS_QUEUE_UNITS)errors.push("invalid-shipment-progress:"+building.uid);
+      const rawProgress=Number(building.shipmentProgress??0),progress=finite(building.shipmentProgress,0);
+      const batchSize=clamp(building.contractBatchSize,1,5000,20);
+      if(!Number.isFinite(rawProgress)||progress<0||progress>batchSize||progress>MAX_LOGISTICS_QUEUE_UNITS)errors.push("invalid-shipment-progress:"+building.uid);
       const transit=building.shipmentInTransit;
       if(transit!==undefined&&transit!==null){
-        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!(Number(transit.quantity)>0)||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
+        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!Number.isFinite(Number(transit.quantity))||!(Number(transit.quantity)>0)||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
         else if(resources&&!resources[transit.itemID])errors.push("invalid-shipment-transit-item:"+building.uid);
       }
     }
