@@ -45,10 +45,10 @@ test("tank stock supplies a connected consumer without generating fluid",()=>{
 
 test("pump surplus fills tanks only up to their declared capacity",()=>{
   const source={type:"water",amount:10};
-  const tank={uid:"tank",type:"fluidTank",x:2,y:0,fluidType:"water",fluidVolumeL:9.9,fluidCapacityL:10};
+  const tank={uid:"tank",type:"fluidTank",x:2,y:0,fluidType:"water",fluidVolumeL:99.9,fluidCapacityL:100};
   const buildings=[pump("pump",0,0,"water",50),pipe("p1",1,0),tank];
   const result=resolver(buildings,{"0,0":source});
-  assert.ok(Math.abs(tank.fluidVolumeL-10)<1e-8);
+  assert.ok(Math.abs(tank.fluidVolumeL-100)<1e-8);
   assert.ok(result.metrics.totalPumpedL<=.1+1e-8);
   assert.ok(source.amount>=9.999-1e-8);
 });
