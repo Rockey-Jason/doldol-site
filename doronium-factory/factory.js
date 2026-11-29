@@ -88,22 +88,27 @@ wire:{name:"구리 전선 압연",inputs:{copperOre:1},output:"wire",qty:2,time:
 circuit:{name:"산업 회로 조립",inputs:{ironPlate:1,wire:2},output:"circuit",qty:1,time:14,temp:120,pressure:20},
 doronium:{name:"도로늄 공명 합성",inputs:{doriMeat:10},output:"doronium_normal",qty:1,time:42,temp:1800,pressure:1000}
 };
-const VARIANT_RECIPES={
- doronium_yellow:{name:"황다도로늄 합성",inputs:{doronium_normal:1,gold:2,quartz:1},output:"doronium_yellow",qty:1,time:45,temp:700,pressure:300,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_ultra:{name:"울트라 도로늄 합성",inputs:{doronium_normal:3,diamond:1,titaniumPlate:2},output:"doronium_ultra",qty:1,time:90,temp:1200,pressure:1000,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_blue:{name:"블루 도로늄 저온 결정화",inputs:{doronium_normal:1,coldCrystal:2,quartz:2},output:"doronium_blue",qty:1,time:60,temp:400,pressure:200,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_red:{name:"레드 도로늄 열압축",inputs:{doronium_normal:1,heatCrystal:2,chromium:2},output:"doronium_red",qty:1,time:60,temp:1400,pressure:500,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_iron:{name:"아이언 도로늄 격자 강화",inputs:{doronium_normal:1,steelPlate:3,magnetite:2},output:"doronium_iron",qty:1,time:75,temp:900,pressure:700,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_orange:{name:"오렌지 도로늄 전도 공명",inputs:{doronium_normal:1,copperWire:10,gold:1},output:"doronium_orange",qty:1,time:55,temp:800,pressure:400,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_slightly_rusted:{name:"약간 녹슨 도로늄 제어 반응",inputs:{doronium_normal:1,ironOre:1,water:1},output:"doronium_slightly_rusted",qty:1,time:40,temp:null,pressure:null,usesTemperature:false,usesPressure:false,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_rusted:{name:"녹슨 도로늄 제어 반응",inputs:{doronium_normal:1,ironOre:2,water:3},output:"doronium_rusted",qty:1,time:60,temp:null,pressure:null,usesTemperature:false,usesPressure:false,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_translucent:{name:"반투명 도로늄 광학 정제",inputs:{doronium_normal:1,quartz:4,diamond:1},output:"doronium_translucent",qty:1,time:90,temp:650,pressure:500,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_thermal_crystal:{name:"열 도로늄 결정 봉인",inputs:{doronium_normal:1,heatCrystal:3},output:"doronium_thermal_crystal",qty:1,time:75,temp:1100,pressure:600,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_cold_crystal:{name:"냉 도로늄 결정 고정",inputs:{doronium_normal:1,coldCrystal:3},output:"doronium_cold_crystal",qty:1,time:75,temp:250,pressure:400,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_black:{name:"블랙 도로늄 흡수 압축",inputs:{doronium_normal:1,carbonPowder:5,diamond:1},output:"doronium_black",qty:1,time:100,temp:1000,pressure:800,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_special_edition:{name:"도로늄 스페셜 에디션 정밀 공명",inputs:{doronium_normal:1,doronium_yellow:1,advancedCircuit:5},output:"doronium_special_edition",qty:1,time:120,temp:1100,pressure:900,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false},
- doronium_limited_edition:{name:"도로늄 리미티드 에디션 봉인 공정",inputs:{doronium_normal:1,doronium_ultra:1,doronium_translucent:1,advancedCircuit:8},output:"doronium_limited_edition",qty:1,time:180,temp:1600,pressure:1200,usesTemperature:true,usesPressure:true,requiresNonSynthetic:true,allowSyntheticInput:false}
-};
+const VARIANT_RECIPE_IDS=Object.freeze({
+ doronium_yellow:"yellow_doronium",
+ doronium_ultra:"ultra_doronium",
+ doronium_blue:"blue_doronium",
+ doronium_red:"red_doronium",
+ doronium_iron:"iron_doronium",
+ doronium_orange:"orange_doronium",
+ doronium_slightly_rusted:"slightly_rusted_doronium",
+ doronium_rusted:"rusted_doronium",
+ doronium_translucent:"translucent_doronium",
+ doronium_thermal_crystal:"thermal_doronium_crystal",
+ doronium_cold_crystal:"cold_doronium_crystal",
+ doronium_black:"black_doronium_coal",
+ doronium_special_edition:"special_edition",
+ doronium_limited_edition:"limited_edition"
+});
+const VARIANT_RECIPES=Object.fromEntries(Object.entries(VARIANT_RECIPE_IDS).map(([itemID,recipeID])=>{
+ const recipe=CATALOG_RECIPES[recipeID];
+ if(!recipe)throw new Error("Missing canonical Doronium recipe: "+recipeID);
+ return [itemID,recipe];
+}));
 
 const RESEARCH=[
 {id:"survey",name:"정밀 광맥 탐사",icon:"🛰️",tier:0,cost:120,need:{wood:5,stone:5},time:30,desc:"광맥 탐지 효율 향상. 채굴기 설치 해금."},
