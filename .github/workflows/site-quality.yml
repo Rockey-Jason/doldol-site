@@ -35,6 +35,9 @@ jobs:
       - name: Validate SEO metadata and sitemap
         run: node scripts/site-seo-build.mjs --check
 
+      - name: Check Doronium Factory JavaScript syntax
+        run: node --check doronium-factory/factory.js && node --check doronium-factory/world3d.js && node --check doronium-factory/performance-runtime.js
+
       - name: Run Doronium Factory runtime regression tests
         run: node --test doronium-factory/*.test.mjs
 
