@@ -141,7 +141,7 @@ export function resolveFluidNetworks({
       stock-=amount;flowRemaining-=amount;delivered+=amount;
     }
     for(const row of storedByTank)row.tank.fluidAmount=0;
-    let toStore=Math.min(stock,storedByTank.reduce((sum,row)=>sum+row.capacity,0),flowRemaining);
+    let toStore=Math.min(stock,storedByTank.reduce((sum,row)=>sum+row.capacity,0));
     for(const row of storedByTank){
       if(toStore<=1e-9)break;
       const amount=Math.min(toStore,row.capacity);
