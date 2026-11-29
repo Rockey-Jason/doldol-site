@@ -1835,6 +1835,67 @@ if(E2E_MODE){
    const secondElevator=elevatorBufferSummary(2,second.id).find(row=>row.id==="ironOre")?.quantity||0;
    return {mineCount:mines.length,firstID:first.id,secondID:second.id,firstDepositMineID:firstDeposit.mineId,secondDepositMineID:secondDeposit.mineId,isolated,distinctSeeds:first.seed!==second.seed&&firstLayer.seed!==secondLayer.seed,elevatorIsolated:firstElevator===3&&secondElevator===0};
   },
+  logisticsScenario(){
+   const previous=structuredClone(S),previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.money=0;S.factoryAutomationPaused=false;
+    const merger={uid:"logistics-merger",type:"catalog_merger",x:10,y:10,dir:1,logisticsQueue:[],output:null};
+    S.buildings=[merger];markSceneDirty();
+    const acceptedA=acceptFactoryLogisticsItem(merger,{id:"ironOre",qty:2,meta:{quality:81,purity:87,synthetic:false},stackID:"merge-a"});
+    const acceptedB=acceptFactoryLogisticsItem(merger,{id:"copperOre",qty:3,meta:{quality:96,purity:94,synthetic:true},stackID:"merge-b"});
+    const queuedOrder=merger.logisticsQueue.map(packet=>packet.id);
+    tickBuilding(merger,STEP,{ratio:1,localRatios:{[merger.uid]:1}});
+    const firstPacket=structuredClone(merger.output);
+    merger.output=null;
+    tickBuilding(merger,STEP,{ratio:1,localRatios:{[merger.uid]:1}});
+    const secondPacket=structuredClone(merger.output);
+    const fifo=acceptedA&&acceptedB&&queuedOrder.join(",")==="ironOre,copperOre"&&firstPacket?.id==="ironOre"&&firstPacket?.meta?.quality===81&&secondPacket?.id==="copperOre"&&secondPacket?.meta?.synthetic===true;
+    const powerTest={uid:"logistics-power-test",type:"catalog_merger",logisticsQueue:[],x:11,y:10,dir:1};
+    S.buildings=[powerTest];markSceneDirty();
+    tickBuilding(powerTest,STEP,{ratio:.79,localRatios:{[powerTest.uid]:.79}});
+    const stoppedAtBrownout=powerTest.status==="PAUSED_POWER"&&powerTest.logisticsPowerReady===false;
+    const blockedAtBrownout=!acceptFactoryLogisticsItem(powerTest,{id:"ironOre",qty:1,meta:{}});
+    tickBuilding(powerTest,STEP,{ratio:1,localRatios:{[powerTest.uid]:1}});
+    const resumed=powerTest.logisticsPowerReady===true;
+    const sorter={uid:"logistics-sorter",type:"catalog_sorter",x:20,y:20,dir:1,sortMode:"min_quality",minQuality:90,minPurity:90};
+    const sorterGood=logisticsDirection(sorter,{id:"ironPlate",qty:1,meta:{quality:96,purity:95}}),sorterReject=logisticsDirection(sorter,{id:"ironPlate",qty:1,meta:{quality:80,purity:95}});
+    S.buildings=[sorter];selectedBuilding=sorter.uid;markSceneDirty();renderMachineDetails();
+    const sorterUI=!!$("machine-sort-mode")&&!!$("machine-sort-threshold");
+    const distributor={uid:"logistics-distributor",type:"catalog_distributor",x:30,y:30,dir:0,distributionCursor:0};
+    const occupiedBelts=DIRS.map((direction,index)=>({uid:"port-"+index,type:"belt",x:distributor.x+direction.x,y:distributor.y+direction.y,dir:0,item:index<2?{id:"stone",qty:1,meta:{}}:null,moveTimer:0}));
+    S.buildings=[distributor,...occupiedBelts];markSceneDirty();
+    const selectedRoute=logisticsDirection(distributor,{id:"ironPlate",qty:1,meta:{quality:90,purity:90}});
+    const routeTarget=selectedRoute===undefined?null:buildingAt(distributor.x+DIRS[selectedRoute].x,distributor.y+DIRS[selectedRoute].y);
+    const distributorAvoidsBlockedPorts=!!routeTarget&&!routeTarget.item;
+    const shipping={uid:"logistics-shipping",type:"catalog_shipping_center",x:40,y:40,dir:1,contractItemId:"ironPlate",contractBatchSize:2,logisticsPowerReady:true};
+    S.buildings=[shipping];markSceneDirty();S.money=0;S.stats.sold=0;
+    const wrongProductRejected=!acceptFactoryLogisticsItem(shipping,{id:"copperOre",qty:2,meta:{quality:99,purity:99}});
+    const loadAccepted=acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:2,meta:{quality:100,purity:100,synthetic:false},stackID:"shipment-1"});
+    const transitStarted=!!shipping.shipmentInTransit&&shipping.status==="IN_TRANSIT";
+    const secondShipmentBlocked=!acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:1,meta:{quality:100,purity:100}});
+    const transitDuration=shipping.shipmentInTransit?.remainingSeconds||0;
+    tickBuilding(shipping,transitDuration+1,{ratio:1,localRatios:{[shipping.uid]:1}});
+    const shipmentPaid=shipping.shipped===2&&shipping.shipmentCompleted===1&&S.money>0&&S.stats.sold===2&&shipping.shipmentInTransit===null;
+    const machine={uid:"belt-only-machine",type:"smelter",x:50,y:50,feedMode:"belt_only",input:{},inputMeta:{}};
+    S.buildings=[machine];markSceneDirty();
+    const warehouseCannotBypass=!canConsumeRecipe(machine,recipeFor(machine));
+    addInput(machine,"ironOre",2,{quality:92,purity:91,synthetic:false});
+    addInput(machine,"coal",1,{quality:92,purity:91,synthetic:false});
+    const beltBufferCanStart=canConsumeRecipe(machine,recipeFor(machine));
+    selectedBuilding=shipping.uid;S.buildings=[shipping];renderMachineDetails();
+    const shippingUI=!!$("machine-contract-item")&&!!$("machine-contract-batch");
+    S.buildings=[machine];selectedBuilding=machine.uid;renderMachineDetails();
+    const feedModeUI=!!$("machine-feed-mode");
+    const validation=validateLogisticsState({buildings:[merger,powerTest,sorter,distributor,shipping,machine],resources:RESOURCE});
+    return {
+     fifo,firstPacket,secondPacket,queuedOrder,stoppedAtBrownout,blockedAtBrownout,resumed,
+     sorterForward:sorterGood===1,sorterReject:sorterReject===2,sorterUI,
+     distributorAvoidsBlockedPorts,distributorDirection:selectedRoute,
+     wrongProductRejected,loadAccepted,transitStarted,secondShipmentBlocked,transitDuration,shipmentPaid,shipmentRevenue:S.money,
+     warehouseCannotBypass,beltBufferCanStart,feedModeUI,shippingUI,validation
+    };
+   }finally{S=previous;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
+  },
   snapshot:()=>structuredClone(S),
   backend:world3d.backend,
   motion:()=>({x:playerMotion.x,z:playerMotion.z,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
