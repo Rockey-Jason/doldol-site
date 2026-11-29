@@ -239,7 +239,7 @@ test("mine equipment pauses below the power threshold and the excavator only ope
   const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z);
   const mine={id:mineID,stats:{mined:{},totalMined:0,lastMinedAt:null}};
   const layer={level:1,tunnels:{"3,12":true,"4,12":true},geology:{"3,13":{type:"limestone",hardness:1.1,depthM:42}},
-    deposits:{"3,13":{mineId,level:1,x:3,z:13,type:"copperOre",amount:6,max:6,depthY:-31,seed:99,veinId:mineID+"_L1_TEST",discovered:false,exposed:false}},
+    deposits:{"3,13":{mineId:mineID,level:1,x:3,z:13,type:"copperOre",amount:6,max:6,depthY:-31,seed:99,veinId:mineID+"_L1_TEST",discovered:false,exposed:false}},
     equipment:[],transportBuffer:[],excavatedCells:{}};
   const scan=scanMineVeins(layer,3,12,2);
   assert.equal(scan.found,1);
