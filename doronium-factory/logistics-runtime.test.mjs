@@ -97,6 +97,17 @@ test("freight contract completes after travel time and pays by quantity, quality
   assert.equal(syntheticDelivery.payout,78);
 });
 
+test("freight contracts reject packets larger than the remaining batch capacity",()=>{
+  const shipping={contractItemId:"ironPlate",contractBatchSize:5,shipmentProgress:3};
+  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:3}),false);
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:3}),false);
+  assert.equal(shipping.shipmentProgress,3);
+  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:2}),true);
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:2}),true);
+  assert.equal(shipping.shipmentInTransit.quantity,5);
+  const invalid=validateLogisticsState({buildings:[{uid:"overfilled",type:"catalog_shipping_center",contractItemId:"ironPlate",contractBatchSize:5,shipmentProgress:6}],resources:{ironPlate:{}}});
+  assert.equal(invalid.valid,false);
+});
 test("partial freight order never pays before its contracted quantity is loaded",()=>{
   const shipping={contractItemId:"stone",contractBatchSize:10};
   assert.equal(acceptShipmentPayload(shipping,{id:"stone",qty:4}),true);
