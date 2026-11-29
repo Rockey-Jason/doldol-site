@@ -1728,6 +1728,41 @@ if(E2E_MODE){
    recipeInputsValid:Object.values(RECIPES).every(r=>Object.keys(r.inputs).every(id=>!!RESOURCE[id])),
    buildingMaterialsValid:BUILDINGS.every(b=>Object.keys(b.materials||{}).every(id=>!!RESOURCE[id]))
   }),
+  fluidNetworkTest(){
+    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousFluid=fluidNetworkSnapshot,previousSelected=selectedBuilding;
+    try{
+     S=freshState();S.seconds=8*3600;S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);
+     S.nodes["10,10"]={type:"oil",amount:100,max:100,cooldown:0,seed:441};
+     const makeFluidBuildings=(valveOpen=true)=>[
+      {uid:"fluid-test-solar",type:"catalog_solar_panel",x:10,y:8,fuelTimer:0,condition:100},
+      {uid:"fluid-test-pump",type:"fluidPump",x:10,y:10,fluidRateLps:8,condition:100,status:"IDLE"},
+      {uid:"fluid-test-pipe-1",type:"fluidPipe",x:11,y:10,condition:100},
+      {uid:"fluid-test-valve",type:"fluidValve",x:12,y:10,valveOpen,condition:100},
+      {uid:"fluid-test-pipe-2",type:"fluidPipe",x:13,y:10,condition:100},
+      {uid:"fluid-test-tank",type:"fluidTank",x:14,y:10,fluidCapacityL:500,fluidAmount:0,fluidType:null,condition:100},
+      {uid:"fluid-test-pipe-3",type:"fluidPipe",x:15,y:10,condition:100},
+      {uid:"fluid-test-refinery",type:"catalog_refinery",x:16,y:10,recipeId:"oil_refining",input:{},inputMeta:{},condition:100,status:"IDLE"}
+     ];
+     S.buildings=makeFluidBuildings(true);markSceneDirty();
+     const openPower=currentPower(),open=tickFluids(1,openPower);
+     const openPump=S.buildings.find(b=>b.type==="fluidPump"),openTank=S.buildings.find(b=>b.type==="fluidTank"),openReceiver=S.buildings.find(b=>b.uid==="fluid-test-refinery");
+     const openSnapshot={powerRatio:powerRatioForBuilding(openPump,openPower),sourceRemaining:S.nodes["10,10"].amount,receiverLiters:openReceiver.input.crudeOil||0,tankLiters:openTank.fluidAmount,network:open.networks[0]?.status,delivered:open.totals.deliveredLiters};
+     const saved=structuredClone(S);
+     hydrateState(saved);
+     const restoredTank=S.buildings.find(b=>b.type==="fluidTank");
+     const restoredTankLiters=restoredTank?.fluidAmount??null;
+     S=freshState();S.seconds=8*3600;S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);
+     S.nodes["10,10"]={type:"oil",amount:100,max:100,cooldown:0,seed:442};
+     S.buildings=makeFluidBuildings(false);markSceneDirty();
+     const blockedPower=currentPower(),blocked=tickFluids(1,blockedPower);
+     const blockedReceiver=S.buildings.find(b=>b.uid==="fluid-test-refinery");
+     return {
+      connected:openSnapshot,
+      restoredTankLiters,
+      blocked:{sourceRemaining:S.nodes["10,10"].amount,receiverLiters:blockedReceiver.input.crudeOil||0,deliveries:blocked.deliveries.length,networks:blocked.networks.map(n=>n.status)}
+     };
+    }finally{S=previous;playerMotion=previousMotion;fluidNetworkSnapshot=previousFluid;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
+   },
   generatedMiningTest(){
   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
   try{
