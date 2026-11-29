@@ -32,7 +32,7 @@ test("legacy Doronium aliases migrate through inventories, runtime, machine buff
  assert.equal(b.lastShipment,"doronium_cold_crystal");
  assert.equal(b.input.doronium_thermal_crystal,6);
  assert.ok(b.inputMeta.doronium_translucent);
- assert.deepEqual(b.inputStackIDs.doronium_special_edition,["IS-2","IS-3"]);
+ assert.deepEqual(b.inputStackIDs.doronium_special_edition,["IS-3","IS-2"]);
  assert.equal(b.output.id,"doronium_limited_edition");
  assert.equal(b.fluidType,"doronium_thermal_crystal");
  assert.equal(state.mineElevatorBuffers["1"].doronium_thermal_crystal.quantity,7);

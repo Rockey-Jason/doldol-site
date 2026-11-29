@@ -7,7 +7,14 @@ function memoryStorage(){
  return {getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key),dump:()=>new Map(data)};
 }
 
-test("Phase 5 writes save schema version 5",()=>{\n const envelope=createSaveEnvelope({runtime:{schemaVersion:5},inventory:{}}, "2026-11-29T00:00:00.000Z");\n assert.equal(envelope.schemaVersion,5);\n assert.equal(envelope.gameVersion,"v5.0-final-integration");\n assert.equal(validateSaveEnvelope(envelope).valid,true);\n});\n\ntest("save envelope checksum detects tampering and permits legacy compatible saves",()=>{
+test("Phase 5 writes save schema version 5",()=>{
+ const envelope=createSaveEnvelope({runtime:{schemaVersion:5},inventory:{}}, "2026-11-29T00:00:00.000Z");
+ assert.equal(envelope.schemaVersion,5);
+ assert.equal(envelope.gameVersion,"v5.0-final-integration");
+ assert.equal(validateSaveEnvelope(envelope).valid,true);
+});
+
+test("save envelope checksum detects tampering and permits legacy compatible saves",()=>{
  const state={version:1,runtime:{schemaVersion:4},inventory:{wood:10}};
  const envelope=createSaveEnvelope(state,"2026-11-03T00:00:00.000Z");
  assert.equal(decodeSave(JSON.stringify(envelope)).valid,true);
