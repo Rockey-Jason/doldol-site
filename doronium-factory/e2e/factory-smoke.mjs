@@ -66,6 +66,12 @@ try {
   assert.equal(audit.fluidValidation.valid, true, "The initial fluid network/save state must validate");
   assert.equal(audit.mineCount, 5, "The surface must lead to five separately persisted mines");
   assert.equal(audit.mineRegistryValidation.valid, true, "Every generated mine tunnel and deposit must validate");
+  assert.equal(audit.mineLevels,5,"Each mine must retain five independent underground levels");
+  assert.ok(audit.mineHiddenVeinCount>0,"New mine worlds must contain concealed mineral veins");
+  assert.ok(audit.mineWaterCellCount>0,"Underground water must be seeded in mine levels");
+  assert.ok(audit.mineGeologyCellCount>=5*5*40*24,"Every mine level must persist geology for the complete underground grid");
+  assert.equal(audit.mineEquipmentCount,5,"The mine must expose all five dedicated mining machine types");
+  assert.equal(audit.mineEquipmentMaterialsValid,true,"Every mine machine cost must reference a registered warehouse item");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
   assert.equal(audit.uniqueCrystalModels, 15, "All 15 variants must have 3D models");
@@ -139,6 +145,25 @@ try {
   assert.ok(Math.abs(fluidIntegrity.thermalProcessedL-2)<1e-8 && Math.abs(fluidIntegrity.thermalTemperatureC-16)<1e-8, "Thermal facilities must obey their actual throughput limit");
   assert.equal(fluidIntegrity.tankDemolitionBlocked,true, "A tank containing fluid must not be demolished or silently lose inventory");
 
+  await openPanel(desktop, "mine");
+  assert.equal(await desktop.locator("#panel-mine").isVisible(), true, "The dedicated mine exploration control panel must open");
+  assert.equal(await desktop.locator("#mine-panel-content").isVisible(), true, "The mine management panel must render");
+  const minePhase2 = await desktop.evaluate(() => window.__doroniumFactoryTest.minePhase2Scenario());
+  assert.equal(minePhase2.mineCount,5,"All five mine instances must remain available during mining operations");
+  assert.ok(minePhase2.scanFound>0 && minePhase2.scanVeinCount>0,"The scanner must discover a buried mineral vein");
+  assert.equal(minePhase2.scanDidNotExpose,true,"Scanning may reveal a vein location but must not excavate it");
+  assert.equal(minePhase2.excavated,true,"Excavation must open the buried ore cell only after it has been discovered");
+  assert.equal(minePhase2.exposedAfterExcavation,true,"Ore becomes exposed only after successful excavation");
+  assert.equal(minePhase2.tunnelAfterExcavation,true,"Excavation must update the walkable mine layout");
+  assert.equal(minePhase2.equipmentInstalled,true,"The drill, crusher, sorter and hauler must install in mine tunnels");
+  assert.ok(minePhase2.drillProcessed>0 && minePhase2.crusherProcessed>0 && minePhase2.sorterProcessed>0,
+    "The complete ore processing chain must move material through drill, crusher and sorter");
+  assert.ok(minePhase2.haulerMoved>0 && minePhase2.moved>0,"The hauler must move sorted ore into the mine-specific transport buffer");
+  assert.ok(minePhase2.beforeElevator>0 && minePhase2.transferredToElevator>0 && minePhase2.elevatorIron>0,
+    "Mine transport cargo must reach the existing per-mine elevator inventory");
+  assert.equal(minePhase2.transportRemaining,0,"Transferred ore must leave the local mine transport buffer exactly once");
+  assert.equal(minePhase2.secondMineTransport,0,"Cargo from one mine must never appear in another mine's transport buffer");
+  assert.equal(minePhase2.mineValidation.valid,true,"Mine topology, hidden deposits and installed equipment must validate after extraction");
   await openPanel(desktop, "inventory");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");
   await desktop.locator('[data-crystal="doronium_blue"]').click();
