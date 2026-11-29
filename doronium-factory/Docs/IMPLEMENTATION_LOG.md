@@ -1,7 +1,7 @@
 # Doronium Factory — Implementation Log
 
 - 작업일: 2026-11-03 (기본 구현)
-- 최근 반복 점검: 2026-11-16
+- 최근 반복 점검: 2026-11-29
 - Repository: `Rockey-Jason/doldol-site`
 - Target: GitHub Pages / Three.js browser game
 - Baseline: `도로늄 공장을 만드는 법.md` v4.5.0
@@ -74,3 +74,27 @@ The corresponding commit/Actions/Pages run IDs and their results must be filled 
 ## Known remaining scope
 
 See `SPEC_GAP_MATRIX.md`. Overall v4.5.0 Gate remains Partial/Conflict while FluidNetwork, contract shipping, full FailureProfiles/outcomes, power topology, blueprints, all skill effect integrations, Lore/story audio, canonical Infinity power units and real-hardware soak checks remain incomplete.
+
+
+## 2026-11-29 — Phase 1 foundation hardening
+
+1. **Full reservation-ledger validation** — `commitItemReservations()` now audits every active reservation before any ItemStack is mutated. It checks reservation identity/owner/item, allocation integrity, safe-integer quantities, declared totals, and aggregate reservations per physical stack. Corrupted or overlapping reservations fail closed with no partial inventory deduction.
+2. **Input lifecycle recovery** — movement/jump keys and continuous mining are cleared on browser-window blur and hidden-tab transitions. Physical Space is normalized using `KeyboardEvent.code` as well as `key`.
+3. **Real browser input regression** — Playwright sends actual W and Space key events, checks movement, jump takeoff and landing, and verifies held inputs are cleared after blur.
+4. **Save/reload regression** — Playwright writes a validated local save, reloads the page, and checks currency, player coordinates, survival health, inventory quantity and ItemStack runtime validation.
+5. **Cache consistency** — factory entry cache is `factory.js?v=68`, simulation-core module cache is `simulation-core.js?v=7`, and the site runtime validator expects the current factory entry version. Existing save schema, local save key, Supabase table/key and world dimensions were preserved.
+
+### Verification
+
+- Game code commit: `30873105a13f4b5729c906f7334e7d661c441c57`.
+- Cache-validator follow-up: `d04a1388b0e8bb4afc34303abc826afa861e4fdf`.
+- Doronium Factory validation run [#2078](https://github.com/Rockey-Jason/doldol-site/actions/runs/46255778958) — **success**; Node/static validation **54/54 passed**; Playwright desktop and mobile-emulation WebGL regression **passed**.
+- Browser regressions include real W movement, Space jump/landing, blur input reset, local save/reload restore, existing mining/factory/power/conveyor/Fusion/resource checks, and no uncaught browser errors.
+- Virtual soak ran **36,000 fixed 0.1-second ticks**, produced **296 iron plates**, and preserved ore/coal equivalent balances at **50,000 / 30,000**. This is accelerated simulation time, not a wall-clock 60-minute device soak.
+- Mobile viewport **390×844** verified the touch pad and engineer movement. This is browser emulation, not physical Android/iOS hardware.
+- Site quality gate [run 46255892207](https://github.com/Rockey-Jason/doldol-site/actions/runs/46255892207), ROCKEY Pages deployment [run 46255892164](https://github.com/Rockey-Jason/doldol-site/actions/runs/46255892164), and Pages build/deployment [run 46255890191](https://github.com/Rockey-Jason/doldol-site/actions/runs/46255890191) — **success**.
+- Separate Doronium systems tests [run 46255779011](https://github.com/Rockey-Jason/doldol-site/actions/runs/46255779011) — **success**.
+
+### Remaining Phase 1 / project boundaries
+
+This pass hardens inventory transaction and player-input foundations; it does not close the entire v4.5.0 specification. All 18 tick stages are not yet independent authoritative handlers, domain-wide ownership/provenance and reward-claim guarantees are incomplete, and external authenticated Supabase behavior was not exercised. The overall specification remains **Partial/Conflict** as tracked in `SPEC_GAP_MATRIX.md`.
