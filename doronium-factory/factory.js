@@ -1240,6 +1240,17 @@ function acceptFactoryLogisticsItem(target,item){
  }
  return false;
 }
+function bufferedFluidAmount(building,fluidID){
+ return nonNegativeFluid(building.input?.[fluidID])+nonNegativeFluid(building.fluidRemainders?.[fluidID]);
+}
+function acceptFluidDelivery(building,fluidID,quantity){
+ building.fluidRemainders??={};
+ const accumulated=nonNegativeFluid(building.fluidRemainders[fluidID])+nonNegativeFluid(quantity);
+ const whole=Math.floor(accumulated+1e-9),remainder=Math.max(0,accumulated-whole);
+ if(remainder>1e-8)building.fluidRemainders[fluidID]=remainder;
+ else delete building.fluidRemainders[fluidID];
+ if(whole>0)addInput(building,fluidID,whole,{quality:98,purity:98,synthetic:false});
+}
 function tickFluids(dt,power){
  const result=resolveFluidNetworks({
   buildings:S.buildings,directions:DIRS,deltaSeconds:dt,
@@ -1253,7 +1264,7 @@ function tickFluids(dt,power){
    const recipe=recipeFor(building);if(!recipe)return [];
    return Object.entries(recipe.inputs||{}).filter(([id])=>isFluidResource(id,RESOURCE[id])).map(([fluidID,required])=>({fluidID,required}));
   },
-  getFluidBuffered:(building,fluidID)=>building.input?.[fluidID]||0,
+  getFluidBuffered:(building,fluidID)=>bufferedFluidAmount(building,fluidID),
   getPowerRatio:pump=>powerRatioForBuilding(pump,power),
   onSourceWithdraw:(pump,quantity)=>{
    const node=tileNode(pump.x,pump.y);if(!node)return;
@@ -1261,7 +1272,7 @@ function tickFluids(dt,power){
    if(node.amount<=1e-9){node.amount=0;markSceneDirty()}
    markDirty();
   },
-  onDeliver:(building,fluidID,quantity)=>addInput(building,fluidID,quantity,{quality:98,purity:98,synthetic:false})
+  onDeliver:(building,fluidID,quantity)=>acceptFluidDelivery(building,fluidID,quantity)
  });
  fluidNetworkSnapshot=result;
  for(const pump of S.buildings.filter(building=>building.type==="fluidPump")){
