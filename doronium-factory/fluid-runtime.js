@@ -107,13 +107,13 @@ export function resolveFluidNetworks({
       }
     }
     consumersForNetwork.sort((a,b)=>a.priority-b.priority||compareUID(a.consumer,b.consumer)||a.fluidID.localeCompare(b.fluidID));
-    const baseSummary={id,pipeCount,tankCount:tanks.length,pumpCount:pumps.length,valveCount:network.valves.length,consumerCount:new Set(consumersForNetwork.map(x=>x.consumer.uid)).size,fluidID:fluidTypes.length===1?fluidTypes[0]:null,producedLiters:0,deliveredLiters:0,storedLiters:storedByTank.reduce((sum,x)=>sum+x.amount,0),overflowLiters:0,flowCapacityLps:pipeCount*FLUID_PIPE_FLOW_LPS,status:"IDLE"};
+    const baseSummary={id,pipeCount,tankCount:tanks.length,pumpCount:pumps.length,valveCount:network.valves.length,consumerCount:new Set(consumersForNetwork.map(x=>x.consumer.uid)).size,fluidID:fluidTypes.length===1?fluidTypes[0]:null,producedLiters:0,deliveredLiters:0,storedLiters:storedByTank.reduce((sum,x)=>sum+x.amount,0),overflowLiters:0,flowCapacityLps:pipeCount>0?FLUID_PIPE_FLOW_LPS:0,status:"IDLE"};
     if(pipeCount===0){baseSummary.status="PIPE_REQUIRED";summaries.push(baseSummary);continue}
     if(unknownTankFluid){baseSummary.status="UNKNOWN_TANK_FLUID";summaries.push(baseSummary);continue}
     if(fluidTypes.length>1){baseSummary.status="MIXED_FLUID";summaries.push(baseSummary);continue}
     const fluidID=fluidTypes[0]||"";
     if(!fluidID){baseSummary.status=pumps.length&&pumpSources.length===0?"NO_SOURCE":"IDLE";summaries.push(baseSummary);continue}
-    const flowBudget=network.flowBudget=pipeCount*FLUID_PIPE_FLOW_LPS*dt;
+    const flowBudget=network.flowBudget=FLUID_PIPE_FLOW_LPS*dt;
     const tankStock=storedByTank.filter(x=>x.fluidID===fluidID).reduce((sum,x)=>sum+x.amount,0);
     const tankRoom=storedByTank.reduce((sum,x)=>sum+Math.max(0,x.capacity-x.amount),0);
     const demandRows=consumersForNetwork.filter(row=>row.fluidID===fluidID).map(row=>({...row,need:Math.max(0,row.required-nonNegative(getFluidBuffered(row.consumer,row.fluidID)))})).filter(row=>row.need>1e-9);
