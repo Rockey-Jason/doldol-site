@@ -22,7 +22,7 @@ export const FLUID_FACILITY_TYPES = Object.freeze([
 const FACILITY_SET = new Set(FLUID_FACILITY_TYPES);
 const EPSILON = 1e-9;
 const finite = (value,fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-const clamp = (value,min,max) => Math.max(min,Math.min(max,finite(value,min)));
+const clamp = (value,min,max,fallback=min) => Math.max(min,Math.min(max,finite(value,fallback)));
 const pointKey = (x,y) => String(Math.floor(finite(x))) + "," + String(Math.floor(finite(y)));
 const distance = (a,b) => Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const uidOf = (value,index=0) => String(value?.uid ?? "facility-"+index);
