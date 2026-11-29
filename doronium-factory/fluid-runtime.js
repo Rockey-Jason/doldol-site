@@ -271,13 +271,15 @@ export function resolveFluidNetworks({
       totalRequestedL+=requested;
       return {...node,requestedL:requested,demandL:eligible?requested:0,localPressure};
     }).sort((a,b)=>a.priority-b.priority||a.uid.localeCompare(b.uid));
-    const leakL=pipeNodes.reduce((sum,node)=>{
+    const requestedLeakL=pipeNodes.reduce((sum,node)=>{
       const b=node.building,condition=clamp(b.condition,0,100,100);
       const pressureDamage=overPressure?Math.max(0,pressureKPa-finite(b.maxPressureKPa,300))*.0008*dt:0;
       if(pressureDamage>0)b.condition=clamp(condition-pressureDamage,0,100);
       const brokenLeak=condition<=0?Math.max(.1,finite(b.leakLps,1))*dt:0;
       return sum+brokenLeak;
     },0);
+    /* A broken pipe cannot leak fluid that was never present in the network. */
+    const leakL=Math.min(availableL,requestedLeakL);
     const usableL=Math.max(0,availableL-leakL);
     const allocation=allocateByPriority(demandRows.map(row=>({...row,id:row.id,demandL:row.demandL})),usableL);
     const deliveredRows=demandRows.map(row=>({
