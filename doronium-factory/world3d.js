@@ -34,7 +34,7 @@ function createFallbackWorld(canvas, options = {}) {
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
   let fallbackMode=["auto","performance","quality"].includes(options.performanceMode)?options.performanceMode:"auto";
-  return {backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null},pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},setPerformanceMode(mode){if(!["auto","performance","quality"].includes(mode))return false;fallbackMode=mode;return true;},getPerformanceMode(){return fallbackMode;},inspectPerformance(){return {mode:fallbackMode,modeLabel:fallbackMode==="auto"?"자동 최적화":fallbackMode==="performance"?"성능 우선":"화질 우선",deviceClass:"fallback",deviceLabel:"호환 그래픽",tierLabel:"호환 모드",fps:0,averageFrameMs:0,averageRenderMs:0,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),basePixelRatio:Math.min(window.devicePixelRatio||1,1.5),shadowEnabled:false,renderFps:30,drawCalls:0,triangles:0,geometries:0,textures:0};},inspect(){return {machineCount:0,beltCount:0,beltItemMeshes:0,viewMode:"map",playerVisible:true,firstPersonHandsVisible:false,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5}},get zoom(){return zoom;}};
+  return {backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null},pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},setPerformanceMode(mode){if(!["auto","performance","quality"].includes(mode))return false;fallbackMode=mode;try{window.localStorage.setItem("doronium_factory_graphics_mode",mode)}catch{}return true;},getPerformanceMode(){return fallbackMode;},inspectPerformance(){return {mode:fallbackMode,modeLabel:fallbackMode==="auto"?"자동 최적화":fallbackMode==="performance"?"성능 우선":"화질 우선",deviceClass:"fallback",deviceLabel:"호환 그래픽",tierLabel:"호환 모드",fps:0,averageFrameMs:0,averageRenderMs:0,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),basePixelRatio:Math.min(window.devicePixelRatio||1,1.5),shadowEnabled:false,renderFps:30,drawCalls:0,triangles:0,geometries:0,textures:0};},inspect(){return {machineCount:0,beltCount:0,beltItemMeshes:0,viewMode:"map",playerVisible:true,firstPersonHandsVisible:false,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5}},get zoom(){return zoom;}};
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -207,7 +207,7 @@ export function createWorld3D(canvas, getState, options = {}) {
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
   const ambient = new THREE.HemisphereLight(0xb9e6ef,0x15242a,1.65); scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffe4b8,2.7);
-  sun.position.set(-420,720,360); sun.castShadow=initialPerformance.shadows; sun.shadow.mapSize.set(initialPerformance.shadows?768:256,initialPerformance.shadows?768:256);
+  sun.position.set(-420,720,360); sun.castShadow=initialPerformance.shadows; sun.shadow.mapSize.set(initialPerformance.shadows?512:256,initialPerformance.shadows?512:256);
   sun.shadow.camera.left=-900; sun.shadow.camera.right=900; sun.shadow.camera.top=900; sun.shadow.camera.bottom=-900;
   sun.shadow.bias=-0.00025; scene.add(sun);
   const fill = new THREE.DirectionalLight(0x4a9fc1,0.8); fill.position.set(450,260,-500); scene.add(fill);
@@ -889,7 +889,7 @@ export function createWorld3D(canvas, getState, options = {}) {
     if(renderer.shadowMap.enabled!==settings.shadows){
       renderer.shadowMap.enabled=settings.shadows;
       sun.castShadow=settings.shadows;
-      sun.shadow.mapSize.set(settings.shadows?768:256,settings.shadows?768:256);
+      sun.shadow.mapSize.set(settings.shadows?512:256,settings.shadows?512:256);
       renderer.shadowMap.needsUpdate=true;
     }
   }
