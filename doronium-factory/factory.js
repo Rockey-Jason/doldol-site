@@ -223,20 +223,20 @@ const DORONIUM_PROLOGUE=[
  {art:7,icon:"🔷",eyebrow:"THE BIRTH OF DORONIUM",title:"새로운 물질은 도로늄이라 불렸습니다",text:"사람들은 돌이가 찾아낸 고기를 ‘돌이 고기’, 그것을 압축해 만든 물질을 ‘도로늄’이라고 불렀습니다. 도로늄을 사고파는 산업이 생겼지만 생산에는 시간과 비용이 많이 들었습니다.",speaker:"산업 연대기",line:"도로늄을 만들고 판매한 사람들은 부자가 되었습니다. 하지만 거대한 생산 시설을 갖춘 사람은 아직 많지 않았습니다."},
  {art:8,icon:"🏭",eyebrow:"YOUR INDUSTRIAL JOURNEY",title:"이제 당신의 도로늄 공장을 세울 차례입니다",text:"당신도 거대한 도로늄 공장을 세우기로 결심했습니다. 숲과 광산을 탐험하고, 자원을 가공하고, 전력과 물류를 연결해 최고의 공장을 만들어 보세요.",speaker:"공장 설립 선언",line:"당신의 첫 목표는 간단합니다. 자원을 모으고, 생산 라인을 만들고, 도로늄을 만들어 부자가 되는 것. 이제 모험을 시작하세요!"}
 ];
-function storySeenKey(){return activeLocalKey+STORY_SEEN_SUFFIX}
+function storySeenKey(){return LOCAL_KEY+STORY_SEEN_SUFFIX}
 function hasViewedStory(){
- const saved=!!S.campaign?.introSeen||Number(S.campaign?.prologueVersion||0)>=2;
+ const saved=!!S.campaign?.introSeen||!!S.campaign?.storySeenEver||Number(S.campaign?.prologueVersion||0)>=2;
  if(saved){try{localStorage.setItem(storySeenKey(),"1")}catch{};return true}
  try{return localStorage.getItem(storySeenKey())==="1"}catch{return false}
 }
 function saveHasProgress(){
  const baseline={oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2};
  const inventoryChanged=Object.entries(S.inventory||{}).some(([id,qty])=>Number(qty)!==(baseline[id]||0));
- return !!(S.campaign?.started||S.campaign?.introSeen||Number(S.campaign?.prologueVersion||0)>=2||
+ return !!(S.campaign?.started||S.campaign?.introSeen||S.campaign?.storySeenEver||Number(S.campaign?.prologueVersion||0)>=2||
   (Array.isArray(S.buildings)&&S.buildings.length>0)||Number(S.day||1)>1||Number(S.tick||0)>0||Number(S.money??1100)!==1100||
   Number(S.player?.x??72)!==72||Number(S.player?.y??52)!==52||Number(S.survival?.health??100)!==100||inventoryChanged);
 }
-function markStoryViewed(){try{localStorage.setItem(storySeenKey(),"1")}catch{}}
+function markStoryViewed(){S.campaign??={};S.campaign.storySeenEver=true;try{localStorage.setItem(storySeenKey(),"1")}catch{}}
 function updateMainMenu(){
  const continueButton=$("continue-game-button"),newGameButton=$("new-game-button"),storyButton=$("main-menu-story-button");
  if(!continueButton)return;
@@ -296,7 +296,7 @@ function startGameSession(options={}){
  $("main-menu").hidden=true;$("story-intro").hidden=true;
  gameSessionStarted=true;
  S.paused=options.preservePause?!!savedPauseStateBeforeMenu:false;
- S.campaign??={};S.campaign.started=true;markDirty();
+ S.campaign??={};if(hasViewedStory())S.campaign.storySeenEver=true;S.campaign.started=true;markDirty();
  hasExistingSave=saveHasProgress();
  renderHud();
  if(!S.paused&&getQuest())setTimeout(()=>notifyNewMission(getQuest()),350);
@@ -320,7 +320,8 @@ function finishCampaignIntro(){
 }
 function resetGameForNewCampaign(){
  closeModal();
- S=freshState();
+ const storyWasSeen=hasViewedStory();
+ S=freshState();S.campaign.storySeenEver=storyWasSeen;
  savedPauseStateBeforeMenu=false;
  hasExistingSave=false;
  gameSessionStarted=false;
@@ -420,7 +421,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
