@@ -19,6 +19,7 @@ let createClient = null;
    persistent browser save + authenticated per-user Supabase cloud save.
 */
 const E2E_MODE = new URLSearchParams(location.search).has("e2e");
+const MODAL_DEBUG = new URLSearchParams(location.search).has("debug-modal");
 const STORY_SEEN_SUFFIX = "_story_seen_v1";
 let hasExistingSave = false;
 let cloudBootReady = E2E_MODE;
@@ -296,6 +297,7 @@ function advancePrologue(){
  renderPrologueScene();
 }
 function startGameSession(options={}){
+ if(MODAL_DEBUG)window.__doriModalTrace={phase:"start-game-session"};
  $("main-menu").hidden=true;$("story-intro").hidden=true;
  gameSessionStarted=true;
  S.paused=options.preservePause?!!savedPauseStateBeforeMenu:false;
@@ -325,6 +327,7 @@ function finishCampaignIntro(){
 function resetGameForNewCampaign(){
  closeModal();
  const storyWasSeen=hasViewedStory();
+ if(MODAL_DEBUG)window.__doriModalTrace={phase:"reset-new-game",storyWasSeen};
  S=freshState();S.campaign.storySeenEver=storyWasSeen;
  savedPauseStateBeforeMenu=false;
  hasExistingSave=false;
@@ -1566,17 +1569,21 @@ function setZoom(z){camera.zoom=clamp(z,.55,1.8);world3d.setZoom(camera.zoom);$(
 function bindModalActionDelegation(){
  if(modalActionsBound)return;
  document.addEventListener("click",event=>{
-  const button=event.target instanceof Element?event.target.closest("#modal-card [data-modal-action]"):null;
-  if(!button||!$("modal-overlay")?.classList.contains("show"))return;
+  const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+  const button=target?.closest?.("#modal-card [data-modal-action]")||null;
+  const modalOpen=!!$("modal-overlay")?.classList.contains("show");
+  if(MODAL_DEBUG)window.__doriModalTrace={phase:"document-click",targetTag:target?.tagName||null,targetId:target?.id||null,buttonFound:!!button,modalOpen,actionCount:activeModalActions.length,selectedIndex:button?Number(button.dataset.modalAction):null,selectedHasAction:button?typeof activeModalActions[Number(button.dataset.modalAction)]?.action==="function":false};
+  if(!button||!modalOpen)return;
   event.preventDefault();event.stopImmediatePropagation();
   const action=activeModalActions[Number(button.dataset.modalAction)];
-  if(action?.action)action.action();
-  else closeModal();
+  if(action?.action){if(MODAL_DEBUG)window.__doriModalTrace={...window.__doriModalTrace,phase:"invoke-action"};action.action()}
+  else{if(MODAL_DEBUG)window.__doriModalTrace={...window.__doriModalTrace,phase:"close-no-action"};closeModal()}
  },true);
  modalActionsBound=true;
 }
 function showModal(title,body,buttons=[]){
  activeModalActions=buttons;
+ if(MODAL_DEBUG)window.__doriModalTrace={phase:"show-modal",actions:buttons.map(button=>({label:button.label,hasAction:typeof button.action==="function"}))};
  bindModalActionDelegation();
  $("modal-card").innerHTML='<div class="modal-head"><h2>'+title+'</h2><button class="modal-close" id="modal-x">×</button></div><div class="modal-body">'+body+'</div><div class="modal-foot">'+buttons.map((b,i)=>'<button class="action-button '+(b.cls||"secondary")+'" data-modal-action="'+i+'">'+b.label+'</button>').join("")+'</div>';
  $("modal-overlay").classList.add("show");
