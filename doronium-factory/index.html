@@ -7,7 +7,7 @@
 <meta name="description" content="돌이사이트 도로늄 공장에서 3D 산업 월드를 탐험하고 자원을 모아 기지를 건설하세요. 생산 자동화와 도로늄 연구를 경험할 수 있습니다.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./factory.css?v=16">
+<link rel="stylesheet" href="./factory.css?v=18">
 
 <!-- Search engine metadata -->
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -123,23 +123,64 @@
   </main>
   <div class="bottom-dock"><div class="dock-left"><span class="dock-led"></span><b id="system-state">시스템 정상</b><span class="dock-separator"></span><span id="sim-speed">시뮬레이션 1×</span><button id="pause-sim" class="dock-control">Ⅱ 일시정지</button><button id="speed-sim" class="dock-control">속도 1×</button></div><div class="dock-right"><span id="save-message">자동 저장 대기</span><button class="dock-control" id="save-now">지금 저장</button></div></div>
 </div>
+<div class="main-menu" id="main-menu" hidden aria-label="도로늄 공장 메인 메뉴">
+  <div class="main-menu-backdrop" aria-hidden="true"></div>
+  <header class="main-menu-header">
+    <div class="main-menu-brand"><span class="main-menu-brand-mark">R</span><span><small>ROCKEY INDUSTRIES</small><strong>ORIGINAL GAME SERIES</strong></span></div>
+    <div class="main-menu-header-meta"><span class="main-menu-live-dot"></span> INFINITE INDUSTRY <i>·</i> 3D SURVIVAL SIMULATION</div>
+  </header>
+  <main class="main-menu-layout">
+    <section class="main-menu-hero">
+      <div class="main-menu-eyebrow">A NEW INDUSTRIAL ERA BEGINS</div>
+      <h1>DORONIUM<br><span>FACTORY</span></h1>
+      <div class="main-menu-edition">INFINITE INDUSTRY</div>
+      <div class="main-menu-divider"></div>
+      <p>광활한 행성을 탐험하고, 자원을 모으고, 나만의 생산 제국을 건설하세요.</p>
+      <div class="main-menu-feature-row"><span>OPEN WORLD</span><i></i><span>FACTORY BUILDING</span><i></i><span>DORONIUM RESEARCH</span></div>
+    </section>
+    <section class="main-menu-actions" aria-label="게임 시작">
+      <div class="main-menu-actions-heading"><small>GAME SESSION</small><span>게임 시작</span></div>
+      <button type="button" id="continue-game-button" class="main-menu-action main-menu-action-primary" disabled>
+        <span class="main-menu-action-index">01</span><span class="main-menu-action-copy"><strong>이어하기</strong><small id="continue-game-detail">저장 데이터를 확인하고 있습니다.</small></span><span class="main-menu-action-arrow">↗</span>
+      </button>
+      <button type="button" id="new-game-button" class="main-menu-action" disabled>
+        <span class="main-menu-action-index">02</span><span class="main-menu-action-copy"><strong>새로 시작하기</strong><small>새로운 행성에서 첫 공장을 세웁니다.</small></span><span class="main-menu-action-arrow">→</span>
+      </button>
+      <button type="button" id="main-menu-story-button" class="main-menu-action main-menu-action-story" hidden>
+        <span class="main-menu-action-index">03</span><span class="main-menu-action-copy"><strong>스토리 다시 보기</strong><small>도로늄의 탄생 이야기를 감상합니다.</small></span><span class="main-menu-action-arrow">↺</span>
+      </button>
+      <div class="main-menu-status" id="main-menu-status" aria-live="polite">계정 저장 데이터를 확인하고 있습니다.</div>
+      <a class="main-menu-exit" href="../">돌이사이트 메인으로 돌아가기 <span>↗</span></a>
+    </section>
+  </main>
+  <footer class="main-menu-footer"><span>ROCKEY INDUSTRIES <i>©</i> DORONIUM PROJECT</span><span>탐험 · 채굴 · 생산 · 연구 · 무한한 확장</span></footer>
+</div>
 <div class="story-intro" id="story-intro" hidden>
   <div class="story-intro-backdrop"></div>
   <div class="story-intro-content">
-    <div class="story-intro-kicker">DORONIUM ARCHIVE · THE ORIGIN</div>
-    <div class="story-intro-emblem" id="story-scene-icon">🐅</div>
-    <div class="story-intro-eyebrow" id="story-scene-eyebrow">A TALE FROM THE OLD FOREST</div>
-    <div class="story-scene-count" id="story-scene-count">PROLOGUE · 01 / 08</div>
-    <h1 id="story-scene-title">아주 먼 옛날, 호랑이가 나타나던 시절</h1>
-    <p class="story-scene-text" id="story-scene-text">밤마다 마을을 찾아오는 호랑이들 때문에 사람들은 걱정이 많았습니다.</p>
-    <div class="story-transmission"><span id="story-transmission-title">돌이의 이야기</span><p id="story-transmission-text">그때 사람들에게는 용감한 친구 돌이가 있었어요.</p></div>
-    <div class="story-progress-track"><i id="story-progress-fill"></i></div>
-    <button type="button" id="story-start-button">이야기 시작 <span>→</span></button>
-    <div class="story-scene-actions"><button type="button" id="story-next-button" hidden>다음 장면 <span>→</span></button><button type="button" id="story-skip-button" hidden>이야기 건너뛰기</button></div>
-    <small>장면을 넘기며 돌이와 도로늄의 탄생 이야기를 감상하세요.</small>
+    <header class="story-intro-header">
+      <div class="story-intro-kicker">DORONIUM ARCHIVE <span>·</span> THE ORIGIN</div>
+      <div class="story-scene-count" id="story-scene-count">PROLOGUE · 01 / 08</div>
+    </header>
+    <div class="story-scene-art" id="story-scene-art" data-scene="1" role="img" aria-label="도로늄 탄생 이야기 첫 장면 일러스트"></div>
+    <section class="story-scene-copy">
+      <div class="story-intro-eyebrow" id="story-scene-eyebrow">A TALE FROM THE OLD FOREST</div>
+      <h1 id="story-scene-title">아주 먼 옛날, 호랑이가 나타나던 시절</h1>
+      <p class="story-scene-text" id="story-scene-text">밤마다 마을을 찾아오는 호랑이들 때문에 사람들은 걱정이 많았습니다.</p>
+      <div class="story-transmission"><span id="story-transmission-title">옛날이야기</span><p id="story-transmission-text">마을 사람들은 서로를 걱정하며 작은 불빛 아래 모였습니다.</p></div>
+    </section>
+    <footer class="story-intro-footer">
+      <div class="story-progress-track"><i id="story-progress-fill"></i></div>
+      <div class="story-scene-actions">
+        <button type="button" id="story-start-button">이야기 시작 <span>→</span></button>
+        <button type="button" id="story-next-button" hidden>다음 장면 <span>→</span></button>
+        <button type="button" id="story-skip-button">스토리 건너뛰기</button>
+      </div>
+      <small>2D 일러스트와 함께 돌이의 발견부터 첫 도로늄 공장까지 감상하세요.</small>
+    </footer>
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=74"></script>
+<script type="module" src="./factory.js?v=75"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
