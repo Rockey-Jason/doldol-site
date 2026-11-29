@@ -360,7 +360,8 @@ export function resolveFluidNetworks({
   fluidState.totalPumpedL=totalPumpedL;
   fluidState.totalLeakedL=totalLeakedL;
   fluidState.incompatibleConnections=incompatibleConnections;
-  fluidState.lastErrors=validateFluidState({buildings,worldNodes,networks}).errors;
+  /* Full source/stack validation is performed before persistence, not on every 0.1s tick. */
+  fluidState.lastErrors=[];
   return {state:fluidState,deliveries,networks,metrics:{
     totalRequestedL,totalDeliveredL,totalPumpedL,totalLeakedL,
     incompatibleConnections,networkCount:networks.length
