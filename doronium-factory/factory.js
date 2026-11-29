@@ -25,6 +25,7 @@ let cloudBootReady = E2E_MODE;
 let gameSessionStarted = E2E_MODE;
 let savedPauseStateBeforeMenu = false;
 let pendingStoryAction = "none";
+let storyActionsBound = false;
 const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const CLOUD_KEY = "doronium_factory_infinite_industry_v1";
@@ -275,9 +276,6 @@ function showStoryIntro(action="new"){
  gameSessionStarted=false;clearAdventureInput();
  $("main-menu").hidden=true;
  const el=$("story-intro");if(el){el.hidden=false;el.style.display=""}
- $("story-start-button").onclick=startCampaign;
- $("story-next-button").onclick=advancePrologue;
- $("story-skip-button").onclick=finishCampaignIntro;
  storySceneIndex=0;renderPrologueScene();
  $("story-start-button").hidden=false;
  $("story-next-button").hidden=true;
@@ -1591,6 +1589,17 @@ function moveKeyboardFocus(direction){
 }
 function movePlayer(dx,dy){const origin=playerMotion.path.length?playerMotion.path[playerMotion.path.length-1]:{x:S.player.x,y:S.player.y};const x=clamp(origin.x+dx,0,WORLD_W-1),y=clamp(origin.y+dy,0,WORLD_H-1);if(!isWalkable(x,y)){toast("시설 또는 지형에 막혀 있습니다.","warn");return}movePlayerTo(x,y)}
 function wireControls(){
+ if(!storyActionsBound){
+  document.addEventListener("click",event=>{
+   const target=event.target instanceof Element?event.target.closest("#story-start-button,#story-next-button,#story-skip-button"):null;
+   if(!target)return;
+   event.preventDefault();event.stopPropagation();
+   if(target.id==="story-start-button")startCampaign();
+   else if(target.id==="story-next-button")advancePrologue();
+   else if(target.id==="story-skip-button")finishCampaignIntro();
+  },true);
+  storyActionsBound=true;
+ }
  $("main-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-panel]");if(b)changePanel(b.dataset.panel)});
  $("skill-tree").addEventListener("click",e=>{const b=e.target.closest("[data-skill]");if(b)activateSkill(b.dataset.skill)});
  $("build-category").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCategory=b.dataset.cat;document.querySelectorAll(".category-chip").forEach(x=>x.classList.toggle("active",x===b));renderBuildList()});
