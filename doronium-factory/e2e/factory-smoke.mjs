@@ -352,9 +352,9 @@ try {
   assert.equal(provenance.suppliedMeta.purity, 75, "Machine input purity must preserve the actual consumed stack provenance");
   assert.equal(provenance.suppliedMeta.synthetic, false, "Machine input synthetic status must come from the actual consumed stacks");
   assert.equal(provenance.reservedStack[0].stack.quality, 99, "Reserved high-grade material must remain in its original stack");
-  assert.equal(provenance.stock, 3, "Manual supply must leave the reserved quantity untouched");
-  assert.equal(provenance.available, 0, "The remaining high-grade stack must remain locked");
-  assert.deepEqual(provenance.machineInput, { doronium_normal: 3, quartz: 2, water: 8 }, "Machine supply must transfer the intended recipe quantities");
+  assert.equal(provenance.stock, 5, "Manual supply must consume only one unit from the three unreserved normal Doronium units");
+  assert.equal(provenance.available, 2, "The three high-grade units must remain reserved while two free units remain available");
+  assert.deepEqual(provenance.machineInput, { doronium_normal: 1, quartz: 2, coldCrystal: 2 }, "Machine supply must transfer the canonical Blue Doronium recipe quantities");
   assert.equal(provenance.runtimeValid, true, "Provenance-preserving supply must maintain valid runtime state");
 
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop.png"), fullPage: true });
