@@ -58,8 +58,8 @@ try {
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
   assert.ok(audit.catalogItemCount >= 250, "The full item, equipment, machine and packaging catalogue must be registered");
   assert.ok(audit.catalogRecipeCount >= 200, "The full production, construction and packaging recipes must be registered");
-  assert.equal(audit.catalogMachineCount, 50, "All 50 machine designs must be registered in the encyclopedia");
-  assert.equal(audit.buildingCount, 69, "46 new installable machine definitions plus legacy facilities must be registered");
+  assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
+  assert.equal(audit.buildingCount, 71, "48 new installable machine definitions plus legacy facilities must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
@@ -71,7 +71,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 69, "Legacy facilities and all 46 additional catalogue machine definitions must be registered");
+  assert.equal(audit.buildingCount, 71, "Legacy facilities and all 48 additional catalogue machine definitions must be registered");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
