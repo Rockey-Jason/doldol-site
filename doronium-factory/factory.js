@@ -1570,6 +1570,7 @@ function setZoom(z){camera.zoom=clamp(z,.55,1.8);world3d.setZoom(camera.zoom);$(
 function bindModalActionDelegation(){
  if(modalActionsBound)return;
  window.addEventListener("click",event=>{
+  if(!E2E_MODE&&!isCoarsePointer()&&event.detail!==0)return;
   const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
   const button=target?.closest?.("#modal-card [data-modal-action]")||null;
   const modalOpen=!!$("modal-overlay")?.classList.contains("show");
@@ -1623,6 +1624,7 @@ function movePlayer(dx,dy){const origin=playerMotion.path.length?playerMotion.pa
 function wireControls(){
  if(!storyActionsBound){
   document.addEventListener("click",event=>{
+   if(!E2E_MODE&&!isCoarsePointer()&&event.detail!==0)return;
    const target=event.target instanceof Element?event.target.closest("#story-start-button,#story-next-button,#story-skip-button"):null;
    if(!target)return;
    event.preventDefault();event.stopPropagation();
@@ -1764,7 +1766,7 @@ function wireControls(){
  // and all coarse-pointer touch interactions remain available.
  document.addEventListener("click",e=>{
   if(E2E_MODE||isCoarsePointer()||e.detail===0)return;
-  const control=e.target.closest?.("#game-root button,#game-root a[href],#game-root input,#game-root select,#game-root textarea,.modal-overlay button,.story-intro button");
+  const control=e.target.closest?.("#game-root button,#game-root a[href],#game-root input,#game-root select,#game-root textarea,.modal-overlay button,.story-intro button,.main-menu button,.main-menu a[href]");
   if(!control)return;
   e.preventDefault();e.stopImmediatePropagation();
   toast("PC 메뉴는 키보드로 조작할 수 있습니다.","warn");
