@@ -1844,6 +1844,7 @@ if(E2E_MODE){
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.money=0;S.factoryAutomationPaused=false;
     const merger={uid:"logistics-merger",type:"catalog_merger",x:10,y:10,dir:1,logisticsQueue:[],output:null};
     S.buildings=[merger];markSceneDirty();
+    tickBuilding(merger,STEP,{ratio:1,localRatios:{[merger.uid]:1}});
     const acceptedA=acceptFactoryLogisticsItem(merger,{id:"ironOre",qty:2,meta:{quality:81,purity:87,synthetic:false},stackID:"merge-a"});
     const acceptedB=acceptFactoryLogisticsItem(merger,{id:"copperOre",qty:3,meta:{quality:96,purity:94,synthetic:true},stackID:"merge-b"});
     const queuedOrder=merger.logisticsQueue.map(packet=>packet.id);
