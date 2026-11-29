@@ -42,7 +42,9 @@ jobs:
           node --check doronium-factory/skill-runtime.test.mjs
           node --check doronium-factory/save-store.js
           node --check doronium-factory/save-store.test.mjs
-          node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs
+          node --check doronium-factory/fluid-runtime.js
+          node --check doronium-factory/fluid-runtime.test.mjs
+          node --test doronium-factory/fluid-runtime.test.mjs doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs
           node --check doronium-factory/world3d.js
           node --check doronium-factory/terrain-system.js
           node --check doronium-factory/e2e/factory-smoke.mjs
@@ -67,6 +69,8 @@ jobs:
           test -s doronium-factory/skill-runtime.test.mjs
           test -s doronium-factory/save-store.js
           test -s doronium-factory/save-store.test.mjs
+          test -s doronium-factory/fluid-runtime.js
+          test -s doronium-factory/fluid-runtime.test.mjs
           test -s doronium-factory/world3d.js
           test -s doronium-factory/terrain-system.js
           grep -q 'WORLD_W = 192' doronium-factory/terrain-system.js
@@ -96,6 +100,10 @@ jobs:
           grep -q 'doronium_factory_infinite_industry_v1' doronium-factory/factory.js
           grep -q 'function tickMachine' doronium-factory/factory.js
           grep -q 'runCanonicalTick(context' doronium-factory/factory.js
+          grep -q 'resolveFluidNetworks' doronium-factory/factory.js
+          grep -q 'FLUID_TYPES' doronium-factory/fluid-runtime.js
+          grep -q 'id="panel-fluid"' doronium-factory/index.html
+          grep -q 'function renderFluidPanel' doronium-factory/factory.js
           grep -q 'reserveFusionInputs' doronium-factory/factory.js
           grep -q 'commitFusionInputs' doronium-factory/factory.js
           grep -q 'function abortFusionJob' doronium-factory/factory.js
