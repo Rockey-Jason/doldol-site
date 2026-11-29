@@ -196,17 +196,18 @@ export function evaluateFusionReadiness({power,fusion,cooling,transformer,contro
   if(!transformer)failures.push("전용 전력망 변압기가 필요합니다.");
   if(!controlComputer)failures.push("안전 인터록용 통제 컴퓨터가 필요합니다.");
   const networkID=fusion&&power?.consumerNetworks?.[fusion.uid],network=(power?.networks||[]).find(n=>n.id===networkID);
-  if(!network||network.availableKW<5000)failures.push("퓨전 전용 전력망에서 5,000 kW를 공급할 수 없습니다.");
+  const requiredAvailableKW=network?Math.max(5000,(Number(network.requiredKW)||0)-50+5000):5000;
+  if(!network||network.availableKW<requiredAvailableKW)failures.push("퓨전 전용 전력망에 기존 부하를 제외하고 5,000 kW의 여유 전력이 필요합니다.");
   const batteryOutput=batteries.reduce((s,b)=>s+Math.max(0,Number(b.maxOutputKW)||0),0),batteryCharge=batteries.reduce((s,b)=>s+Math.max(0,Number(b.storedEnergyKJ)||0),0);
   if(batteryOutput<5000)failures.push("비상 배터리 출력 합계가 5,000 kW에 미달합니다.");
   if(batteryCharge<50000)failures.push("비상 배터리 저장량이 50,000 kJ에 미달합니다.");
-  const powerStable=!!network&&network.availableKW>=5000&&batteryOutput>=5000&&batteryCharge>=50000;
+  const powerStable=!!network&&network.availableKW>=requiredAvailableKW&&batteryOutput>=5000&&batteryCharge>=50000;
   const sensorOK=!!fusion&&Number(fusion.condition??100)>=90&&Math.abs(Number(fusion.pressureSensorOffset)||0)<=10&&Math.abs(Number(fusion.temperatureSensorOffset)||0)<=10;
   if(!sensorOK)failures.push("압력·온도 센서 교정 기준을 통과하지 못했습니다.");
   const coolingOK=!!cooling&&!!controlComputer&&Number(cooling.condition??100)>=50&&(power?.localRatios?.[cooling.uid]??0)>=.8&&(power?.localRatios?.[controlComputer.uid]??0)>=.8;
   if(!coolingOK)failures.push("비상 냉각 또는 자동 차단 회로의 전력 공급이 불안정합니다.");
   return {passed:failures.length===0,failures,tests:[
-    {id:"power-stability",name:"전력 안정성",passed:powerStable,detail:network?"공급 가능 "+Math.floor(network.availableKW)+" / 5,000 kW · 배터리 "+Math.floor(batteryCharge)+" kJ":"전용 전력망 미연결"},
+    {id:"power-stability",name:"전력 안정성",passed:powerStable,detail:network?"공급 여유 "+Math.floor(network.availableKW-Math.max(0,(Number(network.requiredKW)||0)-50))+" / 5,000 kW · 배터리 "+Math.floor(batteryCharge)+" kJ":"전용 전력망 미연결"},
     {id:"pressure-calibration",name:"압력 센서 교정",passed:sensorOK,detail:fusion?"설비 상태 "+Math.round(Number(fusion.condition??100))+"% · 센서 편차 확인":"퓨전 설비 없음"},
     {id:"emergency-cooling",name:"비상 냉각·차단",passed:coolingOK,detail:coolingOK?"냉각·통제 회로 전력 확인":"냉각탑·통제 컴퓨터 연결 확인 필요"}
   ]};
