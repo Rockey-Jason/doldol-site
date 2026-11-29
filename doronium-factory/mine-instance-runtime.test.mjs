@@ -39,6 +39,30 @@ test("active mine state persists and reopens without aliasing another instance",
  assert.notEqual(state.mineDeposits,state.mineInstances["mine:3:4"].mineDeposits);
 });
 
+test("nested mine power topology configuration is deeply isolated per entrance",()=>{
+ const makeDefaults=()=>({
+  mineDeposits:{},
+  mineEnvironment:{1:{waterDepth:.1}},
+  mineInfrastructure:{supports:{},closures:{},events:[],railRoutes:{}},
+  powerTopology:{nodes:{pump:{priority:2,limits:{maxKW:40}}}}
+ });
+ const state={player:{layer:"surface"}};
+ const first=activateMineInstance(state,"mine:10:10",makeDefaults);
+ first.powerTopology.nodes.pump.limits.maxKW=5;
+ first.powerTopology.nodes.pump.priority=9;
+ const second=activateMineInstance(state,"mine:20:20",makeDefaults);
+ assert.equal(second.powerTopology.nodes.pump.limits.maxKW,40,"nested power limits must not leak from another mine");
+ assert.equal(second.powerTopology.nodes.pump.priority,2,"node priority must remain mine-local");
+ state.player.layer="mine";
+ first.powerTopology.nodes.pump.limits.maxKW=12;
+ saveActiveMineInstance(state);
+ state.player.layer="surface";
+ activateMineInstance(state,"mine:20:20",makeDefaults);
+ assert.equal(state.powerTopologyLayers.mine.nodes.pump.limits.maxKW,40,"saving one mine must not mutate another mine's nested topology");
+ activateMineInstance(state,"mine:10:10",makeDefaults);
+ assert.equal(state.powerTopologyLayers.mine.nodes.pump.limits.maxKW,12,"the owning mine must retain its own nested topology edits");
+});
+
 test("legacy state migrates only once and malformed instance map is normalized",()=>{
  const state={mineInstances:[],mineDeposits:{legacy:{amount:0}},mineEnvironment:{1:{}},player:{layer:"surface"}};
  const migrated=ensureMineInstance(state,"mine:1:1",defaults);
