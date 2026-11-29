@@ -226,7 +226,13 @@ test("mine equipment forms a powered drill-crusher-sorter-hauler chain and moves
   assert.ok(cargo.length>0);
   assert.ok(cargo.every(packet=>packet.stage==="sorted"&&packet.itemID==="ironOre"));
   assert.equal(layer.transportBuffer.reduce((sum,packet)=>sum+packet.quantity,0),0);
-  assert.equal(validateMineRegistry({[mineID]:{id:mineID,entrance:{x:72,z:42},currentLevel:1,levels:{"1":layer},stats:mine.stats}}).valid,true);
+  const registry=createMineRegistry(827142),registryMine=registry[mineID],registryLayer=getMineLevel(registry,mineID,1);
+  registryLayer.equipment=structuredClone(layer.equipment);
+  registryLayer.transportBuffer=structuredClone(layer.transportBuffer);
+  registryLayer.tunnels["3,13"]=true;
+  registryLayer.deposits["3,13"]={...layer.deposits["3,13"]};
+  registryMine.stats=structuredClone(mine.stats);
+  assert.equal(validateMineRegistry(registry).valid,true);
 });
 
 test("mine equipment pauses below the power threshold and the excavator only opens a discovered adjacent vein",()=>{
