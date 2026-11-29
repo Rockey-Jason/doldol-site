@@ -121,3 +121,26 @@ This pass hardens inventory transaction and player-input foundations; it does no
 ### Remaining Phase 2 boundaries
 
 The camera is now obstruction-aware for tested world geometry and resource occupancy, but this is not a substitute for broad real-device camera testing. Gamepad coverage, physical Android/iOS input, unusual low-frame-rate hardware, and exhaustive camera edge cases remain open. The full v4.5.0 gate therefore stays **Partial**.
+
+## 2026-11-29 — Phase 4 industrial networks
+
+1. **Fluid runtime:** Added `fluid-runtime.js`, a deterministic adjacency-graph runtime for pumps, pipes, tanks and valves. Closed valves separate the connected components; mixed fluids and untyped legacy tank contents reject flow without data loss.
+2. **Buildable devices:** Added industrial pipe, 500 L storage tank, open/close valve and powered 8 L/s pump. Pumps can draw water or crude oil from their actual surface resource tile and require at least 80% local power allocation.
+3. **Real recipe delivery:** Recipe fluid inputs are supplied over the pipe graph into the receiving machine's input buffer. Flow is bottlenecked at 12 L/s per connected network. Consumer priority is deterministic. Fractional litres accumulate in a per-machine remainder and only whole units are committed to recipe inventory; remainders are saved.
+4. **Persistence and interface:** Tank fluid type/amount and machine fractional fluid remainders are persisted with the existing building records, so no save table/key change was required. The detail panel shows network/tank/pump/valve state and exposes the valve toggle.
+5. **3D presentation:** Added separate 3D models and colours for pipe, tank, valve and pump, including pump/valve illumination and animated pump rotor.
+6. **Power and logistics regression:** Re-ran the existing transformer/local-grid/remote-island, battery and conveyor occupancy/one-segment-transfer tests; these systems were retained rather than replaced.
+7. **Regression coverage:** Added nine fluid-runtime unit tests and Playwright checks for powered pump→pipe→valve→tank→refinery, physical source deduction, fractional input buffer save/reload and whole-unit commitment, tank save/reload, and closed-valve isolation.
+
+### Phase 4 verification
+
+- Doronium Factory validation [#2125](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210898) — **success**; 54/54 existing core Node tests, 6/6 geology tests, 9/9 fluid tests and full Playwright browser regression passed.
+- Browser verified WebGL on desktop and mobile emulation; 75 installable building definitions passed data validation with no warnings. Screenshot artifact [15310614493](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210898#artifacts).
+- Doronium Factory Systems Tests [#135](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210852), Dori Site Quality Gate [#843](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264215113), ROCKEY deployment [#1145](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264215165), and Pages build/deployment [#3872](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264214503) — **success**.
+- The virtual soak ran 36,000 fixed 0.1-second ticks and produced 296 iron plates while preserving ore-equivalent 50,000 and coal-equivalent 30,000. It is not a real-time one-hour test; mobile checks are emulation, not physical Android/iOS.
+
+### Remaining Phase 4 scope / Phase 5 final stage
+
+- Advanced fluid pressure, thermal exchange, contamination, leaks/ruptures, one-way valves and per-edge branch flow are not yet simulated.
+- Full cable/port-authored power topology, complete multi-port machine routing and a global ownership/provenance ledger for every conveyor/storage/shipping transfer remain open.
+- Phase 5 is the **final** stage: cross-system integration, canonical Doronium identifiers/save migration, complete production failure/repair and packaging/contracts, inventory ownership and progression/economy reconciliation, security/performance audits and final release/device sign-off. There is no Phase 6.
