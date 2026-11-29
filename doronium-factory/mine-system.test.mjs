@@ -51,6 +51,10 @@ test("every mine has connected irregular caves, rock strata, underground water a
       assert.ok(mineTunnelAt(layer,36,12),"The depth lift cell must be walkable");
       assert.equal(pathExists(layer),true,"The entrance and depth lift must connect");
       assert.ok(layer.chambers.length>=2,"Each level must include natural cavern chambers");
+      for(const chamber of layer.chambers){
+        assert.equal(mineTunnelAt(layer,chamber.x,chamber.z),true,"The cavern center must be excavated");
+        assert.equal(pathExists(layer,[chamber.x,chamber.z],[3,12]),true,"Every natural cavern must connect to the entrance tunnel");
+      }
       assert.ok(Object.keys(layer.geology).length>=MINE_W*MINE_H,"Rock strata must be stored for every underground cell");
       assert.ok(Object.keys(layer.waterCells).length>0,"Each deep level must include at least one underground water area");
       assert.ok(Object.keys(layer.deposits).length>0,"Each level must contain hidden mineral veins");
