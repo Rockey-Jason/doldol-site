@@ -63,6 +63,7 @@ try {
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
   assert.equal(audit.buildingCount, 82, "50 new installable machine definitions plus legacy facilities must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
+  assert.equal(audit.fluidValidation.valid, true, "The initial fluid network/save state must validate");
   assert.equal(audit.mineCount, 5, "The surface must lead to five separately persisted mines");
   assert.equal(audit.mineRegistryValidation.valid, true, "Every generated mine tunnel and deposit must validate");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
@@ -122,6 +123,21 @@ try {
     assert.ok(networkID && networkID.startsWith("FN-"), "Every converter input/output port must join a real fluid network");
   }
   assert.equal(fluidCycle.validation.valid, true, "Both converters, their buffers and all fluid networks must pass save validation");
+  const fluidIntegrity = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidIntegrityScenario());
+  assert.ok(Math.abs(fluidIntegrity.sharedA-5)<1e-8 && Math.abs(fluidIntegrity.sharedB-15)<1e-8, "A shared distributor network must proportionally allocate the finite 20L supply");
+  assert.ok(Math.abs(fluidIntegrity.sharedPumpedL-20)<1e-8 && Math.abs(fluidIntegrity.sharedDeliveredL-20)<1e-8, "Shared network pumping and delivery must reconcile exactly with finite source extraction");
+  assert.equal(fluidIntegrity.sharedDistributorCount,1, "The shared network must include its distributor facility");
+  assert.ok(Math.abs(fluidIntegrity.sharedSourceRemaining)<1e-8 && fluidIntegrity.sharedValidation.valid, "Shared consumers must not clone fluid or corrupt source/network ledgers");
+  assert.ok(fluidIntegrity.pumpDelivered>0 && fluidIntegrity.pumpBroke && fluidIntegrity.pumpFailureCount>0, "Pump wear must produce a persisted broken state after actual operation");
+  assert.equal(fluidIntegrity.pumpStoppedDelivery,0, "A broken pump must stop downstream fluid delivery");
+  assert.equal(fluidIntegrity.pumpStockUnchanged,true, "A broken pump must not extract more finite source stock");
+  assert.equal(fluidIntegrity.pumpRepair,true, "A broken pump must be repairable");
+  assert.ok(fluidIntegrity.pumpResumed>0, "Repair must restore pump operation and downstream supply");
+  assert.ok(fluidIntegrity.leakL>0 && fluidIntegrity.leakDeliveredL>0, "A worn pipe must leak while preserving bounded downstream delivery");
+  assert.ok(Math.abs(fluidIntegrity.leakContaminantMG-fluidIntegrity.leakTotal)<1e-8, "Leaked contaminant mass must reconcile with the cumulative loss ledger");
+  assert.ok(fluidIntegrity.leakValidation.valid, "Leaked-fluid state must remain valid and saveable");
+  assert.ok(Math.abs(fluidIntegrity.thermalProcessedL-2)<1e-8 && Math.abs(fluidIntegrity.thermalTemperatureC-16)<1e-8, "Thermal facilities must obey their actual throughput limit");
+  assert.equal(fluidIntegrity.tankDemolitionBlocked,true, "A tank containing fluid must not be demolished or silently lose inventory");
 
   await openPanel(desktop, "inventory");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");
