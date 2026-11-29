@@ -111,16 +111,19 @@ test("pipes are required; directly adjacent pumps do not bypass the conduit syst
   closeTo(ledger.pump.available,20);
 });
 
-test("fluid flow is capped by pipe count and higher-priority consumers are served first",()=>{
+test("a connected pipe network keeps its 12 L/s bottleneck and serves higher-priority consumers first",()=>{
   const reservoir=tank("tank",0,-1,{fluidType:"water",fluidAmount:100,fluidCapacityL:120});
-  const first=machine("priority-0",-1,0,{fluidPriority:0}),second=machine("priority-1",1,0,{fluidPriority:1});
-  const {result}=runNetwork([reservoir,pipe("pipe",0,0),first,second],{
+  const first=machine("priority-0",0,1,{fluidPriority:0}),second=machine("priority-1",2,1,{fluidPriority:1});
+  const buildings=[reservoir,pipe("pipe-1",0,0),pipe("pipe-2",1,0),pipe("pipe-3",2,0),first,second];
+  const {result}=runNetwork(buildings,{
     demands:{
       "priority-0":[{fluidID:"water",required:10}],
       "priority-1":[{fluidID:"water",required:10}]
     }
   });
   assert.equal(FLUID_PIPE_FLOW_LPS,12);
+  assert.equal(result.networks[0].pipeCount,3);
+  closeTo(result.networks[0].flowCapacityLps,12);
   closeTo(result.totals.deliveredLiters,12);
   closeTo(first.input.water,10);
   closeTo(second.input.water,2);
