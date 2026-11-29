@@ -2,7 +2,7 @@ import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_C
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=6";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, makeMineDeposits } from "./terrain-system.js?v=7";
-import { MINE_ENTRANCES, createMineRegistry, getMine, getMineLevel, mineIdFromEntrance, mineCellKey, mineTunnelAt as isMineTunnel, migrateMineRegistry, resolvePlayerMineID, validateMineRegistry } from "./mine-system.js?v=1";
+import { MINE_ENTRANCES, MINE_EQUIPMENT_CONFIG, createMineRegistry, getMine, getMineLevel, mineIdFromEntrance, mineCellKey, mineTunnelAt as isMineTunnel, migrateMineRegistry, resolvePlayerMineID, validateMineRegistry, scanMineVeins, excavateMineCell, installMineEquipment, tickMineEquipment, takeMineTransportBuffer } from "./mine-system.js?v=2";
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
@@ -361,7 +361,7 @@ function hashMineEntranceSeed(seed,id){
 }
 function freshState(worldSeed=827142){
  const seed=Number(worldSeed)>>>0,world=makeWorld(seed),primaryMineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z);
- const state={runtime:createRuntimeState(),version:1,worldVersion:6,seed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,mineId:primaryMineID,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mines:world.mines,flattened:{},foundation:{},campaign:{introSeen:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,fluidState:createFluidState(),relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:7,seed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,mineId:primaryMineID,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true,scanner:true},activeTool:"pickaxe",mines:world.mines,flattened:{},foundation:{},campaign:{introSeen:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,fluidState:createFluidState(),relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureItemStacks(state);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -457,13 +457,13 @@ function weatherNow(){const day=Math.floor(S.seconds/86400);return ["Clear","Cle
 function revealAround(){if(S.player.layer==="mine")return;let changed=false;const radius=11*calculateSkillBonuses(S.skills).scannerRangeMultiplier,limit=radius*radius;for(let y=-Math.ceil(radius);y<=Math.ceil(radius);y++)for(let x=-Math.ceil(radius);x<=Math.ceil(radius);x++){if(x*x+y*y>limit)continue;const xx=S.player.x+x,yy=S.player.y+y;if(xx>=0&&yy>=0&&xx<WORLD_W&&yy<WORLD_H){const key=xx+","+yy;if(!S.seen[key]){S.seen[key]=true;changed=true}}}if(biomeAt(S.player.x,S.player.y)==="crystal")claimSkillPoint("EXPLORATION_CRYSTAL_CAVERN");if(changed)markVisibilityDirty()}
 function getQuest(){return S.questIndex>=QUESTS.length?null:QUESTS[S.questIndex]}
 function questCheck(){const q=getQuest();if(!q||S.victory)return;const ok=q.check(S);if(ok){S.money+=q.reward;S.questIndex=Math.min(QUESTS.length,S.questIndex+1);const oldChapter=Math.max(0,Number(S.chapter)||0);S.chapter=Math.max(oldChapter,q.chapter);for(let chapter=oldChapter+1;chapter<=Math.min(4,S.chapter);chapter++)claimSkillPoint("STORY_CHAPTER_"+chapter);log("임무 완료: "+q.title,"good");toast("임무 완료 · "+q.title+"  +"+fmt(q.reward)+" D");$("orbit-dialogue").textContent=q.orbit;playTone(720,.18,"triangle");markDirty();$("active-mission-hud")?.classList.remove("mission-hud-visible");renderMissions();renderHud();renderQuickObjectives();setTimeout(()=>notifyNewMission(getQuest()),650)}}
-function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory();if(name==="fluid")renderFluidPanel()}
+function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory();if(name==="fluid")renderFluidPanel();if(name==="mine")renderMinePanel()}
 function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent="엔지니어 1";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"행성 안정화 완료":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="SECTOR "+String(Math.floor(S.player.x/16)+1).padStart(2,"0")+" / X: "+(S.player.x*32-2048)+"m · Z: "+(S.player.y*32-1536)+"m";const biome=regionAt(S.player.x,S.player.y);const biomeName=({doriForest:"돌이의 숲",denseForest:"울창한 숲",doroniumForest:"도로늄 숲",lava:"용암 지대",cold:"냉각 지대",oilField:"석유 지대",forest:"고대 숲",meadow:"초원",wetland:"습지",desert:"붉은 사막",highlands:"고산 지대",frost:"빙설 산맥",crystal:"수정 협곡",volcanic:"화산 지대"})[biome]||"탐사 구역";$("region-title").innerHTML=biomeName+' <span>SECTOR '+String(Math.floor(S.player.x/16)+1).padStart(2,"0")+"-"+String(Math.floor(S.player.y/16)+1).padStart(2,"0")+"</span>";
  const v=S.survival||{health:100,hunger:100,thirst:100};
  for(const [key,value] of [["health",v.health],["hunger",v.hunger],["thirst",v.thirst]]){
   const fill=$(key+"-fill"),label=$(key+"-value");if(fill)fill.style.width=clamp(value,0,100)+"%";if(label)label.textContent=Math.ceil(value);
  }
- document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=S.activeTool==="axe"?"도끼 장착":"곡괭이 장착";
+ document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=({axe:"도끼 장착",pickaxe:"곡괭이 장착",scanner:"광맥 스캐너 장착"})[S.activeTool]||"곡괭이 장착";
 }
 function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?(RESOURCE[b.catalogItemId]?.icon||"⚙️")+" "+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요"):Object.entries(b.materials||{}).map(([id,n])=>(RESOURCE[id]?.icon||"◆")+fmt(n)).join(" ");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+b.icon+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업",fluid:"유체 설비"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
 function renderBuildInspector(){
@@ -909,6 +909,7 @@ function harvestMineDeposit(target){
  if(mineID!==S.player.mineId||level!==S.player.mineLevel){toast("현재 입장한 광산의 광맥만 채굴할 수 있습니다.","warn");return false}
  const node=mineDepositAt(mineID,level,target.x,target.z);
  if(!node||node.amount<=0){toast("광맥이 고갈되었거나 이미 채굴된 지점입니다.","warn");return false}
+ if(!node.exposed||!node.discovered){toast("광맥이 암석 안에 묻혀 있습니다. 먼저 스캐너로 위치를 찾고 굴착해야 합니다.","warn");return false}
  const amount=Math.min(node.amount,String(node.type).startsWith("doronium_")?1:["diamond","diamondOre"].includes(node.type)?1:2),id=node.type;
  if(!RESOURCE[id]){toast("등록되지 않은 광물입니다: "+id,"warn");return false}
  node.amount-=amount;if(node.amount<=0)markSceneDirty();
@@ -924,7 +925,7 @@ function harvestMineDeposit(target){
  toast(RESOURCE[id].name+" +"+amount+" · "+label+" · Y="+node.depthY+"m");
  playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld();return true;
 }
-function selectTool(tool){if(!["axe","pickaxe"].includes(tool)||!S.tools?.[tool])return;S.activeTool=tool;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));const label=$("equipped-tool-label");if(label)label.textContent=tool==="axe"?"도끼 장착":"곡괭이 장착";toast(label?.textContent||"도구 변경")}
+function selectTool(tool){if(!["axe","pickaxe","scanner"].includes(tool)||!S.tools?.[tool])return;S.activeTool=tool;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));const label=$("equipped-tool-label");if(label)label.textContent=({axe:"도끼 장착",pickaxe:"곡괭이 장착",scanner:"광맥 스캐너 장착"})[tool]||"곡괭이 장착";toast(label?.textContent||"도구 변경")}
 function performAdventureAction(){
  if(!adventureMode()||S.paused)return;
  const target=world3d.pickTarget(190);
@@ -932,6 +933,16 @@ function performAdventureAction(){
  if(target?.kind==="mineExit"){exitMine();return}
  if(target?.kind==="mineDescend"){descendMine();return}
   if(target?.kind==="mineAscend"){ascendMine();return}
+ if(target?.kind==="mineRock"){
+  if(S.player.layer!=="mine")return;
+  if(S.activeTool==="scanner"){scanMineArea(target.x,target.z,7);return}
+  if(S.activeTool!=="pickaxe"){toast("암석 굴착에는 곡괭이가 필요합니다.","warn");return}
+  const layer=activeMineLevel(),deposit=mineDepositAt(S.player.mineId,S.player.mineLevel,target.x,target.z);
+  if(deposit&&!deposit.discovered){toast("숨겨진 광맥입니다. 먼저 스캐너로 조사하세요.","warn");return}
+  const result=excavateMineCell(layer,target.x,target.z,1.35);
+  if(!result.ok){toast(({NO_ACCESS:"기존 통로와 연결된 암석부터 굴착할 수 있습니다.",ROCK_TOO_HARD:"암석이 너무 단단합니다. 굴착기를 설치하세요.",ALREADY_OPEN:"이미 열린 통로입니다."})[result.reason]||"이 암석은 굴착할 수 없습니다.","warn");return}
+  markDirty();markSceneDirty();renderMinePanel();drawWorld();toast(result.deposit?RESOURCE[result.deposit.type]?.name+" 광맥 노출 완료":"암반 굴착 완료");return;
+ }
  if(target?.kind==="wildDori"){const node=S.nodes?.[target.x+","+target.z];toast(node?.hostile?"멍멍! 돌이가 이 숲을 지키고 있어요. 안전거리를 두고 이동해 보세요.":"돌이가 숲길을 산책하고 있어요. 꼬리를 흔들며 인사합니다.");return}
  if(target?.kind==="resource"){
   if(target.mine){harvestMineDeposit(target);return}
@@ -1494,6 +1505,95 @@ function transferElevatorBuffer(building,action){
  }
  building.mineId=mineID;building.liftLevel=level;markDirty();renderMachineDetails();renderInventory();
 }
+
+function scanMineArea(x=S.player.x,z=S.player.y,radius=7){
+ if(S.player.layer!=="mine"){toast("광산 안에서만 광맥을 탐지할 수 있습니다.","warn");return {found:0,veins:[]}}
+ const result=scanMineVeins(activeMineLevel(),x,z,radius);
+ if(result.found){
+  const names=[...new Set(result.deposits.map(row=>RESOURCE[row.type]?.name||row.type))].slice(0,4);
+  log("광맥 스캔 완료 · "+result.veins.length+"개 광맥 · "+names.join(" / "),"good");
+  toast("숨은 광맥 "+result.veins.length+"개 발견 · "+result.found+"개 광맥 셀");
+  markSceneDirty();
+ }else toast("스캔 범위에서 새로운 광맥을 찾지 못했습니다.","warn");
+ markDirty();renderMinePanel();drawWorld();return result;
+}
+function placeMineEquipment(type){
+ if(S.player.layer!=="mine"){toast("광산 내부에서만 전용 장비를 설치할 수 있습니다.","warn");return false}
+ const config=MINE_EQUIPMENT_CONFIG[type],layer=activeMineLevel(),mine=activeMine();
+ if(!config||!layer||!mine)return false;
+ const occupied=new Set((layer.equipment||[]).map(machine=>machine.x+","+machine.z));
+ const candidates=[];
+ for(let radius=0;radius<=5;radius++)for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
+  if(Math.abs(dx)+Math.abs(dz)!==radius)continue;
+  const x=S.player.x+dx,z=S.player.y+dz,key=x+","+z;
+  if(isMineTunnel(layer,x,z)&&!occupied.has(key))candidates.push({x,z,radius});
+ }
+ candidates.sort((a,b)=>a.radius-b.radius||a.z-b.z||a.x-b.x);
+ const pos=candidates[0];
+ if(!pos){toast("장비를 설치할 빈 광산 통로가 없습니다.","warn");return false}
+ if(!takeItems(config.cost)){toast("장비 설치 재료가 부족합니다: "+Object.entries(config.cost).map(([id,n])=>(RESOURCE[id]?.name||id)+" "+n).join(" · "),"warn");return false}
+ const result=installMineEquipment(layer,type,pos.x,pos.z,"ME-"+mine.id+"-"+S.player.mineLevel+"-"+S.tick+"-"+type);
+ if(!result.ok){toast("광산 장비 설치에 실패했습니다.","error");return false}
+ log(mine.name+" · "+S.player.mineLevel+"층 "+config.name+" 설치","good");
+ markDirty();markSceneDirty();renderMinePanel();renderInventory();drawWorld();toast(config.name+" 설치 완료");return true;
+}
+function loadMineTransportToElevator(){
+ if(S.player.layer!=="mine"){toast("광산 안에서 운반 버퍼를 회수해야 합니다.","warn");return 0}
+ const mine=activeMine(),level=S.player.mineLevel,layer=activeMineLevel();
+ if(!mine||!layer)return 0;
+ const packets=takeMineTransportBuffer(layer,1000);
+ if(!packets.length){toast("엘리베이터로 옮길 광석이 없습니다.","warn");return 0}
+ let moved=0;
+ for(const packet of packets){
+  if(!RESOURCE[packet.itemID]||!storeInMineElevator(level,packet.itemID,packet.quantity,
+    {quality:packet.quality,purity:packet.purity,synthetic:false},mine.id)){
+    layer.transportBuffer.push(packet);
+  }else moved+=packet.quantity;
+ }
+ if(moved){log(mine.name+" · "+level+"층 광산 엘리베이터 적재 · "+moved+"개","good");toast("광산 엘리베이터에 "+moved+"개 적재");markDirty();renderMinePanel();renderMachineDetails();renderInventory();}
+ return moved;
+}
+function renderMinePanel(){
+ const el=$("mine-panel-content");if(!el)return;
+ const mines=Object.values(S.mines||{}),mine=activeMine(),level=activeMineLevel();
+ if(!mine||!level){el.innerHTML='<div class="inspector-empty"><strong>광산 데이터가 없습니다.</strong></div>';return}
+ const deposits=Object.values(level.deposits||{}),hidden=deposits.filter(node=>!node.exposed&&node.amount>0),discovered=hidden.filter(node=>node.discovered);
+ const exposed=deposits.filter(node=>node.exposed&&node.amount>0),equipment=level.equipment||[],transport=level.transportBuffer||[];
+ const water=Object.keys(level.waterCells||{}).length,rocks=Object.values(level.geology||{});
+ const byVein=new Map();for(const node of deposits){const row=byVein.get(node.veinId)||{type:node.type,hidden:0,exposed:0,amount:0};row.hidden+=node.exposed?0:1;row.exposed+=node.exposed?1:0;row.amount+=node.amount;byVein.set(node.veinId,row)}
+ const transportCount=transport.reduce((sum,row)=>sum+Number(row.quantity||0),0);
+ const elevator=elevatorBufferSummary(S.player.mineLevel,mine.id),elevatorCount=elevator.reduce((sum,row)=>sum+row.quantity,0);
+ const equipmentOptions=Object.entries(MINE_EQUIPMENT_CONFIG).map(([id,cfg])=>'<option value="'+id+'">'+cfg.name+' · '+cfg.powerKW+' kW · '+Object.entries(cfg.cost).map(([item,n])=>(RESOURCE[item]?.name||item)+' '+n).join(" / ")+'</option>').join("");
+ const mineOptions=mines.map(item=>'<option value="'+item.id+'" '+(item.id===mine.id?"selected":"")+'>'+item.name+'</option>').join("");
+ const counts=Array.from({length:MINE_LEVELS},(_,i)=>'<span class="mine-level-chip '+(S.player.mineLevel===i+1?"active":"")+'">'+(i+1)+'층</span>').join("");
+ el.innerHTML='<div class="mine-overview-grid"><div><small>선택 광산</small><strong>'+mine.name+'</strong></div><div><small>현재 층 / 심도</small><strong>'+S.player.mineLevel+'층 · '+Math.abs(level.floorY)+'m</strong></div><div><small>숨은 광맥</small><strong>'+byVein.size+'개 · 발견 '+new Set(discovered.map(v=>v.veinId)).size+'</strong></div><div><small>노출 광맥 / 지하수</small><strong>'+exposed.length+' / '+water+'칸</strong></div></div><div class="mine-level-strip">'+counts+'</div><label class="mine-field-label" for="mine-selected-id">독립 광산</label><select id="mine-selected-id" class="mine-field">'+mineOptions+'</select><div class="mine-action-row"><button type="button" class="action-button" id="mine-scan-button">⌕ 현재 위치 스캔</button><button type="button" class="action-button secondary" id="mine-scan-wide">광역 지질 조사</button></div><div class="mine-hint">스캐너는 숨은 광맥의 위치를 찾아 표시합니다. 발견된 암석은 곡괭이로 굴착해야 채굴할 수 있습니다.</div><div class="mine-equipment-heading"><strong>광산 전용 장비</strong><span>'+equipment.length+'대 설치</span></div><div class="mine-place-row"><select id="mine-equipment-type" class="mine-field">'+equipmentOptions+'</select><button type="button" class="action-button" id="mine-place-equipment">장비 설치</button></div><div class="mine-equipment-list">'+(equipment.map(machine=>{const cfg=MINE_EQUIPMENT_CONFIG[machine.type];return '<div class="mine-equipment-row"><span>'+cfg.icon+'</span><div><strong>'+cfg.name+'</strong><small>'+machine.x+','+machine.z+' · '+Math.round(machine.condition)+'% 내구도 · '+machine.totalProcessed+' 처리</small></div><b>'+machine.status+'</b></div>'}).join("")||'<div class="mine-empty">아직 설치된 장비가 없습니다.</div>')+'</div><div class="mine-transport-card"><div><strong>광산 운반 버퍼</strong><span>'+transportCount+'개</span></div><small>'+transport.slice(0,4).map(packet=>(RESOURCE[packet.itemID]?.name||packet.itemID)+' × '+packet.quantity).join(" · ")+'</small><button type="button" class="action-button secondary" id="mine-load-elevator" '+(transportCount<=0?"disabled":"")+' >엘리베이터로 이송</button></div><div class="mine-transport-card"><div><strong>지상 엘리베이터 버퍼</strong><span>'+elevatorCount+'개</span></div><small>'+elevator.slice(0,4).map(packet=>(RESOURCE[packet.id]?.name||packet.id)+' × '+packet.quantity).join(" · ")+'</small><small>지상에서 아이템 엘리베이터 상세 화면을 열고 이 광산·층의 재고를 회수할 수 있습니다.</small></div><div class="mine-stats-grid"><div><small>누적 채굴량</small><strong>'+fmt(mine.stats?.totalMined||0)+'개</strong></div><div><small>암석층 종류</small><strong>'+new Set(rocks.map(row=>row.type)).size+'종</strong></div><div><small>자연 동굴</small><strong>'+(level.chambers?.length||0)+'곳</strong></div><div><small>굴착 공간</small><strong>'+Object.keys(level.excavatedCells||{}).length+'칸</strong></div></div>';
+ const panel=$("panel-mine");
+ if(panel&&!panel.dataset.bound){
+  panel.dataset.bound="1";
+  panel.addEventListener("click",event=>{
+   if(event.target.closest("#mine-scan-button"))scanMineArea(S.player.x,S.player.y,7);
+   if(event.target.closest("#mine-scan-wide"))scanMineArea(S.player.x,S.player.y,12);
+   if(event.target.closest("#mine-place-equipment"))placeMineEquipment($("mine-equipment-type")?.value);
+   if(event.target.closest("#mine-load-elevator"))loadMineTransportToElevator();
+  });
+  panel.addEventListener("change",event=>{
+   if(event.target.id==="mine-selected-id"&&S.player.layer!=="mine"){
+    S.player.mineId=event.target.value;markDirty();renderMinePanel();
+   }
+  });
+ }
+}
+function tickMineOperations(dt,powerSnapshot){
+ let changed=false,terrainChanged=false;
+ const ratio=clamp(Number(powerSnapshot?.ratio??1),0,1);
+ for(const mine of Object.values(S.mines||{}))for(const level of Object.values(mine.levels||{})){
+  const result=tickMineEquipment(mine,level,dt,ratio,S.seconds);
+  changed=changed||result.changed;terrainChanged=terrainChanged||!!result.terrainChanged;
+ }
+ if(changed)markDirty();
+ if(terrainChanged)markSceneDirty();
+}
+
 function tick(dt){
  if(S.paused||S.victory)return;
  const context={state:S,dt,power:null};
@@ -1501,7 +1601,7 @@ function tick(dt){
   STATE_READ(){S.seconds+=dt;S.tick++;if(!E2E_MODE)updateSurvival(dt);if(S.tick%100===0)updateTreeGrowth(10);ensureCooldownIndex();for(const key of activeCooldownKeys){const node=S.nodes?.[key];if(!node||!(node.cooldown>0)){activeCooldownKeys.delete(key);continue}node.cooldown=Math.max(0,node.cooldown-dt);if(node.cooldown<=0)activeCooldownKeys.delete(key)}},
   PRODUCTION_STATE(){for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
   POWER_RESOLVE(){context.power=currentPower(dt,true)},
-  PRODUCTION_PROGRESS(){for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower())},
+  PRODUCTION_PROGRESS(){for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower());tickMineOperations(dt,context.power||currentPower())},
   POWER_STABILITY(){
   /* Keep tick-start power allocation; resolve the independent fluid graph once per fixed tick. */
   const fluidPowerRatio=building=>{
@@ -1519,7 +1619,7 @@ function tick(dt){
   if(conversion.changed||fluid.metrics.totalPumpedL>0||fluid.metrics.totalDeliveredL>0||fluid.metrics.totalLeakedL>0)markDirty();
  },
   CONVEYOR_TRANSFER(){tickBelts(dt)},
-  METRICS(){tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  METRICS(){tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch();if(activePanel==="mine")renderMinePanel()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
 }
@@ -1768,7 +1868,7 @@ function wireControls(){
 }
 
 function renderQuickObjectives(){const q=getQuest();if($("active-mission-hud")){$("active-mission-hud").innerHTML=q?'<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>':'<small>CAMPAIGN COMPLETE</small><strong>행성 안정화 완료</strong><span>메인 스토리가 완료되었습니다.</span>'}if(!q){$("quick-objectives").innerHTML='<div class="objective-mini"><small>CAMPAIGN COMPLETE</small><strong>행성 안정화 완료</strong><div class="mini-progress"><i style="width:100%"></i></div></div>';return}const p=Math.min(q.max,q.progress(S));$("quick-objectives").innerHTML='<div class="objective-mini"><small>ACTIVE OBJECTIVE</small><strong>'+q.title+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>ORBIT DIRECTIVE</small><strong>'+q.desc+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>COMPLETION REWARD</small><strong>'+fmt(q.reward)+' D · 자금 보상</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div>'}
-function renderAll(){renderHud();renderBuildList();renderFactory();renderFluidPanel();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
+function renderAll(){renderHud();renderBuildList();renderFactory();renderFluidPanel();renderInventory();if(activePanel==="mine")renderMinePanel();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
 function hydrateState(input){
  markSceneDirty();
  const incoming=input&&typeof input==="object"?input:{};
@@ -1786,11 +1886,11 @@ function hydrateState(input){
  if(!mineAudit.valid)throw new Error("광산 저장 데이터 검증 실패: "+mineAudit.errors.slice(0,8).join(", "));
  const mineID=resolvePlayerMineID(incoming.player,mines);
  S={
-  ...base,...incoming,worldVersion:6,mines,
+  ...base,...incoming,worldVersion:7,mines,
   player:{...base.player,...incoming.player,mineId:mineID},
   inventory:{...base.inventory,...incoming.inventory},
   meta:{...incoming.meta},
-  tools:{...base.tools,...incoming.tools},
+  tools:{...base.tools,...incoming.tools,scanner:incoming.tools?.scanner??true},
   activeTool:incoming.activeTool||"pickaxe",
   campaign:{...base.campaign,...incoming.campaign},
   flattened:{...incoming.flattened},
