@@ -1471,7 +1471,8 @@ function updatePerformanceTelemetry(now=performance.now(),force=false){
  const report=world3d.inspectPerformance?.()||{};
  const put=(id,value)=>{const el=$(id);if(el)el.textContent=String(value)};
  const memory=Number(report.memoryGB)||0,cores=Number(report.cpuCores)||0;
- put("perf-device",report.deviceLabel?(report.deviceLabel+" · "+cores+"코어 / "+memory+"GB"):"호환 그래픽");
+ const deviceText=report.deviceClass==="fallback"?(report.deviceLabel||"호환 그래픽"):(report.deviceLabel?report.deviceLabel+" · "+cores+"코어 / "+memory+"GB":"호환 그래픽");
+ put("perf-device",deviceText);
  put("perf-tier",(report.tierLabel||"호환 모드")+" · "+(Number(report.renderFps)||30)+" FPS 목표");
  put("perf-fps",Math.max(0,Math.round(Number(report.fps)||0))+" FPS");
  put("perf-frame",Number(report.averageFrameMs||0).toFixed(1)+" ms");
