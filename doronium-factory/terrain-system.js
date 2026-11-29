@@ -154,14 +154,16 @@ export function makeMineDeposits(seed=827142){
     const occupied=new Set(Object.values(deposits)
       .filter(node=>node.level===geology.level)
       .map(node=>node.x+","+node.z));
-    const allTunnelCells=[];
-    for(let z=1;z<MINE_H-1;z++)for(let x=1;x<MINE_W-1;x++){
-      const key=x+","+z;
-      if(mineTunnelAt(x,z)&&!occupied.has(key))allTunnelCells.push({x,z});
-    }
-    for(let veinIndex=0;veinIndex<geology.clusterCount&&allTunnelCells.length;veinIndex++){
-      const startIndex=Math.floor(random()*allTunnelCells.length);
-      const startCell=allTunnelCells.splice(startIndex,1)[0];
+    for(let veinIndex=0;veinIndex<geology.clusterCount;veinIndex++){
+      const available=[];
+      for(let z=1;z<MINE_H-1;z++)for(let x=1;x<MINE_W-1;x++){
+        const key=x+","+z;
+        if(!mineTunnelAt(x,z)||occupied.has(key))continue;
+        const hasFreeNeighbor=directions.some(([dx,dz])=>mineTunnelAt(x+dx,z+dz)&&!occupied.has((x+dx)+","+(z+dz)));
+        if(hasFreeNeighbor)available.push({x,z});
+      }
+      if(!available.length)break;
+      const startCell=available[Math.floor(random()*available.length)];
       const targetSize=2+Math.floor(random()*3);
       const frontier=[startCell],frontierKeys=new Set([startCell.x+","+startCell.z]),cluster=[];
       while(frontier.length&&cluster.length<targetSize){
@@ -194,9 +196,6 @@ export function makeMineDeposits(seed=827142){
           purity:Math.min(99,86+geology.level+Math.floor(random()*8)),
           generated:true,veinId,veinIndex:cellIndex,veinSize:cluster.length
         };
-      }
-      for(let i=allTunnelCells.length-1;i>=0;i--){
-        if(occupied.has(allTunnelCells[i].x+","+allTunnelCells[i].z))allTunnelCells.splice(i,1);
       }
     }
   }
