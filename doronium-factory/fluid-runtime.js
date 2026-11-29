@@ -289,7 +289,26 @@ export function resolveFluidNetworks({
       totalDeliveredL+=row.deliveredL;
     }
     const deliveredL=deliveredRows.reduce((sum,row)=>sum+row.deliveredL,0);
-    const pumpUseTarget=Math.min(pumpAvailableL,deliveredL+leakL);
+    const pumpUseForConsumers=Math.min(pumpAvailableL,deliveredL+leakL);
+    const tankDraw=Math.max(0,deliveredL+leakL-pumpUseForConsumers);
+    let remainingTankDraw=tankDraw;
+    for(const tank of tanks){
+      const b=tank.building,volume=clamp(b.fluidVolumeL,0,b.fluidCapacityL,0);
+      const draw=Math.min(volume,remainingTankDraw);
+      b.fluidVolumeL=Math.max(0,volume-draw);remainingTankDraw-=draw;
+      if(remainingTankDraw<=EPSILON)break;
+    }
+    let pumpSurplus=Math.max(0,pumpAvailableL-pumpUseForConsumers),tankFillTotal=0;
+    for(const tank of tanks){
+      if(pumpSurplus<=EPSILON)break;
+      const b=tank.building,capacity=clamp(b.fluidCapacityL,100,100000,2000);
+      const volume=clamp(b.fluidVolumeL,0,capacity,0);
+      const fill=Math.min(capacity-volume,pumpSurplus);
+      b.fluidVolumeL=volume+fill;pumpSurplus-=fill;tankFillTotal+=fill;
+      if(fill>0){b.fluidType=fluidType;b.fluidTempC=finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC)}
+    }
+    /* Pumped litres include both downstream delivery and tank filling. */
+    const pumpUseTarget=Math.min(pumpAvailableL,pumpUseForConsumers+tankFillTotal);
     let pumpRemaining=pumpUseTarget;
     for(const row of pumpRows){
       row.used=Math.min(row.available,pumpRemaining);
@@ -298,23 +317,6 @@ export function resolveFluidNetworks({
         row.source.amount=Math.max(0,finite(row.source.amount)-row.used/100);
         totalPumpedL+=row.used;
       }
-    }
-    const tankDraw=Math.max(0,deliveredL+leakL-pumpUseTarget);
-    let remainingTankDraw=tankDraw;
-    for(const tank of tanks){
-      const b=tank.building,volume=clamp(b.fluidVolumeL,0,b.fluidCapacityL,0);
-      const draw=Math.min(volume,remainingTankDraw);
-      b.fluidVolumeL=Math.max(0,volume-draw);remainingTankDraw-=draw;
-      if(remainingTankDraw<=EPSILON)break;
-    }
-    let pumpSurplus=Math.max(0,pumpAvailableL-pumpUseTarget);
-    for(const tank of tanks){
-      if(pumpSurplus<=EPSILON)break;
-      const b=tank.building,capacity=clamp(b.fluidCapacityL,100,100000,2000);
-      const volume=clamp(b.fluidVolumeL,0,capacity,0);
-      const fill=Math.min(capacity-volume,pumpSurplus);
-      b.fluidVolumeL=volume+fill;pumpSurplus-=fill;
-      if(fill>0){b.fluidType=fluidType;b.fluidTempC=finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC)}
     }
     const storedTemperatures=facilities.map(node=>Number(node.building.fluidTempC)).filter(Number.isFinite);
     const initialTemperature=storedTemperatures.length?storedTemperatures.reduce((sum,value)=>sum+value,0)/storedTemperatures.length:FLUID_TYPE_INFO[fluidType].temperatureC;
