@@ -2296,10 +2296,10 @@ if(E2E_MODE){
     S.player={...S.player,layer:"mine",mineId:mineID,mineLevel:1,x:3,y:12,viewMode:"first"};
     const testCells=["3,12","4,12","5,12","6,12","7,12"];
     for(const key of testCells){layer.tunnels[key]=true;delete layer.deposits[key]}
-    const veinCell=[[3,13],[3,11],[2,12],[4,13],[4,11],[2,13],[5,13],[5,11],[6,13],[6,11]]
-      .find(([x,z])=>!isMineTunnel(layer,x,z)&&[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>isMineTunnel(layer,x+dx,z+dz)));
-    if(!veinCell)throw new Error("E2E fixture could not find a solid rock cell adjacent to the mine tunnel");
-    const [veinX,veinZ]=veinCell,veinKey=mineCellKey(veinX,veinZ);
+    const veinX=3,veinZ=13,veinKey=mineCellKey(veinX,veinZ);
+    // Deterministic fixture: force this adjacent cell to be solid rock even when
+    // the selected random mine seed generated a tunnel at the same coordinate.
+    delete layer.tunnels[veinKey];
     delete layer.deposits[veinKey];
     layer.geology[veinKey]={type:"granite",hardness:1.1,depthM:42};
     const vein={mineId:mineID,level:1,x:veinX,z:veinZ,type:"ironOre",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+9,seed:778899,veinId:mineID+"_L1_E2E",discovered:false,exposed:false,hostRock:true,veinWidth:"wide",veinSpanCells:2,veinLength:3};
