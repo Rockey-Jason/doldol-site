@@ -99,3 +99,23 @@ See `SPEC_GAP_MATRIX.md`. Overall v4.5.0 Gate remains Partial/Conflict while Flu
 
 - Fluid behavior is a deterministic game model, not continuous fluid dynamics. Full steam/condensation, chemical conversion networks, contamination-source/refinement contracts and broad process recipe integration remain open.
 - Full logistics contracts/rail freight, power NetworkID battery/transmission topology, canonical Infinity power/ID alignment and other pre-existing v4.5 conflict gates remain open.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 3: advanced logistics
+
+- Branch: project-infinity/phase1-fluid-networks-20261129.
+- Runtime: logistics-runtime.js; regression suite: logistics-runtime.test.mjs.
+- Sorter: selectable item ID, resource category, minimum quality and minimum purity. Accepted payloads use the forward port; rejected payloads use the side/reject port.
+- Merger: bounded FIFO with maximum 24 packets and 5,000 item units. Packet quality, purity, synthetic provenance and stack reference are retained.
+- Distributor: checks adjacent port acceptance/occupancy and chooses the next available port with a persisted round-robin cursor.
+- Shipping center: product + batch-size contract; only contract-matching products enter a bounded FIFO shipment queue. A batch enters timed transit after the exact contract amount is accumulated; payout is applied only after transit completes.
+- Freight throughput: later cargo may queue while another shipment is in transit. On arrival, the next batch is loaded on the next powered logistics step. Payloads larger than the remaining batch are split; unused units and metadata remain in the queue for the next batch.
+- Machine feed: warehouse or belt_only. Belt-only machines do not auto-pull inventory or expose manual warehouse supply; only the local conveyor input buffer can satisfy recipe demand and provenance checks.
+- Power and pause: powered logistics devices require the normal 80% threshold and reject new cargo during brownout or global automation pause.
+- Safety: save validation covers sorter rules, merger and shipment queue packet/unit limits, contract item identity, shipment progress, transit manifest and feed mode. Demolition returns buffered output/input/merger/shipment queue cargo; a shipping center with an active in-transit manifest cannot be demolished.
+- Verification run #46233071157: validate-web-game and browser-regression both passed; Node 85/85; Playwright desktop and mobile-emulation WebGL passed; virtual 36,000-tick stress produced 296 iron plates with ledger reconciliation.
+- The website-wide runtime polish quality check was also corrected to assert the current factory controller cache tag (factory.js?v=73) and passed in run #46233071182.
+
+### Phase 3 limitations
+
+This phase implements deterministic game-level conveyors/facility logistics and timed freight contracts. It does not yet render freight vehicles or solve road/rail routes in the 3D world. Multiple freight hubs, dynamic external market demand/pricing, full Stack ownership-ledger coverage of every transport route and physical device throughput/soak testing remain future work.
