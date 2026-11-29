@@ -14,7 +14,7 @@
 | 0 프로젝트 감사 | Partial | `Docs/PROJECT_AUDIT.md`, 본 문서, `SAVE_COMPATIBILITY_REPORT.md` | 기존 파일·저장 키·월드·CI를 조사했고 Unity/웹 차이를 기록 | 실제 Android/iOS 기기, 장시간 실제 실행, 전체 사용자 세이브 표본은 확인하지 못함 |
 | 1 Core Runtime / 데이터 | Partial | `simulation-core.js`, `game-data-validation.js`, `failure-runtime.js` | 0.1초 고정 간격, 18개 Stage trace, stack ID/예약/검증, 전체 활성 예약 원장의 stack별 합계 검증 및 초과 차감 fail-closed, 연구 그래프 검증, 저장 가능한 RNG/실패 이벤트 구조 | 모든 Stage의 별도 권위 처리기, 도메인 이벤트/RewardClaimID 전역 적용, Stack 소유권·provenance 완전 구현 미완 |
 | 2 플레이어·카메라·입력 | Partial | `factory.js`, `world3d.js`, `e2e/factory-smoke.mjs` | 1·3인칭/전략 시점, 실제 W/Space 이동·점프, blur/hidden/전환 입력 초기화, ≤0.2타일 충돌 substep, 저장 위치/광산 귀환/리스폰 안전 칸 복구, 장애물 감지 후 3인칭 카메라 자동 후퇴·부드러운 복귀, 경계 제한. CI #2082 Playwright 데스크톱/모바일 에뮬레이션 통과 | 실제 Android/iOS·게임패드, 저사양 실기기, 장시간 실제 실행과 더 넓은 카메라/충돌 edge-case 검증 미완 |
-| 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 두 대륙 192×160 타일, 8 바이옴, 높낮이 지형, 5층 지하 광산, Seed 기반 생성, 현재 정적 광산 데이터에 자연 도로늄 광맥 없음 | 사양의 2048m×2048m와 현재 타일 월드 실제 범위/좌표 체계가 다름. 기존 세이브/건물 무손실 월드 스케일 변환 정책 필요 |
+| 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 192×160 지상 월드와 8 바이옴, 5층 지하 지질 생성 v6, 시드 기반 연결형 광맥, 광석 품질/순도 메타데이터, v5→v6 저장 데이터 병합 및 기존 채굴량 보존 | 명세의 2048m×2048m와 레거시 좌표 체계가 불일치. 무손실 월드 스케일 변환과 정식 Doronium ID 마이그레이션은 최종 단계에서 처리 필요 |
 | 4 인벤토리·아이템·제작 트랜잭션 | Partial | simulation-core.js, factory.js, fusion-runtime.js | ItemStack 단위 수량/품질/순도/synthetic, split/merge, 5000 상한, per-stack reservation, 전체 활성 예약 원장의 stack별 aggregate 검증, 잘못된 예약 상태에서 fail-closed 원자적 차감. 퓨전 예약 재료는 판매·제작·생존·수확·건설·연료 사용에서 잠기며, 수동 기계 투입은 실제 소비된 스택의 품질/순도/synthetic 메타데이터를 보존 | owner-domain, NeverSplit/NeverMerge 정책, 컨베이어/창고/배송의 모든 소유권 이전 원자성, 메타데이터 추적의 모든 자동 물류 경로 적용 미완 |
 | 5 기계·생산 | Partial | `production-runtime.js`, `factory.js`, `failure-runtime.js` | 전력 gate, ramp 온도/압력, 안전범위, wear, completion buffer 1개, 결정론적 hazard 계산기 | 실제 MachineData 기반 FailureProfile·등급별 결과가 미등록이므로 게임 내 고장 롤/자원 손실/잔류물 적용은 비활성. 정비 레시피/재개 경계 미완 |
 | 6 전력·물류·유체·저장 | Partial | `factory.js`, `simulation-core.js` | 단순 전력 총량, 벨트 인접 이동, 창고·시장·기계 출력 전달, 로컬 저장 백업 | NetworkID·배터리/변압기 그래프, Sorter/Splitter/Merger/루프 교착, 별도 Fluid graph·탱크·밸브·예약·오염 미구현 |
@@ -73,3 +73,31 @@
 - 배포는 Pages workflow의 성공 결과를 별도로 확인한다.
 
 **완료 선언 기준:** 위 Phase 중 Partial/Conflict/Missing이 하나라도 남아 있으면 전체 v4.5.0 완성이라고 보고하지 않는다. 각 Gate를 통과한 구체 기능만 Implemented로 승격한다.
+
+## 2026-11-29 — Phase 4 산업 네트워크 구현
+
+- **전력망:** 기존 `factory-systems.js`의 지역 네트워크, 변압기 연결, 배터리 충·방전과 우선순위 전력 배분을 유지하고 시스템 회귀 테스트로 연결·격리 동작을 재검증했다.
+- **유체망:** 신규 `fluid-runtime.js`가 인접 파이프/탱크/펌프/밸브를 연결 요소로 묶고, 닫힌 밸브는 네트워크를 분리한다. 원유·물 등 한 네트워크의 유체 종류가 섞이면 fail-closed한다.
+- **유체 설비:** 산업용 파이프, 500 L 탱크, 개폐 밸브, 전력 소비형 펌프를 추가했다. 펌프는 실제 지상 물/원유 노드의 자원을 차감하고, 레시피 입력이 필요한 생산 설비로 유체를 전달한다.
+- **유량·버퍼:** 연결 유체망의 병목 유량은 12 L/s로 제한하고, 설비 우선순위에 따라 공급한다. 소수 L 단위 도착량은 기계별 `fluidRemainders`에 저장하며 정수 아이템 단위가 모일 때만 레시피 버퍼에 커밋한다.
+- **저장·시각화:** 탱크의 종류/잔량과 기계의 유체 잔여량은 기존 건물 저장 데이터에 포함된다. 3D 월드에 파이프·탱크·밸브·펌프 전용 모델과 색상, 설비 상세 패널의 네트워크 상태/밸브 토글을 추가했다.
+- **물류:** 기존 컨베이어의 한 틱 한 구간 이동, 대상 점유 확인, 도착 칸 예약과 출력 버퍼 전달을 유지하고 중복 이동/복제 회귀 테스트를 계속 실행한다.
+- **남은 네트워크 범위:** 유체 압력 구배, 온도·오염·누수/파손, 방향성 밸브, 실제 분기별 엣지 유량 계산, 복수 유체 동시 수송은 아직 구현되지 않았다. 전력 케이블 포트/소유권의 완전한 도메인 그래프와 전 물류 경로의 글로벌 ownership ledger도 남아 있다. 따라서 v4.5.0 전체 게이트와 Phase 4 네트워크 사양은 **Partial**이다.
+
+### Phase 4 검증
+
+- Doronium Factory validation run [#2125](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210898) — **success**: JavaScript/static checks, core Node **54/54**, geology Node **6/6**, fluid Node **9/9**, Playwright desktop WebGL + mobile-emulation WebGL regression passed.
+- Playwright covered powered pump → pipes → valve → tank → refinery delivery, source depletion, fractional-litre persistence after save hydration, whole-unit recipe buffer commitment, tank save/reload and closed-valve isolation without draining the disconnected source.
+- The same run verified all **75** building definitions and the current resource/catalog/research registries with no validation warnings. Browser screenshot artifact: [15310614493](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210898#artifacts).
+- Doronium Factory Systems Tests [#135](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264210852), Dori Site Quality Gate [#843](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264215113), ROCKEY deployment [#1145](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264215165), and Pages build/deployment [#3872](https://github.com/Rockey-Jason/doldol-site/actions/runs/46264214503) — **success**.
+- The regression retained the existing **36,000 fixed ticks** virtual soak: **296** iron plates, ore-equivalent balance **50,000**, coal-equivalent balance **30,000**. This is accelerated simulation time, not a wall-clock hour. The 390×844 mobile profile is emulation, not a physical handset test.
+
+## Five-stage delivery plan — Phase 5 is the final stage
+
+1. Phase 1 — Simulation, inventory transaction and save/input foundations.
+2. Phase 2 — Player controls, collision, camera and safe recovery.
+3. Phase 3 — Deterministic surface/underground world and mining geology.
+4. Phase 4 — Power, fluids and logistics network foundations, with the above documented remaining scope.
+5. **Phase 5 — FINAL:** cross-system integration, canonical Doronium identifier/save migration, production/failure/repair and packaging/contracts, complete material ownership, progression/economy balance, performance/security audits, and final release/device verification.
+
+No Phase 6 is planned; Phase 5 is the terminal completion and release phase.
