@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_LOGISTICS_QUEUE_PACKETS,MAX_LOGISTICS_QUEUE_UNITS,
-  normalizeLogisticsPayload,logisticsQueueUnits,canEnqueueLogisticsPayload,
+  normalizeLogisticsPayload,logisticsQueueUnits,canEnqueueLogisticsPayload,validateLogisticsState,
   enqueueLogisticsPayload,dequeueLogisticsPayload,sorterMatchesPayload,
   chooseRoundRobinRoute,canAcceptShipmentPayload,acceptShipmentPayload,advanceShipment
 } from "./logistics-runtime.js";
@@ -103,4 +103,35 @@ test("partial freight order never pays before its contracted quantity is loaded"
   assert.equal(advanceShipment(shipping,100,2),null);
   assert.equal(shipping.shipped||0,0);
   assert.equal(shipping.shipmentProgress,4);
+});
+
+test("logistics save validator rejects malformed merger packets and invalid sorter/feed settings",()=>{
+  const valid=validateLogisticsState({buildings:[
+    {uid:"sorter",type:"catalog_sorter",sortMode:"min_quality",minQuality:90},
+    {uid:"merger",type:"catalog_merger",logisticsQueue:[{id:"ironOre",qty:2,meta:{quality:90,purity:90,synthetic:false}}]},
+    {uid:"machine",type:"smelter",feedMode:"belt_only"}
+  ]});
+  assert.equal(valid.valid,true);
+  const invalid=validateLogisticsState({buildings:[
+    {uid:"bad-sorter",type:"catalog_sorter",sortMode:"mystery"},
+    {uid:"bad-merger",type:"catalog_merger",logisticsQueue:[{id:"",qty:0}]},
+    {uid:"bad-machine",type:"smelter",feedMode:"infinite"}
+  ]});
+  assert.equal(invalid.valid,false);
+  assert.ok(invalid.errors.includes("invalid-sort-mode:bad-sorter"));
+  assert.ok(invalid.errors.includes("invalid-merger-payload:bad-merger"));
+  assert.ok(invalid.errors.includes("invalid-machine-feed-mode:bad-machine"));
+});
+
+test("shipping validator checks contract and in-transit cargo fields",()=>{
+  const valid=validateLogisticsState({buildings:[{
+    uid:"shipping",type:"catalog_shipping_center",contractItemId:"ironPlate",
+    shipmentInTransit:{itemID:"ironPlate",quantity:10,remainingSeconds:3}
+  }],resources:{ironPlate:{name:"Iron Plate"}}});
+  assert.equal(valid.valid,true);
+  const invalid=validateLogisticsState({buildings:[{
+    uid:"shipping",type:"catalog_shipping_center",contractItemId:"missing",
+    shipmentInTransit:{itemID:"missing",quantity:0,remainingSeconds:-1}
+  }],resources:{ironPlate:{}}});
+  assert.equal(invalid.valid,false);
 });
