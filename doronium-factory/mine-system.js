@@ -84,7 +84,7 @@ function generateWater(tunnels,seed,level){
   const random=createRandom((seed^(level*0x165667b1)^0xd3a2646c)>>>0),waterCells={},pools=[];
   const candidates=Object.keys(tunnels).map(key=>{const [x,z]=key.split(",").map(Number);return {x,z,key}})
     .filter(p=>p.x>=9&&p.x<=33&&p.z>=5&&p.z<=20);
-  if(candidates.length&&level>=2){
+  if(candidates.length){
     const count=1+Math.floor(random()*2);
     for(let n=0;n<count;n++){
       const point=candidates[Math.floor(random()*candidates.length)],radius=1+Math.floor(random()*2),cells=[];
@@ -443,7 +443,7 @@ export function tickMineEquipment(mine,levelState,deltaSeconds,powerRatio=1,now=
   if(!mine||!levelState)return {changed:false,produced:0,moved:0,paused:0};
   const dt=clamp(Number(deltaSeconds)||0,0,1),power=clamp(Number(powerRatio)||0,0,1);
   const machines=[...(levelState.equipment||[])].sort((a,b)=>a.z-b.z||a.x-b.x||a.id.localeCompare(b.id));
-  let changed=false,produced=0,moved=0,paused=0;
+  let changed=false,terrainChanged=false,produced=0,moved=0,paused=0;
   for(const machine of machines){
     const config=MINE_EQUIPMENT_CONFIG[machine.type];if(!config)continue;
     if(machine.condition<=0){machine.status="BROKEN";continue}
@@ -455,7 +455,7 @@ export function tickMineEquipment(mine,levelState,deltaSeconds,powerRatio=1,now=
       machine.progress+=dt;machine.status="EXCAVATING";
       if(machine.progress>=config.cycleSeconds){
         const result=excavateMineCell(levelState,target.x,target.z,config.excavationStrength);machine.progress=0;
-        if(result.ok){machine.totalProcessed++;produced++;changed=true;machine.status="RUNNING"}
+        if(result.ok){machine.totalProcessed++;produced++;changed=true;terrainChanged=true;machine.status="RUNNING"}
         else machine.status=result.reason==="ROCK_TOO_HARD"?"BLOCKED_ROCK":"WAITING_ACCESS";
       }
       continue;
@@ -503,7 +503,7 @@ export function tickMineEquipment(mine,levelState,deltaSeconds,powerRatio=1,now=
       }
     }
   }
-  return {changed,produced,moved,paused};
+  return {changed,terrainChanged,produced,moved,paused};
 }
 export function takeMineTransportBuffer(levelState,maxQuantity=99999){
   if(!levelState)return [];
