@@ -1643,7 +1643,7 @@ function hydrateState(input){
   buildings:Array.isArray(incoming.buildings)?incoming.buildings:[],
   nodes:migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes)),
   sites:base.sites,
-  mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},
+  mineElevatorBuffers:(()=>{const source=incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},result={};for(const [key,value] of Object.entries(source)){const resolved=/^[1-5]$/.test(key)?mineID+":"+key:key;result[resolved]=value}return result})(),
   treeGrowthKeys:Array.isArray(incoming.treeGrowthKeys)?incoming.treeGrowthKeys.filter(key=>typeof key==="string"):(incoming.nodes&&typeof incoming.nodes==="object"?Object.entries(incoming.nodes).filter(([,node])=>node&&(["wood","birchTree","rubberTree","barkTree","frozenTree","fireTree"].includes(node.type))&&(node.permanentGrowth||Number(node.growthBoostUntil)>Number(incoming.seconds||0))).map(([key])=>key):[]),
   seen:incoming.seen||{},
   research:Array.isArray(incoming.research)?incoming.research:[],
@@ -1754,7 +1754,10 @@ if(E2E_MODE){
    firstDeposit.amount=Math.max(0,firstBefore-1);
    const isolated=secondDeposit.amount===secondBefore&&firstDeposit.mineId===first.id&&secondDeposit.mineId===second.id;
    firstDeposit.amount=firstBefore;
-   return {mineCount:mines.length,firstID:first.id,secondID:second.id,firstDepositMineID:firstDeposit.mineId,secondDepositMineID:secondDeposit.mineId,isolated,distinctSeeds:first.seed!==second.seed&&firstLayer.seed!==secondLayer.seed};
+   storeInMineElevator(2,"ironOre",3,{quality:91,purity:94},first.id);
+   const firstElevator=elevatorBufferSummary(2,first.id).find(row=>row.id==="ironOre")?.quantity||0;
+   const secondElevator=elevatorBufferSummary(2,second.id).find(row=>row.id==="ironOre")?.quantity||0;
+   return {mineCount:mines.length,firstID:first.id,secondID:second.id,firstDepositMineID:firstDeposit.mineId,secondDepositMineID:secondDeposit.mineId,isolated,distinctSeeds:first.seed!==second.seed&&firstLayer.seed!==secondLayer.seed,elevatorIsolated:firstElevator===3&&secondElevator===0};
   },
   snapshot:()=>structuredClone(S),
   backend:world3d.backend,
