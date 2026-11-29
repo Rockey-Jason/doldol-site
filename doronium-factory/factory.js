@@ -1657,6 +1657,11 @@ function hydrateState(input){
   fluidState:{...createFluidState(),...(incoming.fluidState&&typeof incoming.fluidState==="object"?incoming.fluidState:{})}
  };
  delete S.mineDeposits;
+ for(const building of S.buildings){
+  if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator","catalog_auto_miner"].includes(building.type)&&!S.mines?.[building.mineId]){
+   building.mineId=resolvePlayerMineID({surfacePosition:{x:Number(building.x)||0,y:Number(building.y)||0}},S.mines);
+  }
+ }
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);
  const doroniumMigration=migrateDoroniumSave(S);
