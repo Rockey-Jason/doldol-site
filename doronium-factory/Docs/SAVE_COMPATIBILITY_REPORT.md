@@ -55,3 +55,38 @@
 - 스킬 point / stack / failure RNG / event ID 저장 후 이어짐
 
 실제 계정 데이터에 대해 자동 migration을 수행했다는 의미는 아니다. 테스트 데이터와 실제 사용자 세이브는 구분한다.
+
+
+## 2026-11-29 — Independent mine / fluid state migration
+
+The current game world schema is now **worldVersion 6**. This is separate from the save-envelope schema (the checksum/backup envelope contract remains unchanged).
+
+- Existing local key remains `doronium_factory_infinite_industry_local_v1` and the per-account suffix remains unchanged.
+- Existing cloud key/table remain `dori_cloud_storage` / `doronium_factory_infinite_industry_v1`.
+- Existing save envelope validation, checksum, temporary read-back, 3-slot backup rotation and future-schema write protection remain in place.
+- Old `mineDeposits` records are migrated into the one mine resolved from the saved player mine ID or prior surface position. Other mine instances are populated from their independent deterministic seeds; their ore is not copied from the legacy mine.
+- Old player records gain a valid mine ID and current mine level. Legacy mining buildings (automatic miners and item/water/maglev elevators) without a mine ID are assigned to the nearest mine entrance based on their existing surface coordinates.
+- Old numeric mine-elevator buffer keys `"1"` … `"5"` migrate to `"mineID:level"` keys for the legacy player's resolved mine. New mine buffers never share stock across mines.
+- Per-mine extraction statistics are stored with each mine registry entry. Existing global aggregate `stats.gathered` remains for campaign compatibility.
+- Fluid runtime state is an additive `fluidState` field; existing resource inventory and legacy item stacks are not silently rewritten into a new fluid unit model. Tank fill/drain transfers finite existing fluid-item counts in 10L batches; source pumps deduct finite world-source quantity.
+- Save-time validation now checks runtime stacks, skills, mine registry/tunnel/deposit references and fluid facility/source/network invariants before snapshot persistence.
+- CI evidence: run [#46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057), 73/73 Node tests plus successful desktop/mobile-emulation browser regression.
+
+This migration has been exercised with generated/fixture saves in CI, not by automatically rewriting a user's live cloud account from this session. Existing cloud saves are migrated when opened by the updated game and are then saved through the existing save path.
+
+
+## 2026-11-29 — Phase 3 logistics persistence
+
+Phase 3 adds additive fields to existing building records; it does not change the local/cloud save key, save-envelope schema, checksum or backup format.
+
+- Sorter config: sortMode, filterItemId, filterCategory, minQuality, minPurity.
+- Merger state: logisticsQueue (bounded 24 packets / 5,000 units), logisticsQueuedUnits, output packet and accepted/merged counters.
+- Distributor state: distributionCursor, lastDistributionDir.
+- Machine input state: feedMode defaults to the legacy-compatible warehouse; belt_only is explicit opt-in.
+- Freight contract state: contractItemId, contractBatchSize, shipmentQueue, shipmentQueueUnits, partial-load quality/purity/provenance, in-transit manifest, shipment counter and payout fields.
+- Existing building objects lacking these fields continue to use their current legacy behavior/defaults; no user inventory is converted to new items.
+- Cargo in merger/shipment queues retains item ID, quantity, quality, purity, synthetic provenance and source stack reference. Save-time logistics validation checks all queue and manifest boundaries.
+- Demolition returns pending merger queues, in-building outputs, input buffers and freight waiting cargo. Active in-transit freight is protected from demolition rather than silently discarded.
+- CI fixture/E2E verification: run #46233071157, Node 85/85 plus successful desktop/mobile-emulation browser regression.
+
+No automatic rewrite of a live user's cloud save was performed during this implementation. Existing cloud data will receive additive defaults when loaded by the updated factory runtime and is persisted through the existing save path.

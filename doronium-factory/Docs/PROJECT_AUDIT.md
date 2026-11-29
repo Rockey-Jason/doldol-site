@@ -41,7 +41,7 @@
 
 See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 1. 192×160 tiles and legacy coordinate scale do not equal the 2048m×2048m spec world.
-2. No full graph-based FluidNetwork, tanks/valves/flow/contamination/reservations.
+2. Fluid network baseline is now implemented (separate typed graph, finite extraction, pumps, pipes, valves, tanks, pressure/flow, powered heating/cooling/filter primitives and production gating); full chemical conversion, contaminant-source/refinement contracts and continuous fluid physics remain open.
 3. Power uses aggregate generator/consumer totals, not isolated NetworkID topology and battery/transmission graph.
 4. Conveyor logic is one-dimensional adjacency transfer, without full sorter/splitter/merger/loop policy and global ownership ledger.
 5. Machine failure profiles/outcomes are not connected to live production.
@@ -66,3 +66,71 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The virtual one-hour test executes 36,000 fixed simulation ticks; it does not observe the app for a real wall-clock hour.
 - CI and Pages deployment results must be recorded from their actual workflow runs.
 - No Unity project/build is part of the approved browser-game target.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 1–2 re-audit
+
+### Current implementation verified on branch `project-infinity/phase1-fluid-networks-20261129`
+
+- Latest verified source commit: `495c2e9ea94bdfae471e287e8793f22947e8fe3d`.
+- GitHub Actions run [46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057) — both `validate-web-game` and `browser-regression` succeeded.
+- Node/static job: all **73/73** Node unit tests passed, including new fluid-runtime and mine-system suites, existing data/runtime/save tests, and syntax checks.
+- Browser regression: desktop and mobile-emulation Three.js WebGL renderer initialized; assertions for five mine instances, legacy mine migration, independent ore state, per-mine extraction statistics, per-mine elevator buffers, mine reticle/harvest, fluid dashboard, finite tank/source accounting and factory systems passed.
+- Virtual stress loop ran **36,000 fixed simulation ticks** and produced **296 iron plates**, with existing production ledger assertions preserved. This is a virtual simulation run, not a wall-clock 60-minute device soak.
+- Mobile viewport regression used 390×844 browser emulation; it is not a physical Android/iOS test.
+
+### Phase 1 — Fluid network
+
+- New renderer-independent `fluid-runtime.js`: seven fluid types, deterministic connected networks, source/pump flow, priority allocation, pressure drop, consumer minimum pressure, finite tanks, valve isolation, pipe wear/leak, thermal state and filter primitives.
+- Eight placeable fluid infrastructure facilities and one example fluid-reactor production facility integrated into `BUILDINGS`.
+- Dedicated fluid construction category, management tab and machine inspector controls added.
+- Simulation calls the fluid resolver once per canonical 0.1-second tick after power allocation. Fluid recipe production is throttled by actual delivered fraction and halts when no fluid is delivered.
+- Save path validates mine registry, fluid facilities, source quantities and network data before snapshot persistence. Existing local key, cloud key/table and save-envelope/checksum mechanism remain unchanged.
+- Performance safeguard: full fluid/world validation is not repeated on each simulation tick; authoritative validation runs before persistence.
+
+### Phase 2 — Independent mine exploration
+
+- New `mine-system.js` and tests generate five named mine instances from world seed + mine ID.
+- Each mine independently owns five levels of tunnel topology, branches, mineral locations and quantities; deposits include mine ID, level, coordinates, seed and depth.
+- Mine entry/exit, current mine ID/level, tunnel collision/pathing, renderer rebuild identity, mining, automated miner selection and statistics are connected to the active mine.
+- Mine-specific stats store per-resource mined quantities, total mined count and last extraction simulation time.
+- Mine elevator buffers use `mineID:level` keys, with a mine selector in the equipment inspector. Legacy level-only buffers migrate to the legacy player's nearest/primary mine.
+- Legacy mine registry absence in older saves migrates prior deposits into one mine; other mine instances retain their independent generated deposits. Legacy mine-aware buildings lacking an ID are assigned by nearest entrance during migration.
+- Save `worldVersion` is now 6. Existing account/cloud storage keys and save envelope format remain unchanged.
+
+### Known limitations retained deliberately
+
+- Pressure and flow are game-level deterministic approximations based on grid connectivity, path distance and per-fluid resistance; they are not a continuous computational-fluid-dynamics solver.
+- Direct world extraction currently covers water and crude-oil/fuel source nodes. Other fluid types can be staged through finite inventory-to-tank transfer; full material conversion, steam generation/condensation, chemical process chains and contamination sources/refinement are not complete.
+- The filter, heater and cooler currently expose runtime primitives; a full catalog of contaminant sources, filter cartridges and all recipe temperature compatibility contracts is still required.
+- Mine worlds are independently generated within the existing finite 40×24 underground dimensions and 5 levels; this does not resolve the separate canonical 2048m×2048m surface-world scale conflict.
+- Actual Android/iOS, low-end physical PC, thermal/memory soak and wall-clock one-hour tests remain Not Verifiable from GitHub CI.
+- Production, shipping contracts, global power topology/batteries/transmission and canonical Infinity manifest/power units remain separate Partial/Conflict gates.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 3 re-audit: Advanced logistics
+
+### Implemented baseline
+
+- New `logistics-runtime.js` and `logistics-runtime.test.mjs` provide deterministic, renderer-independent logistics payload, FIFO queue, sorting, routing, freight and persistence-validation primitives.
+- The existing sorter now supports exact item ID, resource category, minimum quality and minimum purity rules. A matching packet uses its forward outlet; rejected material uses the alternate reject outlet.
+- The merger retains a bounded FIFO queue of up to **24 packets / 5,000 item units**, preserving each packet's quality, purity, synthetic provenance and source stack reference.
+- The distributor checks all adjacent output ports and chooses an available port using a persisted round-robin cursor. Occupied or non-accepting exits are skipped.
+- The shipping center uses a selected product and batch-size contract. Incoming matching packets enter a bounded FIFO backlog; wrong products are rejected. A completed batch enters timed transit, and payout occurs only on arrival.
+- Oversized belt packets are split against the remaining contract capacity. The exact batch is sent and the remainder stays queued for a future batch; no cargo is dropped.
+- Freight can queue while another batch is in transit. Once arrival is resolved, the next FIFO batch is loaded during the same powered logistics tick.
+- Recipe machines can use `warehouse` or `belt_only` input mode. Belt-only recipes draw only from their own conveyor input buffers; inventory auto-pull and manual warehouse supply are disabled. Provenance checks use the actual feed source.
+- Logistics buildings obey the 80% powered-operation threshold and factory automation pause. Cargo cannot be accepted while the equipment is unpowered or globally paused.
+- Save-time validation covers sorter settings, merger packet/unit limits, shipment queue contents/product identity, shipment progress, in-transit product/quantity/time and machine feed mode. Deconstruction returns queued/output/input cargo; an in-transit shipping building cannot be removed.
+
+### Verification
+
+- Latest verified code commit: `634f08bbd0ffb6b356ef7799184dc207225ab77e`.
+- GitHub Actions [run #46233071157](https://github.com/Rockey-Jason/doldol-site/actions/runs/46233071157) — both `validate-web-game` and `browser-regression` succeeded.
+- Node suite: **85/85 passed** (logistics tests 35–46, plus fluid, mine, inventory, factory, Fusion, simulation and save suites).
+- Browser regression initialized desktop and mobile-emulation WebGL; verified logistics, fluid, five independent mines, migration, resource accounting and all retained factory E2E assertions.
+- Virtual soak: **36,000** fixed ticks, **296** iron plates produced, production ledger/inventory reconciliation preserved. Mobile viewport 390×844 remains browser emulation, not physical hardware.
+
+### Phase 3 boundary
+
+This is a game-level deterministic facility-to-facility logistics and timed freight contract baseline. There are no rendered trucks/trains, physical road/rail routefinding, external freight hubs, dynamic market demand or continuous multi-city shipping simulation in this pass. The broader contract shipping, rail freight and industrial logistics scope should remain Partial until those elements are implemented and tested.

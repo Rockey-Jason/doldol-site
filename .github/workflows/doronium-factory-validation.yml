@@ -42,7 +42,13 @@ jobs:
           node --check doronium-factory/skill-runtime.test.mjs
           node --check doronium-factory/save-store.js
           node --check doronium-factory/save-store.test.mjs
-          node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs
+          node --check doronium-factory/fluid-runtime.js
+          node --check doronium-factory/fluid-runtime.test.mjs
+          node --check doronium-factory/mine-system.js
+          node --check doronium-factory/mine-system.test.mjs
+          node --check doronium-factory/logistics-runtime.js
+          node --check doronium-factory/logistics-runtime.test.mjs
+          node --test doronium-factory/logistics-runtime.test.mjs doronium-factory/mine-system.test.mjs doronium-factory/fluid-runtime.test.mjs doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs
           node --check doronium-factory/world3d.js
           node --check doronium-factory/terrain-system.js
           node --check doronium-factory/e2e/factory-smoke.mjs
@@ -67,6 +73,12 @@ jobs:
           test -s doronium-factory/skill-runtime.test.mjs
           test -s doronium-factory/save-store.js
           test -s doronium-factory/save-store.test.mjs
+          test -s doronium-factory/fluid-runtime.js
+          test -s doronium-factory/fluid-runtime.test.mjs
+          test -s doronium-factory/mine-system.js
+          test -s doronium-factory/mine-system.test.mjs
+          test -s doronium-factory/logistics-runtime.js
+          test -s doronium-factory/logistics-runtime.test.mjs
           test -s doronium-factory/world3d.js
           test -s doronium-factory/terrain-system.js
           grep -q 'WORLD_W = 192' doronium-factory/terrain-system.js
@@ -76,6 +88,15 @@ jobs:
           grep -q 'beltAdaptive' doronium-factory/factory.js
           grep -q 'function harvestMineDeposit' doronium-factory/factory.js
           grep -q 'function enterMine' doronium-factory/factory.js
+          grep -q 'createMineRegistry' doronium-factory/factory.js
+          grep -q 'function activeMine' doronium-factory/factory.js
+          grep -q 'validateMineRegistry' doronium-factory/factory.js
+          grep -q 'validateLogisticsState' doronium-factory/factory.js
+          grep -q 'catalog_merger' doronium-factory/factory.js
+          grep -q 'acceptShipmentPayload' doronium-factory/factory.js
+          grep -q 'feedMode==="belt_only"' doronium-factory/factory.js
+          grep -q 'mineId' doronium-factory/factory.js
+          grep -q 'getMineLevel' doronium-factory/world3d.js
           grep -q 'function notifyNewMission' doronium-factory/factory.js
           grep -q 'function renderCatalog' doronium-factory/factory.js
           grep -q 'function renderFactory' doronium-factory/factory.js
@@ -96,6 +117,10 @@ jobs:
           grep -q 'doronium_factory_infinite_industry_v1' doronium-factory/factory.js
           grep -q 'function tickMachine' doronium-factory/factory.js
           grep -q 'runCanonicalTick(context' doronium-factory/factory.js
+          grep -q 'resolveFluidNetworks' doronium-factory/factory.js
+          grep -q 'FLUID_TYPES' doronium-factory/fluid-runtime.js
+          grep -q 'id="panel-fluid"' doronium-factory/index.html
+          grep -q 'function renderFluidPanel' doronium-factory/factory.js
           grep -q 'reserveFusionInputs' doronium-factory/factory.js
           grep -q 'commitFusionInputs' doronium-factory/factory.js
           grep -q 'function abortFusionJob' doronium-factory/factory.js

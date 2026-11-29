@@ -1,13 +1,17 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=26";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=28";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=6";
-import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, makeMineDeposits } from "./terrain-system.js?v=7";
+import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, makeMineDeposits } from "./terrain-system.js?v=7";
+import { MINE_ENTRANCES, MINE_EQUIPMENT_CONFIG, createMineRegistry, getMine, getMineLevel, mineIdFromEntrance, mineCellKey, mineTunnelAt as isMineTunnel, migrateMineRegistry, resolvePlayerMineID, validateMineRegistry, scanMineVeins, excavateMineCell, installMineEquipment, tickMineEquipment, takeMineTransportBuffer } from "./mine-system.js?v=3";
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
 import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=2";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=2";
+import { FLUID_TYPES, FLUID_TYPE_INFO, FLUID_FACILITY_TYPES, FLUID_CONVERTER_CONFIG, createFluidState, resolveFluidNetworks, advanceFluidConverters, setFluidType, setFluidValve, replaceFluidFilterMedia, repairFluidFacility, validateFluidState } from "./fluid-runtime.js?v=4";
+import { MAX_LOGISTICS_QUEUE_PACKETS, MAX_LOGISTICS_QUEUE_UNITS, normalizeLogisticsPayload, logisticsQueueUnits, canEnqueueLogisticsPayload, enqueueLogisticsPayload, dequeueLogisticsPayload, sorterMatchesPayload, chooseRoundRobinRoute, canAcceptShipmentPayload, acceptShipmentPayload, loadShipmentQueue, shipmentQueueUnits, advanceShipment, validateLogisticsState } from "./logistics-runtime.js?v=2";
+
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -34,6 +38,10 @@ const RESOURCE={
  ironOre:{name:"철광석",icon:"⛏️",price:8,kind:"raw"},copperOre:{name:"구리 광석",icon:"🟠",price:9,kind:"raw"},
  coal:{name:"석탄",icon:"⬛",price:6,kind:"raw"},water:{name:"물",icon:"💧",price:2,kind:"fluid"},
  quartz:{name:"석영",icon:"🔹",price:16,kind:"raw"},goldOre:{name:"금 광석",icon:"🟡",price:24,kind:"raw"},
+ leadOre:{name:"납 광석",icon:"⬛",price:11,kind:"raw"},magnetite:{name:"자철광",icon:"🪨",price:12,kind:"raw"},
+ nickelOre:{name:"니켈 광석",icon:"🟩",price:19,kind:"raw"},aluminumOre:{name:"알루미늄 광석",icon:"⬜",price:17,kind:"raw"},
+ chromiumOre:{name:"크롬 광석",icon:"🔩",price:27,kind:"raw"},titaniumOre:{name:"티타늄 광석",icon:"⚙️",price:39,kind:"raw"},
+ neodymiumOre:{name:"네오디뮴 광석",icon:"🟣",price:46,kind:"raw"},diamondOre:{name:"다이아몬드 원석",icon:"💎",price:65,kind:"rare"},
  diamond:{name:"다이아몬드",icon:"💠",price:80,kind:"rare"},ironPlate:{name:"철판",icon:"▰",price:25,kind:"part"},
  wire:{name:"구리 전선",icon:"〰️",price:18,kind:"part"},circuit:{name:"산업 회로",icon:"▦",price:95,kind:"part"},
  doriMeat:{name:"돌이 고기",icon:"🍖",price:55,kind:"special"},
@@ -52,7 +60,10 @@ const RESOURCE={
  doronium_resonant:{name:"공명 도로늄",icon:"🪄",price:4200,kind:"doronium"},
  doronium_prismatic:{name:"프리즈매틱 도로늄",icon:"🌈",price:4800,kind:"doronium"},
  doronium_void:{name:"보이드 도로늄",icon:"🌌",price:6000,kind:"doronium"},
- infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"}
+ infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"},
+ coolant:{name:"냉각수",icon:"🧊",price:18,kind:"fluid"},steam:{name:"증기",icon:"♨️",price:12,kind:"fluid"},
+ fuel:{name:"산업 연료",icon:"⛽",price:35,kind:"fluid"},chemicalSolution:{name:"화학 용액",icon:"🧪",price:60,kind:"fluid"},
+ liquidDoronium:{name:"액체 도로늄",icon:"💠",price:2500,kind:"fluid"},specialCoolant:{name:"특수 냉각 유체",icon:"❄️",price:180,kind:"fluid"}
 };
 const VARIANTS=[...CANONICAL_DORONIUM_IDS];
 const BUILDINGS=[
@@ -78,7 +89,18 @@ const BUILDINGS=[
 {id:"cooling",name:"초전도 냉각탑",icon:"❄️",cat:"power",cost:950,materials:{ironPlate:10,circuit:4},desc:"고압 설비와 퓨전 반응로의 열을 안정화합니다.",unlock:"pressure",kind:"cooling",power:5},
 {id:"fusion",name:"인피니티 퓨전 설비",icon:"🌌",cat:"advanced",cost:12000,materials:{ironPlate:100,circuit:50,quartz:30},desc:"15종의 정식 도로늄을 각 100개씩 투입해 7단계 퓨전을 수행합니다.",unlock:"fusion",kind:"fusion",power:40},
 {id:"relay",name:"행성 안정화 릴레이",icon:"📡",cat:"advanced",cost:1500,materials:{ironPlate:25,circuit:15,doronium_normal:10},desc:"행성 에너지 노드에 설치하는 안정화 장치입니다.",unlock:"relay",kind:"relay",power:3},
-{id:"core",name:"중앙 안정화 코어",icon:"💠",cat:"advanced",cost:4800,materials:{ironPlate:45,circuit:30,doronium_special_edition:5},desc:"인피니티 도로늄을 장착해 행성의 에너지 네트워크를 동기화합니다.",unlock:"infinity",kind:"core",power:12}
+{id:"core",name:"중앙 안정화 코어",icon:"💠",cat:"advanced",cost:4800,materials:{ironPlate:45,circuit:30,doronium_special_edition:5},desc:"인피니티 도로늄을 장착해 행성의 에너지 네트워크를 동기화합니다.",unlock:"infinity",kind:"core",power:12},
+{id:"fluidPipe",name:"산업용 유체 파이프",icon:"━",cat:"fluid",cost:28,materials:{ironPlate:1,wire:1},desc:"같은 유체 종류의 설비를 연결합니다. 유체 종류와 압력 등급을 관리하세요.",unlock:null,kind:"utility",power:0},
+{id:"fluidPump",name:"고압 유체 펌프",icon:"💧",cat:"fluid",cost:260,materials:{ironPlate:3,wire:2},desc:"물 수원 또는 원유 지대에서 유체를 끌어올립니다. 물/석유 타일 위에 설치해야 합니다.",unlock:null,kind:"utility",power:3},
+{id:"fluidValve",name:"유량 제어 밸브",icon:"🚰",cat:"fluid",cost:75,materials:{ironPlate:2},desc:"파이프 네트워크를 열거나 닫아 하류 유량을 제어합니다.",unlock:null,kind:"utility",power:0},
+{id:"fluidTank",name:"산업 유체 저장 탱크",icon:"🛢️",cat:"fluid",cost:220,materials:{ironPlate:5,stone:4},desc:"최대 2,000L를 저장합니다. 창고에서 유체를 채우거나 회수할 수 있습니다.",unlock:null,kind:"utility",power:0},
+{id:"fluidFilter",name:"정밀 유체 필터",icon:"▤",cat:"fluid",cost:180,materials:{ironPlate:3,copperOre:2},desc:"연결된 유체의 오염도를 줄입니다. 작동에는 전력이 필요합니다.",unlock:null,kind:"utility",power:1},
+{id:"fluidCooler",name:"유체 냉각기",icon:"❄️",cat:"fluid",cost:260,materials:{ironPlate:4,wire:3},desc:"연결된 유체 온도를 낮춰 공정의 열 조건을 관리합니다.",unlock:null,kind:"utility",power:3},
+{id:"fluidHeater",name:"유체 가열기",icon:"♨️",cat:"fluid",cost:230,materials:{ironPlate:3,wire:2},desc:"연결된 유체 온도를 높입니다. 과열과 압력 한계를 확인하세요.",unlock:null,kind:"utility",power:2},
+{id:"fluidDistributor",name:"유체 분배 매니폴드",icon:"⋔",cat:"fluid",cost:120,materials:{ironPlate:3},desc:"하나의 유체 네트워크를 여러 소비 설비에 분배합니다.",unlock:null,kind:"utility",power:0},
+{id:"fluidReactor",name:"유체 반응기",icon:"🧪",cat:"fluid",cost:640,materials:{ironPlate:8,circuit:3,wire:4},desc:"원유와 파이프를 통해 공급되는 물을 사용해 화학 용액을 생산합니다.",unlock:null,kind:"machine",power:8,recipe:"fluid_reaction"},
+{id:"fluidBoiler",name:"산업 증기 보일러",icon:"♨️",cat:"fluid",cost:780,materials:{ironPlate:10,circuit:3,wire:6},desc:"가압된 물을 가열해 증기 유체로 변환합니다. 입력 버퍼와 증기 출력 버퍼가 분리되어 있습니다.",unlock:"pressure",kind:"utility",power:6},
+{id:"fluidCondenser",name:"증기 응축기",icon:"💨",cat:"fluid",cost:720,materials:{ironPlate:8,circuit:3,wire:5},desc:"증기를 냉각해 물로 회수합니다. 응축 회수율은 95%이며 손실량을 별도로 기록합니다.",unlock:"chemistry",kind:"utility",power:4}
 ];
 // Correct the relay's materials without relying on malformed external data.
 
@@ -86,7 +108,8 @@ const RECIPES={
 smelt:{name:"철 제련",inputs:{ironOre:2,coal:1},output:"ironPlate",qty:1,time:12,temp:1538,pressure:100},
 wire:{name:"구리 전선 압연",inputs:{copperOre:1},output:"wire",qty:2,time:8,temp:250,pressure:50},
 circuit:{name:"산업 회로 조립",inputs:{ironPlate:1,wire:2},output:"circuit",qty:1,time:14,temp:120,pressure:20},
-doronium:{name:"도로늄 공명 합성",inputs:{doriMeat:10},output:"doronium_normal",qty:1,time:42,temp:1800,pressure:1000}
+doronium:{name:"도로늄 공명 합성",inputs:{doriMeat:10},output:"doronium_normal",qty:1,time:42,temp:1800,pressure:1000},
+fluid_reaction:{name:"유체 화학 합성",inputs:{crudeOil:1},fluidInputs:{water:20},fluidMinPressureKPa:{water:35},output:"chemicalSolution",qty:1,time:30,temp:120,pressure:30}
 };
 const VARIANT_RECIPE_IDS=Object.freeze({
  doronium_yellow:"yellow_doronium",
@@ -138,6 +161,34 @@ const RESEARCH=[
 /* Expand the live runtime while retaining every legacy save identifier. */
 Object.assign(RESOURCE,CATALOG_ITEMS);
 Object.assign(RECIPES,CATALOG_RECIPES);
+const FLUID_ITEM_BY_TYPE=Object.freeze({water:"water",coolant:"coolant",steam:"steam",fuel:"fuel",chemical_solution:"chemicalSolution",liquid_doronium:"liquidDoronium",special_coolant:"specialCoolant"});
+const POWERED_LOGISTICS_TYPES=new Set(["catalog_sorter","catalog_merger","catalog_distributor","catalog_magnetic_inserter","catalog_shipping_center","catalog_quality_checker","catalog_auto_quality_checker"]);
+function transferFluidTank(building,mode){
+ if(building?.type!=="fluidTank")return false;
+ const itemID=FLUID_ITEM_BY_TYPE[building.fluidType];if(!itemID||!RESOURCE[itemID]){toast("이 유체 종류는 창고 아이템과 연결되지 않았습니다.","warn");return false}
+ const requested=Math.max(0,Math.floor(Number($("fluid-tank-transfer")?.value)||0)/10)*10;
+ const capacity=Math.max(0,Number(building.fluidCapacityL)||2000),volume=Math.max(0,Number(building.fluidVolumeL)||0);
+ if(requested<10){toast("10L 이상의 양을 입력하세요.","warn");return false}
+ if(mode==="fill"){
+  const units=Math.min(Math.floor(requested/10),Math.floor((capacity-volume)/10));
+  if(units<=0){toast("탱크가 가득 찼습니다.","warn");return false}
+  if(!takeItem(itemID,units)){toast("창고에 충전할 유체가 부족합니다.","warn");return false}
+  const addedL=units*10;
+  building.fluidVolumeL=volume+addedL;
+  const existingContamination=clamp(building.fluidContaminationPPM||0,0,100000);
+  building.fluidContaminationPPM=building.fluidVolumeL>0?(volume*existingContamination)/building.fluidVolumeL:0;
+  if(!Number.isFinite(Number(building.fluidTempC)))building.fluidTempC=FLUID_TYPE_INFO[building.fluidType].temperatureC;
+  log("유체 탱크 충전 · "+FLUID_TYPE_INFO[building.fluidType].name+" "+(units*10)+" L");
+ }else{
+  const units=Math.min(Math.floor(requested/10),Math.floor(volume/10));
+  if(units<=0){toast("회수할 수 있는 유체가 10L 미만입니다.","warn");return false}
+  addItem(itemID,units,{quality:90,purity:100,synthetic:false},false);
+  building.fluidVolumeL=volume-units*10;
+  if(building.fluidVolumeL<=1e-9)building.fluidContaminationPPM=0;
+  log("유체 탱크 회수 · "+FLUID_TYPE_INFO[building.fluidType].name+" "+(units*10)+" L");
+ }
+ markDirty();renderMachineDetails();renderFluidPanel();renderInventory();return true;
+}
 const skippedCatalogMachineItems=new Set(["machine_wiremill","machine_storage","machine_conveyor","machine_doronium_fusion"]);
 for(const machine of CATALOG_MACHINES){
  if(skippedCatalogMachineItems.has(machine.itemId))continue;
@@ -242,9 +293,14 @@ function quality(s,id){return s.meta?.[id]?.quality??(s.inventory?.[id]>0?90:0)}
 function purity(s,id){return s.meta?.[id]?.purity??(s.inventory?.[id]>0?90:0)}
 function synthetic(s,id){return s.meta?.[id]?.synthetic??false}
 function seedRand(seed){let x=seed>>>0;return()=>{x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
-function makeWorld(){
- const rng=seedRand(827142),nodes={};
- const put=(x,y,type,amount=80)=>{const node={type,amount,max:amount,cooldown:0,seed:Math.floor(rng()*1e9)};nodes[x+","+y]=node;return node};
+function makeWorld(worldSeed=827142){
+ const seed=Number(worldSeed)>>>0,rng=seedRand(seed),nodes={};
+ const put=(x,y,type,amount=80)=>{
+  const node={type,amount,max:amount,cooldown:0,seed:Math.floor(rng()*1e9)};
+  if(type==="water")node.contaminationPPM=8+(node.seed%43);
+  if(type==="oil")node.contaminationPPM=25+(node.seed%76);
+  nodes[x+","+y]=node;return node;
+ };
  for(let x=42;x<=54;x++)for(let y=44;y<=56;y++)if(rng()>.42)put(x,y,"wood",90);
  for(let x=58;x<=69;x++)for(let y=47;y<=60;y++)if(rng()>.55)put(x,y,"wood",90);
  for(let x=25;x<=36;x++)for(let y=20;y<=30;y++)if(rng()>.52)put(x,y,"wood",90);
@@ -263,12 +319,9 @@ function makeWorld(){
   else if(biome==="wetland"&&roll>.982)put(x,z,"water",350+Math.floor(rng()*450));
   else if(biome==="meadow"&&roll>.9987)put(x,z,"wood",60);
  }
- // Seeded biome resources for the named gathering regions. Existing story trees and
- // the original world seed stay in place so old routes and saves remain valid.
  const scatter=(x0,x1,z0,z1,type,chance,amount)=>{
   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
-   const key=x+","+z;
-   if(!nodes[key]&&rng()>1-chance)put(x,z,type,amount+Math.floor(rng()*Math.max(1,amount*.35)));
+   const key=x+","+z;if(!nodes[key]&&rng()>1-chance)put(x,z,type,amount+Math.floor(rng()*Math.max(1,amount*.35)));
   }
  };
  scatter(47,79,43,65,"birchTree",.12,90);
@@ -293,17 +346,26 @@ function makeWorld(){
  };
  spawnWildDori(38,35,true);spawnWildDori(42,40,true);
  spawnWildDori(91,54,false);spawnWildDori(96,60,false);
-
- const entrances=[{x:72,y:42},{x:30,y:64},{x:108,y:56},{x:160,y:91},{x:48,y:142}];
- for(const p of entrances)nodes[p.x+","+p.y]={type:"mineEntrance",amount:1,max:1,cooldown:0,seed:0};
+ for(const entrance of MINE_ENTRANCES){
+  const mineID=mineIdFromEntrance(entrance.x,entrance.z);
+  nodes[entrance.x+","+entrance.z]={
+   type:"mineEntrance",mineId:mineID,mineName:entrance.name,
+   amount:1,max:1,cooldown:0,seed:hashMineEntranceSeed(seed,mineID)
+  };
+ }
  const sites={relay:[{x:9,y:84},{x:118,y:12},{x:113,y:86}],core:{x:66,y:54}};
  for(const p of sites.relay)nodes[p.x+","+p.y]={type:"relaySite",amount:1,max:1,cooldown:0,seed:0};
  nodes[sites.core.x+","+sites.core.y]={type:"coreSite",amount:1,max:1,cooldown:0,seed:0};
- return {nodes,sites,mineDeposits:makeMineDeposits()};
+ return {nodes,sites,mines:createMineRegistry(seed)};
 }
-function freshState(){
- const world=makeWorld();
- const state={runtime:createRuntimeState(),version:1,worldVersion:5,seed:827142,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+function hashMineEntranceSeed(seed,id){
+ let hash=Number(seed)>>>0;
+ for(let i=0;i<String(id).length;i++)hash=Math.imul(hash^String(id).charCodeAt(i),16777619)>>>0;
+ return hash>>>0;
+}
+function freshState(worldSeed=827142){
+ const seed=Number(worldSeed)>>>0,world=makeWorld(seed),primaryMineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z);
+ const state={runtime:createRuntimeState(),version:1,worldVersion:7,seed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,mineId:primaryMineID,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true,scanner:true},activeTool:"pickaxe",mines:world.mines,flattened:{},foundation:{},campaign:{introSeen:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,fluidState:createFluidState(),relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureItemStacks(state);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -399,15 +461,15 @@ function weatherNow(){const day=Math.floor(S.seconds/86400);return ["Clear","Cle
 function revealAround(){if(S.player.layer==="mine")return;let changed=false;const radius=11*calculateSkillBonuses(S.skills).scannerRangeMultiplier,limit=radius*radius;for(let y=-Math.ceil(radius);y<=Math.ceil(radius);y++)for(let x=-Math.ceil(radius);x<=Math.ceil(radius);x++){if(x*x+y*y>limit)continue;const xx=S.player.x+x,yy=S.player.y+y;if(xx>=0&&yy>=0&&xx<WORLD_W&&yy<WORLD_H){const key=xx+","+yy;if(!S.seen[key]){S.seen[key]=true;changed=true}}}if(biomeAt(S.player.x,S.player.y)==="crystal")claimSkillPoint("EXPLORATION_CRYSTAL_CAVERN");if(changed)markVisibilityDirty()}
 function getQuest(){return S.questIndex>=QUESTS.length?null:QUESTS[S.questIndex]}
 function questCheck(){const q=getQuest();if(!q||S.victory)return;const ok=q.check(S);if(ok){S.money+=q.reward;S.questIndex=Math.min(QUESTS.length,S.questIndex+1);const oldChapter=Math.max(0,Number(S.chapter)||0);S.chapter=Math.max(oldChapter,q.chapter);for(let chapter=oldChapter+1;chapter<=Math.min(4,S.chapter);chapter++)claimSkillPoint("STORY_CHAPTER_"+chapter);log("임무 완료: "+q.title,"good");toast("임무 완료 · "+q.title+"  +"+fmt(q.reward)+" D");$("orbit-dialogue").textContent=q.orbit;playTone(720,.18,"triangle");markDirty();$("active-mission-hud")?.classList.remove("mission-hud-visible");renderMissions();renderHud();renderQuickObjectives();setTimeout(()=>notifyNewMission(getQuest()),650)}}
-function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory()}
+function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory();if(name==="fluid")renderFluidPanel();if(name==="mine")renderMinePanel()}
 function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent="엔지니어 1";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"행성 안정화 완료":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="SECTOR "+String(Math.floor(S.player.x/16)+1).padStart(2,"0")+" / X: "+(S.player.x*32-2048)+"m · Z: "+(S.player.y*32-1536)+"m";const biome=regionAt(S.player.x,S.player.y);const biomeName=({doriForest:"돌이의 숲",denseForest:"울창한 숲",doroniumForest:"도로늄 숲",lava:"용암 지대",cold:"냉각 지대",oilField:"석유 지대",forest:"고대 숲",meadow:"초원",wetland:"습지",desert:"붉은 사막",highlands:"고산 지대",frost:"빙설 산맥",crystal:"수정 협곡",volcanic:"화산 지대"})[biome]||"탐사 구역";$("region-title").innerHTML=biomeName+' <span>SECTOR '+String(Math.floor(S.player.x/16)+1).padStart(2,"0")+"-"+String(Math.floor(S.player.y/16)+1).padStart(2,"0")+"</span>";
  const v=S.survival||{health:100,hunger:100,thirst:100};
  for(const [key,value] of [["health",v.health],["hunger",v.hunger],["thirst",v.thirst]]){
   const fill=$(key+"-fill"),label=$(key+"-value");if(fill)fill.style.width=clamp(value,0,100)+"%";if(label)label.textContent=Math.ceil(value);
  }
- document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=S.activeTool==="axe"?"도끼 장착":"곡괭이 장착";
+ document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=({axe:"도끼 장착",pickaxe:"곡괭이 장착",scanner:"광맥 스캐너 장착"})[S.activeTool]||"곡괭이 장착";
 }
-function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?(RESOURCE[b.catalogItemId]?.icon||"⚙️")+" "+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요"):Object.entries(b.materials||{}).map(([id,n])=>(RESOURCE[id]?.icon||"◆")+fmt(n)).join(" ");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+b.icon+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
+function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?(RESOURCE[b.catalogItemId]?.icon||"⚙️")+" "+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요"):Object.entries(b.materials||{}).map(([id,n])=>(RESOURCE[id]?.icon||"◆")+fmt(n)).join(" ");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+b.icon+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업",fluid:"유체 설비"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
 function renderBuildInspector(){
  const b=buildingDef(selectedBuild),el=$("build-inspector");
  $("build-mode-dot").classList.toggle("build",!!b);
@@ -425,10 +487,27 @@ function renderInventory(){const items=Object.entries(S.inventory).filter(([id,n
 function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
 
 function renderFactory(){
- const p=currentPower(),built=S.buildings.length;
- const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
+ const p=currentPower(),built=S.buildings.length,fluid=S.fluidState||createFluidState();
+ const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["💧","유체 네트워크",String(fluid.networks?.length||0)+" 개"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
  $("operation-cards").innerHTML=lines.map(x=>'<div class="operation-card"><small>'+x[0]+" "+x[1]+'</small><strong>'+x[2]+'</strong><em>실시간 운영 지표</em></div>').join("");
- renderMachineDetails();renderEvents();
+ renderMachineDetails();renderEvents();renderFluidPanel();
+}
+function renderFluidPanel(){
+ const el=$("fluid-network-panel");if(!el)return;
+ const state=S.fluidState||createFluidState(),networks=state.networks||[];
+ const facilities=S.buildings.filter(b=>FLUID_FACILITY_TYPES.includes(b.type));
+ const converters=facilities.filter(b=>!!FLUID_CONVERTER_CONFIG[b.type]);
+ const conversionTotals=converters.reduce((a,b)=>({
+  converted:a.converted+Math.max(0,Number(b.fluidConvertedL)||0),
+  loss:a.loss+Math.max(0,Number(b.fluidConversionLossL)||0),
+  input:a.input+Math.max(0,Number(b.fluidInputBufferL)||0),
+  output:a.output+Math.max(0,Number(b.fluidOutputBufferL)||0)
+ }),{converted:0,loss:0,input:0,output:0});
+ const totals=networks.reduce((a,n)=>({flow:a.flow+n.flowLps,stored:a.stored+n.storedL,pressure:Math.max(a.pressure,n.pressureKPa)}),{flow:0,stored:0,pressure:0});
+ const cards=networks.map(n=>'<article class="fluid-network-card"><div class="fluid-network-head"><strong>'+n.name+'</strong><span>'+n.facilityCount+' 설비 · '+n.consumerCount+' 소비처</span></div><div class="fluid-network-metrics"><div><small>압력</small><b>'+n.pressureKPa.toFixed(1)+' kPa</b></div><div><small>유량</small><b>'+n.flowLps.toFixed(2)+' L/s</b></div><div><small>온도</small><b>'+n.temperatureC.toFixed(1)+' °C</b></div><div><small>저장</small><b>'+fmt(n.storedL)+' / '+fmt(n.capacityL)+' L</b></div></div><div class="fluid-network-foot"><span>요청 '+n.requestedL.toFixed(2)+' L</span><span>공급 '+n.deliveredL.toFixed(2)+' L</span><span>누출 '+n.leakedL.toFixed(3)+' L</span><span>오염 '+Number(n.contaminationPPM||0).toFixed(1)+' ppm</span><span>정화 '+Number(n.capturedContaminantsMG||0).toFixed(1)+' mg</span><span>필터 포화 '+Number(n.exhaustedFilterCount||0)+' / '+Number(n.filterCount||0)+'</span><span>분배기 '+Number(n.distributorCount||0)+'개</span><span>파손 파이프 '+Number(n.brokenPipeCount||0)+'개 · 누출 파이프 '+Number(n.leakingPipeCount||0)+'개</span><span>고장 펌프 '+Number(n.brokenPumpCount||0)+'개</span><span>총 처리 '+Number(n.throughputLps||0).toFixed(2)+' L/s</span><span>파이프 한도 '+(n.pipeCapacityLps===null?'무제한':Number(n.pipeCapacityLps||0).toFixed(1)+' L/s')+'</span><span>'+(n.flowCapacityLimited?'유량 제한 적용':'유량 제한 없음')+'</span></div></article>').join("");
+ const rows=facilities.map(b=>{const name=buildingDef(b.type)?.name||b.type;const amount=b.type==="fluidTank"?(fmt(b.fluidVolumeL||0)+" / "+fmt(b.fluidCapacityL||2000)+" L"):FLUID_CONVERTER_CONFIG[b.type]?(fmt(b.fluidOutputBufferL||0)+" / "+fmt(b.fluidOutputBufferCapacityL||500)+" L"):(Number(b.fluidFlowLps||0).toFixed(2)+" L/s");return '<button class="fluid-facility-row" data-fluid-facility="'+b.uid+'"><span><b>'+name+'</b><small>'+(FLUID_CONVERTER_CONFIG[b.type]?(FLUID_TYPE_INFO[FLUID_CONVERTER_CONFIG[b.type].inputFluidType].name+" → "+FLUID_TYPE_INFO[FLUID_CONVERTER_CONFIG[b.type].outputFluidType].name):(FLUID_TYPE_INFO[b.fluidType]?.name||b.fluidType))+' · '+(FLUID_CONVERTER_CONFIG[b.type]?(b.fluidOutputNetworkID||"네트워크 미연결"):(b.fluidNetworkID||"네트워크 미연결"))+'</small></span><strong>'+amount+'</strong></button>'}).join("");
+ el.innerHTML='<div class="fluid-summary-grid"><div><small>연결 네트워크</small><b>'+networks.length+'</b></div><div><small>최대 압력</small><b>'+totals.pressure.toFixed(1)+' kPa</b></div><div><small>총 유량</small><b>'+totals.flow.toFixed(2)+' L/s</b></div><div><small>탱크 저장량</small><b>'+fmt(totals.stored)+' L</b></div></div><div class="fluid-network-foot"><span>누적 누출 '+Number(state.totalLeakedL||0).toFixed(2)+' L</span><span>누출 오염물질 '+Number(state.totalLeakedContaminantsMG||0).toFixed(1)+' mg</span><span>필터 회수 '+Number(state.totalCapturedContaminantsMG||0).toFixed(1)+' mg</span></div>'+(converters.length?'<div class="fluid-network-foot"><span>누계 변환량 '+conversionTotals.converted.toFixed(1)+' L</span><span>응축·변환 손실 '+conversionTotals.loss.toFixed(2)+' L</span><span>변환 입력 버퍼 '+conversionTotals.input.toFixed(1)+' L</span><span>변환 출력 버퍼 '+conversionTotals.output.toFixed(1)+' L</span></div>':"")+(cards||'<div class="inspector-empty"><span>💧</span><strong>연결된 유체 네트워크가 없습니다.</strong><p>물 또는 유정 위에 펌프를 설치하고 파이프, 탱크, 소비 설비를 연결하세요.</p></div>')+'<div class="fluid-facility-list">'+(rows||'<p class="muted-small">아직 설치된 유체 설비가 없습니다.</p>')+'</div>';
+ el.querySelectorAll("[data-fluid-facility]").forEach(button=>button.addEventListener("click",()=>{selectedBuilding=button.dataset.fluidFacility;changePanel("factory");renderMachineDetails()}));
 }
 function renderMachineDetails(){
  const el=$("machine-details"),b=S.buildings.find(x=>x.uid===selectedBuilding);
@@ -436,27 +515,95 @@ function renderMachineDetails(){
  const d=buildingDef(b.type),recipe=recipeFor(b);
  const input=Object.entries(b.input||{}).map(([id,n])=>(RESOURCE[id]?.icon||"◆")+" "+fmt(n)+" "+(RESOURCE[id]?.name||id)).join(" · ")||"없음";
  const output=b.output?(RESOURCE[b.output.id]?.icon||"◆")+" "+fmt(b.output.qty)+" "+(RESOURCE[b.output.id]?.name||b.output.id):"없음";
- const status=({RUNNING:"가동 중",BROWNOUT_RUNNING:"저전력 가동",PAUSED_POWER:"전력 부족",PAUSED_OUTPUT:"출력 대기",PAUSED_CONTROL:"통제 컴퓨터 일시정지",WAITING_INPUT:"원료 부족",NO_INPUT:"원료 부족",BROKEN:"고장",COOLING:"온도·압력 조정 중",ERROR:"공정 오류",DEPLETED:"매장량 고갈",GROWING:"자원 성장 중",CONFIG_REQUIRED:"복제 대상을 선택하세요",INVALID_COPY_TARGET:"복제 불가 품목",QUALITY_PASS:"품질 검사 통과",QUALITY_REJECTED:"품질 검사 반려",SHIPPED:"출하 완료",SORTING:"분류 중",DISTRIBUTING:"분배 중",MERGING:"합류 중",ELEVATING:"이송 중",INSERTING:"자동 삽입 중"})[b.status]||"대기";
+ const status=({RUNNING:"가동 중",BROWNOUT_RUNNING:"저전력 가동",PAUSED_POWER:"전력 부족",PAUSED_OUTPUT:"출력 대기",PAUSED_CONTROL:"통제 컴퓨터 일시정지",WAITING_INPUT:"원료 부족",WAITING_FLUID:"유체 공급 부족",WAITING_FLOW:"유체 흐름 대기",LEAKING:"누출 중",NO_INPUT:"원료 부족",BROKEN:"고장",COOLING:"온도·압력 조정 중",ERROR:"공정 오류",DEPLETED:"매장량 고갈",GROWING:"자원 성장 중",CONFIG_REQUIRED:"복제 대상을 선택하세요",INVALID_COPY_TARGET:"복제 불가 품목",QUALITY_PASS:"품질 검사 통과",QUALITY_REJECTED:"품질 검사 반려",SHIPPED:"출하 완료",CONTRACT_READY:"출하 계약 대기",CONTRACT_LOADING:"출하 물량 적재 중",IN_TRANSIT:"출하 운송 중",SORTING:"분류 중",DISTRIBUTING:"분배 중",MERGING:"합류 중",ELEVATING:"이송 중",INSERTING:"자동 삽입 중"})[b.status]||"대기";
  const compatible=d?.catalogStation?Object.values(CATALOG_RECIPES).filter(r=>recipeSupportsStation(r,d.catalogStation)):[];
  const recipeSelect=compatible.length?'<div class="catalog-machine-recipe"><label for="machine-recipe-select">설비 레시피 선택</label><select id="machine-recipe-select">'+compatible.map(r=>'<option value="'+r.id+'" '+((b.recipeId||d.defaultRecipe||"")===r.id?"selected":"")+'>'+r.name+'</option>').join("")+'</select><small>'+compatible.length+'개 공정 지원 · 생산 중이거나 출력이 남아 있으면 변경할 수 없습니다.</small></div>':"";
  const isCopier=b.type==="catalog_resource_copier"||b.type==="catalog_item_copier";
  const copyable=Object.entries(RESOURCE).filter(([id,item])=>b.type!=="catalog_resource_copier"||["raw","material","rare","special","doronium","final"].includes(item.kind));
  const copyControl=isCopier?'<div class="catalog-machine-recipe"><label for="machine-copy-item-select">복제할 '+(b.type==="catalog_resource_copier"?"자원":"아이템")+' 선택</label><select id="machine-copy-item-select"><option value="">복제 대상 선택</option>'+copyable.map(([id,item])=>'<option value="'+id+'" '+(b.copyItemId===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><small>선택한 원본을 창고에 1개 이상 보유해야 합니다. 복제품은 합성 아이템으로 표시되어 비합성 도로늄 제조에는 사용할 수 없습니다.</small><b>누적 복제 '+fmt(b.copyCount||0)+'개 · 기준 원본 보유 '+(b.copyItemId?fmt(availableItemCount(S,b.copyItemId)):"—")+'</b></div>':"";
- const filterControl=b.type==="catalog_sorter"?'<div class="catalog-machine-recipe"><label for="machine-filter-select">분류 기준</label><select id="machine-filter-select"><option value="">전체 아이템은 정면으로</option>'+Object.entries(RESOURCE).map(([id,item])=>'<option value="'+id+'" '+(b.filterItemId===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><small>선택한 아이템은 정면, 나머지는 오른쪽 출구로 보냅니다.</small></div>':"";
- const logisticsInfo=b.type==="catalog_shipping_center"?'<div class="machine-buffer"><span>누적 출하</span><b>'+fmt(b.shipped||0)+'개 · 최근 '+(RESOURCE[b.lastShipment]?.name||"없음")+'</b></div>':b.type==="catalog_quality_checker"||b.type==="catalog_auto_quality_checker"?'<div class="machine-buffer"><span>검사 결과</span><b>통과 '+fmt(b.passed||0)+'개 · 반려 '+fmt(b.rejected||0)+'개</b></div>':"";
+ const filterControl=b.type==="catalog_sorter"?'<div class="catalog-machine-recipe logistics-config"><label for="machine-sort-mode">분류 규칙</label><select id="machine-sort-mode"><option value="item" '+((b.sortMode||"item")==="item"?"selected":"")+'>아이템 종류</option><option value="category" '+(b.sortMode==="category"?"selected":"")+'>자원 분류</option><option value="min_quality" '+(b.sortMode==="min_quality"?"selected":"")+'>최소 품질</option><option value="min_purity" '+(b.sortMode==="min_purity"?"selected":"")+'>최소 순도</option></select><label for="machine-filter-select">대상 아이템</label><select id="machine-filter-select"><option value="">모든 아이템</option>'+Object.entries(RESOURCE).map(([id,item])=>'<option value="'+id+'" '+(b.filterItemId===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><label for="machine-filter-category">자원 분류</label><select id="machine-filter-category"><option value="">모든 분류</option>'+[...new Set(Object.values(RESOURCE).map(item=>item.kind).filter(Boolean))].sort().map(kind=>'<option value="'+kind+'" '+(b.filterCategory===kind?"selected":"")+'>'+kind+'</option>').join("")+'</select><label for="machine-sort-threshold">최소 품질 / 순도</label><input id="machine-sort-threshold" type="number" min="0" max="100" step="1" value="'+Math.round(b.sortMode==="min_purity"?(b.minPurity??90):(b.minQuality??90))+'"><small>조건에 맞는 화물은 정면 출구, 나머지는 오른쪽 거부 출구로 보냅니다.</small></div>':"";
+ const logisticsInfo=b.type==="catalog_shipping_center"?'<div class="machine-buffer"><span>누적 출하</span><b>'+fmt(b.shipped||0)+'개 · '+fmt(b.shipmentCompleted||0)+'건 완료 · 최근 '+(RESOURCE[b.lastShipment]?.name||"없음")+'</b></div>':b.type==="catalog_merger"?'<div class="machine-buffer"><span>합류 대기열</span><b>'+fmt(b.logisticsQueue?.length||0)+' / '+MAX_LOGISTICS_QUEUE_PACKETS+' 화물 · '+fmt(logisticsQueueUnits(b))+'개</b></div>':b.type==="catalog_distributor"?'<div class="machine-buffer"><span>최근 분배 방향</span><b>'+(DIRS[b.lastDistributionDir??b.dir??1]?.name||"대기")+' · 빈 출구 순환 선택</b></div>':b.type==="catalog_quality_checker"||b.type==="catalog_auto_quality_checker"?'<div class="machine-buffer"><span>검사 결과</span><b>통과 '+fmt(b.passed||0)+'개 · 반려 '+fmt(b.rejected||0)+'개</b></div>':"";
  const automationControl=b.type==="catalog_control_computer"?'<div class="machine-buffer"><span>공장 전체 자동화</span><b>'+(S.factoryAutomationPaused?"일시 정지 중":"가동 중")+'</b></div><button class="action-button '+(S.factoryAutomationPaused?"gold-button":"secondary")+'" id="machine-automation">'+(S.factoryAutomationPaused?"전체 생산 재개":"전체 생산 일시정지")+'</button>':"";
+ const feedModeControl=recipe&&["machine","reactor","variant"].includes(d?.kind)?'<div class="catalog-machine-recipe logistics-config"><label for="machine-feed-mode">원료 공급 방식</label><select id="machine-feed-mode"><option value="warehouse" '+((b.feedMode||"warehouse")==="warehouse"?"selected":"")+'>창고 자동 보충 + 컨베이어</option><option value="belt_only" '+(b.feedMode==="belt_only"?"selected":"")+' >컨베이어 전용 · 창고 직접 인출 금지</option></select><small>컨베이어 전용 모드에서는 입력 버퍼에 도착한 원료만 소비합니다.</small></div>':"";
+ const shipmentLocked=!!b.shipmentInTransit||Number(b.shipmentProgress||0)>0||!!b.shipmentQueue?.length;
+ const shipmentControl=b.type==="catalog_shipping_center"?'<div class="catalog-machine-recipe logistics-config"><label for="machine-contract-item">출하 계약 제품</label><select id="machine-contract-item" '+(shipmentLocked?"disabled":"")+'><option value="">제품 선택</option>'+Object.entries(RESOURCE).map(([id,item])=>'<option value="'+id+'" '+(b.contractItemId===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><label for="machine-contract-batch">계약 물량</label><select id="machine-contract-batch" '+(shipmentLocked?"disabled":"")+'>'+[5,10,20,50,100].map(qty=>'<option value="'+qty+'" '+(Number(b.contractBatchSize||20)===qty?"selected":"")+'>'+qty+'개</option>').join("")+'</select><div class="machine-buffer"><span>계약 진행</span><b>'+fmt(b.shipmentProgress||0)+' / '+fmt(b.contractBatchSize||20)+'개</b></div><div class="machine-buffer"><span>다음 물량 대기</span><b>'+fmt(shipmentQueueUnits(b))+'개 · '+fmt(b.shipmentQueue?.length||0)+'묶음</b></div><div class="machine-buffer"><span>운송 상태</span><b>'+(b.shipmentInTransit?"운송 중 · "+Number(b.shipmentInTransit.remainingSeconds||0).toFixed(1)+"초":b.contractItemId?"물량 적재 대기":"제품 선택 필요")+'</b></div><small>선택 제품만 적재합니다. 계약 물량을 채우면 자동 운송을 시작하고 도착 시 품질·순도·합성 여부를 반영해 정산합니다.</small></div>':"";
  const climateMarkup=["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)?'<div class="machine-buffer"><span>환경 보호 범위</span><b>반경 7타일 · 전력 80% 이상에서 작동</b></div>':"";
  const isElevator=["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(b.type);
- const liftLevel=clamp(Number(b.liftLevel)||1,1,MINE_LEVELS),liftBuffer=elevatorBufferSummary(liftLevel);
+ const liftMineID=S.mines?.[b.mineId]?b.mineId:(S.player.mineId||Object.keys(S.mines||{})[0]),liftMine=getMine(S.mines,liftMineID);
+ const liftLevel=clamp(Number(b.liftLevel)||1,1,MINE_LEVELS),liftBuffer=elevatorBufferSummary(liftLevel,liftMineID);
  const liftItems=Object.entries(RESOURCE).filter(([id])=>b.type!=="catalog_water_elevator"||["water","waterBottle","waterBucket","lavaBucket","crudeOil","oil"].includes(id));
- const liftControl=isElevator?'<div class="catalog-machine-recipe"><label for="machine-lift-level">연결할 광산 층</label><select id="machine-lift-level">'+Array.from({length:MINE_LEVELS},(_,i)=>i+1).map(level=>'<option value="'+level+'" '+(liftLevel===level?"selected":"")+'>'+level+'층</option>').join("")+'</select><label for="machine-lift-direction">이송 방향</label><select id="machine-lift-direction"><option value="down" '+((b.liftDirection||"down")==="down"?"selected":"")+' >지상 창고 → 광산</option><option value="up" '+(b.liftDirection==="up"?"selected":"")+' >광산 → 지상 창고</option></select><label for="machine-lift-item">이송 아이템</label><select id="machine-lift-item">'+liftItems.map(([id,item])=>'<option value="'+id+'">'+item.name+' · 보유 '+fmt(availableItemCount(S,id))+'</option>').join("")+'</select><label for="machine-lift-quantity">이송 수량</label><input id="machine-lift-quantity" type="number" min="1" max="99999" value="1"><div class="machine-buffer"><span>'+liftLevel+'층 버퍼</span><b>'+fmt(liftBuffer.reduce((sum,x)=>sum+x.quantity,0))+'개 · '+liftBuffer.slice(0,4).map(x=>(RESOURCE[x.id]?.name||x.id)+" "+fmt(x.quantity)).join(" · ")+'</b></div><div class="lift-actions"><button class="action-button secondary" id="machine-lift-load">광산으로 적재</button><button class="action-button" id="machine-lift-unload">창고로 회수</button></div><small>벨트가 이 설비에 도달하면 설정한 방향과 층으로 자동 이송합니다. 물 엘리베이터는 액체 아이템만 처리합니다.</small></div>':"";
+ const liftControl=isElevator?'<div class="catalog-machine-recipe"><label for="machine-lift-mine">연결할 광산</label><select id="machine-lift-mine">'+Object.values(S.mines||{}).map(mine=>'<option value="'+mine.id+'" '+(liftMineID===mine.id?"selected":"")+'>'+mine.name+'</option>').join("")+'</select><label for="machine-lift-level">연결할 광산 층</label><select id="machine-lift-level">'+Array.from({length:MINE_LEVELS},(_,i)=>i+1).map(level=>'<option value="'+level+'" '+(liftLevel===level?"selected":"")+'>'+level+'층</option>').join("")+'</select><label for="machine-lift-direction">이송 방향</label><select id="machine-lift-direction"><option value="down" '+((b.liftDirection||"down")==="down"?"selected":"")+' >지상 창고 → 광산</option><option value="up" '+(b.liftDirection==="up"?"selected":"")+' >광산 → 지상 창고</option></select><label for="machine-lift-item">이송 아이템</label><select id="machine-lift-item">'+liftItems.map(([id,item])=>'<option value="'+id+'">'+item.name+' · 보유 '+fmt(availableItemCount(S,id))+'</option>').join("")+'</select><label for="machine-lift-quantity">이송 수량</label><input id="machine-lift-quantity" type="number" min="1" max="99999" value="1"><div class="machine-buffer"><span>'+(liftMine?.name||"선택 광산")+' · '+liftLevel+'층 버퍼</span><b>'+fmt(liftBuffer.reduce((sum,x)=>sum+x.quantity,0))+'개 · '+liftBuffer.slice(0,4).map(x=>(RESOURCE[x.id]?.name||x.id)+" "+fmt(x.quantity)).join(" · ")+'</b></div><div class="lift-actions"><button class="action-button secondary" id="machine-lift-load">광산으로 적재</button><button class="action-button" id="machine-lift-unload">창고로 회수</button></div><small>벨트가 이 설비에 도달하면 설정한 방향과 층으로 자동 이송합니다. 물 엘리베이터는 액체 아이템만 처리합니다.</small></div>':"";
  const processWindow=recipe?.safeTemperatureMin!==undefined?"허용 범위 "+recipe.safeTemperatureMin+"–"+recipe.safeTemperatureMax+"°C · "+recipe.safePressureMin+"–"+recipe.safePressureMax+" MPa":"";
  const recipeDetail=recipe?'<div class="machine-buffer"><span>현재 레시피</span><b>'+recipe.name+'</b></div><div class="machine-buffer"><span>필요 원료</span><b>'+Object.entries(recipe.inputs||{}).map(([id,n])=>(RESOURCE[id]?.name||id)+" × "+n).join(" · ")+'</b></div><div class="machine-buffer"><span>생산 결과</span><b>'+(RESOURCE[recipe.output]?.name||recipe.output)+" × "+(recipe.qty||1)+'</b></div><div class="machine-buffer"><span>공정 목표</span><b>'+(recipe.temp===null||recipe.temp===undefined?"수동 혼합":Math.round(recipe.temp)+"°C · "+(recipe.pressure??0)+" MPa")+' · '+recipe.time+'초</b></div>'+(processWindow?'<div class="machine-buffer"><span>허용 공정 범위</span><b>'+processWindow+'</b></div>':"")+'<div class="machine-buffer"><span>자동 제어</span><b>기계가 목표 온도·압력으로 자동 조정</b></div>':"";
  const fusionStage=b.type==="fusion"&&S.fusionJob?FUSION_STAGES[S.fusionJob.stage]:null;
   const fusionInfo=fusionStage?'<div class="machine-buffer"><span>퓨전 단계</span><b>'+(S.fusionJob.stage+1)+'/7 · '+fusionStage.name+'</b></div><div class="machine-buffer"><span>단계 목표</span><b>'+fusionStage.temp+'°C · '+fusionStage.pressure+' MPa · '+fmt(fusionStage.power)+' kW · '+fusionStage.time+'초</b></div>':"";
  const fusionDiagnosticMarkup=b.type==="fusion"?'<div class="catalog-machine-recipe"><strong>안전 진단 · 사전 검사 3종</strong>'+(S.fusionDiagnostics?fusionDiagnosticsHTML(S.fusionDiagnostics):'<small>전력 안정성 · 압력 센서 교정 · 비상 냉각</small>')+'<button class="action-button secondary" id="machine-fusion-diagnostics">안전 진단 실행</button></div>':"";
  const powerStorageInfo=d?.batteryStorage?'<div class="machine-buffer"><span>축전 에너지</span><b>'+fmt(b.storedEnergyKJ||0)+' / '+fmt(d.batteryStorage.capacityKJ)+' kJ</b></div><div class="machine-buffer"><span>충전·방전 한도</span><b>'+fmt(d.batteryStorage.maxInputKW)+' / '+fmt(d.batteryStorage.maxOutputKW)+' kW</b></div>':"";
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div><div class="machine-kpi"><div><small>생산 공정</small><b>'+(recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이 고기 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비")+'</b></div><div><small>공정 진행률</small><b>'+Math.round(clamp(b.type==="fusion"&&S.fusionJob?(S.fusionJob.progress/(fusionStage?.time||1))*100:(b.progress||0)/(recipe?.time||10)*100,0,100))+'%</b></div></div>'+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+'</div>';
+ const isFluidFacility=FLUID_FACILITY_TYPES.includes(b.type);
+ const converterConfig=FLUID_CONVERTER_CONFIG[b.type];
+ const fluidOptions=(converterConfig?[converterConfig.inputFluidType]:(b.type==="fluidPump"?FLUID_TYPES.filter(t=>["water","fuel"].includes(t)):FLUID_TYPES)).map(t=>'<option value="'+t+'" '+((b.fluidType||"water")===t?"selected":"")+'>'+FLUID_TYPE_INFO[t].name+'</option>').join("");
+ const fluidNetworkID=converterConfig?(b.fluidOutputNetworkID||b.fluidInputNetworkID):b.fluidNetworkID;
+ const fluidNetwork=(S.fluidState?.networks||[]).find(n=>n.id===fluidNetworkID);
+ const fluidConverterMarkup=converterConfig?'<div class="catalog-machine-recipe fluid-config"><div class="machine-buffer"><span>입력 공정</span><b>'+FLUID_TYPE_INFO[converterConfig.inputFluidType].name+' · '+Number(b.fluidInputBufferL||0).toFixed(1)+' / '+Number(b.fluidInputBufferCapacityL||converterConfig.inputBufferCapacityL)+' L</b></div><div class="machine-buffer"><span>출력 공정</span><b>'+FLUID_TYPE_INFO[converterConfig.outputFluidType].name+' · '+Number(b.fluidOutputBufferL||0).toFixed(1)+' / '+Number(b.fluidOutputBufferCapacityL||converterConfig.outputBufferCapacityL)+' L</b></div><div class="machine-buffer"><span>공정 온도</span><b>'+Number(b.processTemperatureC??converterConfig.initialTemperatureC).toFixed(1)+'°C / '+converterConfig.targetTemperatureC+'°C</b></div><div class="machine-buffer"><span>누계 변환량</span><b>'+Number(b.fluidConvertedL||0).toFixed(1)+' L</b></div><div class="machine-buffer"><span>전환 손실 누계</span><b>'+Number(b.fluidConversionLossL||0).toFixed(2)+' L</b></div><div class="machine-buffer"><span>입력 연결</span><b>'+(b.lastFluidInputNetworkID||"연결 대기")+'</b></div><div class="machine-buffer"><span>출력 연결</span><b>'+(b.fluidOutputNetworkID||"연결 대기")+'</b></div><small>실제 증기 체적을 계산하는 CFD가 아닌 게임용 등가 유량 모델입니다. 출력 버퍼는 하류 파이프·탱크가 수용하는 만큼만 배출됩니다.</small></div>':"";
+ const filterMediaLoad=Number(b.filterMediaLoadMG)||0;
+ const filterMediaCapacity=Number(b.filterMediaCapacityMG)||50000;
+ const filterMediaPercent=Math.round(clamp(filterMediaCapacity>0?filterMediaLoad/filterMediaCapacity*100:0,0,100));
+ const filterMediaControls=b.type==="fluidFilter"?'<div class="machine-buffer"><span>필터 매체 포화도</span><b>'+filterMediaPercent+'% · '+fmt(filterMediaLoad)+' / '+fmt(filterMediaCapacity)+' mg</b></div><div class="machine-buffer"><span>정화 등급</span><b>'+Math.round(Number(b.filterEfficiency??.9)*100)+'% · 처리 유량 '+Number(b.filterMaxFlowLps??80).toFixed(1)+' L/s</b></div><button class="action-button secondary" id="fluid-filter-replace" '+(filterMediaLoad<=0?"disabled":"")+'>필터 매체 교체 · 석탄 2 + 전선 1</button>':"";
+ const pipeFlowControls=b.type==="fluidPipe"?'<div class="catalog-machine-recipe fluid-config"><div class="machine-buffer"><span>최대 허용 유량</span><b>'+Number(b.maxFlowLps??120).toFixed(1)+' L/s</b></div><label for="fluid-pipe-flow">파이프 유량 한도 (0–1,000 L/s)</label><input id="fluid-pipe-flow" type="number" min="0" max="1000" step="1" value="'+Number(b.maxFlowLps??120)+'"><label for="fluid-pipe-pressure">최대 허용 압력 (50–10,000 kPa)</label><input id="fluid-pipe-pressure" type="number" min="50" max="10000" step="10" value="'+Number(b.maxPressureKPa??300)+'"></div>':"";
+ const fluidFacilityMarkup=isFluidFacility?'<div class="catalog-machine-recipe fluid-config"><label for="machine-fluid-type">유체 종류</label><select id="machine-fluid-type" '+(converterConfig?"disabled":"")+'>'+fluidOptions+'</select><div class="machine-buffer"><span>네트워크 압력</span><b>'+Number(b.fluidPressureKPa||0).toFixed(1)+' kPa</b></div><div class="machine-buffer"><span>현재 유량</span><b>'+Number(b.fluidFlowLps||0).toFixed(2)+' L/s</b></div><div class="machine-buffer"><span>상태</span><b>'+(fluidNetwork?(b.status==="LEAKING"?"누출 중":b.status==="BROKEN"?"고장":"연결됨"):"네트워크 미연결")+'</b></div>'+(b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+fmt(b.fluidVolumeL||0)+' / '+fmt(b.fluidCapacityL||2000)+' L</b></div><label for="fluid-tank-transfer">이동할 양 (L, 10L 단위)</label><input id="fluid-tank-transfer" type="number" min="10" step="10" value="100"><div class="lift-actions"><button class="action-button secondary" id="fluid-tank-fill">창고에서 충전</button><button class="action-button" id="fluid-tank-drain">창고로 회수</button></div>':"")+(b.type==="fluidValve"?'<button class="action-button secondary" id="fluid-valve-toggle">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"")+'<small>유체는 유한한 원천·탱크·공정 출력에서만 공급됩니다. 유체 종류가 다른 파이프는 서로 연결되지 않습니다.</small></div>':"";
+ const fluidHealthMarkup=b.type==="fluidPipe"||b.type==="fluidPump"
+  ?'<div class="catalog-machine-recipe fluid-config"><div class="machine-buffer"><span>설비 내구도</span><b>'+Number(b.condition??100).toFixed(1)+'%</b></div><div class="machine-buffer"><span>'+(b.type==="fluidPipe"?"실제 누출량":"누적 가동 시간")+'</span><b>'+(b.type==="fluidPipe"?Number(b.actualLeakLps||0).toFixed(3)+" L/s":Number(b.pumpRuntimeSeconds||0).toFixed(1)+"초")+'</b></div>'+(b.type==="fluidPump"?'<div class="machine-buffer"><span>누적 고장 횟수</span><b>'+Number(b.pumpFailureCount||0)+'</b></div>':"")+(Number(b.condition??100)<99.999?'<button class="action-button secondary" id="fluid-facility-repair">설비 수리 · '+(b.type==="fluidPipe"?"철판 1 + 전선 1":"철판 3 + 전선 2")+'</button>':'<small>내구도가 정상입니다. 가동량과 압력에 따라 마모 상태가 기록됩니다.</small>')+'</div>'
+  :b.type==="fluidHeater"||b.type==="fluidCooler"
+   ?'<div class="catalog-machine-recipe fluid-config"><label for="fluid-target-temperature">목표 온도 (−100–500 °C)</label><input id="fluid-target-temperature" type="number" min="-100" max="500" step="1" value="'+Number(b.targetTemperatureC??(b.type==="fluidHeater"?120:5))+'"><label for="fluid-thermal-flow">열처리 유량 한도 (0–1,000 L/s)</label><input id="fluid-thermal-flow" type="number" min="0" max="1000" step="1" value="'+Number(b.thermalMaxFlowLps??80)+'"><div class="machine-buffer"><span>이번 틱 처리량</span><b>'+Number(b.thermalProcessedL||0).toFixed(2)+' L</b></div><small>실제로 흐른 유체 중 설비 유량 한도만큼만 온도 변화가 적용됩니다.</small></div>'
+   :"";
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+(Number.isFinite(Number(b.condition))?Math.round(Number(b.condition)):100)+'%</small></div></div><div class="machine-kpi"><div><small>생산 공정</small><b>'+(recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이 고기 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비")+'</b></div><div><small>공정 진행률</small><b>'+Math.round(clamp(b.type==="fusion"&&S.fusionJob?(S.fusionJob.progress/(fusionStage?.time||1))*100:(b.progress||0)/(recipe?.time||10)*100,0,100))+'%</b></div></div>'+recipeSelect+copyControl+filterControl+logisticsInfo+feedModeControl+shipmentControl+automationControl+climateMarkup+liftControl+fluidFacilityMarkup+fluidConverterMarkup+filterMediaControls+pipeFlowControls+fluidHealthMarkup+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply" '+(b.feedMode==="belt_only"?"disabled":"")+'>'+(b.feedMode==="belt_only"?"컨베이어 전용":"창고에서 투입")+'</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+'</div>';
+ const fluidTypeControl=$("machine-fluid-type");
+ if(fluidTypeControl)fluidTypeControl.onchange=()=>{if(!setFluidType(b,fluidTypeControl.value)){toast("탱크에 유체가 남아 있거나 펌프 원료와 맞지 않아 변경할 수 없습니다.","warn");fluidTypeControl.value=b.fluidType;return}markDirty();renderMachineDetails();renderFluidPanel()};
+ if($("fluid-valve-toggle"))$("fluid-valve-toggle").onclick=()=>{setFluidValve(b,b.valveOpen===false);markDirty();renderMachineDetails();renderFluidPanel();toast(b.valveOpen?"유체 밸브를 열었습니다.":"유체 밸브를 닫았습니다.")};
+ if($("fluid-tank-fill"))$("fluid-tank-fill").onclick=()=>transferFluidTank(b,"fill");
+ if($("fluid-tank-drain"))$("fluid-tank-drain").onclick=()=>transferFluidTank(b,"drain");
+ if($("fluid-filter-replace"))$("fluid-filter-replace").onclick=()=>{
+  if(!(Number(b.filterMediaLoadMG)>0)){toast("교체할 필터 매체가 아직 소모되지 않았습니다.","warn");return}
+  if(!takeItems({coal:2,wire:1})){toast("필터 교체에는 석탄 2개와 구리 전선 1개가 필요합니다.","warn");return}
+  if(!replaceFluidFilterMedia(b)){toast("필터 매체를 교체하지 못했습니다.","error");return}
+  markDirty();renderMachineDetails();renderFluidPanel();renderInventory();toast("필터 매체를 새것으로 교체했습니다.");
+ };
+ const pipeFlowControl=$("fluid-pipe-flow");
+ if(pipeFlowControl)pipeFlowControl.onchange=()=>{
+  const next=Number(pipeFlowControl.value);
+  if(!Number.isFinite(next)||next<0||next>1000){toast("파이프 유량은 0~1,000 L/s 범위여야 합니다.","warn");pipeFlowControl.value=String(Number(b.maxFlowLps??120));return}
+  b.maxFlowLps=next;markDirty();renderMachineDetails();renderFluidPanel();
+ };
+ const pipePressureControl=$("fluid-pipe-pressure");
+ if(pipePressureControl)pipePressureControl.onchange=()=>{
+  const next=Number(pipePressureControl.value);
+  if(!Number.isFinite(next)||next<50||next>10000){toast("허용 압력은 50~10,000 kPa 범위여야 합니다.","warn");pipePressureControl.value=String(Number(b.maxPressureKPa??300));return}
+  b.maxPressureKPa=next;markDirty();renderMachineDetails();renderFluidPanel();
+ };
+ const thermalTemperatureControl=$("fluid-target-temperature");
+ if(thermalTemperatureControl)thermalTemperatureControl.onchange=()=>{
+  const next=Number(thermalTemperatureControl.value);
+  if(!Number.isFinite(next)||next< -100||next>500){toast("목표 온도는 -100~500 °C 범위여야 합니다.","warn");thermalTemperatureControl.value=String(Number(b.targetTemperatureC??(b.type==="fluidHeater"?120:5)));return}
+  b.targetTemperatureC=next;markDirty();renderMachineDetails();renderFluidPanel();
+ };
+ const thermalFlowControl=$("fluid-thermal-flow");
+ if(thermalFlowControl)thermalFlowControl.onchange=()=>{
+  const next=Number(thermalFlowControl.value);
+  if(!Number.isFinite(next)||next<0||next>1000){toast("열처리 유량은 0~1,000 L/s 범위여야 합니다.","warn");thermalFlowControl.value=String(Number(b.thermalMaxFlowLps??80));return}
+  b.thermalMaxFlowLps=next;markDirty();renderMachineDetails();renderFluidPanel();
+ };
+ if($("fluid-facility-repair"))$("fluid-facility-repair").onclick=()=>{
+  const cost=b.type==="fluidPump"?{ironPlate:3,wire:2}:{ironPlate:1,wire:1};
+  if(Number(b.condition??100)>=99.999){toast("이미 수리가 필요 없는 상태입니다.","warn");return}
+  if(availableItemCount(S,"ironPlate")<cost.ironPlate||availableItemCount(S,"wire")<cost.wire){toast("수리에 필요한 철판과 전선이 부족합니다.","warn");return}
+  if(!takeItems(cost)){toast("설비 수리 재료 차감에 실패했습니다.","warn");return}
+  if(!repairFluidFacility(b)){
+   addItem("ironPlate",cost.ironPlate,{},false);addItem("wire",cost.wire,{},false);
+   toast("설비 수리에 실패했습니다. 재료를 반환했습니다.","error");return;
+  }
+  log((b.type==="fluidPump"?"펌프":"파이프")+" 수리 완료 · 내구도 100%","good");
+  markDirty();renderMachineDetails();renderFluidPanel();renderInventory();toast("유체 설비를 완전히 수리했습니다.");
+ };
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
@@ -472,6 +619,8 @@ function renderMachineDetails(){
   log(S.factoryAutomationPaused?"통제 컴퓨터 · 전체 생산 설비 일시 정지":"통제 컴퓨터 · 전체 생산 설비 재개");
   markDirty();renderMachineDetails();renderFactory();toast(S.factoryAutomationPaused?"전체 생산을 일시 정지했습니다.":"전체 생산을 재개했습니다.");
  };
+ const liftMineControl=$("machine-lift-mine");
+ if(liftMineControl)liftMineControl.onchange=()=>{if(!S.mines?.[liftMineControl.value])return;b.mineId=liftMineControl.value;markDirty();renderMachineDetails()};
  const liftLevelControl=$("machine-lift-level");
  if(liftLevelControl)liftLevelControl.onchange=()=>{b.liftLevel=clamp(Number(liftLevelControl.value)||1,1,MINE_LEVELS);markDirty();renderMachineDetails()};
  const liftDirectionControl=$("machine-lift-direction");
@@ -480,8 +629,24 @@ function renderMachineDetails(){
  if($("machine-lift-unload"))$("machine-lift-unload").onclick=()=>transferElevatorBuffer(b,"unload");
  const copySelect=$("machine-copy-item-select");
  if(copySelect)copySelect.onchange=()=>{b.copyItemId=copySelect.value||null;b.progress=0;b.status="IDLE";markDirty();renderMachineDetails();toast("복제 대상 설정 완료")};
+ const sortModeSelect=$("machine-sort-mode");
+ if(sortModeSelect)sortModeSelect.onchange=()=>{b.sortMode=sortModeSelect.value;markDirty();renderMachineDetails()};
  const filterSelect=$("machine-filter-select");
- if(filterSelect)filterSelect.onchange=()=>{b.filterItemId=filterSelect.value||null;markDirty();renderMachineDetails();toast("아이템 분류 기준 설정 완료")};
+ if(filterSelect)filterSelect.onchange=()=>{b.filterItemId=filterSelect.value||null;markDirty();renderMachineDetails();toast("분류 대상 아이템을 설정했습니다.")};
+ const filterCategorySelect=$("machine-filter-category");
+ if(filterCategorySelect)filterCategorySelect.onchange=()=>{b.filterCategory=filterCategorySelect.value||null;markDirty();renderMachineDetails();toast("분류할 자원 종류를 설정했습니다.")};
+ const sortThreshold=$("machine-sort-threshold");
+ if(sortThreshold)sortThreshold.onchange=()=>{const value=clamp(Number(sortThreshold.value)||0,0,100);if(b.sortMode==="min_purity")b.minPurity=value;else b.minQuality=value;markDirty();renderMachineDetails()};
+ const feedModeSelect=$("machine-feed-mode");
+ if(feedModeSelect)feedModeSelect.onchange=()=>{if(b.activeMeta||b.output){toast("현재 공정과 출력물을 먼저 마친 뒤 공급 방식을 바꿔 주세요.","warn");feedModeSelect.value=b.feedMode||"warehouse";return}b.feedMode=feedModeSelect.value==="belt_only"?"belt_only":"warehouse";markDirty();renderMachineDetails();toast(b.feedMode==="belt_only"?"컨베이어 전용 공급으로 변경했습니다.":"창고 자동 보충 공급으로 변경했습니다.")};
+ const contractItemSelect=$("machine-contract-item"),contractBatchSelect=$("machine-contract-batch");
+ const changeContract=(itemID,batchSize)=>{
+  if(b.shipmentInTransit||Number(b.shipmentProgress||0)>0||b.shipmentQueue?.length){toast("현재 운송·대기 중인 화물을 모두 처리한 뒤 변경하세요.","warn");renderMachineDetails();return}
+  if(itemID&&!RESOURCE[itemID])return;
+  b.contractItemId=itemID||null;b.contractBatchSize=clamp(Number(batchSize)||20,1,5000);markDirty();renderMachineDetails();toast("출하 계약 설정을 저장했습니다.");
+ };
+ if(contractItemSelect)contractItemSelect.onchange=()=>changeContract(contractItemSelect.value,contractBatchSelect?.value||b.contractBatchSize);
+ if(contractBatchSelect)contractBatchSelect.onchange=()=>changeContract(contractItemSelect?.value||b.contractItemId,contractBatchSelect.value);
  const recipeControl=$("machine-recipe-select");
  if(recipeControl)recipeControl.onchange=()=>{
   const next=CATALOG_RECIPES[recipeControl.value];
@@ -615,13 +780,24 @@ function renderMissions(){const chapters=["ACT I · THE RUINS","ACT II · HIDDEN
 function addInput(b,id,qty,meta={quality:90,purity:90,synthetic:false}){b.input??={};b.inputMeta??={};b.input[id]=(b.input[id]||0)+qty;const old=b.inputMeta[id]||{quality:90,purity:90,synthetic:false},before=b.input[id]-qty,total=b.input[id];b.inputMeta[id]={quality:(old.quality*before+meta.quality*qty)/total,purity:(old.purity*before+meta.purity*qty)/total,synthetic:old.synthetic||!!meta.synthetic};markDirty()}
 function recipeFor(b){const d=buildingDef(b.type);if(b.recipeId&&CATALOG_RECIPES[b.recipeId])return CATALOG_RECIPES[b.recipeId];if(d?.defaultRecipe&&CATALOG_RECIPES[d.defaultRecipe])return CATALOG_RECIPES[d.defaultRecipe];if(d?.recipe)return RECIPES[d.recipe];if(b.type==="variantLab")return VARIANT_RECIPES[b.variant||"doronium_blue"];return null}
 function recipeSupportsStation(recipe,station){return !!recipe&&(recipe.station===station||Array.isArray(recipe.stations)&&recipe.stations.includes(station))}
-function canConsumeRecipe(b,r){return Object.entries(r.inputs).every(([id,n])=>(b.input?.[id]||0)+availableItemCount(S,id)>=n)}
-function consumeRecipe(b,r){if(!canConsumeRecipe(b,r))return null;const inventoryNeed={};for(const[id,n]of Object.entries(r.inputs)){const buffered=Math.min(n,b.input?.[id]||0),remaining=n-buffered;if(remaining>0)inventoryNeed[id]=remaining}const reservations=reserveItemBatch(S,inventoryNeed,"recipe:"+String(b.uid||b.type));if(!reservations)return null;const committed=reservations.length?commitItemReservations(S,reservations):[];if(!committed){for(const id of reservations)releaseItemReservation(S,id);return null}let qsum=0,psum=0,weight=0,hasSynthetic=false;const absorb=m=>{qsum+=m.quality*m.quantity;psum+=m.purity*m.quantity;weight+=m.quantity;hasSynthetic=hasSynthetic||m.synthetic};for(const[id,n]of Object.entries(r.inputs)){const fromBuffer=Math.min(n,b.input?.[id]||0);if(fromBuffer>0){const m=b.inputMeta?.[id]||{quality:90,purity:90,synthetic:false};absorb({...m,quantity:fromBuffer});b.input[id]-=fromBuffer;if(b.input[id]<=0){delete b.input[id];delete b.inputMeta[id]}}}for(const stack of committed)absorb(stack);syncLegacyInventory(S);return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic}}
+function canConsumeRecipe(b,r){return Object.entries(r.inputs).every(([id,n])=>(b.input?.[id]||0)+(b.feedMode==="belt_only"?0:availableItemCount(S,id))>=n)}
+function consumeRecipe(b,r){if(!canConsumeRecipe(b,r))return null;const inventoryNeed={};for(const[id,n]of Object.entries(r.inputs)){const buffered=Math.min(n,b.input?.[id]||0),remaining=n-buffered;if(remaining>0&&b.feedMode!=="belt_only")inventoryNeed[id]=remaining}const reservations=reserveItemBatch(S,inventoryNeed,"recipe:"+String(b.uid||b.type));if(!reservations)return null;const committed=reservations.length?commitItemReservations(S,reservations):[];if(!committed){for(const id of reservations)releaseItemReservation(S,id);return null}let qsum=0,psum=0,weight=0,hasSynthetic=false;const absorb=m=>{qsum+=m.quality*m.quantity;psum+=m.purity*m.quantity;weight+=m.quantity;hasSynthetic=hasSynthetic||m.synthetic};for(const[id,n]of Object.entries(r.inputs)){const fromBuffer=Math.min(n,b.input?.[id]||0);if(fromBuffer>0){const m=b.inputMeta?.[id]||{quality:90,purity:90,synthetic:false};absorb({...m,quantity:fromBuffer});b.input[id]-=fromBuffer;if(b.input[id]<=0){delete b.input[id];delete b.inputMeta[id]}}}for(const stack of committed)absorb(stack);syncLegacyInventory(S);return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic}}
 function createOutput(b,id,qty,meta){const payload={id,qty,meta,stackID:"CS-"+String(b.uid||b.type)+"-"+S.tick+"-"+id};if(!commitCompletionBuffer(b,payload)){b.status="PAUSED_OUTPUT";return false}b.status="PAUSED_OUTPUT";S.stats.produced[id]=(S.stats.produced[id]||0)+qty;log(RESOURCE[id].name+" 생산 · "+fmt(qty)+"개");markDirty();return true}
 function isBridgeType(type){return ["catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)}
 function isBridgeBuilding(building){return !!building&&isBridgeType(building.type)}
-function placeBuilding(type,x,y){const d=buildingDef(type);if(!d)return false;if(S.player.layer==="mine"){toast("지하 광산에서는 공장 시설을 설치할 수 없습니다.","warn");return false}if(S.buildings.length>=BUILDING_LIMIT){toast("공장 시설 한도 "+BUILDING_LIMIT+"개에 도달했습니다.","warn");return false}if(buildingAt(x,y)){toast("이미 시설이 설치된 타일입니다.","warn");return false}if(type!=="beltAdaptive"&&!["relay","core","pump"].includes(type)&&!isBridgeType(type)&&!hasFoundation(x,y)){toast("기계와 물류 시설은 먼저 땅을 평탄화하고 기초 타일을 설치해야 합니다.","warn");return false}const node=tileNode(x,y);if(isBridgeType(type)&&node?.type!=="water"){toast("다리는 강이나 수로의 물 타일 위에 설치해야 합니다.","warn");return false}if(type==="pump"&&node?.type!=="water"){toast("정수 펌프는 수원지 위에 설치해야 합니다.","warn");return false}if(type==="catalog_oil_drill"&&node?.type!=="oil"){toast("원유 시추기는 석유 지대의 유정 위에 설치해야 합니다.","warn");return false}if(["minerIron","minerCopper","minerCoal"].includes(type)){toast("광물은 지하 광산에서 곡괭이로 직접 채굴하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&node?.type==="dori"){toast("재배기는 나무 바로 옆의 평탄한 부지에 설치하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&!findNearbyDoriNode(x,y)){toast("돌이 나무 재배기는 돌이 고기 나무 주변에 설치해야 합니다.","warn");return false}if(type==="relay"&&node?.type!=="relaySite"){toast("행성 에너지 릴레이 설치 지점을 찾아야 합니다.","warn");return false}if(type==="core"&&node?.type!=="coreSite"){toast("중앙 안정화 코어는 지정된 코어 부지에 설치해야 합니다.","warn");return false}if(node&&["water","wood","dori","birchTree","rubberTree","barkTree","frozenTree","fireTree","grassPatch","heatCrystalNode","coldCrystalNode","oil","mineEntrance","relaySite","coreSite"].includes(node.type)&&!["pump","doriFarm","catalog_dori_harvester","catalog_oil_drill","relay","core","catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)&&!(type==="beltAdaptive"&&node.type==="grassPatch")){toast("이 타일에는 해당 시설을 설치할 수 없습니다.","warn");return false}if(!unlockOk(d)){toast("필요한 기술 연구를 먼저 완료하세요.","warn");return false}if(!canAfford(d)){toast("건설 자원이 부족합니다.","warn");return false}const hasCatalogItem=!!d.catalogItemId&&availableItemCount(S,d.catalogItemId)>0;if(hasCatalogItem){if(!takeItem(d.catalogItemId,1)){toast("설비 아이템을 차감하지 못했습니다. 건설을 취소했습니다.","warn");return false}}else if(!takeItems(d.materials)){toast("건설 재료 또는 설비 아이템이 부족합니다. 자금은 사용하지 않았습니다.","warn");return false}S.money-=buildingMoneyCost(d);const b={uid:"B"+(++S.tick)+"-"+Math.floor(Math.random()*99999),type,x,y,dir:1,progress:0,elapsed:0,condition:100,input:{},inputMeta:{},output:null,outputDir:1,status:"IDLE",autoFeed:true,variant:"doronium_blue",recipeId:d.defaultRecipe||null,temp:25,pressure:0,fuelTimer:0,moveTimer:0};S.buildings.push(b);markSceneDirty();S.stats.built[type]=(S.stats.built[type]||0)+1;if(type==="relay"){const index=S.sites.relay.findIndex(p=>p.x===x&&p.y===y);if(index>=0)S.relaySites[index]=true}if(type==="core")S.corePlaced=true;selectedBuilding=b.uid;selectedBuild=null;log(d.name+" 건설 완료");toast(d.name+" 설치 완료");playTone(580,.1,"triangle");markDirty();renderAll();questCheck();return true}
-function isWalkable(x,y){if(x<0||y<0||x>=WORLD_W||y>=WORLD_H)return false;const building=buildingAt(x,y);if(building&&!isBridgeBuilding(building))return false;if(S.player.layer==="mine")return mineTunnelAt(x,y);const node=tileNode(x,y);return !node||node.amount<=0||isBridgeBuilding(building)}
+function placeBuilding(type,x,y){const d=buildingDef(type);if(!d)return false;if(S.player.layer==="mine"){toast("지하 광산에서는 공장 시설을 설치할 수 없습니다.","warn");return false}if(S.buildings.length>=BUILDING_LIMIT){toast("공장 시설 한도 "+BUILDING_LIMIT+"개에 도달했습니다.","warn");return false}if(buildingAt(x,y)){toast("이미 시설이 설치된 타일입니다.","warn");return false}if(type!=="beltAdaptive"&&!["relay","core","pump","fluidPump"].includes(type)&&!isBridgeType(type)&&!hasFoundation(x,y)){toast("기계와 물류 시설은 먼저 땅을 평탄화하고 기초 타일을 설치해야 합니다.","warn");return false}const node=tileNode(x,y);if(isBridgeType(type)&&node?.type!=="water"){toast("다리는 강이나 수로의 물 타일 위에 설치해야 합니다.","warn");return false}if(type==="pump"&&node?.type!=="water"){toast("정수 펌프는 수원지 위에 설치해야 합니다.","warn");return false}if(type==="fluidPump"&&!["water","oil"].includes(node?.type)){toast("고압 유체 펌프는 물 수원 또는 원유 지대 위에 설치해야 합니다.","warn");return false}if(type==="catalog_oil_drill"&&node?.type!=="oil"){toast("원유 시추기는 석유 지대의 유정 위에 설치해야 합니다.","warn");return false}if(["minerIron","minerCopper","minerCoal"].includes(type)){toast("광물은 지하 광산에서 곡괭이로 직접 채굴하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&node?.type==="dori"){toast("재배기는 나무 바로 옆의 평탄한 부지에 설치하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&!findNearbyDoriNode(x,y)){toast("돌이 나무 재배기는 돌이 고기 나무 주변에 설치해야 합니다.","warn");return false}if(type==="relay"&&node?.type!=="relaySite"){toast("행성 에너지 릴레이 설치 지점을 찾아야 합니다.","warn");return false}if(type==="core"&&node?.type!=="coreSite"){toast("중앙 안정화 코어는 지정된 코어 부지에 설치해야 합니다.","warn");return false}if(node&&["water","wood","dori","birchTree","rubberTree","barkTree","frozenTree","fireTree","grassPatch","heatCrystalNode","coldCrystalNode","oil","mineEntrance","relaySite","coreSite"].includes(node.type)&&!["pump","fluidPump","doriFarm","catalog_dori_harvester","catalog_oil_drill","relay","core","catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)&&!(type==="beltAdaptive"&&node.type==="grassPatch")){toast("이 타일에는 해당 시설을 설치할 수 없습니다.","warn");return false}if(!unlockOk(d)){toast("필요한 기술 연구를 먼저 완료하세요.","warn");return false}if(!canAfford(d)){toast("건설 자원이 부족합니다.","warn");return false}const hasCatalogItem=!!d.catalogItemId&&availableItemCount(S,d.catalogItemId)>0;if(hasCatalogItem){if(!takeItem(d.catalogItemId,1)){toast("설비 아이템을 차감하지 못했습니다. 건설을 취소했습니다.","warn");return false}}else if(!takeItems(d.materials)){toast("건설 재료 또는 설비 아이템이 부족합니다. 자금은 사용하지 않았습니다.","warn");return false}S.money-=buildingMoneyCost(d);const b={uid:"B"+(++S.tick)+"-"+Math.floor(Math.random()*99999),type,x,y,dir:1,progress:0,elapsed:0,condition:100,input:{},inputMeta:{},output:null,outputDir:1,status:"IDLE",autoFeed:true,variant:"doronium_blue",recipeId:d.defaultRecipe||null,temp:25,pressure:0,fuelTimer:0,moveTimer:0};if(FLUID_FACILITY_TYPES.includes(type)){b.fluidType=FLUID_CONVERTER_CONFIG[type]?.inputFluidType||(type==="fluidPump"?(node?.type==="oil"?"fuel":"water"):"water");if(type==="fluidTank"){b.fluidCapacityL=2000;b.fluidVolumeL=0}if(type==="fluidValve")b.valveOpen=true;if(type==="fluidPipe"){b.maxPressureKPa=300;b.condition=100}}if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(type))b.mineId=S.player.mineId||Object.keys(S.mines||{})[0];S.buildings.push(b);markSceneDirty();S.stats.built[type]=(S.stats.built[type]||0)+1;if(type==="relay"){const index=S.sites.relay.findIndex(p=>p.x===x&&p.y===y);if(index>=0)S.relaySites[index]=true}if(type==="core")S.corePlaced=true;selectedBuilding=b.uid;selectedBuild=null;log(d.name+" 건설 완료");toast(d.name+" 설치 완료");playTone(580,.1,"triangle");markDirty();renderAll();questCheck();return true}
+function activeMine(){return getMine(S.mines,S.player.mineId)||getMine(S.mines,resolvePlayerMineID(S.player,S.mines))}
+function activeMineLevel(){return getMineLevel(S.mines,activeMine()?.id||S.player.mineId,S.player.mineLevel)}
+function mineDepositAt(mineID,level,x,z){return getMineLevel(S.mines,mineID,level)?.deposits?.[mineCellKey(x,z)]||null}
+function isWalkable(x,y){
+ if(S.player.layer==="mine"){
+  if(!isMineTunnel(activeMineLevel(),x,y))return false;
+  return !(activeMineLevel()?.equipment||[]).some(machine=>machine.x===Math.round(x)&&machine.z===Math.round(y));
+ }
+ if(x<0||y<0||x>=WORLD_W||y>=WORLD_H)return false;
+ const building=buildingAt(x,y);if(building&&!isBridgeBuilding(building))return false;
+ const node=tileNode(x,y);return !node||node.amount<=0||isBridgeBuilding(building);
+}
 function findPlayerPath(startX,startY,goalX,goalY){if(goalX===startX&&goalY===startY)return [];if(!isWalkable(goalX,goalY))return null;const start=startX+","+startY,goal=goalX+","+goalY,queue=[{x:startX,y:startY}],came=new Map([[start,null]]);let found=false;for(let head=0;head<queue.length&&head<1200;head++){const p=queue[head];for(const d of DIRS){const x=p.x+d.x,y=p.y+d.y,key=x+","+y;if(came.has(key)||!isWalkable(x,y))continue;came.set(key,p.x+","+p.y);if(key===goal){found=true;break}queue.push({x,y})}if(found)break}if(!found)return null;const path=[];let key=goal;while(key!==start){const [x,y]=key.split(",").map(Number);path.push({x,y});key=came.get(key)}return path.reverse()}
 function movePlayerTo(x,y,onArrive=null){const origin=playerMotion.path.length?playerMotion.path[playerMotion.path.length-1]:{x:S.player.x,y:S.player.y};const path=findPlayerPath(origin.x,origin.y,x,y);if(path===null){toast("이동 경로가 막혀 있습니다.","warn");return false}playerMotion.path=playerMotion.path.concat(path);playerMotion.onArrive=onArrive;if(!playerMotion.path.length){playerMotion.moving=false;const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}return true}
 function approachTile(x,y,onArrive=null){const origin=playerMotion.path.length?playerMotion.path[playerMotion.path.length-1]:{x:S.player.x,y:S.player.y},options=[];for(const d of DIRS){const nx=x+d.x,ny=y+d.y;if(!isWalkable(nx,ny))continue;const path=findPlayerPath(origin.x,origin.y,nx,ny);if(path!==null)options.push({path,nx,ny})}options.sort((a,b)=>a.path.length-b.path.length);if(!options.length){toast("대상 주변으로 접근할 경로가 없습니다.","warn");return false}const best=options[0];playerMotion.path=playerMotion.path.concat(best.path);playerMotion.onArrive=onArrive;if(!best.path.length){const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}return true}
@@ -642,7 +818,8 @@ function setViewMode(mode){
 }
 function isAdventureCellFree(x,z){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
- if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(cx,cz);
+ if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&isMineTunnel(activeMineLevel(),cx,cz)&&
+  !(activeMineLevel()?.equipment||[]).some(machine=>machine.x===cx&&machine.z===cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
  if(cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||node.amount<=0);
@@ -686,23 +863,97 @@ function updatePlayerMotion(dt){
 }
 function updateAdventureHud(){
  const target=world3d.pickTarget(190);adventureTarget=target;
- const label=$("target-label");if(label){label.textContent=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.classList.toggle("target-found",!!target)}
+ const label=$("target-label");if(label){label.textContent=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="mineAscend"?"상층 광산으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.classList.toggle("target-found",!!target)}
  const mode=S.player.viewMode;$("view-first")?.classList.toggle("active",mode==="first");$("view-third")?.classList.toggle("active",mode==="third");$("view-map")?.classList.toggle("active",mode==="map");
 }
-function enterMine(){if(S.player.layer==="mine")return;S.player.surfacePosition={x:S.player.x,y:S.player.y,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
-function exitMine(){if(S.player.layer!=="mine")return;const pos=S.player.surfacePosition||{x:72,y:52,yaw:0,pitch:-.12,viewMode:"first"};S.player.layer="surface";S.player.surfacePosition=null;S.player.x=pos.x;S.player.y=pos.y;S.player.viewMode=pos.viewMode||"first";playerMotion={...playerMotion,x:pos.x,z:pos.y,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:pos.yaw||0,pitch:pos.pitch??-.12};world3d.setViewMode(S.player.viewMode);toast("지상으로 귀환했습니다.");markDirty();renderAll()}
-function descendMine(){if(S.player.mineLevel>=MINE_LEVELS){toast("현재 도달 가능한 최심부입니다.","warn");return}S.player.mineLevel++;if(S.player.mineLevel>=3)claimSkillPoint("EXPLORATION_MINE_DEPTH_3");if(S.player.mineLevel>=5)claimSkillPoint("EXPLORATION_MINE_DEPTH_5");S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};toast("광산 "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");log("광산 심층 진입 · "+S.player.mineLevel+"층 · Y="+mineFloorY(S.player.mineLevel)+"m");markDirty();drawWorld()}
-function harvestMineDeposit(node){if(S.player.layer!=="mine"||S.activeTool!=="pickaxe"){toast("곡괭이를 장착해야 광물을 채굴할 수 있습니다.","warn");return}if(node.amount<=0){toast("광맥이 고갈되었습니다.","warn");return}const amount=Math.min(node.amount,node.type.startsWith("doronium_")?1:node.type==="diamond"?1:2),id=node.type;node.amount-=amount;if(node.amount<=0)markSceneDirty();if(RESOURCE[id]){const qualityValue=clamp(82+Math.floor((node.seed%1700)/100)+Math.max(0,node.level-2),80,99);addItem(id,amount,{quality:qualityValue,purity:Math.min(99,86+node.level*2),synthetic:false});S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;log(RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");toast(RESOURCE[id].name+" +"+amount+" · Y="+node.depthY+"m");playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld()}}
-function selectTool(tool){if(!["axe","pickaxe"].includes(tool)||!S.tools?.[tool])return;S.activeTool=tool;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));const label=$("equipped-tool-label");if(label)label.textContent=tool==="axe"?"도끼 장착":"곡괭이 장착";toast(label?.textContent||"도구 변경")}
+function enterMine(target=null){
+ if(S.player.layer==="mine")return;
+ const entranceX=Number(target?.x??target?.entrance?.x),entranceZ=Number(target?.z??target?.y??target?.entrance?.z);
+ const candidateID=target?.mineId||((Number.isFinite(entranceX)&&Number.isFinite(entranceZ))?mineIdFromEntrance(entranceX,entranceZ):S.player.mineId);
+ const mineID=S.mines?.[candidateID]?candidateID:resolvePlayerMineID(
+  Number.isFinite(entranceX)&&Number.isFinite(entranceZ)?{surfacePosition:{x:entranceX,y:entranceZ}}:S.player,S.mines
+ );
+ const mine=getMine(S.mines,mineID);if(!mine)throw new Error("선택한 광산 데이터를 찾을 수 없습니다: "+mineID);
+ S.player.surfacePosition={x:S.player.x,y:S.player.y,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode,mineId:mineID};
+ S.player.mineId=mineID;S.player.layer="mine";S.player.mineLevel=clamp(Number(mine.currentLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";
+ playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};
+ S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();
+ toast(mine.name+" 진입 · "+S.player.mineLevel+"층 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");
+ log(mine.name+" 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld();
+}
+function exitMine(){
+ if(S.player.layer!=="mine")return;
+ const pos=S.player.surfacePosition||{x:72,y:52,yaw:0,pitch:-.12,viewMode:"first",mineId:S.player.mineId};
+ const mine=activeMine();if(mine)mine.currentLevel=S.player.mineLevel;
+ S.player.layer="surface";S.player.surfacePosition=null;S.player.x=pos.x;S.player.y=pos.y;
+ S.player.mineId=pos.mineId&&S.mines?.[pos.mineId]?pos.mineId:S.player.mineId;
+ S.player.viewMode=pos.viewMode||"first";
+ playerMotion={...playerMotion,x:pos.x,z:pos.y,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:pos.yaw||0,pitch:pos.pitch??-.12};
+ world3d.setViewMode(S.player.viewMode);toast("지상으로 귀환했습니다.");markDirty();renderAll();
+}
+function descendMine(){
+ if(S.player.layer!=="mine")return;
+ if(S.player.mineLevel>=MINE_LEVELS){toast("현재 도달 가능한 최심부입니다.","warn");return}
+ S.player.mineLevel++;const mine=activeMine();if(mine)mine.currentLevel=S.player.mineLevel;
+ if(S.player.mineLevel>=3)claimSkillPoint("EXPLORATION_MINE_DEPTH_3");
+ if(S.player.mineLevel>=5)claimSkillPoint("EXPLORATION_MINE_DEPTH_5");
+ S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};
+ toast((mine?.name||"광산")+" · "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");
+ log((mine?.name||"광산")+" 심층 진입 · "+S.player.mineLevel+"층 · Y="+mineFloorY(S.player.mineLevel)+"m");
+ markDirty();drawWorld();
+}
+function ascendMine(){
+ if(S.player.layer!=="mine")return;
+ if(S.player.mineLevel<=1){exitMine();return}
+ S.player.mineLevel--;const mine=activeMine();if(mine)mine.currentLevel=S.player.mineLevel;
+ S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};
+ toast((mine?.name||"광산")+" · 상층 "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");
+ log((mine?.name||"광산")+" 상층 이동 · "+S.player.mineLevel+"층");
+ markDirty();drawWorld();
+}
+function harvestMineDeposit(target){
+ if(S.player.layer!=="mine"||S.activeTool!=="pickaxe"){toast("곡괭이를 장착해야 광물을 채굴할 수 있습니다.","warn");return false}
+ const mineID=target?.mineId||S.player.mineId,level=Number(target?.level)||S.player.mineLevel;
+ if(mineID!==S.player.mineId||level!==S.player.mineLevel){toast("현재 입장한 광산의 광맥만 채굴할 수 있습니다.","warn");return false}
+ const node=mineDepositAt(mineID,level,target.x,target.z);
+ if(!node||node.amount<=0){toast("광맥이 고갈되었거나 이미 채굴된 지점입니다.","warn");return false}
+ if(!node.exposed||!node.discovered){toast("광맥이 암석 안에 묻혀 있습니다. 먼저 스캐너로 위치를 찾고 굴착해야 합니다.","warn");return false}
+ const amount=Math.min(node.amount,String(node.type).startsWith("doronium_")?1:["diamond","diamondOre"].includes(node.type)?1:2),id=node.type;
+ if(!RESOURCE[id]){toast("등록되지 않은 광물입니다: "+id,"warn");return false}
+ node.amount-=amount;if(node.amount<=0)markSceneDirty();
+ const qualityValue=clamp(82+Math.floor((node.seed%1700)/100)+Math.max(0,node.level-2),80,99);
+ addItem(id,amount,{quality:qualityValue,purity:Math.min(99,86+node.level*2),synthetic:false});
+ S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;
+ const mine=getMine(S.mines,mineID),label=mine?.name||"광산";
+ mine.stats??={mined:{},totalMined:0,lastMinedAt:null};
+ mine.stats.mined[id]=(Number(mine.stats.mined[id])||0)+amount;
+ mine.stats.totalMined=(Number(mine.stats.totalMined)||0)+amount;
+ mine.stats.lastMinedAt=S.seconds;
+ log(label+" · "+RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");
+ toast(RESOURCE[id].name+" +"+amount+" · "+label+" · Y="+node.depthY+"m");
+ playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld();return true;
+}
+function selectTool(tool){if(!["axe","pickaxe","scanner"].includes(tool)||!S.tools?.[tool])return;S.activeTool=tool;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));const label=$("equipped-tool-label");if(label)label.textContent=({axe:"도끼 장착",pickaxe:"곡괭이 장착",scanner:"광맥 스캐너 장착"})[tool]||"곡괭이 장착";toast(label?.textContent||"도구 변경")}
 function performAdventureAction(){
  if(!adventureMode()||S.paused)return;
  const target=world3d.pickTarget(190);
- if(target?.kind==="mineEntrance"){enterMine();return}
+ if(target?.kind==="mineEntrance"){enterMine(target);return}
  if(target?.kind==="mineExit"){exitMine();return}
  if(target?.kind==="mineDescend"){descendMine();return}
+  if(target?.kind==="mineAscend"){ascendMine();return}
+ if(target?.kind==="mineRock"){
+  if(S.player.layer!=="mine")return;
+  if(S.activeTool==="scanner"){scanMineArea(target.x,target.z,7);return}
+  if(S.activeTool!=="pickaxe"){toast("암석 굴착에는 곡괭이가 필요합니다.","warn");return}
+  const layer=activeMineLevel(),deposit=mineDepositAt(S.player.mineId,S.player.mineLevel,target.x,target.z);
+  if(deposit&&!deposit.discovered){toast("숨겨진 광맥입니다. 먼저 스캐너로 조사하세요.","warn");return}
+  const result=excavateMineCell(layer,target.x,target.z,1.35);
+  if(!result.ok){toast(({NO_ACCESS:"기존 통로와 연결된 암석부터 굴착할 수 있습니다.",ROCK_TOO_HARD:"암석이 너무 단단합니다. 굴착기를 설치하세요.",ALREADY_OPEN:"이미 열린 통로입니다."})[result.reason]||"이 암석은 굴착할 수 없습니다.","warn");return}
+  markDirty();markSceneDirty();renderMinePanel();drawWorld();toast(result.deposit?RESOURCE[result.deposit.type]?.name+" 광맥 노출 완료":"암반 굴착 완료");return;
+ }
  if(target?.kind==="wildDori"){const node=S.nodes?.[target.x+","+target.z];toast(node?.hostile?"멍멍! 돌이가 이 숲을 지키고 있어요. 안전거리를 두고 이동해 보세요.":"돌이가 숲길을 산책하고 있어요. 꼬리를 흔들며 인사합니다.");return}
  if(target?.kind==="resource"){
-  if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
+  if(target.mine){harvestMineDeposit(target);return}
   const node=tileNode(target.x,target.z);if(!node)return;
   if(selectedLandTool){selectTile(target.x,target.z);return}
   if(selectedBuild){placeBuilding(selectedBuild,target.x,target.z);return}
@@ -870,8 +1121,8 @@ function harvestNode(x,y,node){
  log(message+" 채집");toast(message);playTone(420,.07,"triangle");questCheck();renderAll();drawWorld();
 }
 function collectOutput(b){if(!b.output){toast("회수할 출력물이 없습니다.","warn");return}addItem(b.output.id,b.output.qty,b.output.meta,false);toast(RESOURCE[b.output.id].name+" "+fmt(b.output.qty)+"개 회수");log("출력 회수 · "+RESOURCE[b.output.id].name);clearCompletionBuffer(b);b.status="IDLE";markDirty();renderAll()}
-function supplyMachine(b){const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}let moved=0;for(const[id,n]of Object.entries(r.inputs)){const need=Math.max(0,n-(b.input?.[id]||0));const amount=Math.min(need,availableItemCount(S,id));if(amount>0){const m=takeItemDetailed(id,amount,"machine-supply:"+String(b.uid||b.type));if(!m)continue;addInput(b,id,amount,m);moved+=amount}}if(moved){toast("원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");renderMachineDetails();renderInventory()}
-function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);if(b.type==="relay"){const i=S.sites.relay.findIndex(p=>p.x===b.x&&p.y===b.y);if(i>=0)S.relaySites[i]=false}if(b.type==="core")S.corePlaced=false;selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
+function supplyMachine(b){const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}if(b.feedMode==="belt_only"){toast("이 설비는 컨베이어 전용 투입 모드입니다. 벨트로 원료를 공급하세요.","warn");return}let moved=0;for(const[id,n]of Object.entries(r.inputs)){const need=Math.max(0,n-(b.input?.[id]||0));const amount=Math.min(need,availableItemCount(S,id));if(amount>0){const m=takeItemDetailed(id,amount,"machine-supply:"+String(b.uid||b.type));if(!m)continue;addInput(b,id,amount,m);moved+=amount}}if(moved){toast("원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");renderMachineDetails();renderInventory()}
+function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}if(FLUID_CONVERTER_CONFIG[b.type]&&(Number(b.fluidInputBufferL||0)>1e-9||Number(b.fluidOutputBufferL||0)>1e-9)){toast("유체 변환 설비의 입력·출력 버퍼를 모두 비운 뒤 해체하세요. 유체 손실을 방지하기 위해 해체를 잠갔습니다.","warn");return false}if(b.type==="fluidTank"&&Number(b.fluidVolumeL||0)>1e-9){toast("탱크 내부 유체를 모두 회수한 뒤 해체하세요. 유체 보존을 위해 해체를 잠갔습니다.","warn");return false}if(b.shipmentInTransit){toast("출하 화물이 운송 중입니다. 도착한 뒤 해체하세요.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}if(b.output)addItem(b.output.id,b.output.qty,b.output.meta||{},false);for(const[id,qty]of Object.entries(b.input||{}))if(qty>0)addItem(id,qty,b.inputMeta?.[id]||{},false);for(const payload of b.logisticsQueue||[])if(payload?.id&&payload.qty>0)addItem(payload.id,payload.qty,payload.meta||{},false);if(b.type==="catalog_shipping_center"&&Number(b.shipmentProgress||0)>0)addItem(b.contractItemId,Number(b.shipmentProgress),{quality:Number(b.shipmentQuality)||90,purity:Number(b.shipmentPurity)||90,synthetic:!!b.shipmentSynthetic},false);for(const payload of b.shipmentQueue||[])if(payload?.id&&payload.qty>0)addItem(payload.id,payload.qty,payload.meta||{},false);S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);if(b.type==="relay"){const i=S.sites.relay.findIndex(p=>p.x===b.x&&p.y===b.y);if(i>=0)S.relaySites[i]=false}if(b.type==="core")S.corePlaced=false;selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
 function chooseVariant(b){const choices=VARIANTS.filter(id=>id!=="doronium_normal");const body='<p>이 변환 연구로에서 제조할 결정 계열을 선택하세요. 레시피마다 원료와 처리 시간이 다릅니다.</p><select id="variant-select" class="modal-select">'+choices.map(id=>'<option value="'+id+'" '+(b.variant===id?"selected":"")+'>'+RESOURCE[id].name+'</option>').join("")+'</select>';showModal("결정 변환 레시피",body,[{label:"취소",cls:"secondary"},{label:"설정",cls:"primary",action:()=>{b.variant=$("variant-select").value;markDirty();renderMachineDetails();closeModal();toast("레시피 변경 완료")}}])}
 function startResearch(id){const r=RESEARCH.find(x=>x.id===id);if(!r||S.research.includes(id))return;if(!hasBuilding(S,"lab")){toast("먼저 기술 연구소를 건설하세요.","warn");return}if(r.requires&&!r.requires.every(v=>S.research.includes(v))){toast("선행 연구가 완료되지 않았습니다.","warn");return}if(S.activeResearch){toast("다른 연구가 이미 진행 중입니다.","warn");return}const missing=Object.entries(r.need||{}).filter(([item,qty])=>availableItemCount(S,item)<qty).map(([item,qty])=>{const have=availableItemCount(S,item);return (RESOURCE[item]?.name||item)+" "+fmt(qty)+"개 필요 (사용 가능 "+fmt(have)+"개, "+fmt(qty-have)+"개 부족)"});if(S.money<r.cost||missing.length){const details=missing.length?"필요 자원: "+missing.join(" / "):"필요 자원은 충분하지만 연구 자금 "+fmt(r.cost-S.money)+" D가 부족합니다.";toast("연구를 시작할 수 없습니다. "+details,"warn");showModal("연구 자원 부족",'<p>「'+r.name+'」 연구를 시작하려면 다음 조건이 필요합니다.</p><div class="research-requirements">'+researchNeedsHTML(r)+'</div><p>연구 비용 <b>'+fmt(r.cost)+' D</b> · 보유 자금 <b>'+fmt(S.money)+' D</b></p>',[{label:"확인",cls:"primary"}]);return}if(!takeItems(r.need)){toast("연구 원료 차감에 실패했습니다. 연구를 시작하지 않았습니다.","warn");return}S.money-=r.cost;S.activeResearch=id;S.researchProgress=0;log("연구 시작 · "+r.name);toast(r.name+" 연구를 시작합니다.");markDirty();renderResearch();renderHud();updateResearchCountdownDisplays()}
 function tickResearch(dt,power){
@@ -985,8 +1236,8 @@ function finishPlanetary(){if(!S.coreInstalled||!S.relaySites.every(Boolean)){to
 function tickBuilding(b,dt,power){const d=buildingDef(b.type);if(!d)return;const localRatio=powerRatioForBuilding(b,power);
  if(b.type==="catalog_control_computer"){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  if(["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
- const automationControlled=d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"||["catalog_resource_copier","catalog_item_copier","catalog_auto_miner","catalog_oil_drill","catalog_dori_harvester","doriFarm"].includes(b.type);
- if(S.factoryAutomationPaused&&automationControlled){b.status="PAUSED_CONTROL";return}
+ const automationControlled=d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"||POWERED_LOGISTICS_TYPES.has(b.type)||!!FLUID_CONVERTER_CONFIG[b.type]||["catalog_resource_copier","catalog_item_copier","catalog_auto_miner","catalog_oil_drill","catalog_dori_harvester","doriFarm"].includes(b.type);
+ if(S.factoryAutomationPaused&&automationControlled){if(POWERED_LOGISTICS_TYPES.has(b.type))b.logisticsPowerReady=false;b.status="PAUSED_CONTROL";return}
  if(b.type==="coalgen"){if(b.fuelTimer<=0){if(takeItem("coal",1)){b.fuelTimer=24;log("화력 발전소 석탄 투입")}else b.status="NO_INPUT"}else{b.fuelTimer=Math.max(0,b.fuelTimer-dt);b.status="RUNNING"}return}if(d.generation==="coal"||d.generation==="doronium"){if(b.fuelTimer<=0){const fuel=d.generation==="coal"?"coal":"doronium_normal";if(takeItem(fuel,1)){b.fuelTimer=d.generation==="coal"?28:45;log(d.name+" 연료 투입 · "+RESOURCE[fuel].name)}else b.status="NO_INPUT"}else{b.fuelTimer=Math.max(0,b.fuelTimer-dt);b.status="RUNNING"}return}
  if(b.type==="catalog_resource_copier"||b.type==="catalog_item_copier"){
   const ratio=localRatio,copyID=b.copyItemId,item=RESOURCE[copyID];
@@ -1006,12 +1257,49 @@ function tickBuilding(b,dt,power){const d=buildingDef(b.type);if(!d)return;const
   }
   return;
  }
+ if(POWERED_LOGISTICS_TYPES.has(b.type)){
+  if(localRatio<.8){b.logisticsPowerReady=false;b.status="PAUSED_POWER";return}
+  b.logisticsPowerReady=true;
+  if(b.type==="catalog_merger"){
+   if(!b.output){const packet=dequeueLogisticsPayload(b);if(packet){b.output=packet;b.outputDir=Number.isInteger(b.dir)?b.dir:1;b.status="MERGING";b.mergedPackets=(b.mergedPackets||0)+1;markDirty()}else b.status="IDLE"}
+   return;
+  }
+  if(b.type==="catalog_shipping_center"){
+   const delivered=advanceShipment(b,dt,RESOURCE[b.shipmentInTransit?.itemID]?.price||0);
+   if(delivered){S.money+=delivered.payout;S.stats.sold+=delivered.quantity;log("출하 계약 완료 · "+(RESOURCE[delivered.itemID]?.name||delivered.itemID)+" × "+fmt(delivered.quantity)+" · "+fmt(delivered.payout)+" D","good");markDirty()}
+   const loaded=loadShipmentQueue(b);
+   if(b.shipmentInTransit)b.status="IN_TRANSIT";
+   else b.status=(Number(b.shipmentProgress||0)>0||b.shipmentQueue?.length)?"CONTRACT_LOADING":"CONTRACT_READY";
+   if(loaded.loaded>0)markDirty();
+   return;
+  }
+  if(b.type==="catalog_sorter"){b.status=b.output?"SORTING":"IDLE";return}
+  if(b.type==="catalog_distributor"){b.status=b.output?"DISTRIBUTING":"IDLE";return}
+  if(b.type==="catalog_magnetic_inserter"){b.status=b.output?"INSERTING":"IDLE";return}
+  if(b.type==="catalog_quality_checker"||b.type==="catalog_auto_quality_checker"){if(!b.output)b.status="IDLE";return}
+ }
  if(d.kind==="power"||d.kind==="powerStorage"||d.kind==="utility"||b.type==="solar"||b.type==="wind"||b.type==="cooling"||b.type==="storage"||b.type==="warehouse"||b.type==="market"||isBeltType(b.type)||b.type==="relay"||b.type==="core"||b.type==="lab")return;
  const ratio=localRatio;
  if(b.output){b.status="PAUSED_OUTPUT";return}
  if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){b.progress=0;node.amount=Math.max(0,node.amount-1);const id=d.resource;createOutput(b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false});}return}
  if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){b.progress=0;node.amount=Math.max(0,node.amount-3);createOutput(b,"water",3,{quality:100,purity:100,synthetic:false})}return}
- if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){if(availableItemCount(S,"water")<2){b.status="NO_INPUT";b.progress=59;return}if(!takeItem("water",2)){b.status="NO_INPUT";return}startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))addItem("doriFur",1,{quality:92,purity:96,synthetic:false})}return}
+ if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}
+  if(b.type==="catalog_auto_miner"){
+   if(ratio<.8){b.status="PAUSED_POWER";return}
+   b.mineId=S.mines?.[b.mineId]?b.mineId:resolvePlayerMineID({surfacePosition:{x:b.x,y:b.y}},S.mines);
+   b.mineLevel=clamp(Number(b.mineLevel)||1,1,MINE_LEVELS);
+   const deposits=Object.values(getMineLevel(S.mines,b.mineId,b.mineLevel)?.deposits||{}).filter(node=>node.amount>0).sort((a,b)=>b.amount-a.amount);
+   const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}
+   b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";
+   if(b.progress>=18){
+    b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);
+    const mine=getMine(S.mines,b.mineId);
+    if(mine){mine.stats??={mined:{},totalMined:0,lastMinedAt:null};mine.stats.mined[deposit.type]=(Number(mine.stats.mined[deposit.type])||0)+1;mine.stats.totalMined=(Number(mine.stats.totalMined)||0)+1;mine.stats.lastMinedAt=S.seconds}
+    createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});
+    log("자동 채굴 · "+RESOURCE[deposit.type].name+" · "+(mine?.name||"광산")+" "+deposit.level+"층");
+   }
+   return;
+  }if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){if(availableItemCount(S,"water")<2){b.status="NO_INPUT";b.progress=59;return}if(!takeItem("water",2)){b.status="NO_INPUT";return}startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))addItem("doriFur",1,{quality:92,purity:96,synthetic:false})}return}
  if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio);return}
 }
 function recipeHasSyntheticInput(b,r){
@@ -1025,6 +1313,9 @@ function recipeHasSyntheticInput(b,r){
   const buffered=Math.min(remaining,Math.max(0,Number(b.input?.[id])||0));
   if(buffered>0&&b.inputMeta?.[id]?.synthetic)return true;
   remaining-=buffered;
+  /* Belt-only machines may consume only their own buffered payloads; unrelated
+     warehouse stacks must not influence synthetic-input provenance checks. */
+  if(b.feedMode==="belt_only")continue;
   for(const stack of S.runtime.itemStacks){
    if(stack.itemID!==id||remaining<=0)continue;
    const free=Math.max(0,stack.quantity-(reservedByStack.get(stack.runtimeID)||0));
@@ -1051,11 +1342,18 @@ function tickMachine(b,dt,ratio){
  const environment=advanceMachineEnvironment(b,r,dt,ratio);
  if(!power.canProgress){b.status="PAUSED_POWER";return}
  if(!environment.safe){b.status="COOLING";return}
+ const fluidInputs=r.fluidInputs||{};let fluidRatio=1;
+ for(const [fluidType,totalLitres] of Object.entries(fluidInputs)){
+  const required=Math.max(0,Number(totalLitres)||0)/Math.max(.1,Number(r.time)||1)*dt;
+  const delivered=Math.max(0,Number(S.fluidState?.delivered?.[b.uid]?.[fluidType])||0);
+  if(required>0)fluidRatio=Math.min(fluidRatio,clamp(delivered/required,0,1));
+ }
+ if(Object.keys(fluidInputs).length&&fluidRatio<=.001){b.status="WAITING_FLUID";return}
  const wear=applyMachineWear(b,r,dt,ratio);
  if(wear.broken){b.status="BROKEN";b.activeFailureReason="CONDITION_DEPLETED";return}
  if(wear.maintenanceRecommended)b.maintenanceRecommended=true;
- b.progress+=dt*power.progressMultiplier*wear.progressMultiplier;
- b.status=power.status;
+ b.progress+=dt*power.progressMultiplier*wear.progressMultiplier*fluidRatio;
+ b.status=fluidRatio<.999?"WAITING_FLUID":power.status;
  if(b.progress<r.time)return;
  const id=b.type==="variantLab"?b.variant||"doronium_blue":r.output;
  const qualityOut=calculateOutputQuality({materialQuality:b.activeMeta.quality,temperatureQuality:environment.temperatureQuality,pressureQuality:environment.pressureQuality,machineConditionQuality:wear.condition,powerStability:clamp(ratio*100,0,100),recipeModifier:(Number(r.qualityModifier)||0)+(r.allowSkillQualityBonus===true?calculateSkillBonuses(S.skills).recipeQualityModifier:0),pollutionPenalty:Number(b.pollutionPenalty)||0});
@@ -1063,59 +1361,41 @@ function tickMachine(b,dt,ratio){
  const meta={quality:qualityOut,purity:purityOut,synthetic:b.activeMeta.synthetic};
  if(createOutput(b,id,r.qty||1,meta)){b.progress=0;b.activeMeta=null;b.activeRecipe=null}
 }
+function canBufferMachineInput(target,item){
+ const total=Object.values(target.input||{}).reduce((sum,qty)=>sum+Math.max(0,Number(qty)||0),0);
+ return total+item.qty<=MAX_LOGISTICS_QUEUE_UNITS&&(Number(target.input?.[item.id]||0)+item.qty)<=MAX_LOGISTICS_QUEUE_UNITS;
+}
+function logisticsTargetCanAccept(target,item){
+ if(!target)return false;
+ if(isBeltType(target.type))return !target.item;
+ if(["storage","warehouse","market"].includes(target.type))return true;
+ if(POWERED_LOGISTICS_TYPES.has(target.type)&&target.logisticsPowerReady!==true)return false;
+ if(target.type==="catalog_shipping_center")return canAcceptShipmentPayload(target,item);
+ if(target.type==="catalog_merger")return canEnqueueLogisticsPayload(target,item);
+ if(["catalog_sorter","catalog_distributor","catalog_magnetic_inserter","catalog_quality_checker","catalog_auto_quality_checker"].includes(target.type))return !target.output;
+ if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(target.type))return target.type!=="catalog_water_elevator"||["water","waterBottle","waterBucket","lavaBucket","crudeOil","oil"].includes(item.id);
+ const kind=buildingDef(target.type)?.kind;
+ if(["machine","reactor","variant"].includes(kind)||["machine","reactor","variantLab"].includes(target.type))return canBufferMachineInput(target,item);
+ return false;
+}
 function logisticsDirection(b,item){
- if(b.type==="catalog_sorter"&&b.filterItemId&&item.id!==b.filterItemId)return ((b.dir||1)+1)%4;
+ const base=((Number.isInteger(b.dir)?b.dir:Number(b.dir)||0)%DIRS.length+DIRS.length)%DIRS.length;
+ if(b.type==="catalog_sorter"){
+  const matches=sorterMatchesPayload({mode:b.sortMode||"item",filterItemId:b.filterItemId,filterCategory:b.filterCategory,minQuality:b.minQuality??90,minPurity:b.minPurity??90},item,RESOURCE);
+  return matches?base:(base+1)%DIRS.length;
+ }
  if(b.type==="catalog_distributor"){
-  const choices=[0,1,2,3].map(offset=>((b.dir||1)+((b.distributionCursor||0)+offset))%4);
-  const route=choices.find(dir=>{
-   const vector=DIRS[dir],next=buildingAt(b.x+vector.x,b.y+vector.y);
-   return !!next&&(isBeltType(next.type)||["storage","warehouse","market","catalog_shipping_center","catalog_quality_checker","catalog_auto_quality_checker"].includes(next.type)||["machine","reactor","variantLab"].includes(buildingDef(next.type)?.kind));
-  });
-  if(route!==undefined){b.distributionCursor=((choices.indexOf(route)+1)%4);return route}
+  const route=chooseRoundRobinRoute({baseDirection:base,cursor:b.distributionCursor||0,directions:DIRS,canAccept:direction=>{
+   const vector=DIRS[direction],next=buildingAt(b.x+vector.x,b.y+vector.y);
+   return logisticsTargetCanAccept(next,item);
+  }});
+  if(route){b.pendingDistributionCursor=route.nextCursor;return route.direction}
  }
- return Number.isInteger(b.outputDir)?b.outputDir:(b.dir||1);
-}
-function ensureMineElevatorBuffer(level){
- S.mineElevatorBuffers??={};
- const key=String(clamp(Number(level)||1,1,MINE_LEVELS));
- S.mineElevatorBuffers[key]??={};
- return S.mineElevatorBuffers[key];
-}
-function elevatorBufferSummary(level){
- const buffer=ensureMineElevatorBuffer(level);
- return Object.entries(buffer).filter(([,stack])=>Number(stack?.quantity)>0).map(([id,stack])=>({id,quantity:Number(stack.quantity)||0,quality:Number(stack.quality)||90,purity:Number(stack.purity)||90,synthetic:!!stack.synthetic}));
-}
-function storeInMineElevator(level,id,quantity,meta={}){
- const buffer=ensureMineElevatorBuffer(level),existing=buffer[id]||{quantity:0,quality:90,purity:90,synthetic:false};
- const oldQuantity=Math.max(0,Number(existing.quantity)||0),incoming=Math.max(0,Number(quantity)||0),total=oldQuantity+incoming;
- if(total<=0)return false;
- buffer[id]={quantity:total,quality:(oldQuantity*existing.quality+incoming*(Number(meta.quality)||90))/total,purity:(oldQuantity*existing.purity+incoming*(Number(meta.purity)||90))/total,synthetic:!!existing.synthetic||!!meta.synthetic};
- markDirty();return true;
-}
-function transferElevatorBuffer(building,action){
- const level=clamp(Number($("machine-lift-level")?.value||building.liftLevel||1),1,MINE_LEVELS);
- const id=$("machine-lift-item")?.value||"";
- const qty=Math.max(1,Math.floor(Number($("machine-lift-quantity")?.value)||1));
- const buffer=ensureMineElevatorBuffer(level);
- if(action==="load"){
-  if(!id||availableItemCount(S,id)<qty){toast("창고에 이 아이템의 사용 가능한 수량이 부족합니다.","warn");return}
-  const meta=takeItemDetailed(id,qty,"mine-elevator:"+level);
-  if(!meta){toast("아이템 이동 예약에 실패했습니다.","warn");return}
-  storeInMineElevator(level,id,qty,meta);
-  log("아이템 엘리베이터 · 광산 "+level+"층으로 "+(RESOURCE[id]?.name||id)+" × "+qty+" 이송");
-  toast("광산 "+level+"층 물류 버퍼에 "+(RESOURCE[id]?.name||id)+" "+qty+"개 적재");
- }else{
-  const stack=buffer[id],have=Math.max(0,Number(stack?.quantity)||0),amount=Math.min(qty,have);
-  if(!amount){toast("선택한 광산 층에 가져올 아이템이 없습니다.","warn");return}
-  addItem(id,amount,{quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic},false);
-  stack.quantity-=amount;if(stack.quantity<=0)delete buffer[id];
-  log("아이템 엘리베이터 · 광산 "+level+"층에서 "+(RESOURCE[id]?.name||id)+" × "+amount+" 회수");
-  toast("광산 "+level+"층에서 "+(RESOURCE[id]?.name||id)+" "+amount+"개 회수");
- }
- building.liftLevel=level;markDirty();renderMachineDetails();renderInventory();
+ return Number.isInteger(b.outputDir)?b.outputDir:base;
 }
 function acceptFactoryLogisticsItem(target,item){
- const type=target.type,copy={id:item.id,qty:item.qty,meta:{...(item.meta||{})},stackID:item.stackID||null};
+ const type=target.type,copy=normalizeLogisticsPayload(item);if(!copy)return false;
+ if(POWERED_LOGISTICS_TYPES.has(type)&&target.logisticsPowerReady!==true)return false;
  if(type==="storage"||type==="warehouse"){
   addItem(copy.id,copy.qty,copy.meta,false);log("물류 센터 회수 · "+(RESOURCE[copy.id]?.name||copy.id));return true;
  }
@@ -1124,20 +1404,20 @@ function acceptFactoryLogisticsItem(target,item){
   S.money+=earned;S.stats.sold+=copy.qty;log("산업 거래소 자동 거래 · "+fmt(earned)+" D");return true;
  }
  if(type==="catalog_shipping_center"){
-  const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.95);
-  S.money+=earned;S.stats.sold+=copy.qty;target.shipped=(target.shipped||0)+copy.qty;target.lastShipment=copy.id;
-  target.status="SHIPPED";log("출하 센터 정산 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(earned)+" D");return true;
+  if(!acceptShipmentPayload(target,copy))return false;
+  target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;
+  target.status=target.shipmentInTransit?"IN_TRANSIT":"CONTRACT_LOADING";
+  log("출하 계약 적재 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(target.shipmentProgress||0)+"/"+fmt(target.contractBatchSize||20));
+  return true;
  }
  if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
   if(target.output)return false;
-  const quality=Number(copy.meta.quality??90),purity=Number(copy.meta.purity??90);
-  const threshold=type==="catalog_auto_quality_checker"?92:80;
+  const quality=Number(copy.meta.quality??90),purity=Number(copy.meta.purity??90),threshold=type==="catalog_auto_quality_checker"?92:80;
   if(quality>=threshold&&purity>=threshold){
    target.output=copy;target.outputDir=target.dir??1;target.status="QUALITY_PASS";target.passed=(target.passed||0)+copy.qty;
    log("품질 검사 통과 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity));
   }else{
-   target.rejected=(target.rejected||0)+copy.qty;target.status="QUALITY_REJECTED";
-   addItem(copy.id,copy.qty,copy.meta,false);
+   target.rejected=(target.rejected||0)+copy.qty;target.status="QUALITY_REJECTED";addItem(copy.id,copy.qty,copy.meta,false);
    log("품질 검사 반려 · 창고 반환 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity),"warn");
   }
   return true;
@@ -1148,41 +1428,185 @@ function acceptFactoryLogisticsItem(target,item){
   if(type==="catalog_water_elevator"&&!fluidItems.has(copy.id))return false;
   const level=clamp(Number(target.liftLevel)||1,1,MINE_LEVELS);
   if((target.liftDirection||"down")==="up"){
-   addItem(copy.id,copy.qty,copy.meta,false);
-   target.liftedUp=(target.liftedUp||0)+copy.qty;
+   addItem(copy.id,copy.qty,copy.meta,false);target.liftedUp=(target.liftedUp||0)+copy.qty;
    log("수직 엘리베이터 · 창고 방향 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
   }else{
-   storeInMineElevator(level,copy.id,copy.qty,copy.meta);
-   target.liftedDown=(target.liftedDown||0)+copy.qty;
-   log("수직 엘리베이터 · 광산 "+level+"층 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
+   storeInMineElevator(level,copy.id,copy.qty,copy.meta,target.mineId&&S.mines?.[target.mineId]?target.mineId:resolvePlayerMineID({surfacePosition:{x:target.x,y:target.y}},S.mines));
+   target.liftedDown=(target.liftedDown||0)+copy.qty;log("수직 엘리베이터 · 광산 "+level+"층 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
   }
   target.status="ELEVATING";return true;
  }
- const routed=["catalog_sorter","catalog_merger","catalog_distributor","catalog_magnetic_inserter"];
+ if(type==="catalog_merger"){
+  if(!enqueueLogisticsPayload(target,copy))return false;
+  target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;target.status="MERGING";return true;
+ }
+ const routed=["catalog_sorter","catalog_distributor","catalog_magnetic_inserter"];
  if(routed.includes(type)){
   if(target.output)return false;
-  target.output=copy;
-  target.outputDir=logisticsDirection(target,copy);
-  target.status=type==="catalog_sorter"?"SORTING":type==="catalog_distributor"?"DISTRIBUTING":type==="catalog_merger"?"MERGING":type.includes("elevator")?"ELEVATING":"INSERTING";
+  target.output=copy;target.outputDir=logisticsDirection(target,copy);
+  target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;
+  target.status=type==="catalog_sorter"?"SORTING":type==="catalog_distributor"?"DISTRIBUTING":"INSERTING";
   return true;
  }
  const kind=buildingDef(type)?.kind;
- if(["machine","reactor","variantLab"].includes(kind)||["machine","reactor","variantLab"].includes(type)){
-  addInput(target,copy.id,copy.qty,copy.meta);target.status="WAITING_INPUT";return true;
+ if(["machine","reactor","variant"].includes(kind)||["machine","reactor","variantLab"].includes(type)){
+  if(!canBufferMachineInput(target,copy))return false;
+  addInput(target,copy.id,copy.qty,copy.meta);target.logisticsAccepted=(target.logisticsAccepted||0)+copy.qty;target.status="WAITING_INPUT";return true;
  }
  return false;
 }
 function tickBelts(dt){
- const moved=transferConveyorItems({
-  buildings:S.buildings,
-  getBuildingAt:(x,y)=>buildingAt(x,y),
-  isBelt:isBeltType,
-  directions:DIRS,
-  deltaSeconds:dt,
-  acceptItem:(target,item)=>acceptFactoryLogisticsItem(target,item)
- });
- if(moved.beltMoves||moved.outputMoves)markDirty();
+ const pendingRoutes=new Map();
+ for(const building of S.buildings){
+  if(building.type!=="catalog_distributor"||!building.output)continue;
+  const route=chooseRoundRobinRoute({baseDirection:building.dir||0,cursor:building.distributionCursor||0,directions:DIRS,canAccept:direction=>{
+   const vector=DIRS[direction],target=buildingAt(building.x+vector.x,building.y+vector.y);
+   return logisticsTargetCanAccept(target,building.output);
+  }});
+  if(route){building.outputDir=route.direction;building.pendingDistributionCursor=route.nextCursor;pendingRoutes.set(building.uid,{payload:building.output,nextCursor:route.nextCursor,direction:route.direction})}
+ }
+ const moved=transferConveyorItems({buildings:S.buildings,getBuildingAt:(x,y)=>buildingAt(x,y),isBelt:isBeltType,directions:DIRS,deltaSeconds:dt,acceptItem:(target,item)=>acceptFactoryLogisticsItem(target,item)});
+ for(const building of S.buildings){
+  const pending=pendingRoutes.get(building.uid);
+  if(pending&&building.output!==pending.payload){building.distributionCursor=pending.nextCursor;building.lastDistributionDir=pending.direction;delete building.pendingDistributionCursor}
+ }
+ if(moved.beltMoves||moved.outputMoves||pendingRoutes.size)markDirty();
 }
+function ensureMineElevatorBuffer(level,mineID=S.player.mineId){
+ S.mineElevatorBuffers??={};
+ const resolved=S.mines?.[mineID]?mineID:resolvePlayerMineID(S.player,S.mines);
+ const index=clamp(Number(level)||1,1,MINE_LEVELS),key=resolved+":"+index;
+ S.mineElevatorBuffers[key]??={};return S.mineElevatorBuffers[key];
+}
+function elevatorBufferSummary(level,mineID=S.player.mineId){
+ const buffer=ensureMineElevatorBuffer(level,mineID);
+ return Object.entries(buffer).filter(([,stack])=>Number(stack?.quantity)>0).map(([id,stack])=>({id,quantity:Number(stack.quantity)||0,quality:Number(stack.quality)||90,purity:Number(stack.purity)||90,synthetic:!!stack.synthetic}));
+}
+function storeInMineElevator(level,id,quantity,meta={},mineID=S.player.mineId){
+ const buffer=ensureMineElevatorBuffer(level,mineID),existing=buffer[id]||{quantity:0,quality:90,purity:90,synthetic:false};
+ const oldQuantity=Math.max(0,Number(existing.quantity)||0),incoming=Math.max(0,Number(quantity)||0),total=oldQuantity+incoming;
+ if(total<=0)return false;
+ buffer[id]={quantity:total,quality:(oldQuantity*existing.quality+incoming*(Number(meta.quality)||90))/total,purity:(oldQuantity*existing.purity+incoming*(Number(meta.purity)||90))/total,synthetic:!!existing.synthetic||!!meta.synthetic};
+ markDirty();return true;
+}
+function transferElevatorBuffer(building,action){
+ const level=clamp(Number($("machine-lift-level")?.value||building.liftLevel||1),1,MINE_LEVELS);
+ const selectedMine=$("machine-lift-mine")?.value||building.mineId||S.player.mineId;
+ const mineID=S.mines?.[selectedMine]?selectedMine:resolvePlayerMineID(S.player,S.mines);
+ const mine=getMine(S.mines,mineID),id=$("machine-lift-item")?.value||"";
+ const qty=Math.max(1,Math.floor(Number($("machine-lift-quantity")?.value)||1));
+ const buffer=ensureMineElevatorBuffer(level,mineID);
+ if(action==="load"){
+  if(!id||availableItemCount(S,id)<qty){toast("창고에 이 아이템의 사용 가능한 수량이 부족합니다.","warn");return}
+  const meta=takeItemDetailed(id,qty,"mine-elevator:"+mineID+":"+level);
+  if(!meta){toast("아이템 이동 예약에 실패했습니다.","warn");return}
+  storeInMineElevator(level,id,qty,meta,mineID);
+  log("아이템 엘리베이터 · "+(mine?.name||mineID)+" "+level+"층으로 "+(RESOURCE[id]?.name||id)+" × "+qty+" 이송");
+  toast((mine?.name||"선택한 광산")+" "+level+"층 물류 버퍼에 "+(RESOURCE[id]?.name||id)+" "+qty+"개 적재");
+ }else{
+  const stack=buffer[id],have=Math.max(0,Number(stack?.quantity)||0),amount=Math.min(qty,have);
+  if(!amount){toast("선택한 광산 층에 가져올 아이템이 없습니다.","warn");return}
+  addItem(id,amount,{quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic},false);
+  stack.quantity-=amount;if(stack.quantity<=0)delete buffer[id];
+  log("아이템 엘리베이터 · "+(mine?.name||mineID)+" "+level+"층에서 "+(RESOURCE[id]?.name||id)+" × "+amount+" 회수");
+  toast((mine?.name||"선택한 광산")+" "+level+"층에서 "+(RESOURCE[id]?.name||id)+" "+amount+"개 회수");
+ }
+ building.mineId=mineID;building.liftLevel=level;markDirty();renderMachineDetails();renderInventory();
+}
+
+function scanMineArea(x=S.player.x,z=S.player.y,radius=7){
+ if(S.player.layer!=="mine"){toast("광산 안에서만 광맥을 탐지할 수 있습니다.","warn");return {found:0,veins:[]}}
+ const result=scanMineVeins(activeMineLevel(),x,z,radius);
+ if(result.found){
+  const names=[...new Set(result.deposits.map(row=>RESOURCE[row.type]?.name||row.type))].slice(0,4);
+  log("광맥 스캔 완료 · "+result.veins.length+"개 광맥 · "+names.join(" / "),"good");
+  toast("숨은 광맥 "+result.veins.length+"개 발견 · "+result.found+"개 광맥 셀");
+  markSceneDirty();
+ }else toast("스캔 범위에서 새로운 광맥을 찾지 못했습니다.","warn");
+ markDirty();renderMinePanel();drawWorld();return result;
+}
+function placeMineEquipment(type){
+ if(S.player.layer!=="mine"){toast("광산 내부에서만 전용 장비를 설치할 수 있습니다.","warn");return false}
+ const config=MINE_EQUIPMENT_CONFIG[type],layer=activeMineLevel(),mine=activeMine();
+ if(!config||!layer||!mine)return false;
+ const occupied=new Set((layer.equipment||[]).map(machine=>machine.x+","+machine.z));
+ const candidates=[];
+ for(let radius=0;radius<=5;radius++)for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
+  if(Math.abs(dx)+Math.abs(dz)!==radius)continue;
+  const x=S.player.x+dx,z=S.player.y+dz,key=x+","+z;
+  if(isMineTunnel(layer,x,z)&&!occupied.has(key))candidates.push({x,z,radius});
+ }
+ candidates.sort((a,b)=>a.radius-b.radius||a.z-b.z||a.x-b.x);
+ const pos=candidates[0];
+ if(!pos){toast("장비를 설치할 빈 광산 통로가 없습니다.","warn");return false}
+ if(!takeItems(config.cost)){toast("장비 설치 재료가 부족합니다: "+Object.entries(config.cost).map(([id,n])=>(RESOURCE[id]?.name||id)+" "+n).join(" · "),"warn");return false}
+ const result=installMineEquipment(layer,type,pos.x,pos.z,"ME-"+mine.id+"-"+S.player.mineLevel+"-"+S.tick+"-"+type);
+ if(!result.ok){toast("광산 장비 설치에 실패했습니다.","error");return false}
+ log(mine.name+" · "+S.player.mineLevel+"층 "+config.name+" 설치","good");
+ markDirty();markSceneDirty();renderMinePanel();renderInventory();drawWorld();toast(config.name+" 설치 완료");return true;
+}
+function loadMineTransportToElevator(){
+ if(S.player.layer!=="mine"){toast("광산 안에서 운반 버퍼를 회수해야 합니다.","warn");return 0}
+ const mine=activeMine(),level=S.player.mineLevel,layer=activeMineLevel();
+ if(!mine||!layer)return 0;
+ const packets=takeMineTransportBuffer(layer,1000);
+ if(!packets.length){toast("엘리베이터로 옮길 광석이 없습니다.","warn");return 0}
+ let moved=0;
+ for(const packet of packets){
+  if(!RESOURCE[packet.itemID]||!storeInMineElevator(level,packet.itemID,packet.quantity,
+    {quality:packet.quality,purity:packet.purity,synthetic:false},mine.id)){
+    layer.transportBuffer.push(packet);
+  }else moved+=packet.quantity;
+ }
+ if(moved){log(mine.name+" · "+level+"층 광산 엘리베이터 적재 · "+moved+"개","good");toast("광산 엘리베이터에 "+moved+"개 적재");markDirty();renderMinePanel();renderMachineDetails();renderInventory();}
+ return moved;
+}
+function renderMinePanel(){
+ const el=$("mine-panel-content");if(!el)return;
+ const mines=Object.values(S.mines||{}),mine=activeMine(),level=activeMineLevel();
+ if(!mine||!level){el.innerHTML='<div class="inspector-empty"><strong>광산 데이터가 없습니다.</strong></div>';return}
+ const deposits=Object.values(level.deposits||{}),hidden=deposits.filter(node=>!node.exposed&&node.amount>0),discovered=hidden.filter(node=>node.discovered);
+ const exposed=deposits.filter(node=>node.exposed&&node.amount>0),equipment=level.equipment||[],transport=level.transportBuffer||[];
+ const water=Object.keys(level.waterCells||{}).length,rocks=Object.values(level.geology||{});
+ const minePowerDemand=equipment.reduce((sum,machine)=>sum+Math.max(0,Number(MINE_EQUIPMENT_CONFIG[machine.type]?.powerKW)||0),0);
+ const minePower=currentPower(),minePowerAvailable=Math.max(0,Number(minePower.gen||0)-Number(minePower.used||0));
+ const byVein=new Map();for(const node of deposits){const row=byVein.get(node.veinId)||{type:node.type,hidden:0,exposed:0,amount:0};row.hidden+=node.exposed?0:1;row.exposed+=node.exposed?1:0;row.amount+=node.amount;byVein.set(node.veinId,row)}
+ const transportCount=transport.reduce((sum,row)=>sum+Number(row.quantity||0),0);
+ const elevator=elevatorBufferSummary(S.player.mineLevel,mine.id),elevatorCount=elevator.reduce((sum,row)=>sum+row.quantity,0);
+ const equipmentOptions=Object.entries(MINE_EQUIPMENT_CONFIG).map(([id,cfg])=>'<option value="'+id+'">'+cfg.name+' · '+cfg.powerKW+' kW · '+Object.entries(cfg.cost).map(([item,n])=>(RESOURCE[item]?.name||item)+' '+n).join(" / ")+'</option>').join("");
+ const mineOptions=mines.map(item=>'<option value="'+item.id+'" '+(item.id===mine.id?"selected":"")+'>'+item.name+'</option>').join("");
+ const counts=Array.from({length:MINE_LEVELS},(_,i)=>'<span class="mine-level-chip '+(S.player.mineLevel===i+1?"active":"")+'">'+(i+1)+'층</span>').join("");
+ el.innerHTML='<div class="mine-overview-grid"><div><small>선택 광산</small><strong>'+mine.name+'</strong></div><div><small>현재 층 / 심도</small><strong>'+S.player.mineLevel+'층 · '+Math.abs(level.floorY)+'m</strong></div><div><small>숨은 광맥</small><strong>'+byVein.size+'개 · 발견 '+new Set(discovered.map(v=>v.veinId)).size+'</strong></div><div><small>노출 광맥 / 지하수</small><strong>'+exposed.length+' / '+water+'칸</strong></div></div><div class="mine-level-strip">'+counts+'</div><label class="mine-field-label" for="mine-selected-id">독립 광산</label><select id="mine-selected-id" class="mine-field" '+(S.player.layer==="mine"?"disabled":"")+'>'+mineOptions+'</select><div class="mine-action-row"><button type="button" class="action-button" id="mine-scan-button">⌕ 현재 위치 스캔</button><button type="button" class="action-button secondary" id="mine-scan-wide">광역 지질 조사</button></div><div class="mine-hint">스캐너는 숨은 광맥의 위치를 찾아 표시합니다. 발견된 암석은 곡괭이로 굴착해야 채굴할 수 있습니다.</div><div class="mine-equipment-heading"><strong>광산 전용 장비</strong><span>'+equipment.length+'대 · 요구 '+minePowerDemand+' kW / 잉여 '+minePowerAvailable.toFixed(1)+' kW</span></div><div class="mine-place-row"><select id="mine-equipment-type" class="mine-field">'+equipmentOptions+'</select><button type="button" class="action-button" id="mine-place-equipment">장비 설치</button></div><div class="mine-equipment-list">'+(equipment.map(machine=>{const cfg=MINE_EQUIPMENT_CONFIG[machine.type];return '<div class="mine-equipment-row"><span>'+cfg.icon+'</span><div><strong>'+cfg.name+'</strong><small>'+machine.x+','+machine.z+' · '+Math.round(machine.condition)+'% 내구도 · '+machine.totalProcessed+' 처리</small></div><b>'+machine.status+'</b></div>'}).join("")||'<div class="mine-empty">아직 설치된 장비가 없습니다.</div>')+'</div><div class="mine-transport-card"><div><strong>광산 운반 버퍼</strong><span>'+transportCount+'개</span></div><small>'+transport.slice(0,4).map(packet=>(RESOURCE[packet.itemID]?.name||packet.itemID)+' × '+packet.quantity).join(" · ")+'</small><button type="button" class="action-button secondary" id="mine-load-elevator" '+(transportCount<=0?"disabled":"")+' >엘리베이터로 이송</button></div><div class="mine-transport-card"><div><strong>지상 엘리베이터 버퍼</strong><span>'+elevatorCount+'개</span></div><small>'+elevator.slice(0,4).map(packet=>(RESOURCE[packet.id]?.name||packet.id)+' × '+packet.quantity).join(" · ")+'</small><small>지상에서 아이템 엘리베이터 상세 화면을 열고 이 광산·층의 재고를 회수할 수 있습니다.</small></div><div class="mine-stats-grid"><div><small>누적 채굴량</small><strong>'+fmt(mine.stats?.totalMined||0)+'개</strong></div><div><small>암석층 종류</small><strong>'+new Set(rocks.map(row=>row.type)).size+'종</strong></div><div><small>자연 동굴</small><strong>'+(level.chambers?.length||0)+'곳</strong></div><div><small>굴착 공간</small><strong>'+Object.keys(level.excavatedCells||{}).length+'칸</strong></div></div>';
+ const panel=$("panel-mine");
+ if(panel&&!panel.dataset.bound){
+  panel.dataset.bound="1";
+  panel.addEventListener("click",event=>{
+   if(event.target.closest("#mine-scan-button"))scanMineArea(S.player.x,S.player.y,7);
+   if(event.target.closest("#mine-scan-wide"))scanMineArea(S.player.x,S.player.y,12);
+   if(event.target.closest("#mine-place-equipment"))placeMineEquipment($("mine-equipment-type")?.value);
+   if(event.target.closest("#mine-load-elevator"))loadMineTransportToElevator();
+  });
+  panel.addEventListener("change",event=>{
+   if(event.target.id==="mine-selected-id"&&S.player.layer!=="mine"){
+    S.player.mineId=event.target.value;markDirty();renderMinePanel();
+   }
+  });
+ }
+}
+function tickMineOperations(dt,powerSnapshot){
+ let changed=false,terrainChanged=false;
+ const machines=Object.values(S.mines||{}).flatMap(mine=>Object.values(mine.levels||{}).flatMap(level=>level.equipment||[]));
+ const demandKW=machines.reduce((sum,machine)=>sum+Math.max(0,Number(MINE_EQUIPMENT_CONFIG[machine.type]?.powerKW)||0),0);
+ const availableKW=Math.max(0,Number(powerSnapshot?.gen||0)-Number(powerSnapshot?.used||0));
+ const ratio=demandKW>0?clamp(availableKW/demandKW,0,1):1;
+ for(const mine of Object.values(S.mines||{}))for(const level of Object.values(mine.levels||{})){
+  const result=tickMineEquipment(mine,level,dt,ratio,S.seconds);
+  changed=changed||result.changed;terrainChanged=terrainChanged||!!result.terrainChanged;
+ }
+ if(changed)markDirty();
+ if(terrainChanged)markSceneDirty();
+}
+
 function tick(dt){
  if(S.paused||S.victory)return;
  const context={state:S,dt,power:null};
@@ -1190,10 +1614,25 @@ function tick(dt){
   STATE_READ(){S.seconds+=dt;S.tick++;if(!E2E_MODE)updateSurvival(dt);if(S.tick%100===0)updateTreeGrowth(10);ensureCooldownIndex();for(const key of activeCooldownKeys){const node=S.nodes?.[key];if(!node||!(node.cooldown>0)){activeCooldownKeys.delete(key);continue}node.cooldown=Math.max(0,node.cooldown-dt);if(node.cooldown<=0)activeCooldownKeys.delete(key)}},
   PRODUCTION_STATE(){for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
   POWER_RESOLVE(){context.power=currentPower(dt,true)},
-  PRODUCTION_PROGRESS(){for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower())},
-  POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
+  PRODUCTION_PROGRESS(){for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower());tickMineOperations(dt,context.power||currentPower())},
+  POWER_STABILITY(){
+  /* Keep tick-start power allocation; resolve the independent fluid graph once per fixed tick. */
+  const fluidPowerRatio=building=>{
+   if(S.factoryAutomationPaused&&FLUID_CONVERTER_CONFIG[building.type]){building.status="PAUSED_CONTROL";return 0}
+   return powerRatioForBuilding(building,context.power);
+  };
+  const fluid=resolveFluidNetworks({
+   buildings:S.buildings,worldNodes:S.nodes,deltaSeconds:dt,
+   state:S.fluidState||createFluidState(),getRecipe:recipeFor,
+   canRequestFluid:(building,recipe)=>!!recipe?.fluidInputs&&!building.output&&(!FLUID_CONVERTER_CONFIG[building.type]||!S.factoryAutomationPaused)&&(!!FLUID_CONVERTER_CONFIG[building.type]||!!building.activeMeta||canConsumeRecipe(building,recipe))&&fluidPowerRatio(building)>=.8,
+   powerRatioForBuilding:fluidPowerRatio
+  });
+  S.fluidState=fluid.state;
+  const conversion=advanceFluidConverters({buildings:S.buildings,fluidState:S.fluidState,deltaSeconds:dt,powerRatioForBuilding:fluidPowerRatio});
+  if(conversion.changed||fluid.metrics.totalPumpedL>0||fluid.metrics.totalDeliveredL>0||fluid.metrics.totalLeakedL>0)markDirty();
+ },
   CONVEYOR_TRANSFER(){tickBelts(dt)},
-  METRICS(){tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  METRICS(){tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch();if(activePanel==="mine")renderMinePanel()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
 }
@@ -1356,7 +1795,7 @@ function wireControls(){
   if(!scope&&k!=="f")requestDesktopImmersion();
   if(k==="v"){setViewMode(S.player.viewMode==="first"?"third":"first");return}
   if(k==="m"){if(S.player.layer==="mine"){toast("광산 내부에서는 지도를 열 수 없습니다.");return}setViewMode(S.player.viewMode==="map"?"first":"map");return}
-  if(k==="4"){selectTool("pickaxe");return}if(k==="5"){selectTool("axe");return}
+  if(k==="4"){selectTool("pickaxe");return}if(k==="5"){selectTool("axe");return}if(k==="6"){selectTool("scanner");return}
   if(k==="f"){toggleFullscreen();return}
   if(k==="e"&&adventureMode()){adventureKeys.add("e");performAdventureAction();return}
   if(k==="x"){if(selectedBuilding){const b=S.buildings.find(x=>x.uid===selectedBuilding);if(b){b.dir=(b.dir+1)%4;renderMachineDetails();drawWorld();markDirty()}}else toast("시설을 선택한 뒤 X 키로 방향을 회전하세요.");return}
@@ -1442,9 +1881,53 @@ function wireControls(){
 }
 
 function renderQuickObjectives(){const q=getQuest();if($("active-mission-hud")){$("active-mission-hud").innerHTML=q?'<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>':'<small>CAMPAIGN COMPLETE</small><strong>행성 안정화 완료</strong><span>메인 스토리가 완료되었습니다.</span>'}if(!q){$("quick-objectives").innerHTML='<div class="objective-mini"><small>CAMPAIGN COMPLETE</small><strong>행성 안정화 완료</strong><div class="mini-progress"><i style="width:100%"></i></div></div>';return}const p=Math.min(q.max,q.progress(S));$("quick-objectives").innerHTML='<div class="objective-mini"><small>ACTIVE OBJECTIVE</small><strong>'+q.title+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>ORBIT DIRECTIVE</small><strong>'+q.desc+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>COMPLETION REWARD</small><strong>'+fmt(q.reward)+' D · 자금 보상</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div>'}
-function renderAll(){renderHud();renderBuildList();renderFactory();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
-function hydrateState(input){markSceneDirty();const base=freshState(),incoming=input&&typeof input==="object"?input:{},migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5;
- S={...base,...incoming,worldVersion:5,player:{...base.player,...incoming.player},inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{...base.tools,...incoming.tools},activeTool:incoming.activeTool||"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:{...incoming.flattened},foundation:{...incoming.foundation},mineDeposits:expandSurface?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:Array.isArray(incoming.buildings)?incoming.buildings:[],nodes:migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes)),sites:base.sites,mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},treeGrowthKeys:Array.isArray(incoming.treeGrowthKeys)?incoming.treeGrowthKeys.filter(key=>typeof key==="string"):(incoming.nodes&&typeof incoming.nodes==="object"?Object.entries(incoming.nodes).filter(([,node])=>node&&(["wood","birchTree","rubberTree","barkTree","frozenTree","fireTree"].includes(node.type))&&(node.permanentGrowth||Number(node.growthBoostUntil)>Number(incoming.seconds||0))).map(([key])=>key):[]),seen:incoming.seen||{},research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},settings:{...base.settings,...incoming.settings},survival:{...base.survival,...incoming.survival},relaySites:Array.isArray(incoming.relaySites)?incoming.relaySites:[false,false,false],skills:normalizeSkillState(incoming.skills)};
+function renderAll(){renderHud();renderBuildList();renderFactory();renderFluidPanel();renderInventory();if(activePanel==="mine")renderMinePanel();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
+function hydrateState(input){
+ markSceneDirty();
+ const incoming=input&&typeof input==="object"?input:{};
+ const incomingVersion=Math.max(0,Number(incoming.worldVersion)||0);
+ const base=freshState(Number(incoming.seed)||827142);
+ const migrate=incomingVersion<3,expandSurface=incomingVersion<5;
+ const mines=migrateMineRegistry({
+  generatedMines:base.mines,
+  incomingMines:incoming.mines,
+  legacyDeposits:incoming.mineDeposits,
+  player:incoming.player,
+  mergeLegacyDefaults:expandSurface
+ });
+ const mineAudit=validateMineRegistry(mines);
+ if(!mineAudit.valid)throw new Error("광산 저장 데이터 검증 실패: "+mineAudit.errors.slice(0,8).join(", "));
+ const mineID=resolvePlayerMineID(incoming.player,mines);
+ S={
+  ...base,...incoming,worldVersion:7,mines,
+  player:{...base.player,...incoming.player,mineId:mineID},
+  inventory:{...base.inventory,...incoming.inventory},
+  meta:{...incoming.meta},
+  tools:{...base.tools,...incoming.tools,scanner:incoming.tools?.scanner??true},
+  activeTool:incoming.activeTool||"pickaxe",
+  campaign:{...base.campaign,...incoming.campaign},
+  flattened:{...incoming.flattened},
+  foundation:{...incoming.foundation},
+  buildings:Array.isArray(incoming.buildings)?incoming.buildings:[],
+  nodes:migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes)),
+  sites:base.sites,
+  mineElevatorBuffers:(()=>{const source=incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},result={};for(const [key,value] of Object.entries(source)){const resolved=/^[1-5]$/.test(key)?mineID+":"+key:key;result[resolved]=value}return result})(),
+  treeGrowthKeys:Array.isArray(incoming.treeGrowthKeys)?incoming.treeGrowthKeys.filter(key=>typeof key==="string"):(incoming.nodes&&typeof incoming.nodes==="object"?Object.entries(incoming.nodes).filter(([,node])=>node&&(["wood","birchTree","rubberTree","barkTree","frozenTree","fireTree"].includes(node.type))&&(node.permanentGrowth||Number(node.growthBoostUntil)>Number(incoming.seconds||0))).map(([key])=>key):[]),
+  seen:incoming.seen||{},
+  research:Array.isArray(incoming.research)?incoming.research:[],
+  stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},
+  settings:{...base.settings,...incoming.settings},
+  survival:{...base.survival,...incoming.survival},
+  relaySites:Array.isArray(incoming.relaySites)?incoming.relaySites:[false,false,false],
+  skills:normalizeSkillState(incoming.skills),
+  fluidState:{...createFluidState(),...(incoming.fluidState&&typeof incoming.fluidState==="object"?incoming.fluidState:{})}
+ };
+ delete S.mineDeposits;
+ for(const building of S.buildings){
+  if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator","catalog_auto_miner"].includes(building.type)&&!S.mines?.[building.mineId]){
+   building.mineId=resolvePlayerMineID({surfacePosition:{x:Number(building.x)||0,y:Number(building.y)||0}},S.mines);
+  }
+ }
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);
  const doroniumMigration=migrateDoroniumSave(S);
@@ -1454,11 +1937,37 @@ function hydrateState(input){markSceneDirty();const base=freshState(),incoming=i
   syncLegacyInventory(S);S.fusionJob=null;S.fusionMigrationNotice=true;
  }
  reconcileSkillMilestones();
- if(migrate){const ox=38,oz=32;S.player.x=clamp(Number(incoming.player?.x??18)+ox,0,WORLD_W-1);S.player.y=clamp(Number(incoming.player?.y??14)+oz,0,WORLD_H-1);S.player.layer="surface";S.player.mineLevel=1;S.player.surfacePosition=null;for(const b of S.buildings){b.x=clamp((Number(b.x)||0)+ox,0,WORLD_W-1);b.y=clamp((Number(b.y)||0)+oz,0,WORLD_H-1);const k=surfaceKey(b.x,b.y);delete S.nodes[k];S.flattened[k]={height:terrainHeightAt(b.x,b.y)};S.foundation[k]=true}S.player.x=clamp(S.player.x,1,WORLD_W-2);S.player.y=clamp(S.player.y,1,WORLD_H-2)}
- S.simSpeed=[1,2,3].includes(S.simSpeed)?S.simSpeed:1;S.player.x=clamp(Number(S.player.x??64),0,S.player.layer==="mine"?MINE_W-1:WORLD_W-1);S.player.y=clamp(Number(S.player.y??52),0,S.player.layer==="mine"?MINE_H-1:WORLD_H-1);S.paused=!!S.paused;S.tick=Number(S.tick)||0;S.seconds=Number(S.seconds)||8*3600;S.player.viewMode=["first","third","map"].includes(S.player.viewMode)?S.player.viewMode:"first";if(S.player.layer==="mine"&&S.player.viewMode==="map")S.player.viewMode="first";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.yaw=Number(S.player.yaw)||0;S.player.pitch=clamp(Number(S.player.pitch??-.12),-1.25,1.25);S.survival.health=clamp(Number(S.survival.health??100),0,100);S.survival.hunger=clamp(Number(S.survival.hunger??100),0,100);S.survival.thirst=clamp(Number(S.survival.thirst??100),0,100);playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:S.player.yaw,pitch:S.player.pitch,path:[],moving:false,facing:0,onArrive:null};rebuildCooldownIndex();applyMotionPreference();}
+ if(migrate){
+  const ox=38,oz=32;
+  S.player.x=clamp(Number(incoming.player?.x??18)+ox,0,WORLD_W-1);
+  S.player.y=clamp(Number(incoming.player?.y??14)+oz,0,WORLD_H-1);
+  S.player.layer="surface";S.player.mineLevel=1;S.player.surfacePosition=null;
+  for(const b of S.buildings){
+   b.x=clamp((Number(b.x)||0)+ox,0,WORLD_W-1);b.y=clamp((Number(b.y)||0)+oz,0,WORLD_H-1);
+   const key=surfaceKey(b.x,b.y);delete S.nodes[key];
+   S.flattened[key]={height:terrainHeightAt(b.x,b.y)};S.foundation[key]=true;
+  }
+  S.player.x=clamp(S.player.x,1,WORLD_W-2);S.player.y=clamp(S.player.y,1,WORLD_H-2);
+ }
+ S.simSpeed=[1,2,3].includes(S.simSpeed)?S.simSpeed:1;
+ S.player.x=clamp(Number(S.player.x??64),0,S.player.layer==="mine"?MINE_W-1:WORLD_W-1);
+ S.player.y=clamp(Number(S.player.y??52),0,S.player.layer==="mine"?MINE_H-1:WORLD_H-1);
+ S.paused=!!S.paused;S.tick=Number(S.tick)||0;S.seconds=Number(S.seconds)||8*3600;
+ S.player.viewMode=["first","third","map"].includes(S.player.viewMode)?S.player.viewMode:"first";
+ if(S.player.layer==="mine"&&S.player.viewMode==="map")S.player.viewMode="first";
+ S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);
+ const active=getMine(S.mines,S.player.mineId);
+ if(S.player.layer==="mine"&&active)active.currentLevel=S.player.mineLevel;
+ S.player.yaw=Number(S.player.yaw)||0;S.player.pitch=clamp(Number(S.player.pitch??-.12),-1.25,1.25);
+ S.survival.health=clamp(Number(S.survival.health??100),0,100);
+ S.survival.hunger=clamp(Number(S.survival.hunger??100),0,100);
+ S.survival.thirst=clamp(Number(S.survival.thirst??100),0,100);
+ playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:S.player.yaw,pitch:S.player.pitch,path:[],moving:false,facing:0,onArrive:null};
+ rebuildCooldownIndex();applyMotionPreference();
+}
 function loadLocal(){const candidate=readBestSave(localStorage,activeLocalKey);if(!candidate)return null;if(candidate.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setSaveMessage("더 최신 버전의 저장 데이터입니다. 최신 게임 버전에서 열어 주세요.");if(!E2E_MODE)showModal("저장 데이터 버전 확인 필요","<p>이 저장 데이터는 현재 게임보다 새로운 버전에서 만들어졌습니다.</p><p>데이터를 덮어쓰지 않도록 저장을 잠갔습니다. 최신 게임 버전에서 다시 열어 주세요.</p>",[{label:"확인",cls:"primary"}]);return "future-schema-blocked"}if(!candidate.valid)return null;try{hydrateState(candidate.state);if(candidate.source!==activeLocalKey){restoreSaveCandidate(localStorage,activeLocalKey,candidate);if(!E2E_MODE)toast(candidate.source.includes("_backup_")?"이전 백업 저장 데이터에서 복구했습니다.":"임시 저장 데이터에서 복구했습니다.");}return candidate.savedAt||S.lastSavedAt||null}catch(error){console.warn("Local save candidate rejected",candidate.source,error);return null}}
 function setSaveMessage(value){$("save-message").textContent=value}
-function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
+function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const logistics=validateLogisticsState({buildings:S.buildings,resources:RESOURCE});if(!logistics.valid)throw new Error("저장 전 물류 검증 실패: "+logistics.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const mines=validateMineRegistry(S.mines);if(!mines.valid)throw new Error("저장 전 광산 검증 실패: "+mines.errors.slice(0,8).join(", "));const fluids=validateFluidState({buildings:S.buildings,worldNodes:S.nodes,networks:S.fluidState?.networks||[]});if(!fluids.valid)throw new Error("저장 전 유체 검증 실패: "+fluids.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
 async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",CLOUD_KEY).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);toast("클라우드 저장 데이터를 불러왔습니다.");setCloud("online","클라우드 동기화")}else{setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
 async function initCloud(){try{const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm");createClient=mod.createClient;cloudClient=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"sb-scttowfhygcpdirrekqm-auth-token"}});const {data,error}=await cloudClient.auth.getSession();if(error)throw error;authSession=data.session;if(authSession){activeLocalKey=LOCAL_KEY+"_"+authSession.user.id;saveBlockedForFutureSchema=false;const accountLocal=loadLocal();if(!accountLocal)S=freshState();const found=await loadCloudForUser(authSession);if(!found){renderAll();await saveGame(true)}}else setCloud("","로그인 필요");cloudClient.auth.onAuthStateChange((event,session)=>{queueMicrotask(async()=>{const previous=authSession?.user?.id;authSession=session;if(session?.user?.id&&session.user.id!==previous){activeLocalKey=LOCAL_KEY+"_"+session.user.id;saveBlockedForFutureSchema=false;const accountLocal=loadLocal();if(!accountLocal)S=freshState();dirty=false;const found=await loadCloudForUser(session);if(!found){renderAll();await saveGame(true)}}else if(!session){activeLocalKey=LOCAL_KEY;saveBlockedForFutureSchema=false;const guestLocal=loadLocal();if(!guestLocal)S=freshState();renderAll();setCloud("","로그인 필요");saveLocal()}else if(event==="TOKEN_REFRESHED"){setCloud("online","클라우드 연결됨")}})});return true}catch(e){console.warn("Supabase client unavailable; using local save",e);cloudClient=null;authSession=null;setCloud("error","로컬 저장");return false}}
 async function saveGame(force=false){if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:CLOUD_KEY,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");toast("클라우드 저장에 실패했습니다. 이 기기 저장은 보존했습니다.","warn")}finally{cloudBusy=false}}
@@ -1498,6 +2007,209 @@ function boot(){const localTime=loadLocal();playerMotion={x:S.player.x,z:S.playe
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  fluidScenario(){
+   const worldNodes={"10,10":{type:"water",amount:1}};
+   const buildings=[
+    {uid:"fluid-e2e-pump",type:"fluidPump",x:10,y:10,fluidType:"water",maxFlowLps:24,headPressureKPa:180,condition:100},
+    {uid:"fluid-e2e-pipe",type:"fluidPipe",x:11,y:10,fluidType:"water",maxPressureKPa:300,condition:100},
+    {uid:"fluid-e2e-tank",type:"fluidTank",x:12,y:10,fluidType:"water",fluidVolumeL:99.9,fluidCapacityL:100}
+   ];
+   const result=resolveFluidNetworks({buildings,worldNodes,deltaSeconds:.1,state:createFluidState(),getRecipe:()=>null,canRequestFluid:()=>false,powerRatioForBuilding:()=>1});
+   return {metrics:result.metrics,sourceRemaining:worldNodes["10,10"].amount,tankVolume:buildings[2].fluidVolumeL,validation:validateFluidState({buildings,worldNodes,networks:result.networks}),networkCount:result.networks.length};
+  },
+  fluidQualityScenario(){
+   const worldNodes={"10,20":{type:"water",amount:10,contaminationPPM:100}};
+   const filter={uid:"fluid-quality-filter",type:"fluidFilter",x:12,y:20,fluidType:"water",
+    filterMediaCapacityMG:1000,filterMediaLoadMG:0,filterEfficiency:.9,
+    filterMaxFlowLps:2,filterCaptureMGps:1000};
+   const buildings=[
+    {uid:"fluid-quality-pump",type:"fluidPump",x:10,y:20,fluidType:"water",maxFlowLps:100,headPressureKPa:180,condition:100},
+    {uid:"fluid-quality-pipe",type:"fluidPipe",x:11,y:20,fluidType:"water",maxPressureKPa:300,maxFlowLps:2,condition:100},
+    filter,
+    {uid:"fluid-quality-tank",type:"fluidTank",x:13,y:20,fluidType:"water",fluidVolumeL:0,fluidCapacityL:100}
+   ];
+   const result=resolveFluidNetworks({buildings,worldNodes,deltaSeconds:1,state:createFluidState(),getRecipe:()=>null,canRequestFluid:()=>false,powerRatioForBuilding:()=>1});
+   return {metrics:result.metrics,network:result.networks[0],sourceRemaining:worldNodes["10,20"].amount,
+    tankVolume:buildings[3].fluidVolumeL,tankContaminationPPM:buildings[3].fluidContaminationPPM,
+    filterLoadMG:filter.filterMediaLoadMG,validation:validateFluidState({buildings,worldNodes,networks:result.networks})};
+  },
+  fluidIntegrityScenario(){
+   const makeMachine=(uid,x,y,rate)=>({uid,type:"fluidReactor",x,y,fluidPriority:10,fluidRecipe:{fluidInputs:{water:rate},time:1}});
+   const sharedSource={type:"water",amount:.2};
+   const sharedBuildings=[
+    {uid:"integrity-shared-pump",type:"fluidPump",x:0,y:0,fluidType:"water",maxFlowLps:100,condition:100},
+    {uid:"integrity-shared-main",type:"fluidPipe",x:1,y:0,fluidType:"water",condition:100,maxFlowLps:120},
+    {uid:"integrity-manifold",type:"fluidDistributor",x:1,y:1,fluidType:"water"},
+    {uid:"integrity-branch-a",type:"fluidPipe",x:2,y:1,fluidType:"water",condition:100,maxFlowLps:120},
+    makeMachine("integrity-consumer-a",3,1,10),
+    {uid:"integrity-branch-b",type:"fluidPipe",x:1,y:2,fluidType:"water",condition:100,maxFlowLps:120},
+    makeMachine("integrity-consumer-b",1,3,30)
+   ];
+   const shared=resolveFluidNetworks({buildings:sharedBuildings,worldNodes:{"0,0":sharedSource},deltaSeconds:1,state:createFluidState(),
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const pumpSource={type:"water",amount:1},testPump={uid:"integrity-wear-pump",type:"fluidPump",x:0,y:0,fluidType:"water",maxFlowLps:24,condition:.00005};
+   const pumpConsumer=makeMachine("integrity-pump-consumer",2,0,20),pumpBuildings=[testPump,
+    {uid:"integrity-pump-pipe",type:"fluidPipe",x:1,y:0,fluidType:"water",condition:100},pumpConsumer];
+   const pumpFirst=resolveFluidNetworks({buildings:pumpBuildings,worldNodes:{"0,0":pumpSource},deltaSeconds:1,state:createFluidState(),
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const stockAtFailure=pumpSource.amount;
+   const pumpStopped=resolveFluidNetworks({buildings:pumpBuildings,worldNodes:{"0,0":pumpSource},deltaSeconds:1,state:pumpFirst.state,
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const pumpBrokeAtFailure=testPump.status==="BROKEN"&&testPump.condition===0;
+   const pumpFailureCountAtFailure=testPump.pumpFailureCount||0;
+   const pumpStoppedWithoutExtraction=Math.abs(pumpSource.amount-stockAtFailure)<1e-9;
+   const pumpRepair=repairFluidFacility(testPump);
+   const pumpResumed=resolveFluidNetworks({buildings:pumpBuildings,worldNodes:{"0,0":pumpSource},deltaSeconds:1,state:pumpStopped.state,
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const leakSource={type:"water",amount:1,contaminationPPM:100};
+   const leakingPipe={uid:"integrity-leaking-pipe",type:"fluidPipe",x:1,y:0,fluidType:"water",condition:20,maxFlowLps:20};
+   const leakConsumer=makeMachine("integrity-leak-consumer",2,0,20);
+   const leak=resolveFluidNetworks({buildings:[
+    {uid:"integrity-leak-pump",type:"fluidPump",x:0,y:0,fluidType:"water",maxFlowLps:24,condition:100},
+    leakingPipe,leakConsumer
+   ],worldNodes:{"0,0":leakSource},deltaSeconds:1,state:createFluidState(),
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const cooler={uid:"integrity-cooler",type:"fluidCooler",x:2,y:0,fluidType:"water",targetTemperatureC:5,thermalMaxFlowLps:2};
+   const thermalConsumer=makeMachine("integrity-thermal-consumer",3,0,10);
+   const thermal=resolveFluidNetworks({buildings:[
+    {uid:"integrity-thermal-pump",type:"fluidPump",x:0,y:0,fluidType:"water",maxFlowLps:100,condition:100},
+    {uid:"integrity-thermal-pipe",type:"fluidPipe",x:1,y:0,fluidType:"water",condition:100,maxFlowLps:120},
+    cooler,thermalConsumer
+   ],worldNodes:{"0,0":{type:"water",amount:1}},deltaSeconds:1,state:createFluidState(),
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+   const priorBuildings=S.buildings,filledTank={uid:"integrity-filled-tank",type:"fluidTank",x:5,y:5,fluidType:"water",fluidVolumeL:25,fluidCapacityL:100};
+   let demolitionBlocked=false;
+   try{S.buildings=[filledTank];demolitionBlocked=removeBuilding(filledTank)===false&&S.buildings.includes(filledTank)&&filledTank.fluidVolumeL===25}
+   finally{S.buildings=priorBuildings}
+   return {
+    sharedA:shared.deliveries["integrity-consumer-a"]?.water||0,sharedB:shared.deliveries["integrity-consumer-b"]?.water||0,
+    sharedPumpedL:shared.metrics.totalPumpedL,sharedDeliveredL:shared.metrics.totalDeliveredL,
+    sharedDistributorCount:shared.networks[0]?.distributorCount||0,
+    sharedSourceRemaining:sharedSource.amount,sharedValidation:validateFluidState({buildings:sharedBuildings,worldNodes:{"0,0":sharedSource},networks:shared.networks}),
+    pumpDelivered:pumpFirst.deliveries["integrity-pump-consumer"]?.water||0,
+    pumpBroke:pumpBrokeAtFailure,
+    pumpStoppedDelivery:pumpStopped.deliveries["integrity-pump-consumer"]?.water||0,
+    pumpStockUnchanged:pumpStoppedWithoutExtraction,
+    pumpFailureCount:pumpFailureCountAtFailure,pumpRepair,pumpResumed:pumpResumed.deliveries["integrity-pump-consumer"]?.water||0,
+    leakL:leak.networks[0]?.leakedL||0,leakDeliveredL:leak.networks[0]?.deliveredL||0,
+    leakContaminantMG:leak.networks[0]?.leakedContaminantsMG||0,leakTotal:leak.metrics.totalLeakedContaminantsMG||0,
+    leakValidation:validateFluidState({buildings:[leakingPipe],worldNodes:{"0,0":leakSource},networks:leak.networks}),
+    thermalProcessedL:cooler.thermalProcessedL,thermalTemperatureC:thermal.networks[0]?.temperatureC,
+    tankDemolitionBlocked:demolitionBlocked
+   };
+  },
+  fluidPhaseChangeScenario(){
+   const worldNodes={"10,30":{type:"water",amount:20,contaminationPPM:30}};
+   const buildings=[
+    {uid:"cycle-pump",type:"fluidPump",x:10,y:30,fluidType:"water",maxFlowLps:24,headPressureKPa:180,condition:100},
+    {uid:"cycle-water-pipe",type:"fluidPipe",x:11,y:30,fluidType:"water",maxPressureKPa:300,maxFlowLps:120,condition:100},
+    {uid:"cycle-boiler",type:"fluidBoiler",x:12,y:30},
+    {uid:"cycle-steam-pipe-1",type:"fluidPipe",x:13,y:30,fluidType:"steam",maxPressureKPa:300,maxFlowLps:120,condition:100},
+    {uid:"cycle-steam-pipe-2",type:"fluidPipe",x:14,y:30,fluidType:"steam",maxPressureKPa:300,maxFlowLps:120,condition:100},
+    {uid:"cycle-steam-pipe-3",type:"fluidPipe",x:15,y:30,fluidType:"steam",maxPressureKPa:300,maxFlowLps:120,condition:100},
+    {uid:"cycle-condenser",type:"fluidCondenser",x:16,y:30},
+    {uid:"cycle-return-pipe",type:"fluidPipe",x:17,y:30,fluidType:"water",maxPressureKPa:300,maxFlowLps:120,condition:100},
+    {uid:"cycle-return-tank",type:"fluidTank",x:18,y:30,fluidType:"water",fluidVolumeL:0,fluidCapacityL:1000}
+   ];
+   const state=createFluidState();let waterFedL=0,steamFedL=0,lastResult=null;
+   for(let tick=0;tick<500;tick++){
+    lastResult=resolveFluidNetworks({buildings,worldNodes,deltaSeconds:.1,state,getRecipe:()=>null,
+     canRequestFluid:building=>!!FLUID_CONVERTER_CONFIG[building.type],powerRatioForBuilding:()=>1});
+    state.totalDeliveredL=lastResult.state.totalDeliveredL;
+    state.networks=lastResult.networks;state.delivered=lastResult.deliveries;
+    waterFedL+=lastResult.deliveries["cycle-boiler"]?.water||0;
+    steamFedL+=lastResult.deliveries["cycle-condenser"]?.steam||0;
+    advanceFluidConverters({buildings,fluidState:state,deltaSeconds:.1,powerRatioForBuilding:()=>1});
+   }
+   const boiler=buildings.find(b=>b.uid==="cycle-boiler");
+   const condenser=buildings.find(b=>b.uid==="cycle-condenser");
+   const tank=buildings.find(b=>b.uid==="cycle-return-tank");
+   return {waterFedL,steamFedL,boilerConvertedL:boiler.fluidConvertedL||0,condenserConvertedL:condenser.fluidConvertedL||0,
+    boilerOutputBufferL:boiler.fluidOutputBufferL||0,condenserOutputBufferL:condenser.fluidOutputBufferL||0,
+    recoveredWaterL:tank.fluidVolumeL,sourceRemaining:worldNodes["10,30"].amount,
+    conversionLossL:condenser.fluidConversionLossL||0,stateConvertedL:state.totalConvertedL,
+    boilerInputNetworkID:boiler.lastFluidInputNetworkID||null,boilerOutputNetworkID:boiler.fluidOutputNetworkID||null,
+    condenserInputNetworkID:condenser.lastFluidInputNetworkID||null,condenserOutputNetworkID:condenser.fluidOutputNetworkID||null,
+    validation:validateFluidState({buildings,worldNodes,networks:lastResult.networks})};
+  },
+  mineIsolationTest(){
+   const mines=Object.values(S.mines||{}),first=mines[0],second=mines[1];
+   if(!first||!second)throw new Error("At least two independent mines are required");
+   const firstLayer=first.levels["1"],secondLayer=second.levels["1"];
+   const firstDeposit=Object.values(firstLayer.deposits||{})[0],secondDeposit=Object.values(secondLayer.deposits||{})[0];
+   if(!firstDeposit||!secondDeposit)throw new Error("Both mines must contain generated mineral deposits");
+   const secondBefore=secondDeposit.amount,firstBefore=firstDeposit.amount;
+   firstDeposit.amount=Math.max(0,firstBefore-1);
+   const isolated=secondDeposit.amount===secondBefore&&firstDeposit.mineId===first.id&&secondDeposit.mineId===second.id;
+   firstDeposit.amount=firstBefore;
+   storeInMineElevator(2,"ironOre",3,{quality:91,purity:94},first.id);
+   const firstElevator=elevatorBufferSummary(2,first.id).find(row=>row.id==="ironOre")?.quantity||0;
+   const secondElevator=elevatorBufferSummary(2,second.id).find(row=>row.id==="ironOre")?.quantity||0;
+   return {mineCount:mines.length,firstID:first.id,secondID:second.id,firstDepositMineID:firstDeposit.mineId,secondDepositMineID:secondDeposit.mineId,isolated,distinctSeeds:first.seed!==second.seed&&firstLayer.seed!==secondLayer.seed,elevatorIsolated:firstElevator===3&&secondElevator===0};
+  },
+  logisticsScenario(){
+   const previous=structuredClone(S),previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.money=0;S.factoryAutomationPaused=false;
+    const merger={uid:"logistics-merger",type:"catalog_merger",x:10,y:10,dir:1,logisticsQueue:[],output:null};
+    S.buildings=[merger];markSceneDirty();
+    tickBuilding(merger,STEP,{ratio:1,localRatios:{[merger.uid]:1}});
+    const acceptedA=acceptFactoryLogisticsItem(merger,{id:"ironOre",qty:2,meta:{quality:81,purity:87,synthetic:false},stackID:"merge-a"});
+    const acceptedB=acceptFactoryLogisticsItem(merger,{id:"copperOre",qty:3,meta:{quality:96,purity:94,synthetic:true},stackID:"merge-b"});
+    const queuedOrder=merger.logisticsQueue.map(packet=>packet.id);
+    tickBuilding(merger,STEP,{ratio:1,localRatios:{[merger.uid]:1}});
+    const firstPacket=structuredClone(merger.output);
+    merger.output=null;
+    tickBuilding(merger,STEP,{ratio:1,localRatios:{[merger.uid]:1}});
+    const secondPacket=structuredClone(merger.output);
+    const fifo=acceptedA&&acceptedB&&queuedOrder.join(",")==="ironOre,copperOre"&&firstPacket?.id==="ironOre"&&firstPacket?.meta?.quality===81&&secondPacket?.id==="copperOre"&&secondPacket?.meta?.synthetic===true;
+    const powerTest={uid:"logistics-power-test",type:"catalog_merger",logisticsQueue:[],x:11,y:10,dir:1};
+    S.buildings=[powerTest];markSceneDirty();
+    tickBuilding(powerTest,STEP,{ratio:.79,localRatios:{[powerTest.uid]:.79}});
+    const stoppedAtBrownout=powerTest.status==="PAUSED_POWER"&&powerTest.logisticsPowerReady===false;
+    const blockedAtBrownout=!acceptFactoryLogisticsItem(powerTest,{id:"ironOre",qty:1,meta:{}});
+    tickBuilding(powerTest,STEP,{ratio:1,localRatios:{[powerTest.uid]:1}});
+    const resumed=powerTest.logisticsPowerReady===true;
+    const sorter={uid:"logistics-sorter",type:"catalog_sorter",x:20,y:20,dir:1,sortMode:"min_quality",minQuality:90,minPurity:90};
+    const sorterGood=logisticsDirection(sorter,{id:"ironPlate",qty:1,meta:{quality:96,purity:95}}),sorterReject=logisticsDirection(sorter,{id:"ironPlate",qty:1,meta:{quality:80,purity:95}});
+    S.buildings=[sorter];selectedBuilding=sorter.uid;markSceneDirty();renderMachineDetails();
+    const sorterUI=!!$("machine-sort-mode")&&!!$("machine-sort-threshold");
+    const distributor={uid:"logistics-distributor",type:"catalog_distributor",x:30,y:30,dir:0,distributionCursor:0};
+    const occupiedBelts=DIRS.map((direction,index)=>({uid:"port-"+index,type:"belt",x:distributor.x+direction.x,y:distributor.y+direction.y,dir:0,item:index<2?{id:"stone",qty:1,meta:{}}:null,moveTimer:0}));
+    S.buildings=[distributor,...occupiedBelts];markSceneDirty();
+    const selectedRoute=logisticsDirection(distributor,{id:"ironPlate",qty:1,meta:{quality:90,purity:90}});
+    const routeTarget=selectedRoute===undefined?null:buildingAt(distributor.x+DIRS[selectedRoute].x,distributor.y+DIRS[selectedRoute].y);
+    const distributorAvoidsBlockedPorts=!!routeTarget&&!routeTarget.item;
+    const shipping={uid:"logistics-shipping",type:"catalog_shipping_center",x:40,y:40,dir:1,contractItemId:"ironPlate",contractBatchSize:2,logisticsPowerReady:true};
+    S.buildings=[shipping];markSceneDirty();S.money=0;S.stats.sold=0;
+    const wrongProductRejected=!acceptFactoryLogisticsItem(shipping,{id:"copperOre",qty:2,meta:{quality:99,purity:99}});
+    const loadAccepted=acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:2,meta:{quality:100,purity:100,synthetic:false},stackID:"shipment-1"});
+    tickBuilding(shipping,STEP,{ratio:1,localRatios:{[shipping.uid]:1}});
+    const transitStarted=!!shipping.shipmentInTransit&&shipping.status==="IN_TRANSIT";
+    const secondShipmentQueued=acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:2,meta:{quality:95,purity:96,synthetic:false},stackID:"shipment-2"})&&shipmentQueueUnits(shipping)===2;
+    const transitDuration=shipping.shipmentInTransit?.remainingSeconds||0;
+    tickBuilding(shipping,transitDuration+1,{ratio:1,localRatios:{[shipping.uid]:1}});
+    const shipmentPaid=shipping.shipped===2&&shipping.shipmentCompleted===1&&S.money>0&&S.stats.sold===2&&shipping.shipmentInTransit?.quantity===2&&shipmentQueueUnits(shipping)===0;
+    const machine={uid:"belt-only-machine",type:"smelter",x:50,y:50,feedMode:"belt_only",input:{},inputMeta:{}};
+    S.buildings=[machine];markSceneDirty();
+    const warehouseCannotBypass=!canConsumeRecipe(machine,recipeFor(machine));
+    addInput(machine,"ironOre",2,{quality:92,purity:91,synthetic:false});
+    addInput(machine,"coal",1,{quality:92,purity:91,synthetic:false});
+    const beltBufferCanStart=canConsumeRecipe(machine,recipeFor(machine));
+    selectedBuilding=shipping.uid;S.buildings=[shipping];renderMachineDetails();
+    const shippingUI=!!$("machine-contract-item")&&!!$("machine-contract-batch");
+    S.buildings=[machine];selectedBuilding=machine.uid;renderMachineDetails();
+    const feedModeUI=!!$("machine-feed-mode");
+    const validation=validateLogisticsState({buildings:[merger,powerTest,sorter,distributor,shipping,machine],resources:RESOURCE});
+    return {
+     fifo,firstPacket,secondPacket,queuedOrder,stoppedAtBrownout,blockedAtBrownout,resumed,
+     sorterForward:sorterGood===1,sorterReject:sorterReject===2,sorterUI,
+     distributorAvoidsBlockedPorts,distributorDirection:selectedRoute,
+     wrongProductRejected,loadAccepted,transitStarted,secondShipmentQueued,transitDuration,shipmentPaid,shipmentRevenue:S.money,
+     warehouseCannotBypass,beltBufferCanStart,feedModeUI,shippingUI,validation
+    };
+   }finally{S=previous;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
+  },
   snapshot:()=>structuredClone(S),
   backend:world3d.backend,
   motion:()=>({x:playerMotion.x,z:playerMotion.z,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
@@ -1510,14 +2222,18 @@ if(E2E_MODE){
   setupSurvivalTest(){S=freshState();S.player={...S.player,x:72,y:52,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};S.survival={health:100,hunger:50,thirst:50};S.inventory.doriMeat=2;S.inventory.water=3;S.runtime=createRuntimeState();ensureItemStacks(S);playerMotion={x:72,z:52,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};renderAll();return structuredClone(S)},
   survivalTick(seconds,deplete=false){if(deplete){S.survival.hunger=0;S.survival.thirst=0}updateSurvival(Math.max(0,Number(seconds)||0));return structuredClone(S.survival)},
   setupMiningTest(){
-   S=freshState();S.player={...S.player,x:8,y:14,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:.06};S.survival={health:100,hunger:100,thirst:100};
-   const deposit=S.mineDeposits["1:8:12"];deposit.amount=12;S.activeTool="pickaxe";
-   playerMotion={x:8,z:14,y:0,velocityY:0,grounded:true,yaw:0,pitch:.06,path:[],moving:false,facing:0,onArrive:null};
-   selectedBuild=null;selectedBuilding=null;world3d.center(8,14);renderAll();return structuredClone(S)
+   S=freshState();const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),layer=getMineLevel(S.mines,mineID,1);
+   for(let z=12;z<=14;z++)layer.tunnels["8,"+z]=true;
+   layer.deposits["8,12"]={mineId:mineID,level:1,x:8,z:12,type:"stone",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+8,seed:12587,discovered:true,exposed:true,hostRock:false,veinId:mineID+"_L1_SMOKE"};
+   const aimPitch=-Math.atan2((mineFloorY(1)+22)-(layer.deposits["8,12"].depthY+5),64);
+   S.player={...S.player,x:8,y:14,mineId:mineID,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:aimPitch};S.survival={health:100,hunger:100,thirst:100};S.activeTool="pickaxe";
+   playerMotion={x:8,z:14,y:0,velocityY:0,grounded:true,yaw:0,pitch:aimPitch,path:[],moving:false,facing:0,onArrive:null};
+   selectedBuild=null;selectedBuilding=null;world3d.setViewMode("first");world3d.center(8,14);renderAll();return structuredClone(S)
   },
-  mineTarget(){const before=itemCount("stone"),target=world3d.pickTarget(190);performAdventureAction();return {target,before,after:itemCount("stone"),node:S.mineDeposits["1:8:12"]?.amount}},
+  aimedMineTarget:()=>world3d.pickTarget(190),
+  mineTarget(){const before=itemCount("stone"),target=world3d.pickTarget(190);performAdventureAction();return {target,before,after:itemCount("stone"),node:getMineLevel(S.mines,S.player.mineId,1)?.deposits["8,12"]?.amount}},
   selectTool:(tool)=>selectTool(tool),
-  toolGuard(){this.setupMiningTest();selectTool("axe");const before=itemCount("stone");harvestMineDeposit(S.mineDeposits["1:8:12"]);return {before,after:itemCount("stone"),tool:S.activeTool}},
+  toolGuard(){this.setupMiningTest();selectTool("axe");const before=itemCount("stone");harvestMineDeposit({mineId:S.player.mineId,level:1,x:8,z:12});return {before,after:itemCount("stone"),tool:S.activeTool}},
   constructionRules(){
    S=freshState();S.player={...S.player,viewMode:"map"};S.money=1000000;S.inventory={wood:200,stone:200,ironPlate:200,ironOre:100,coal:100,water:50};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research.push("logistics");
    const standardWithoutFoundation=placeBuilding("belt",75,50);
@@ -1547,14 +2263,21 @@ if(E2E_MODE){
 
   move:(dx,dy)=>movePlayer(dx,dy),
   audit:()=>({
-   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
+   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),fluidValidation:validateFluidState({buildings:S.buildings,worldNodes:S.nodes,networks:S.fluidState?.networks||[]}),skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
    variantCount:VARIANTS.length,
    uniqueVariants:new Set(VARIANTS).size,
    uniqueCrystalModels:DORONIUM_CRYSTAL_MODELS.filter(id=>id!=="infinity").length,
    uniqueCrystalShapes:new Set(VARIANTS.map(id=>DORONIUM_CRYSTAL_MODEL_SHAPES[id])).size,
    allCrystalModels:VARIANTS.every(id=>DORONIUM_CRYSTAL_MODELS.includes(id)&&!!DORONIUM_CRYSTAL_MODEL_SHAPES[id]),
    researchCount:RESEARCH.length,
-   buildingCount:BUILDINGS.length,worldWidth:WORLD_W,worldHeight:WORLD_H,outerResourceCount:Object.entries(S.nodes).filter(([key,n])=>{const [x,z]=key.split(",").map(Number);return (x>=128||z>=96)&&["wood","dori","water"].includes(n.type)}).length,mineLevels:MINE_LEVELS,biomeCount:new Set(Array.from({length:WORLD_H},(_,z)=>Array.from({length:WORLD_W},(_,x)=>biomeAt(x,z))).flat()).size,terrainHeightRange:[Math.min(...Array.from({length:WORLD_H},(_,z)=>Math.min(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z))))),Math.max(...Array.from({length:WORLD_H},(_,z)=>Math.max(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z)))))],surfaceHasExposedOre:Object.values(S.nodes).some(n=>["stone","ironOre","copperOre","coal","quartz","goldOre","diamond"].includes(n.type)),
+   buildingCount:BUILDINGS.length,fluidFacilityCount:BUILDINGS.filter(definition=>FLUID_FACILITY_TYPES.includes(definition.id)).length,
+   mineCount:Object.keys(S.mines||{}).length,mineRegistryValidation:validateMineRegistry(S.mines),
+   mineHiddenVeinCount:Object.values(S.mines||{}).reduce((sum,mine)=>sum+Object.values(mine.levels||{}).reduce((n,layer)=>n+Object.values(layer.deposits||{}).filter(deposit=>!deposit.exposed&&deposit.amount>0).length,0),0),
+   mineWaterCellCount:Object.values(S.mines||{}).reduce((sum,mine)=>sum+Object.values(mine.levels||{}).reduce((n,layer)=>n+Object.keys(layer.waterCells||{}).length,0),0),
+   mineGeologyCellCount:Object.values(S.mines||{}).reduce((sum,mine)=>sum+Object.values(mine.levels||{}).reduce((n,layer)=>n+Object.keys(layer.geology||{}).length,0),0),
+   mineEquipmentCount:Object.values(MINE_EQUIPMENT_CONFIG).length,
+   mineEquipmentMaterialsValid:Object.values(MINE_EQUIPMENT_CONFIG).every(config=>Object.keys(config.cost).every(id=>!!RESOURCE[id])),
+   worldWidth:WORLD_W,worldHeight:WORLD_H,outerResourceCount:Object.entries(S.nodes).filter(([key,n])=>{const [x,z]=key.split(",").map(Number);return (x>=128||z>=96)&&["wood","dori","water"].includes(n.type)}).length,mineLevels:MINE_LEVELS,biomeCount:new Set(Array.from({length:WORLD_H},(_,z)=>Array.from({length:WORLD_W},(_,x)=>biomeAt(x,z))).flat()).size,terrainHeightRange:[Math.min(...Array.from({length:WORLD_H},(_,z)=>Math.min(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z))))),Math.max(...Array.from({length:WORLD_H},(_,z)=>Math.max(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z)))))],surfaceHasExposedOre:Object.values(S.nodes).some(n=>["stone","ironOre","copperOre","coal","quartz","goldOre","diamond"].includes(n.type)),
    simulationStep:STEP,
    variantRecipeCount:Object.keys(VARIANT_RECIPES).length,
    variantRecipesValid:VARIANTS.filter(id=>id!=="doronium_normal").every(id=>!!VARIANT_RECIPES[id]&&Object.keys(VARIANT_RECIPES[id].inputs).every(k=>!!RESOURCE[k])),
@@ -1565,16 +2288,61 @@ if(E2E_MODE){
    recipeInputsValid:Object.values(RECIPES).every(r=>Object.keys(r.inputs).every(id=>!!RESOURCE[id])),
    buildingMaterialsValid:BUILDINGS.every(b=>Object.keys(b.materials||{}).every(id=>!!RESOURCE[id]))
   }),
-  saveMigrationTest(){
+  minePhase2Scenario(){
    const previous=structuredClone(S);
    try{
     S=freshState();
-    const original=structuredClone(S),newOre=Object.entries(original.mineDeposits).find(([,node])=>node.type==="aluminumOre");
-    const preserved=original.mineDeposits["1:8:12"];
-    if(!newOre||!preserved)throw new Error("The test map must include a new aluminum vein and a legacy ore vein");
-    const oldDeposits={...original.mineDeposits};delete oldDeposits[newOre[0]];oldDeposits["1:8:12"]={...preserved,amount:7};
-    hydrateState({...original,worldVersion:4,mineDeposits:oldDeposits});
-    return {newOreKey:newOre[0],newOrePresent:!!S.mineDeposits[newOre[0]],newOreType:S.mineDeposits[newOre[0]]?.type,legacyAmount:S.mineDeposits["1:8:12"]?.amount,worldVersion:S.worldVersion,saveValid:validateRuntimeState(S).valid};
+    const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),mine=getMine(S.mines,mineID),layer=getMineLevel(S.mines,mineID,1);
+    S.player={...S.player,layer:"mine",mineId:mineID,mineLevel:1,x:3,y:12,viewMode:"first"};
+    const testCells=["3,12","4,12","5,12","6,12","7,12"];
+    for(const key of testCells){layer.tunnels[key]=true;delete layer.deposits[key]}
+    const veinX=3,veinZ=13,veinKey=mineCellKey(veinX,veinZ);
+    // Deterministic fixture: force this adjacent cell to be solid rock even when
+    // the selected random mine seed generated a tunnel at the same coordinate.
+    delete layer.tunnels[veinKey];
+    delete layer.deposits[veinKey];
+    layer.geology[veinKey]={type:"granite",hardness:1.1,depthM:42};
+    const vein={mineId:mineID,level:1,x:veinX,z:veinZ,type:"ironOre",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+9,seed:778899,veinId:mineID+"_L1_E2E",discovered:false,exposed:false,hostRock:true,veinWidth:"wide",veinSpanCells:2,veinLength:3};
+    layer.deposits[veinKey]=vein;
+    const scan=scanMineVeins(layer,veinX,veinZ,1);
+    const scanDidNotExpose=!vein.exposed&&!isMineTunnel(layer,veinX,veinZ)&&vein.amount===12;
+    const excavation=excavateMineCell(layer,veinX,veinZ,2.4);
+    const installed=[
+      ["mineDrill",3,12],["mineCrusher",4,12],["mineSorter",5,12],["mineHauler",6,12]
+    ].map(([type,x,z])=>installMineEquipment(layer,type,x,z,"E2E-"+type));
+    let produced=0,moved=0,paused=0;
+    for(let i=0;i<700;i++){const result=tickMineEquipment(mine,layer,.1,1,i*.1);produced+=result.produced;moved+=result.moved;paused+=result.paused}
+    const equipmentSummary=Object.fromEntries(layer.equipment.map(machine=>[machine.type,{processed:machine.totalProcessed,moved:machine.totalMoved,status:machine.status}]));
+    const beforeElevator=layer.transportBuffer.reduce((sum,packet)=>sum+packet.quantity,0);
+    const transferredToElevator=loadMineTransportToElevator();
+    const elevator=elevatorBufferSummary(1,mineID),elevatorIron=elevator.find(packet=>packet.id==="ironOre")?.quantity||0;
+    const secondMine=Object.values(S.mines).find(item=>item.id!==mineID),secondLayer=secondMine?.levels?.["1"];
+    return {
+      mineCount:Object.keys(S.mines).length,scanFound:scan.found,scanVeinCount:scan.veins.length,
+      veinCell:{x:veinX,z:veinZ},scanDidNotExpose,excavated:excavation.ok,exposedAfterExcavation:vein.exposed,tunnelAfterExcavation:isMineTunnel(layer,veinX,veinZ),
+      equipmentInstalled:installed.every(result=>result.ok),equipmentCount:layer.equipment.length,
+      drillProcessed:equipmentSummary.mineDrill?.processed||0,crusherProcessed:equipmentSummary.mineCrusher?.processed||0,
+      sorterProcessed:equipmentSummary.mineSorter?.processed||0,haulerMoved:equipmentSummary.mineHauler?.moved||0,
+      produced,moved,paused,beforeElevator,transferredToElevator,elevatorIron,
+      transportRemaining:layer.transportBuffer.reduce((sum,packet)=>sum+packet.quantity,0),
+      secondMineTransport:secondLayer?.transportBuffer?.reduce((sum,packet)=>sum+packet.quantity,0)||0,
+      mineValidation:validateMineRegistry(S.mines)
+    };
+   }finally{S=previous;markSceneDirty();renderAll()}
+  },
+  saveMigrationTest(){
+   const previous=structuredClone(S);
+   try{
+    const original=freshState(),legacyDeposits=makeMineDeposits(),primaryID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z);
+    const newOre=Object.entries(legacyDeposits).find(([,node])=>node.type==="aluminumOre");
+    const preserved=legacyDeposits["1:8:12"];
+    if(!newOre||!preserved)throw new Error("The legacy migration fixture must include an aluminum and a preserved ore deposit");
+    delete legacyDeposits[newOre[0]];legacyDeposits["1:8:12"]={...preserved,amount:7};
+    const legacy={...original,worldVersion:4,player:{...original.player,mineId:primaryID},mineDeposits:legacyDeposits};delete legacy.mines;
+    hydrateState(legacy);
+    const migrated=getMineLevel(S.mines,primaryID,1),newOreLevel=getMineLevel(S.mines,primaryID,newOre[1].level),newOreKey=mineCellKey(newOre[1].x,newOre[1].z);
+    const independent=Object.values(S.mines).filter(m=>m.id!==primaryID).every(m=>Object.values(m.levels["1"].deposits).every(d=>d.mineId===m.id));
+    return {mineCount:Object.keys(S.mines).length,newOreKey:newOre[0],newOrePresent:!!newOreLevel?.deposits?.[newOreKey],newOreType:newOreLevel?.deposits?.[newOreKey]?.type,legacyAmount:migrated.deposits["8,12"]?.amount,worldVersion:S.worldVersion,independentMines:independent,saveValid:validateRuntimeState(S).valid,mineAudit:validateMineRegistry(S.mines).valid};
    }finally{S=previous;markSceneDirty();renderAll()}
   },
   expandedSystemsTest(){
