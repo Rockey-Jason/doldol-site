@@ -45,6 +45,8 @@ try {
   const menuPage = await menuContext.newPage();
   menuPage.setDefaultTimeout(45000);
   capture(menuPage, "title-menu");
+  // Keep this guest-mode menu test independent of Supabase availability; Three.js remains untouched.
+  await menuPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm", route => route.abort());
   await menuPage.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 45000 });
   await menuPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
   await menuPage.waitForFunction(() => {
