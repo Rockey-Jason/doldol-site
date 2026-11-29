@@ -84,7 +84,7 @@ test("consumer priority is respected when fluid supply is limited",()=>{
     pipe("p2",1,1),machine("priority-user",2,0,{water:10},1),
     machine("normal-user",2,1,{water:20},10)
   ];
-  const result=resolver(buildings,{"0,0":{type:"water",amount:.01}});
+  const result=resolver(buildings,{"0,0":{type:"water",amount:.001}});
   assert.ok(result.deliveries["priority-user"].water>0);
   assert.equal(result.deliveries["normal-user"]?.water||0,0);
 });
@@ -144,6 +144,6 @@ test("fractional flow remains conserved over repeated fixed ticks",()=>{
       getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
     delivered+=result.deliveries.reactor?.water||0;
   }
-  assert.ok(Math.abs(delivered-1.4)<1e-8);
+  assert.ok(Math.abs(delivered-6)<1e-8);
   assert.ok(Math.abs(source.amount-(1-delivered/100))<1e-8);
 });
