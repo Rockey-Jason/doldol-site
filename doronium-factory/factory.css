@@ -499,3 +499,50 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .logistics-config label{display:block;margin:9px 0 5px;color:#a9c3cf;font-size:11px}
 .logistics-config select,.logistics-config input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #31556a;border-radius:8px;background:#081a28;color:#e7f4f8}
 .logistics-config>small{display:block;margin-top:10px;color:#91aebd;font-size:10px;line-height:1.55}
+
+
+/* PROJECT INFINITY PHASE 2 — underground exploration control surface */
+.main-tabs{flex:none;height:auto;min-height:104px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:4px;padding:6px}
+.main-tab{height:46px;min-width:0;padding:5px 3px;font-size:9px;gap:3px;border-radius:10px;white-space:nowrap}
+.main-tab>span{font-size:15px}
+#panel-mine{gap:14px}
+.mine-panel-content{display:flex;flex-direction:column;gap:13px;min-width:0}
+.mine-overview-grid,.mine-stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mine-overview-grid>div,.mine-stats-grid>div{min-width:0;padding:11px 12px;border:1px solid #27445b;border-radius:12px;background:linear-gradient(145deg,#102b40,#0a1d2e)}
+.mine-overview-grid small,.mine-stats-grid small{display:block;color:#8ba8bc;font-size:10px;margin-bottom:5px}
+.mine-overview-grid strong,.mine-stats-grid strong{display:block;color:#eaf7ff;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.mine-level-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.mine-level-chip{display:grid;place-items:center;min-height:32px;border:1px solid #28465d;border-radius:9px;background:#0b2032;color:#93aebf;font-size:10px}
+.mine-level-chip.active{border-color:#5fc7d2;background:linear-gradient(135deg,#123b4c,#183a46);color:#d9fcff;box-shadow:inset 0 0 0 1px #56c5d355}
+.mine-field-label{display:block;color:#a9c1d2;font-size:11px;margin:2px 0 -7px}
+.mine-field{width:100%;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #2b4b63;border-radius:9px;background:#081a2a;color:#e9f4fb;font:inherit;font-size:11px}
+.mine-field:disabled{opacity:.58;cursor:not-allowed}
+.mine-action-row,.mine-place-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch}
+.mine-place-row{grid-template-columns:minmax(0,1.35fr) minmax(88px,.8fr)}
+.mine-action-row .action-button,.mine-place-row .action-button{min-width:0;padding-inline:7px;font-size:10px}
+.mine-hint{padding:10px 12px;border:1px solid #29495e;border-left:3px solid #5dc7d4;border-radius:8px;background:#0a2030;color:#9bb6c8;font-size:10px;line-height:1.55}
+.mine-equipment-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px}
+.mine-equipment-heading strong{font-size:13px;color:#edf7ff}
+.mine-equipment-heading span{font-size:10px;color:#8faabd;text-align:right}
+.mine-equipment-list{display:flex;flex-direction:column;gap:6px}
+.mine-equipment-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 10px;border:1px solid #26465d;border-radius:10px;background:linear-gradient(120deg,#10283b,#0b1e2e)}
+.mine-equipment-row>span{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#17384a;font-size:16px}
+.mine-equipment-row>div{min-width:0}
+.mine-equipment-row strong{display:block;color:#e4f2fa;font-size:11px}
+.mine-equipment-row small{display:block;margin-top:3px;color:#829caf;font-size:9px;line-height:1.35}
+.mine-equipment-row>b{max-width:90px;padding:4px 6px;border:1px solid #35566a;border-radius:7px;color:#a7c9d7;font-size:9px;font-weight:400;text-align:center;overflow-wrap:anywhere}
+.mine-empty{padding:15px;border:1px dashed #36546b;border-radius:10px;color:#829caf;text-align:center;font-size:11px}
+.mine-transport-card{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #294a61;border-radius:12px;background:linear-gradient(145deg,#112b40,#0b1d2c)}
+.mine-transport-card>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mine-transport-card strong{font-size:12px;color:#eaf6ff}
+.mine-transport-card>div span{color:#75d6d4;font-size:12px;font-variant-numeric:tabular-nums}
+.mine-transport-card small{color:#91aabd;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.mine-transport-card .action-button{align-self:stretch;margin-top:2px}
+@media(max-width:560px){
+ .main-tabs{height:auto;min-height:100px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:46px;padding:5px}
+ .main-tab{height:44px;min-height:44px;font-size:9px}
+ .mine-overview-grid>div,.mine-stats-grid>div{padding:9px}
+ .mine-overview-grid strong,.mine-stats-grid strong{font-size:11px}
+ .mine-equipment-row{grid-template-columns:26px minmax(0,1fr) auto;gap:6px;padding:8px}
+ .mine-equipment-row>span{width:25px;height:25px}
+}
