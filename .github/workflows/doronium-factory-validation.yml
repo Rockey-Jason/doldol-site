@@ -62,6 +62,13 @@ jobs:
       - name: Check required game files and runtime contracts
         run: |
           test -s doronium-factory/index.html
+          test -s doronium-factory/assets/story/storyboard.svg
+          grep -q 'id="main-menu"' doronium-factory/index.html
+          grep -q 'id="continue-game-button"' doronium-factory/index.html
+          grep -q 'id="new-game-button"' doronium-factory/index.html
+          grep -q 'id="story-scene-art"' doronium-factory/index.html
+          grep -q 'function startNewGame' doronium-factory/factory.js
+          grep -q 'function continueSavedGame' doronium-factory/factory.js
           test -s doronium-factory/factory.css
           test -s doronium-factory/factory.js
           test -s doronium-factory/catalog.js

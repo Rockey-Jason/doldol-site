@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="1280" viewBox="0 0 1200 1280">
+<title>도로늄의 탄생 — 8장면 2D 스토리 일러스트</title>
+<defs>
+ <linearGradient id="night" x2="0" y2="1"><stop stop-color="#182a55"/><stop offset=".62" stop-color="#5d477d"/><stop offset="1" stop-color="#e3a06f"/></linearGradient>
+ <linearGradient id="day" x2="0" y2="1"><stop stop-color="#8dc9ec"/><stop offset=".63" stop-color="#d7e6bc"/><stop offset="1" stop-color="#f4d49a"/></linearGradient>
+ <linearGradient id="forest" x2="0" y2="1"><stop stop-color="#163e4b"/><stop offset=".58" stop-color="#2d705b"/><stop offset="1" stop-color="#a8bd79"/></linearGradient>
+ <linearGradient id="blueNight" x2="0" y2="1"><stop stop-color="#071a3d"/><stop offset=".55" stop-color="#103c66"/><stop offset="1" stop-color="#2d7188"/></linearGradient>
+ <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#344b75"/><stop offset=".5" stop-color="#eda87e"/><stop offset="1" stop-color="#f4d7a0"/></linearGradient>
+ <linearGradient id="goldFruit" x2=".2" y2="1"><stop stop-color="#fff7a8"/><stop offset=".48" stop-color="#f7bd43"/><stop offset="1" stop-color="#d87926"/></linearGradient>
+ <linearGradient id="crystal" x2="1" y2="1"><stop stop-color="#e5ffff"/><stop offset=".35" stop-color="#6ce5ff"/><stop offset=".72" stop-color="#2684dd"/><stop offset="1" stop-color="#2244a6"/></linearGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#9fb7c2"/><stop offset=".42" stop-color="#536e7d"/><stop offset="1" stop-color="#263e50"/></linearGradient>
+ <radialGradient id="sunGlow"><stop stop-color="#fff6c0" stop-opacity=".95"/><stop offset=".32" stop-color="#ffdf94" stop-opacity=".42"/><stop offset="1" stop-color="#ffdf94" stop-opacity="0"/></radialGradient>
+ <radialGradient id="blueGlow"><stop stop-color="#b5ffff" stop-opacity=".9"/><stop offset=".35" stop-color="#31cfff" stop-opacity=".45"/><stop offset="1" stop-color="#31cfff" stop-opacity="0"/></radialGradient>
+ <filter id="softGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <g id="corgi">
+  <ellipse cx="0" cy="0" rx="48" ry="24" fill="#c9824c"/>
+  <path d="M-25-8 Q-4-30 21-15 Q35-6 31 15 Q6 27-15 13Z" fill="#d8955c"/>
+  <path d="M-20-12 Q-5-21 7-13 L11 20 Q-4 28-21 12Z" fill="#f7ead5"/>
+  <circle cx="35" cy="-23" r="24" fill="#d8955c"/>
+  <path d="M17-35 Q9-67 28-53 Q39-47 39-31Z" fill="#b96c42"/>
+  <path d="M41-37 Q53-66 61-43 L55-23Z" fill="#b96c42"/>
+  <path d="M20-29 Q31-41 43-26 Q53-13 44 0 Q28 11 16-2Z" fill="#f7e7d1"/>
+  <ellipse cx="49" cy="-16" rx="9" ry="6" fill="#fff5e8"/>
+  <circle cx="43" cy="-26" r="2.8" fill="#202b31"/>
+  <ellipse cx="54" cy="-11" rx="5" ry="3.2" fill="#49342d"/>
+  <path d="M-31 14 Q-38 34-29 35 L-18 35 L-16 18 M5 15 Q2 34 12 35 L23 35 L23 16" fill="#b96e43"/>
+  <path d="M-30 30 L-16 30 L-15 36 L-32 36Z M9 30 L23 30 L27 36 L8 36Z" fill="#fff1df"/>
+  <path d="M-46-4 Q-63-17-67-5 Q-61 6-49 5" fill="none" stroke="#c9824c" stroke-width="8" stroke-linecap="round"/>
+ </g>
+ <g id="starfield" fill="#fff2cc"><circle cx="70" cy="42" r="2"/><circle cx="156" cy="81" r="1.5"/><circle cx="280" cy="38" r="2"/><circle cx="420" cy="58" r="1.5"/><circle cx="530" cy="27" r="2"/><circle cx="360" cy="105" r="1.2"/></g>
+</defs>
+
+<!-- 01: Village beneath the distant tiger shadows -->
+<g transform="translate(0 0)">
+ <rect width="600" height="320" fill="url(#night)"/><use xlink:href="#starfield"/>
+ <circle cx="474" cy="63" r="29" fill="#f8dfae" opacity=".86"/><circle cx="464" cy="54" r="30" fill="#46537a"/>
+ <path d="M0 190 L105 102 194 186 287 97 390 192 490 110 600 196 V320 H0Z" fill="#35446a"/>
+ <path d="M0 225 L130 150 214 223 347 143 445 229 545 154 600 208 V320 H0Z" fill="#263756"/>
+ <g fill="#111f35" opacity=".78"><path d="M205 163 Q232 130 260 150 L274 170 290 165 282 188 263 181 250 201 232 184 208 190Z"/><path d="M398 171 Q427 135 455 157 L468 176 487 169 480 193 460 184 444 204 425 189 402 197Z"/></g>
+ <g fill="#1b2a3b" stroke="#6e5c58" stroke-width="3"><path d="M26 244 L86 190 148 244 V318 H26Z"/><path d="M18 245 L86 177 158 245Z" fill="#624c55"/><path d="M162 255 L220 205 279 255 V320 H162Z"/><path d="M151 256 L220 192 290 256Z" fill="#76545a"/><path d="M438 244 L493 196 552 244 V320 H438Z"/><path d="M426 245 L493 185 564 245Z" fill="#644c58"/></g>
+ <g fill="#ffc87a" filter="url(#softGlow)"><rect x="54" y="257" width="15" height="21" rx="2"/><rect x="105" y="257" width="15" height="21" rx="2"/><rect x="193" y="270" width="16" height="20" rx="2"/><rect x="241" y="270" width="16" height="20" rx="2"/><rect x="477" y="262" width="16" height="22" rx="2"/></g>
+ <path d="M300 320 Q282 289 302 272 Q294 247 315 235 Q308 264 329 273 Q335 294 318 320Z" fill="#e6a24e" filter="url(#softGlow)"/>
+ <g fill="#243344"><circle cx="280" cy="290" r="8"/><path d="M272 298 Q280 286 288 298 L292 319 H269Z"/><circle cx="350" cy="293" r="7"/><path d="M342 301 L358 301 L361 320 H339Z"/></g>
+ <path d="M0 304 Q180 278 310 306 T600 297 V320 H0Z" fill="#172a32"/>
+</g>
+
+<!-- 02: Dori helps the villagers guide the cow -->
+<g transform="translate(600 0)">
+ <rect width="600" height="320" fill="url(#day)"/>
+ <circle cx="485" cy="66" r="58" fill="url(#sunGlow)"/><circle cx="485" cy="66" r="22" fill="#fff0b1"/>
+ <path d="M0 210 Q110 138 240 205 T600 176 V320 H0Z" fill="#91b77b"/>
+ <path d="M0 252 Q150 197 277 245 T600 230 V320 H0Z" fill="#5d9565"/>
+ <g fill="#457b55"><path d="M0 178 L35 95 70 178Z"/><path d="M55 185 L100 78 145 185Z"/><path d="M530 176 L570 80 610 176Z"/></g>
+ <g transform="translate(345 215)" filter="url(#shadow)"><ellipse cx="0" cy="-8" rx="77" ry="49" fill="#f3eee0"/><ellipse cx="50" cy="-44" rx="39" ry="37" fill="#eee8d8"/><path d="M29-74 Q14-100 5-75 M66-72 Q79-98 89-70" fill="none" stroke="#735d4d" stroke-width="9" stroke-linecap="round"/><path d="M-30-43 Q-7-70 18-44 L7-4 -26 8Z M36-43 L62-25 50 7 26-9Z" fill="#72534a"/><circle cx="65" cy="-48" r="4" fill="#252c30"/><ellipse cx="82" cy="-24" rx="12" ry="8" fill="#57483f"/><path d="M-45 30 L-38 76 M2 32 L4 76 M45 27 L49 75" stroke="#e9e0cb" stroke-width="14" stroke-linecap="round"/></g>
+ <use xlink:href="#corgi" transform="translate(178 250) scale(1.12)" filter="url(#shadow)"/>
+ <g fill="#493f39"><circle cx="454" cy="174" r="11"/><path d="M442 186 Q453 177 466 187 L474 247 H438Z"/><path d="M443 242 L438 292 M465 242 L470 291" stroke="#493f39" stroke-width="11"/><path d="M443 195 L411 221 M466 195 L490 214" stroke="#493f39" stroke-width="8" stroke-linecap="round"/></g>
+ <g fill="#f3cf91"><circle cx="525" cy="185" r="10"/><path d="M514 197 H536 L540 252 H510Z"/></g>
+ <path d="M0 300 Q130 275 252 292 T600 288 V320 H0Z" fill="#3b7350"/>
+ <g fill="#ffe6a1"><circle cx="90" cy="245" r="4"/><circle cx="116" cy="262" r="3"/><circle cx="554" cy="269" r="4"/></g>
+</g>
+
+<!-- 03: Dori's bark carries through the old forest -->
+<g transform="translate(0 320)">
+ <rect width="600" height="320" fill="url(#forest)"/>
+ <path d="M0 0 H600 V320 H0Z" fill="#0b2b35" opacity=".18"/>
+ <g fill="#123e3c"><path d="M-20 245 L20 30 72 245Z"/><path d="M48 242 L115 0 182 242Z"/><path d="M445 248 L505 10 570 248Z"/><path d="M516 250 L575 48 634 250Z"/></g>
+ <g fill="#27604c"><path d="M5 147 Q-10 90 48 75 Q78 12 125 91 Q184 80 167 158 Q193 212 107 223 Q29 222 5 147Z"/><path d="M392 126 Q405 48 465 72 Q512 2 555 81 Q614 88 593 161 Q574 233 484 210 Q403 220 392 126Z"/></g>
+ <path d="M0 275 Q150 235 300 273 T600 260 V320 H0Z" fill="#426b4c"/>
+ <use xlink:href="#corgi" transform="translate(173 254) scale(1.35)" filter="url(#shadow)"/>
+ <path d="M212 207 Q245 190 250 167 M225 214 Q271 205 286 185 M223 224 Q275 230 298 216" fill="none" stroke="#fff4ba" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+ <g transform="translate(410 221)" fill="#bd9565"><ellipse cx="0" cy="0" rx="31" ry="19"/><path d="M-16-15 L-28-39  -7-28 8-28 24-45 23-14Z"/><path d="M-19 12 L-24 39 M15 11 L20 38" stroke="#79573d" stroke-width="8" stroke-linecap="round"/><path d="M-6-10 L-15-37 M6-10 L17-39" stroke="#e4cc9d" stroke-width="7" stroke-linecap="round"/><circle cx="19" cy="-5" r="3" fill="#252d2c"/></g>
+ <g transform="translate(500 275)" fill="#e7d8b9"><ellipse cx="0" cy="0" rx="18" ry="12"/><circle cx="12" cy="-9" r="10"/><path d="M7-17 L8-31 M18-16 L23-28" stroke="#e7d8b9" stroke-width="5" stroke-linecap="round"/><circle cx="15" cy="-11" r="2" fill="#26333a"/></g>
+ <g fill="#f4d997"><circle cx="74" cy="244" r="3"/><circle cx="330" cy="275" r="4"/><circle cx="361" cy="244" r="2"/></g>
+</g>
+
+<!-- 04: The strange tree bears glowing fruit -->
+<g transform="translate(600 320)">
+ <rect width="600" height="320" fill="url(#forest)"/>
+ <circle cx="302" cy="141" r="190" fill="url(#sunGlow)" opacity=".5"/>
+ <path d="M0 290 Q160 250 300 282 T600 272 V320 H0Z" fill="#1e6049"/>
+ <path d="M339 290 Q299 230 325 185 Q276 133 319 104 Q326 40 385 43 Q425 8 469 62 Q524 86 498 137 Q550 186 477 215 L435 290Z" fill="#5d593d"/>
+ <path d="M377 287 Q355 211 380 157 Q345 119 365 81 Q390 120 410 145 Q447 105 464 69 Q470 136 431 169 Q448 234 433 290Z" fill="#7e7245"/>
+ <g fill="#326b4b"><circle cx="347" cy="75" r="73"/><circle cx="426" cy="68" r="83"/><circle cx="500" cy="112" r="71"/><circle cx="365" cy="143" r="66"/><circle cx="465" cy="151" r="77"/></g>
+ <g fill="#ffdb78" filter="url(#softGlow)"><circle cx="337" cy="74" r="12"/><circle cx="407" cy="42" r="13"/><circle cx="486" cy="83" r="14"/><circle cx="455" cy="145" r="12"/><circle cx="371" cy="153" r="11"/><circle cx="522" cy="143" r="10"/></g>
+ <g fill="url(#goldFruit)" stroke="#fff0a6" stroke-width="2"><circle cx="337" cy="74" r="9"/><circle cx="407" cy="42" r="10"/><circle cx="486" cy="83" r="11"/><circle cx="455" cy="145" r="9"/><circle cx="371" cy="153" r="8"/><circle cx="522" cy="143" r="8"/></g>
+ <use xlink:href="#corgi" transform="translate(132 266) scale(1.08)"/>
+ <g stroke="#bce9b4" stroke-width="3" opacity=".8"><path d="M100 292 l-9-24 m18 24 8-22 M560 291 l-8-22 m18 22 8-19"/></g>
+</g>
+
+<!-- 05: An ancient tablet reveals the compression recipe -->
+<g transform="translate(0 640)">
+ <rect width="600" height="320" fill="url(#blueNight)"/>
+ <path d="M0 230 Q150 194 278 240 T600 218 V320 H0Z" fill="#1b3c42"/>
+ <g transform="translate(305 165)" filter="url(#shadow)">
+  <path d="M-145-119 L120-131 148 110 -127 132Z" fill="#57727a" stroke="#9eb8b4" stroke-width="8"/>
+  <path d="M-122-96 L100-108 122 90 -107 109Z" fill="#355a61" stroke="#203e49" stroke-width="6"/>
+  <path d="M-78-48 L0-91 80-43 0 7Z" fill="none" stroke="#7ce3e8" stroke-width="7" filter="url(#softGlow)"/>
+  <path d="M-79 44 L-38 22 0 44 38 22 79 44 M0 7 V82 M-95-4 H-61 M61-4 H95" fill="none" stroke="#73dfe8" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="0" cy="-43" r="27" fill="url(#crystal)" filter="url(#softGlow)"/>
+  <circle cx="-94" cy="-65" r="7" fill="#c6f6e8"/><circle cx="95" cy="-70" r="7" fill="#c6f6e8"/>
+ </g>
+ <use xlink:href="#corgi" transform="translate(83 274) scale(.63)"/>
+ <g fill="#a1bfaa" opacity=".65"><circle cx="50" cy="240" r="3"/><circle cx="530" cy="263" r="4"/><circle cx="480" cy="285" r="2"/></g>
+</g>
+
+<!-- 06: The first compression machine is assembled -->
+<g transform="translate(600 640)">
+ <rect width="600" height="320" fill="url(#dawn)"/>
+ <path d="M0 248 L95 190 202 241 330 177 440 234 540 191 600 215 V320 H0Z" fill="#796b63"/>
+ <path d="M0 282 H600 V320 H0Z" fill="#48535a"/>
+ <g transform="translate(310 210)" filter="url(#shadow)">
+  <rect x="-123" y="-134" width="246" height="166" rx="18" fill="url(#metal)" stroke="#d0c9ad" stroke-width="8"/>
+  <rect x="-90" y="-103" width="180" height="107" rx="11" fill="#273f51" stroke="#9aaab0" stroke-width="7"/>
+  <rect x="-64" y="-76" width="128" height="65" rx="8" fill="#e38d45" opacity=".83"/>
+  <rect x="-45" y="-152" width="90" height="26" rx="7" fill="#344e5d" stroke="#c5b995" stroke-width="5"/>
+  <path d="M0-126 V-90 M-35-42 H35 M-23 0 V31 M23 0 V31" stroke="#f2d393" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="-88" cy="-72" r="11" fill="#82e0e1"/><circle cx="88" cy="-72" r="11" fill="#82e0e1"/>
+  <path d="M-158 32 H158 M-110 34 L-126 65 M110 34 L126 65" stroke="#364b56" stroke-width="15"/>
+  <circle cx="0" cy="-49" r="22" fill="url(#goldFruit)" filter="url(#softGlow)"/>
+ </g>
+ <g fill="#34424a"><circle cx="112" cy="181" r="14"/><path d="M96 196 H128 L139 273 H86Z"/><path d="M96 261 L92 313 M125 260 L133 313" stroke="#34424a" stroke-width="13"/><path d="M100 211 L66 239 M125 212 L150 238" stroke="#34424a" stroke-width="9" stroke-linecap="round"/></g>
+ <g fill="#35434a"><circle cx="495" cy="177" r="13"/><path d="M479 192 H511 L520 267 H468Z"/><path d="M480 256 L474 312 M509 255 L516 312" stroke="#35434a" stroke-width="13"/><path d="M480 207 L454 235 M507 208 L534 229" stroke="#35434a" stroke-width="9" stroke-linecap="round"/></g>
+ <path d="M0 305 Q140 289 280 305 T600 294" fill="none" stroke="#d5b17e" stroke-width="7" opacity=".7"/>
+</g>
+
+<!-- 07: The first Doronium crystal awakens in the lab -->
+<g transform="translate(0 960)">
+ <rect width="600" height="320" fill="url(#blueNight)"/>
+ <circle cx="300" cy="154" r="184" fill="url(#blueGlow)"/>
+ <path d="M0 253 H600 V320 H0Z" fill="#102c48"/>
+ <path d="M42 0 V260 M558 0 V260 M42 65 H558 M42 214 H558" stroke="#315b75" stroke-width="7" opacity=".7"/>
+ <path d="M74 0 V70 H526 V0 M74 260 V210 H526 V260" fill="none" stroke="#8ac4d8" stroke-width="4" opacity=".45"/>
+ <ellipse cx="300" cy="234" rx="151" ry="29" fill="none" stroke="#4cd7ff" stroke-width="5" filter="url(#softGlow)"/>
+ <ellipse cx="300" cy="234" rx="113" ry="19" fill="none" stroke="#c5f7ff" stroke-width="3"/>
+ <path d="M300 52 L374 140 344 226 256 226 226 140Z" fill="url(#crystal)" stroke="#c4f7ff" stroke-width="5" filter="url(#softGlow)"/>
+ <path d="M300 52 L300 226 M226 140 L344 226 M374 140 L256 226 M300 52 L256 226" fill="none" stroke="#e0ffff" stroke-width="3" opacity=".72"/>
+ <path d="M300 52 L374 140 300 171 226 140Z" fill="#b8f4ff" opacity=".43"/>
+ <circle cx="176" cy="94" r="5" fill="#d5ffff"/><circle cx="430" cy="72" r="4" fill="#d5ffff"/><circle cx="470" cy="183" r="3" fill="#d5ffff"/><circle cx="132" cy="195" r="4" fill="#d5ffff"/>
+ <g stroke="#57d9f2" stroke-width="3" fill="none" opacity=".6"><path d="M80 168 Q140 100 200 168 M400 168 Q460 100 520 168"/><path d="M108 260 Q300 300 492 260"/></g>
+</g>
+
+<!-- 08: A vast industrial valley awaits the player -->
+<g transform="translate(600 960)">
+ <rect width="600" height="320" fill="url(#dawn)"/>
+ <circle cx="145" cy="74" r="75" fill="url(#sunGlow)"/><circle cx="145" cy="74" r="25" fill="#fff0b8"/>
+ <path d="M0 198 L95 94 182 191 285 73 383 188 477 105 600 199 V320 H0Z" fill="#52627b"/>
+ <path d="M0 222 L102 143 186 215 300 119 415 216 520 138 600 219 V320 H0Z" fill="#344d65"/>
+ <path d="M0 260 H600 V320 H0Z" fill="#243b4e"/>
+ <g fill="#1b3549" stroke="#628b9d" stroke-width="3">
+  <path d="M40 221 V164 H92 V221Z M48 164 V132 H84 V164Z"/><path d="M112 230 V147 H176 V230Z M120 147 V111 H168 V147Z"/>
+  <path d="M210 223 V164 H267 V223Z M220 164 V129 H257 V164Z"/><path d="M350 226 V138 H418 V226Z M362 138 V95 H406 V138Z"/>
+  <path d="M455 226 V163 H512 V226Z M465 163 V121 H501 V163Z"/>
+ </g>
+ <g fill="#68dce7" opacity=".8"><rect x="55" y="178" width="8" height="10"/><rect x="73" y="178" width="8" height="10"/><rect x="131" y="163" width="9" height="12"/><rect x="151" y="163" width="9" height="12"/><rect x="372" y="156" width="10" height="12"/><rect x="392" y="156" width="10" height="12"/></g>
+ <g fill="none" stroke="#95d9e1" stroke-width="8"><path d="M-8 246 H110 V211 H207 V244 H316 V199 H421 V235 H611"/><path d="M30 272 H172 V244 H270 V271 H385 V244 H547"/></g>
+ <g fill="#4aa5c4" stroke="#b6f3f7" stroke-width="2"><path d="M492 251 L507 223 522 251Z"/><path d="M522 258 L541 215 559 258Z"/><path d="M560 255 L574 228 590 255Z"/></g>
+ <use xlink:href="#corgi" transform="translate(100 285) scale(.74)"/>
+ <g stroke="#e5ca91" stroke-width="3" opacity=".8"><path d="M0 296 Q170 275 310 297 T600 287" fill="none"/></g>
+</g>
+</svg>
