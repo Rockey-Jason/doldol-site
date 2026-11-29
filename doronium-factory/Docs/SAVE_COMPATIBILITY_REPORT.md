@@ -73,3 +73,20 @@ The current game world schema is now **worldVersion 6**. This is separate from t
 - CI evidence: run [#46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057), 73/73 Node tests plus successful desktop/mobile-emulation browser regression.
 
 This migration has been exercised with generated/fixture saves in CI, not by automatically rewriting a user's live cloud account from this session. Existing cloud saves are migrated when opened by the updated game and are then saved through the existing save path.
+
+
+## 2026-11-29 — Phase 3 logistics persistence
+
+Phase 3 adds additive fields to existing building records; it does not change the local/cloud save key, save-envelope schema, checksum or backup format.
+
+- Sorter config: sortMode, filterItemId, filterCategory, minQuality, minPurity.
+- Merger state: logisticsQueue (bounded 24 packets / 5,000 units), logisticsQueuedUnits, output packet and accepted/merged counters.
+- Distributor state: distributionCursor, lastDistributionDir.
+- Machine input state: feedMode defaults to the legacy-compatible warehouse; belt_only is explicit opt-in.
+- Freight contract state: contractItemId, contractBatchSize, shipmentQueue, shipmentQueueUnits, partial-load quality/purity/provenance, in-transit manifest, shipment counter and payout fields.
+- Existing building objects lacking these fields continue to use their current legacy behavior/defaults; no user inventory is converted to new items.
+- Cargo in merger/shipment queues retains item ID, quantity, quality, purity, synthetic provenance and source stack reference. Save-time logistics validation checks all queue and manifest boundaries.
+- Demolition returns pending merger queues, in-building outputs, input buffers and freight waiting cargo. Active in-transit freight is protected from demolition rather than silently discarded.
+- CI fixture/E2E verification: run #46233071157, Node 85/85 plus successful desktop/mobile-emulation browser regression.
+
+No automatic rewrite of a live user's cloud save was performed during this implementation. Existing cloud data will receive additive defaults when loaded by the updated factory runtime and is persisted through the existing save path.
