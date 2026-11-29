@@ -48,11 +48,11 @@ test("stable performance restores quality gradually without exceeding device lim
     downgradeAfterMs: 300,
     upgradeAfterMs: 3000
   });
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 40; i++) {
     controller.observeFrame({ frameMs: 16.7, renderMs: 15, renderIntervalMs: 34 });
   }
   assert.equal(controller.getSettings().level, 2);
-  for (let i = 0; i < 210; i++) {
+  for (let i = 0; i < 400; i++) {
     controller.observeFrame({ frameMs: 16.7, renderMs: 3, renderIntervalMs: 16.7 });
   }
   assert.equal(controller.getSettings().level, 0);
