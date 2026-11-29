@@ -195,12 +195,15 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=15"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=16"'),
   "The updated factory stylesheet must use a fresh cache version.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=66"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=67"'),
   "The updated factory controller must use a fresh cache version.");
 assert.ok(factoryIndex.includes('rel="preconnect" href="https://cdn.jsdelivr.net"'),
   "The factory must warm the shared font CDN connection.");
+assert.ok(factory.includes("function applyMotionPreference()"), "The saved motion preference must be wired to the game UI.");
+assert.ok(factory.includes('classList.toggle("reduce-motion",!!S.settings?.reducedMotion)'), "The in-game reduce-motion preference must affect UI animation.");
+assert.ok(factory.includes('applyMotionPreference();$("setting-motion").onclick'), "Changing reduce motion must apply immediately.");
 
 console.log("Factory hidden-tab lifecycle + shared typography checks passed.");
 
