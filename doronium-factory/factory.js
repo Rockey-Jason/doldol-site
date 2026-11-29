@@ -1735,6 +1735,18 @@ if(E2E_MODE){
    const result=resolveFluidNetworks({buildings,worldNodes,deltaSeconds:.1,state:createFluidState(),getRecipe:()=>null,canRequestFluid:()=>false,powerRatioForBuilding:()=>1});
    return {metrics:result.metrics,sourceRemaining:worldNodes["10,10"].amount,tankVolume:buildings[2].fluidVolumeL,validation:validateFluidState({buildings,worldNodes,networks:result.networks}),networkCount:result.networks.length};
   },
+  mineIsolationTest(){
+   const mines=Object.values(S.mines||{}),first=mines[0],second=mines[1];
+   if(!first||!second)throw new Error("At least two independent mines are required");
+   const firstLayer=first.levels["1"],secondLayer=second.levels["1"];
+   const firstDeposit=Object.values(firstLayer.deposits||{})[0],secondDeposit=Object.values(secondLayer.deposits||{})[0];
+   if(!firstDeposit||!secondDeposit)throw new Error("Both mines must contain generated mineral deposits");
+   const secondBefore=secondDeposit.amount,firstBefore=firstDeposit.amount;
+   firstDeposit.amount=Math.max(0,firstBefore-1);
+   const isolated=secondDeposit.amount===secondBefore&&firstDeposit.mineId===first.id&&secondDeposit.mineId===second.id;
+   firstDeposit.amount=firstBefore;
+   return {mineCount:mines.length,firstID:first.id,secondID:second.id,firstDepositMineID:firstDeposit.mineId,secondDepositMineID:secondDeposit.mineId,isolated,distinctSeeds:first.seed!==second.seed&&firstLayer.seed!==secondLayer.seed};
+  },
   snapshot:()=>structuredClone(S),
   backend:world3d.backend,
   motion:()=>({x:playerMotion.x,z:playerMotion.z,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
