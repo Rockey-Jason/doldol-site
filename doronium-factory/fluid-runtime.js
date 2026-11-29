@@ -45,7 +45,7 @@ const uidOf = (value,index=0) => String(value?.uid ?? "facility-"+index);
 
 export function createFluidState(){
   return {
-    schemaVersion:3,
+    schemaVersion:4,
     tick:0,
     networks:[],
     delivered:{},
@@ -53,6 +53,7 @@ export function createFluidState(){
     totalDeliveredL:0,
     totalPumpedL:0,
     totalLeakedL:0,
+    totalLeakedContaminantsMG:0,
     totalCapturedContaminantsMG:0,
     totalConvertedL:0,
     totalConversionLossL:0,
@@ -79,6 +80,8 @@ export function normalizeFluidFacility(building){
     building.maxFlowLps=clamp(building.maxFlowLps,0,1000,120);
     building.condition=clamp(building.condition,0,100,100);
     building.leakLps=clamp(building.leakLps,0,100,0);
+    building.actualLeakLps=clamp(building.actualLeakLps,0,100,0);
+    building.pipeRuntimeSeconds=clamp(building.pipeRuntimeSeconds,0,1e12,0);
   }
   if(building.type==="fluidFilter"){
     building.filterMediaCapacityMG=clamp(building.filterMediaCapacityMG,1,10000000,50000);
@@ -90,6 +93,15 @@ export function normalizeFluidFacility(building){
   if(building.type==="fluidPump"){
     building.maxFlowLps=clamp(building.maxFlowLps,0,1000,24);
     building.headPressureKPa=clamp(building.headPressureKPa,0,5000,180);
+    building.condition=clamp(building.condition,0,100,100);
+    building.pumpRuntimeSeconds=clamp(building.pumpRuntimeSeconds,0,1e12,0);
+    building.pumpFailureCount=clamp(building.pumpFailureCount,0,1e9,0);
+  }
+  if(building.type==="fluidHeater"||building.type==="fluidCooler"){
+    building.thermalMaxFlowLps=clamp(building.thermalMaxFlowLps,0,1000,80);
+    building.targetTemperatureC=clamp(building.targetTemperatureC,-100,500,building.type==="fluidHeater"?120:5);
+    building.thermalProcessedL=clamp(building.thermalProcessedL,0,100000,0);
+    building.condition=clamp(building.condition,0,100,100);
   }
   const converter=FLUID_CONVERTER_CONFIG[building.type];
   if(converter){
@@ -256,19 +268,30 @@ function allocateByPriority(consumers,availableL){
   return {delivered,remaining};
 }
 
-function applyThermalCondition(nodes,temperatureC,dt,powerRatioForBuilding){
-  let next=temperatureC;
-  for(const node of nodes){
-    const b=node.building;if(!b)continue;
-    if(b.type==="fluidHeater"||b.type==="fluidCooler"){
-      const power=clamp(powerRatioForBuilding?.(b)??1,0,1);
-      if(power<.8)continue;
-      const target=b.type==="fluidHeater"?Math.max(20,finite(b.targetTemperatureC,120)):Math.min(20,finite(b.targetTemperatureC,5));
-      const rate=b.type==="fluidHeater"?8:10;
-      next+=Math.sign(target-next)*Math.min(Math.abs(target-next),rate*dt*power);
-    }
+function applyThermalCondition(nodes,temperatureC,transferredL,dt,powerRatioForBuilding){
+  let next=finite(temperatureC,20),processedL=0;
+  const devices=nodes
+    .filter(node=>node.building&&(node.type==="fluidHeater"||node.type==="fluidCooler"))
+    .sort((a,b)=>a.uid.localeCompare(b.uid));
+  for(const node of devices){
+    const b=node.building,power=clamp(powerRatioForBuilding?.(b)??1,0,1);
+    b.thermalProcessedL=0;
+    if(power<.8){b.status="PAUSED_POWER";continue}
+    const capacity=clamp(b.thermalMaxFlowLps,0,1000,80)*dt;
+    const processed=Math.min(Math.max(0,transferredL),capacity);
+    if(processed<=EPSILON){b.status="WAITING_FLOW";continue}
+    const configuredTarget=clamp(b.targetTemperatureC,-100,500,b.type==="fluidHeater"?120:5);
+    const target=b.type==="fluidHeater"?Math.max(next,configuredTarget):Math.min(next,configuredTarget);
+    const rate=b.type==="fluidHeater"?8:10;
+    const flowFraction=transferredL>EPSILON?processed/transferredL:0;
+    const maxDelta=rate*dt*power*flowFraction;
+    next+=Math.sign(target-next)*Math.min(Math.abs(target-next),maxDelta);
+    b.thermalProcessedL=processed;
+    b.fluidTempC=next;
+    b.status="RUNNING";
+    processedL+=processed;
   }
-  return next;
+  return {temperatureC:next,processedL};
 }
 
 /**
@@ -324,23 +347,42 @@ export function resolveFluidNetworks({
     const maxDistance=Math.max(0,...distanceMap.values());
     const pressureLoss=FLUID_TYPE_INFO[fluidType].pressureLoss;
     const pressureKPa=Math.max(0,basePressure-maxDistance*pressureLoss);
-    const pipeLimit=pipeNodes.length?Math.min(...pipeNodes.map(n=>finite(n.building.maxPressureKPa,300))):Infinity;
-    const pipeFlowLimitLps=pipeNodes.length?Math.min(...pipeNodes.map(n=>clamp(n.building.maxFlowLps,0,1000,120))):Infinity;
+    const pipeRows=pipeNodes.map(node=>{
+      const b=node.building,steps=distanceMap.get(node.id)??Infinity;
+      const localPressure=Math.max(0,basePressure-(Number.isFinite(steps)?steps:100000)*pressureLoss);
+      const pressureRating=clamp(b.maxPressureKPa,50,10000,300);
+      const maxFlow=clamp(b.maxFlowLps,0,1000,120);
+      const condition=clamp(b.condition,0,100,100);
+      const damageFraction=1-condition/100;
+      const pressureExcess=Math.max(0,localPressure-pressureRating);
+      const damageLeak=condition<=EPSILON?maxFlow:maxFlow*damageFraction*damageFraction*.02;
+      const requestedLeakLps=Math.min(maxFlow,clamp(b.leakLps,0,100,0)+damageLeak+pressureExcess*.002);
+      return {node,building:b,localPressure,pressureRating,maxFlow,condition,pressureExcess,requestedLeakLps};
+    });
+    const pipeLimit=pipeRows.length?Math.min(...pipeRows.map(row=>row.pressureRating)):Infinity;
+    const pipeFlowLimitLps=pipeRows.length?Math.min(...pipeRows.map(row=>row.maxFlow*row.condition/100)):Infinity;
+    const pipeLeakLimitLps=pipeRows.length?Math.min(...pipeRows.map(row=>row.maxFlow)):Infinity;
     const pipeCapacityL=Number.isFinite(pipeFlowLimitLps)?pipeFlowLimitLps*dt:Infinity;
-    const overPressure=pressureKPa>pipeLimit;
+    const pipeLeakCapacityL=Number.isFinite(pipeLeakLimitLps)?pipeLeakLimitLps*dt:Infinity;
+    const overPressure=pipeRows.some(row=>row.pressureExcess>EPSILON);
     let pumpAvailableL=0;
     const pumpRows=pumps.map(({node,source})=>{
       const b=node.building,power=clamp(powerRatioForBuilding(b),0,1);
       const sourceL=Math.max(0,finite(source.amount))*100;
-      const enabled=power>=.8&&finite(b.condition,100)>0;
-      const available=enabled?Math.min(finite(b.maxFlowLps,24)*dt*power,sourceL):0;
+      const condition=clamp(b.condition,0,100,100);
+      const enabled=power>=.8&&condition>EPSILON;
+      const available=enabled?Math.min(clamp(b.maxFlowLps,0,1000,24)*dt*power,sourceL):0;
+      if(condition<=EPSILON){b.status="BROKEN";b.activeFailureReason="CONDITION_DEPLETED"}
+      else if(power<.8)b.status="PAUSED_POWER";
+      else if(sourceL<=EPSILON)b.status="WAITING_INPUT";
       pumpAvailableL+=available;
-      return {node,source,available,used:0};
+      return {node,source,available,used:0,power,condition};
     });
     const processRows=processOutputs.map(node=>{
       const b=node.building,available=Math.max(0,finite(b.fluidOutputBufferL));
       const concentration=available>EPSILON?clamp(finite(b.fluidOutputContaminantMG)/available,0,100000,0):0;
-      return {node,building:b,available,used:0,contaminationPPM:concentration};
+      return {node,building:b,available,used:0,contaminationPPM:concentration,
+        temperatureC:finite(b.fluidOutputTemperatureC,FLUID_TYPE_INFO[fluidType].temperatureC)};
     });
     const processAvailableL=processRows.reduce((sum,row)=>sum+row.available,0);
     const tankStock=tanks.reduce((sum,n)=>sum+clamp(n.building.fluidVolumeL,0,n.building.fluidCapacityL,0),0);
@@ -353,13 +395,7 @@ export function resolveFluidNetworks({
       totalRequestedL+=requested;
       return {...node,requestedL:requested,demandL:eligible?requested:0,localPressure};
     }).sort((a,b)=>a.priority-b.priority||a.uid.localeCompare(b.uid));
-    const requestedLeakL=pipeNodes.reduce((sum,node)=>{
-      const b=node.building,condition=clamp(b.condition,0,100,100);
-      const pressureDamage=overPressure?Math.max(0,pressureKPa-finite(b.maxPressureKPa,300))*.0008*dt:0;
-      if(pressureDamage>0)b.condition=clamp(condition-pressureDamage,0,100);
-      const brokenLeak=condition<=0?Math.max(.1,finite(b.leakLps,1))*dt:0;
-      return sum+brokenLeak;
-    },0);
+    const requestedLeakL=pipeRows.reduce((sum,row)=>sum+row.requestedLeakLps*dt,0);
     const requestedDemandL=demandRows.reduce((sum,row)=>sum+row.demandL,0);
     const tankHeadroomL=tanks.reduce((sum,node)=>{
       const b=node.building;
@@ -368,9 +404,9 @@ export function resolveFluidNetworks({
     const potentialTankFillL=Math.min(pumpAvailableL+processAvailableL,tankHeadroomL);
     const requestedMovementL=requestedDemandL+requestedLeakL+potentialTankFillL;
     const flowCapacityLimited=Number.isFinite(pipeCapacityL)&&requestedMovementL>pipeCapacityL+EPSILON&&availableL>pipeCapacityL+EPSILON;
-    const leakL=Math.min(availableL,requestedLeakL,pipeCapacityL);
+    const leakL=Math.min(availableL,requestedLeakL,pipeLeakCapacityL);
     const usableL=Math.max(0,availableL-leakL);
-    const deliveryBudgetL=Number.isFinite(pipeCapacityL)?Math.max(0,pipeCapacityL-leakL):Infinity;
+    const deliveryBudgetL=Number.isFinite(pipeCapacityL)?Math.max(0,pipeCapacityL-Math.min(pipeCapacityL,leakL)):Infinity;
     const allocation=allocateByPriority(
       demandRows.map(row=>({...row,id:row.id,demandL:row.demandL})),
       Math.min(usableL,deliveryBudgetL)
@@ -402,12 +438,13 @@ export function resolveFluidNetworks({
       if(processRemaining<=EPSILON)break;
     }
     const tankDraw=Math.max(0,processRemaining);
-    let remainingTankDraw=tankDraw,tankDrawContaminantMG=0;
+    let remainingTankDraw=tankDraw,tankDrawContaminantMG=0,tankDrawTemperatureMass=0;
     for(const tank of tanks){
       const b=tank.building,volume=clamp(b.fluidVolumeL,0,b.fluidCapacityL,0);
       const contamination=clamp(b.fluidContaminationPPM,0,100000,0);
       const draw=Math.min(volume,remainingTankDraw);
       tankDrawContaminantMG+=draw*contamination;
+      tankDrawTemperatureMass+=draw*finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC);
       b.fluidVolumeL=Math.max(0,volume-draw);
       remainingTankDraw-=draw;
       if(remainingTankDraw<=EPSILON)break;
@@ -428,28 +465,39 @@ export function resolveFluidNetworks({
       processSurplus-=processFill;remainingPipeCapacityL-=processFill;processFillTotal+=processFill;
       const fill=pumpFill+processFill;
       if(fill<=EPSILON)continue;
-      tankFillRows.push({building:b,oldVolume:volume,oldContaminationPPM:clamp(b.fluidContaminationPPM,0,100000,0),fill,pumpFill,processFill});
+      tankFillRows.push({building:b,oldVolume:volume,oldTemperatureC:finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC),
+        oldContaminationPPM:clamp(b.fluidContaminationPPM,0,100000,0),fill,pumpFill,processFill});
       b.fluidVolumeL=volume+fill;b.fluidType=fluidType;
       b.fluidTempC=finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC);
       tankFillTotal+=fill;
     }
     /* Apply the actual per-source draw after consumers and tank fills have been allocated. */
     const pumpUseTarget=pumpUsedForConsumers+pumpFillTotal;
-    let pumpUsed=0,pumpContaminantMG=0;
+    let pumpUsed=0,pumpContaminantMG=0,pumpTemperatureMass=0;
     for(const row of pumpRows){
       const draw=Math.min(row.available,pumpUseTarget-pumpUsed);
       if(draw<=0)continue;
       const sourceContamination=clamp(row.source.contaminationPPM,0,100000,0);
       pumpContaminantMG+=draw*sourceContamination;
+      pumpTemperatureMass+=draw*finite(row.source.temperatureC,FLUID_TYPE_INFO[fluidType].temperatureC);
       row.source.amount=Math.max(0,finite(row.source.amount)-draw/100);
       totalPumpedL+=draw;pumpUsed+=draw;
+      const b=row.node.building,maxFlow=Math.max(EPSILON,clamp(b.maxFlowLps,0,1000,24)*dt);
+      const loadRatio=clamp(draw/maxFlow,0,2,0);
+      b.pumpRuntimeSeconds=Math.max(0,finite(b.pumpRuntimeSeconds))+dt;
+      b.condition=clamp(finite(b.condition,100)-dt*(.0003+.0007*loadRatio),0,100,100);
+      if(b.condition<=EPSILON){
+        b.condition=0;b.status="BROKEN";b.activeFailureReason="CONDITION_DEPLETED";
+        b.pumpFailureCount=Math.max(0,finite(b.pumpFailureCount))+1;
+      }else b.status="RUNNING";
     }
     const processUseTarget=processUsedForConsumers+processFillTotal;
-    let processUsed=0,processContaminantMG=0;
+    let processUsed=0,processContaminantMG=0,processTemperatureMass=0;
     for(const row of processRows){
       const draw=Math.min(row.available,processUseTarget-processUsed);
       if(draw<=0)continue;
       processContaminantMG+=draw*row.contaminationPPM;
+      processTemperatureMass+=draw*row.temperatureC;
       const b=row.building,oldVolume=Math.max(EPSILON,finite(b.fluidOutputBufferL));
       const oldMass=Math.max(0,finite(b.fluidOutputContaminantMG));
       const remaining=oldVolume-draw;
@@ -460,9 +508,12 @@ export function resolveFluidNetworks({
     }
     /* Attribute source contaminant mass to tank fill using the exact draw proportions. */
     const transferredL=deliveredL+leakL+tankFillTotal;
+    const circulatingL=deliveredL+tankFillTotal;
     let transferredContaminantMG=pumpContaminantMG+processContaminantMG+tankDrawContaminantMG;
+    const leakedContaminantsMG=transferredL>EPSILON?transferredContaminantMG*(leakL/transferredL):0;
+    transferredContaminantMG=Math.max(0,transferredContaminantMG-leakedContaminantsMG);
     let capturedInNetworkMG=0,exhaustedFilterCount=0;
-    if(transferredL>EPSILON){
+    if(circulatingL>EPSILON){
       for(const filter of filters){
         const b=filter.building,power=clamp(powerRatioForBuilding(b),0,1);
         const capacity=clamp(b.filterMediaCapacityMG,1,10000000,50000);
@@ -470,8 +521,8 @@ export function resolveFluidNetworks({
         const remainingMediaMG=Math.max(0,capacity-load);
         if(remainingMediaMG<=EPSILON){exhaustedFilterCount++;continue}
         if(power<.8)continue;
-        const filterVolumeL=Math.min(transferredL,clamp(b.filterMaxFlowLps,0,1000,80)*dt);
-        const concentrationPPM=transferredContaminantMG/transferredL;
+        const filterVolumeL=Math.min(circulatingL,clamp(b.filterMaxFlowLps,0,1000,80)*dt);
+        const concentrationPPM=transferredContaminantMG/circulatingL;
         const efficiency=clamp(b.filterEfficiency,0,1,.9);
         const efficiencyLimitMG=concentrationPPM*filterVolumeL*efficiency;
         const rateLimitMG=clamp(b.filterCaptureMGps,0,100000,500)*dt;
@@ -490,7 +541,32 @@ export function resolveFluidNetworks({
         Math.max(0,finite(t.building.fluidVolumeL))*clamp(t.building.fluidContaminationPPM,0,100000,0),0);
       transferredContaminantMG=storedVolume>EPSILON?storedMass/storedVolume:0;
     }
-    const networkContaminationPPM=transferredL>EPSILON?transferredContaminantMG/transferredL:transferredContaminantMG;
+    const networkContaminationPPM=circulatingL>EPSILON?transferredContaminantMG/circulatingL:0;
+    const sourceMovedL=pumpUsed+processUsed+tankDraw;
+    const storedTemperatures=facilities.map(node=>Number(node.building.fluidTempC)).filter(Number.isFinite);
+    const storedTemperatureC=storedTemperatures.length
+      ?storedTemperatures.reduce((sum,value)=>sum+value,0)/storedTemperatures.length
+      :FLUID_TYPE_INFO[fluidType].temperatureC;
+    const incomingTemperatureC=sourceMovedL>EPSILON
+      ?(pumpTemperatureMass+processTemperatureMass+tankDrawTemperatureMass)/sourceMovedL
+      :storedTemperatureC;
+    const thermal=applyThermalCondition(facilities,incomingTemperatureC,transferredL,dt,powerRatioForBuilding);
+    const temperatureC=thermal.temperatureC;
+    const leakAllocation=requestedLeakL>EPSILON?Math.min(1,leakL/requestedLeakL):0;
+    for(const row of pipeRows){
+      const b=row.building;
+      const actualLeakLps=row.requestedLeakLps*leakAllocation;
+      const loadRatio=dt>EPSILON?clamp(transferredL/(Math.max(EPSILON,row.maxFlow*dt)),0,2,0):0;
+      const pressureWear=row.pressureExcess>EPSILON?dt*(.00005+row.pressureExcess*.00005):0;
+      const flowWear=dt*loadRatio*.00008;
+      b.pipeRuntimeSeconds=Math.max(0,finite(b.pipeRuntimeSeconds))+dt;
+      b.actualLeakLps=actualLeakLps;
+      b.condition=clamp(row.condition-pressureWear-flowWear,0,100,100);
+      if(b.condition<=EPSILON){b.condition=0;b.status="BROKEN";b.activeFailureReason="PRESSURE_OR_WEAR"}
+      else if(actualLeakLps>EPSILON)b.status="LEAKING";
+      else if(transferredL>EPSILON)b.status="RUNNING";
+      else b.status="IDLE";
+    }
     for(const row of deliveredRows){
       row.contaminationPPM=networkContaminationPPM;
       if(FLUID_CONVERTER_CONFIG[row.building?.type]){
@@ -505,10 +581,10 @@ export function resolveFluidNetworks({
       fill.building.fluidContaminationPPM=totalVolume>EPSILON
         ?(oldMass+fill.fill*networkContaminationPPM)/totalVolume
         :networkContaminationPPM;
+      fill.building.fluidTempC=totalVolume>EPSILON
+        ?(fill.oldVolume*fill.oldTemperatureC+fill.fill*temperatureC)/totalVolume
+        :temperatureC;
     }
-    const storedTemperatures=facilities.map(node=>Number(node.building.fluidTempC)).filter(Number.isFinite);
-    const initialTemperature=storedTemperatures.length?storedTemperatures.reduce((sum,value)=>sum+value,0)/storedTemperatures.length:FLUID_TYPE_INFO[fluidType].temperatureC;
-    const temperatureC=applyThermalCondition(facilities,initialTemperature,dt,powerRatioForBuilding);
     for(const node of facilities)if(node.building){
       if(node.type==="fluidProcessOutput"){
         node.building.fluidOutputNetworkID="FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0];
@@ -516,7 +592,7 @@ export function resolveFluidNetworks({
         node.building.fluidNetworkID="FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0];
       }
       node.building.fluidPressureKPa=pressureKPa;
-      node.building.fluidFlowLps=dt>0?deliveredL/dt:0;
+      node.building.fluidFlowLps=dt>0?transferredL/dt:0;
       node.building.fluidTempC=temperatureC;
       node.building.lastFluidContaminationPPM=networkContaminationPPM;
     }
@@ -526,6 +602,14 @@ export function resolveFluidNetworks({
       id:"FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0],
       fluidType,name:FLUID_TYPE_INFO[fluidType].name,
       facilityCount:facilities.length,pipeCount:pipeNodes.length,pumpCount:pumps.length,
+      distributorCount:facilities.filter(n=>n.type==="fluidDistributor").length,
+      damagedPipeCount:pipeRows.filter(row=>row.building.condition<99.999).length,
+      leakingPipeCount:pipeRows.filter(row=>finite(row.building.actualLeakLps)>EPSILON).length,
+      brokenPipeCount:pipeRows.filter(row=>finite(row.building.condition,100)<=EPSILON).length,
+      brokenPumpCount:pumps.filter(row=>finite(row.node.building.condition,100)<=EPSILON).length,
+      thermalDeviceCount:facilities.filter(n=>n.type==="fluidHeater"||n.type==="fluidCooler").length,
+      thermalProcessedL:thermal.processedL,
+      maxPipePressureKPa:pipeRows.length?Math.max(...pipeRows.map(row=>row.localPressure)):pressureKPa,
       processOutputCount:processOutputs.length,
       tankCount:tanks.length,filterCount,exhaustedFilterCount,consumerCount:sinks.length,
       requestedL:demandRows.reduce((sum,row)=>sum+row.requestedL,0),
@@ -535,6 +619,7 @@ export function resolveFluidNetworks({
       flowCapacityLimited,
       pressureKPa,temperatureC,contaminationPPM:networkContaminationPPM,
       capturedContaminantsMG:capturedInNetworkMG,
+      leakedContaminantsMG,
       storedL:totalStoredL,
       capacityL:tanks.reduce((sum,n)=>sum+Math.max(0,finite(n.building.fluidCapacityL)),0),
       leakedL:leakL,
@@ -547,7 +632,7 @@ export function resolveFluidNetworks({
     networks.push(network);
     totalLeakedL+=leakL;
   }
-  fluidState.schemaVersion=3;
+  fluidState.schemaVersion=4;
   fluidState.tick=Math.max(0,Math.floor(finite(fluidState.tick))+1);
   fluidState.networks=networks;
   fluidState.delivered=deliveries;
@@ -555,11 +640,14 @@ export function resolveFluidNetworks({
   fluidState.totalDeliveredL=totalDeliveredL;
   fluidState.totalPumpedL=totalPumpedL;
   fluidState.totalLeakedL=totalLeakedL;
+  fluidState.totalLeakedContaminantsMG=Math.max(0,finite(fluidState.totalLeakedContaminantsMG,0))+
+    networks.reduce((sum,network)=>sum+Math.max(0,finite(network.leakedContaminantsMG)),0);
   fluidState.totalCapturedContaminantsMG=Math.max(0,finite(fluidState.totalCapturedContaminantsMG,0))+totalCapturedContaminantsMG;
   fluidState.incompatibleConnections=incompatibleConnections;
   fluidState.lastErrors=[];
   return {state:fluidState,deliveries,networks,metrics:{
     totalRequestedL,totalDeliveredL,totalPumpedL,totalLeakedL,totalCapturedContaminantsMG,
+    totalLeakedContaminantsMG:networks.reduce((sum,network)=>sum+Math.max(0,finite(network.leakedContaminantsMG)),0),
     incompatibleConnections,networkCount:networks.length
   }};
 }
@@ -620,6 +708,7 @@ export function advanceFluidConverters({buildings=[],fluidState=createFluidState
     if(building.fluidInputBufferL<=EPSILON){building.fluidInputBufferL=0;building.fluidInputContaminantMG=0}
     building.fluidOutputBufferL=outputVolume+outputL;
     building.fluidOutputContaminantMG=oldOutputMass+consumedMassMG;
+    building.fluidOutputTemperatureC=building.processTemperatureC;
     building.fluidConvertedL=Math.max(0,finite(building.fluidConvertedL))+inputLimit;
     const loss=Math.max(0,inputLimit-outputL);
     building.fluidConversionLossL=Math.max(0,finite(building.fluidConversionLossL))+loss;
@@ -659,10 +748,22 @@ export function validateFluidState({buildings=[],worldNodes={},networks=[]}={}){
       if(!Number.isFinite(converted)||converted<0||!Number.isFinite(conversionLoss)||conversionLoss<0)errors.push("invalid-converter-production-ledger:"+b.uid);
     }
     if(b.type==="fluidValve"&&typeof b.valveOpen!=="boolean")errors.push("invalid-valve-state:"+b.uid);
+    if(b.type==="fluidPump"&&(
+      !Number.isFinite(Number(b.condition??100))||Number(b.condition??100)<0||Number(b.condition??100)>100||
+      !Number.isFinite(Number(b.maxFlowLps??24))||Number(b.maxFlowLps??24)<0||Number(b.maxFlowLps??24)>1000||
+      !Number.isFinite(Number(b.headPressureKPa??180))||Number(b.headPressureKPa??180)<0||Number(b.headPressureKPa??180)>5000
+    ))errors.push("invalid-pump-condition-or-rating:"+b.uid);
     if(b.type==="fluidPipe"&&(
       !Number.isFinite(Number(b.condition))||b.condition<0||b.condition>100||
-      (b.maxFlowLps!==undefined&&(!Number.isFinite(Number(b.maxFlowLps))||Number(b.maxFlowLps)<0||Number(b.maxFlowLps)>1000))
+      (b.maxFlowLps!==undefined&&(!Number.isFinite(Number(b.maxFlowLps))||Number(b.maxFlowLps)<0||Number(b.maxFlowLps)>1000))||
+      (b.maxPressureKPa!==undefined&&(!Number.isFinite(Number(b.maxPressureKPa))||Number(b.maxPressureKPa)<50||Number(b.maxPressureKPa)>10000))||
+      (b.leakLps!==undefined&&(!Number.isFinite(Number(b.leakLps))||Number(b.leakLps)<0||Number(b.leakLps)>100))||
+      (b.actualLeakLps!==undefined&&(!Number.isFinite(Number(b.actualLeakLps))||Number(b.actualLeakLps)<0||Number(b.actualLeakLps)>100))
     ))errors.push("invalid-pipe-condition-or-flow:"+b.uid);
+    if((b.type==="fluidHeater"||b.type==="fluidCooler")&&(
+      !Number.isFinite(Number(b.targetTemperatureC??(b.type==="fluidHeater"?120:5)))||
+      !Number.isFinite(Number(b.thermalMaxFlowLps??80))||Number(b.thermalMaxFlowLps??80)<0||Number(b.thermalMaxFlowLps??80)>1000
+    ))errors.push("invalid-thermal-facility-rating:"+b.uid);
     if(b.type==="fluidFilter"){
       const capacity=Number(b.filterMediaCapacityMG??50000),load=Number(b.filterMediaLoadMG??0);
       const efficiency=Number(b.filterEfficiency??.9),flow=Number(b.filterMaxFlowLps??80),rate=Number(b.filterCaptureMGps??500);
@@ -681,6 +782,7 @@ export function validateFluidState({buildings=[],worldNodes={},networks=[]}={}){
     if(!isFluidType(network.fluidType)||!Number.isFinite(Number(network.pressureKPa))||Number(network.pressureKPa)<0)errors.push("invalid-fluid-network:"+network.id);
     if(network.contaminationPPM!==undefined&&(!Number.isFinite(Number(network.contaminationPPM))||Number(network.contaminationPPM)<0||Number(network.contaminationPPM)>100000))errors.push("invalid-fluid-network-contamination:"+network.id);
     if(Number(network.deliveredL)>Number(network.requestedL)+EPSILON)errors.push("fluid-overdelivery:"+network.id);
+    if(Number(network.leakedL)<-EPSILON||Number(network.leakedContaminantsMG)<-EPSILON)errors.push("invalid-fluid-network-loss:"+network.id);
   }
   return {valid:errors.length===0,errors,facilityCount:ids.size,networkCount:networks.length};
 }
@@ -695,6 +797,23 @@ export function replaceFluidFilterMedia(building){
   const load=clamp(building.filterMediaLoadMG,0,10000000,0);
   if(load<=EPSILON)return false;
   building.filterMediaLoadMG=0;
+  return true;
+}
+
+export function repairFluidFacility(building){
+  if(!building||!["fluidPipe","fluidPump"].includes(building.type))return false;
+  normalizeFluidFacility(building);
+  if(finite(building.condition,100)>=100-EPSILON)return false;
+  building.condition=100;
+  building.status="IDLE";
+  building.activeFailureReason=null;
+  if(building.type==="fluidPipe"){
+    building.leakLps=0;
+    building.actualLeakLps=0;
+    building.pipeRuntimeSeconds=0;
+  }else{
+    building.pumpRuntimeSeconds=0;
+  }
   return true;
 }
 
