@@ -1,3 +1,10 @@
+## 2026-11-29 — nested mine power-topology isolation hardening
+
+- **Code:** [4410d999](https://github.com/Rockey-Jason/doldol-site/commit/4410d9999b967fddb78ce11e37046e9ab78f94ce) now deep-clones JSON-shaped nested power-topology configuration when creating a mine-instance state. The prior shallow spread copied only the top-level object, allowing nested node/limit objects to be shared if a topology template or default state was reused.
+- **Regression test:** [2cc2074c](https://github.com/Rockey-Jason/doldol-site/commit/2cc2074c15d0062aa80c5fc63aa58786f4d2e568) adds a two-mine test that mutates nested priority/limit values, saves one mine, switches to the other, and verifies isolation plus persistence within the owning mine.
+- **Validation:** GitHub connector returned no workflow runs or status checks for the new test commit at the time of this entry. The test is added but **not yet confirmed executed/passed**. Local clone/test execution was unavailable because this runtime could not resolve github.com. Do not mark this change green until the PR validation workflow completes.
+- **Scope:** development branch only; no main merge, Pages/Render deployment, production database or user save changes. This is a targeted defense-in-depth fix; the broader mine-world and ownership master gates remain partial.
+
 ## 2026-11-08 follow-up — canonical Infinity output migration (in progress)
 
 - Separated the finished Infinity product ID from the 15 canonical input IDs as `ITEM_DORONUM_INFINITY`; the fifteen input types and their total requirement remain exactly 15 × 100 = 1,500.
