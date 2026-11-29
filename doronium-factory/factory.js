@@ -1661,14 +1661,18 @@ if(E2E_MODE){
   prepareFusionTest(){
    S=freshState();S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);
    for(const id of VARIANTS)addItem(id,100,{quality:96,purity:95,synthetic:false},false);
-   S.buildings=Array.from({length:5},(_,i)=>({uid:"test-coal-"+i,type:"coalgen",x:10+i,y:10,dir:1,progress:0,condition:100,fuelTimer:24,status:"RUNNING"}));
+   S.buildings=Array.from({length:6},(_,i)=>({uid:"test-doronium-generator-"+i,type:"catalog_doronium_generator",x:10+i,y:10,dir:1,progress:0,condition:100,fuelTimer:1000,status:"RUNNING"}));
    S.buildings.push(
-    {uid:"test-fusion",type:"fusion",x:20,y:10,dir:1,progress:0,condition:100,temp:25,pressure:0,status:"IDLE"},
-    {uid:"test-cooling",type:"cooling",x:21,y:10,dir:1,progress:0,condition:100,status:"IDLE"}
+    {uid:"test-transformer",type:"catalog_transformer",x:16,y:10,dir:1,progress:0,condition:100,status:"IDLE"},
+    {uid:"test-backup-battery",type:"catalog_large_energy_battery",x:17,y:10,dir:1,progress:0,condition:100,storedEnergyKJ:100000,status:"IDLE"},
+    {uid:"test-fusion",type:"fusion",x:20,y:10,dir:1,progress:0,condition:100,temp:25,pressure:0,pressureSensorOffset:0,temperatureSensorOffset:0,status:"IDLE"},
+    {uid:"test-cooling",type:"cooling",x:21,y:10,dir:1,progress:0,condition:100,status:"IDLE"},
+    {uid:"test-control-computer",type:"catalog_control_computer",x:20,y:11,dir:1,progress:0,condition:100,status:"IDLE"}
    );
-   S.fusionJob=null;S.fusionDone=false;S.paused=false;S.victory=false;
+   S.fusionJob=null;S.fusionDone=false;S.fusionDiagnostics=null;S.paused=false;S.victory=false;
    selectedBuild=null;selectedBuilding="test-fusion";markSceneDirty();changePanel("factory");renderMachineDetails();renderHud();drawWorld();
-   return {power:currentPower(),items:VARIANTS.length,stock:VARIANTS.map(id=>itemCount(id))};
+   const power=currentPower(),readiness=getFusionReadiness();
+   return {power,readiness,items:VARIANTS.length,stock:VARIANTS.map(id=>itemCount(id))};
   },
   fusionStatus(){
    return {job:S.fusionJob?structuredClone(S.fusionJob):null,stock:Object.fromEntries(VARIANTS.map(id=>[id,itemCount(id)])),available:Object.fromEntries(VARIANTS.map(id=>[id,availableItemCount(S,id)])),activeReservations:Object.keys(S.runtime.reservations||{}).length,valid:validateRuntimeState(S).valid};
