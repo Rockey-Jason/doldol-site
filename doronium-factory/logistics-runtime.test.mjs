@@ -4,7 +4,7 @@ import {
   MAX_LOGISTICS_QUEUE_PACKETS,MAX_LOGISTICS_QUEUE_UNITS,
   normalizeLogisticsPayload,logisticsQueueUnits,canEnqueueLogisticsPayload,validateLogisticsState,
   enqueueLogisticsPayload,dequeueLogisticsPayload,sorterMatchesPayload,
-  chooseRoundRobinRoute,canAcceptShipmentPayload,acceptShipmentPayload,advanceShipment
+  chooseRoundRobinRoute,canAcceptShipmentPayload,acceptShipmentPayload,loadShipmentQueue,shipmentQueueUnits,advanceShipment
 } from "./logistics-runtime.js";
 
 test("logistics payload normalization preserves and bounds item provenance",()=>{
@@ -62,25 +62,31 @@ test("distributor selects a free port in stable round-robin order",()=>{
   assert.equal(blocked,null);
 });
 
-test("shipping contract rejects wrong products and keeps matching cargo until batch complete",()=>{
+test("shipping contract queues matching products and loads exact FIFO batches",()=>{
   const shipping={contractItemId:"ironPlate",contractBatchSize:5};
   assert.equal(canAcceptShipmentPayload(shipping,{id:"copperOre",qty:5}),false);
   assert.equal(acceptShipmentPayload(shipping,{id:"copperOre",qty:5}),false);
   assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:2,meta:{quality:80,purity:90}}),true);
-  assert.equal(shipping.shipmentProgress,2);
-  assert.equal(shipping.shipmentInTransit,undefined);
+  assert.equal(shipping.shipmentProgress,undefined);
+  assert.equal(shipmentQueueUnits(shipping),2);
   assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:3,meta:{quality:100,purity:100,synthetic:true}}),true);
+  assert.equal(shipmentQueueUnits(shipping),5);
+  const loaded=loadShipmentQueue(shipping);
+  assert.deepEqual(loaded,{loaded:5,started:true});
+  assert.equal(shipmentQueueUnits(shipping),0);
   assert.equal(shipping.shipmentProgress,0);
   assert.equal(shipping.shipmentInTransit.quantity,5);
   assert.equal(shipping.shipmentInTransit.quality,92);
   assert.equal(shipping.shipmentInTransit.purity,96);
   assert.equal(shipping.shipmentInTransit.synthetic,true);
-  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:1}),false);
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:1}),true);
+  assert.equal(shipmentQueueUnits(shipping),1,"A second batch may queue while the first is in transit");
 });
 
 test("freight contract completes after travel time and pays by quantity, quality and provenance",()=>{
   const natural={contractItemId:"ironPlate",contractBatchSize:2};
   acceptShipmentPayload(natural,{id:"ironPlate",qty:2,meta:{quality:100,purity:100,synthetic:false}});
+  assert.equal(loadShipmentQueue(natural).started,true);
   assert.equal(advanceShipment(natural,3,100),null);
   const delivered=advanceShipment(natural,20,100);
   assert.equal(delivered.itemID,"ironPlate");
@@ -93,24 +99,27 @@ test("freight contract completes after travel time and pays by quantity, quality
 
   const synthetic={contractItemId:"ironPlate",contractBatchSize:1};
   acceptShipmentPayload(synthetic,{id:"ironPlate",qty:1,meta:{quality:100,purity:100,synthetic:true}});
+  assert.equal(loadShipmentQueue(synthetic).started,true);
   const syntheticDelivery=advanceShipment(synthetic,100,100);
   assert.equal(syntheticDelivery.payout,78);
 });
 
-test("freight contracts reject packets larger than the remaining batch capacity",()=>{
-  const shipping={contractItemId:"ironPlate",contractBatchSize:5,shipmentProgress:3};
-  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:3}),false);
-  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:3}),false);
-  assert.equal(shipping.shipmentProgress,3);
-  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:2}),true);
-  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:2}),true);
+test("freight contracts split oversized packets and preserve the remainder for the next batch",()=>{
+  const shipping={contractItemId:"ironPlate",contractBatchSize:5,shipmentProgress:3,shipmentQuality:90,shipmentPurity:90};
+  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:3}),true);
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:3,meta:{quality:100,purity:100}}),true);
+  const loaded=loadShipmentQueue(shipping);
+  assert.deepEqual(loaded,{loaded:2,started:true});
   assert.equal(shipping.shipmentInTransit.quantity,5);
+  assert.equal(shipmentQueueUnits(shipping),1);
+  assert.equal(shipping.shipmentQueue[0].qty,1,"One excess unit must stay queued rather than being lost");
   const invalid=validateLogisticsState({buildings:[{uid:"overfilled",type:"catalog_shipping_center",contractItemId:"ironPlate",contractBatchSize:5,shipmentProgress:6}],resources:{ironPlate:{}}});
   assert.equal(invalid.valid,false);
 });
 test("partial freight order never pays before its contracted quantity is loaded",()=>{
   const shipping={contractItemId:"stone",contractBatchSize:10};
   assert.equal(acceptShipmentPayload(shipping,{id:"stone",qty:4}),true);
+  assert.deepEqual(loadShipmentQueue(shipping),{loaded:4,started:false});
   assert.equal(advanceShipment(shipping,100,2),null);
   assert.equal(shipping.shipped||0,0);
   assert.equal(shipping.shipmentProgress,4);
