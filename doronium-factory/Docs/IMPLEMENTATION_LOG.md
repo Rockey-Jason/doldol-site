@@ -174,3 +174,24 @@ The phase-change model uses deterministic game-equivalent litres and fixed-step 
 - Updated factory runtime import/cache versions and fluid diagnostics UI.
 - CI state for the resulting commit must be checked before this phase is called verified. The previous Fluid Phase 5 CI run does not verify these new changes.
 - Model boundary: deterministic litre-based gameplay flow, not continuous CFD, exact steam expansion/compressibility, or a complete chemical kinetics solver.
+
+
+## 2026-11-29 — PROJECT INFINITY Global PHASE 2: Mine Exploration
+
+- Expanded each of the five independent mines across five saved underground levels while preserving the existing mine IDs and per-mine progress.
+- Added deterministic per-cell geology for the complete 40×24 grid of every level: granite, limestone, basalt, shale and sandstone with depth and hardness.
+- Added irregular cave branches and natural chambers, with access corridors connecting generated chambers to the main tunnel network.
+- Added underground water pools and stream/still water cells on each depth level.
+- Replaced newly generated exposed-floor mineral spawns with hidden, clustered deposits embedded in rock. Vein groups retain a stable per-mine ID, length and one-cell/two-cell (narrow/wide) width classification.
+- Added a scanner tool and Mine control panel. Scanning discovers vein locations only; it does not expose or move ore.
+- Added adjacency- and hardness-limited cell excavation. Only successful excavation changes the tunnel map and exposes the deposit; hand mining is blocked until a deposit is discovered and exposed.
+- Added mine-local excavator, drill, crusher, sorter and hauler runtime with finite output buffers, processing times, quality/purity metadata and 80% power gate.
+- Mine equipment consumes the remaining global factory generation budget; a power deficit pauses mine equipment rather than running it for free.
+- Added a mine-specific transport buffer and connected sorted cargo to the existing mine/level elevator inventory without mixing different mines.
+- Registered the additional mine ore IDs in the factory warehouse resource registry.
+- Updated world version to 7; migration preserves old mined amounts and old exposed deposits while adding newly generated hidden veins and mine-specific equipment/storage defaults.
+- Added mine summary telemetry and updated WebGL visuals for geological wall strata, concealed/discovered ore indicators, underground water and installed mine machines.
+- Added mine runtime tests for hidden deposits, scan-versus-expose behavior, excavation access/hardness, narrow/wide veins, cavern access, equipment chain throughput, low-power pauses, mine isolation and legacy save migration.
+- Added browser regression coverage for five-mine state, geology/water generation, scanner discovery, excavation, drill→crusher→sorter→hauler processing and mine-specific elevator delivery.
+- Verification state for the final revision must be read from the CI run associated with the latest PR head. Earlier runs caught missing test fixture imports and hard-rock excavation expectations, which were subsequently corrected.
+- Model boundary: deterministic tile-grid geology and mine operations. Continuous rock mechanics, geophysical sensor simulation and underground hydrology CFD are not represented.
