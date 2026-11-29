@@ -64,8 +64,12 @@ test("every mine has connected irregular caves, rock strata, underground water a
         assert.equal(node.discovered,false,"New veins must begin undiscovered");
         assert.equal(mineTunnelAt(layer,x,z),false,"Hidden veins must not occupy a walkable tunnel cell");
         assert.ok(node.veinId.startsWith(mine.id+"_"));
+        assert.ok(["narrow","wide"].includes(node.veinWidth),"Every generated ore cell must retain its narrow/wide vein class");
+        assert.ok([1,2].includes(node.veinSpanCells),"Vein width must be recorded as one or two cells");
         assert.ok(node.amount>0&&node.max>=node.amount);
       }
+      const veinWidths=new Set(Object.values(layer.deposits).map(node=>node.veinWidth));
+      assert.ok(veinWidths.has("narrow")&&veinWidths.has("wide"),"Every level must generate both narrow and wide vein structures");
     }
   }
   const shapeSignatures=Object.values(registry).map(m=>tunnelSignature(getMineLevel(registry,m.id,1)));
