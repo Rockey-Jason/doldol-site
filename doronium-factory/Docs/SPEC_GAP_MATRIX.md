@@ -17,7 +17,7 @@
 | 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 192×160 지상 월드와 8 바이옴, 5층 지하 지질 생성 v6, 시드 기반 연결형 광맥, 광석 품질/순도 메타데이터, v5→v6 저장 데이터 병합 및 기존 채굴량 보존 | 명세의 2048m×2048m와 레거시 좌표 체계가 불일치. 무손실 월드 스케일 변환과 정식 Doronium ID 마이그레이션은 최종 단계에서 처리 필요 |
 | 4 인벤토리·아이템·제작 트랜잭션 | Partial | simulation-core.js, factory.js, fusion-runtime.js | ItemStack 단위 수량/품질/순도/synthetic, split/merge, 5000 상한, per-stack reservation, 전체 활성 예약 원장의 stack별 aggregate 검증, 잘못된 예약 상태에서 fail-closed 원자적 차감. 퓨전 예약 재료는 판매·제작·생존·수확·건설·연료 사용에서 잠기며, 수동 기계 투입은 실제 소비된 스택의 품질/순도/synthetic 메타데이터를 보존 | owner-domain, NeverSplit/NeverMerge 정책, 컨베이어/창고/배송의 모든 소유권 이전 원자성, 메타데이터 추적의 모든 자동 물류 경로 적용 미완 |
 | 5 기계·생산 | Partial | `production-runtime.js`, `factory.js`, `failure-runtime.js` | 전력 gate, ramp 온도/압력, 안전범위, wear, completion buffer 1개, 결정론적 hazard 계산기 | 실제 MachineData 기반 FailureProfile·등급별 결과가 미등록이므로 게임 내 고장 롤/자원 손실/잔류물 적용은 비활성. 정비 레시피/재개 경계 미완 |
-| 6 전력·물류·유체·저장 | Partial | `factory.js`, `simulation-core.js` | 단순 전력 총량, 벨트 인접 이동, 창고·시장·기계 출력 전달, 로컬 저장 백업 | NetworkID·배터리/변압기 그래프, Sorter/Splitter/Merger/루프 교착, 별도 Fluid graph·탱크·밸브·예약·오염 미구현 |
+| 6 전력·물류·유체·저장 | Partial | `factory-systems.js`, `fluid-runtime.js`, `factory.js`, `simulation-core.js` | 변압기/배터리 기반 지역 전력망과 우선순위 배분, 벨트의 단일 구간 이동·대상 예약·중복 이동 차단, 인접 파이프 네트워크·12 L/s 병목·전력 펌프·500 L 탱크·밸브 분리·레시피 유체 입력·소수 L 잔량 저장, 저장/불러오기 검증. CI #2125 Node 54+6+9 및 Playwright 통과 | 정식 케이블 포트/전력 도메인 그래프, 압력/온도/오염/누수/파손, 분기별 엣지 유량/방향성, 복수 유체 동시 수송, Sorter/Splitter/Merger·루프 교착 정책, 전 물류 경로의 글로벌 ownership/provenance ledger 미완 |
 | 7 연구·스킬 | Partial | `factory.js`, `skill-runtime.js`, `skill-runtime.test.mjs` | 18 연구 노드와 선행 DAG, 5 분야·20 스킬 노드, 고유 마일스톤 ClaimID, 총 15포인트 상한, 선행 조건·중복 구매 검증 | 스킬의 모든 효과가 실제 서브시스템에 연결된 것은 아님. 현재 스캐너 거리·채굴 속도·창고/버퍼 자금비 일부만 적용. 나머지 효과는 해당 시스템 구현 후 연결 필요 |
 | 8 건설·공장 상호작용 | Partial | `factory.js`, `terrain-system.js`, `world3d.js` | 평탄화/기초, 배치 비용·연구/지형 조건, 적응형 컨베이어, 시설 철거 | 포트 연결 미리보기, Blueprint, 멀티타일 footprint·건설 트랜잭션/환불 중복 검증 미완 |
 | 9 경제·포장·배송 | Partial | `factory.js` | 수동/자동 시장 판매, 생산 통계, 미션 자금 보상 | 계약/포장 단계, 배송 상태, Stack 제출 중복 차단, route risk, 운송 보험·배송 ledger 미구현 |
@@ -54,7 +54,7 @@
 
 1. **엔진** — 사용자가 웹게임 유지(A안)를 선택했다. Unity 프로젝트/씬/프리팹/빌드는 이번 구현 대상이 아니다. 해당 Gate는 브라우저 동등물로만 평가한다.
 2. **월드 크기** — 기존 월드 192×160 타일을 유지한다. 2048m×2048m로 무작정 바꾸면 기존 좌표, 건물, 지형, 세이브 호환성을 깨므로 버전이 있는 좌표 migration과 검증 없이 변경하지 않는다.
-3. **월드 광물** — 현재 `makeMineDeposits()` 정적 목록은 stone/copper/iron/coal/quartz/gold/diamond 계열이며 도로늄 Deposit ID는 없다. README에 남아 있던 “4·5층 자연 도로늄” 표현은 코드와 맞지 않아 정정한다.
+3. **월드 광물** — `makeMineDeposits(seed)`는 월드 시드 기반 5층 지질·연결형 광맥을 생성하고, 자연 Doronium ID는 생성하지 않는다. 정식 아이템 ID 충돌을 해결하기 전에는 일반 금속/희귀 광물만 배치한다.
 4. **Canonical Doronum IDs** — 현재 기존 게임의 15개 변형 ID는 명세 B9의 15개 정식 ITEM_DORONUM ID와 다르다. 외형·표시 이름·alias로 Infinity 입력을 승인하지 않는다. ID migration과 정식 Recipe/Presentation/Physical profile 정합 전까지 Phase 10/12는 Conflict다.
 5. **Failure** — 위험 수식·RNG·event journal은 기반 코드다. 사양에서 요구한 실제 기계별 등급 분포 및 결과 데이터가 정의/검증되기 전까지 게임에서 무작위로 자원 손실을 일으키지 않는다.
 6. **Infinity 전력** — 사양 수치와 현재 전력 경제가 다르다. 단위와 발전기 용량을 일괄 수정하면 게임 전력 경제가 망가질 수 있으므로 Conflict로 표시하고 임의 변환하지 않는다.
