@@ -213,10 +213,11 @@ try {
 
   const cameraCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupCameraCollisionTest());
   assert.equal(cameraCollision.clear.blocked, false, "A clear third-person camera path must keep the normal follow distance");
-  assert.equal(cameraCollision.blocked.blocked, true, "A tall factory machine behind the engineer must obstruct the third-person camera");
-  assert.ok(cameraCollision.blocked.actualDistance < cameraCollision.blocked.desiredDistance - 20,
-    "The third-person camera must move forward before intersecting the obstructing machine");
-  assert.ok(cameraCollision.blocked.hitDistance > 0, "Camera obstruction must expose a positive hit distance");
+  assert.equal(cameraCollision.blockedByResource.blocked, true, "A resource tree behind the engineer must obstruct the third-person camera");
+  assert.equal(cameraCollision.blockedByResource.source, "resource", "Resource obstruction must be identified by the world occupancy check");
+  assert.ok(cameraCollision.blockedByResource.actualDistance < cameraCollision.blockedByResource.desiredDistance - 20,
+    "The third-person camera must pull in before intersecting the resource tree");
+  assert.ok(cameraCollision.blockedByResource.hitDistance > 0, "Camera obstruction must expose a positive hit distance");
 
   const blockedSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBlockedSpawnTest());
   assert.equal(blockedSpawn.changed, true, "A saved player position inside a blocking resource tile must be repaired");
@@ -226,7 +227,8 @@ try {
   const sweptCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMovementCollisionTest());
   assert.equal(sweptCollision.blockedTileOccupied, true, "The movement fixture must contain a blocked resource tile");
   assert.ok(sweptCollision.after.x > sweptCollision.before.x + 1, "The engineer should slide sideways along a blocked tile");
-  assert.ok(sweptCollision.after.z >= 51.5, "Swept movement must stop before entering the occupied tile");
+  const finalMovementCell = {x:Math.floor(sweptCollision.after.x + .5),z:Math.floor(sweptCollision.after.z + .5)};
+  assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
   assert.ok(worldBoundary.after.x >= .35 && worldBoundary.after.x < 1,

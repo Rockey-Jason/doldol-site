@@ -1605,9 +1605,14 @@ if(E2E_MODE){
   setupCameraCollisionTest(){
     this.setupMovementTest();setViewMode("third");drawWorld();
     const clear=world3d.inspect().cameraCollision;
+    S.nodes["72,53"]={type:"wood",amount:1,max:1,cooldown:0,seed:29};
+    markVisibilityDirty();drawWorld();
+    const blockedByResource=world3d.inspect().cameraCollision;
+    delete S.nodes["72,53"];
     S.buildings=[{uid:"e2e-camera-obstacle",type:"fusion",x:72,y:53,dir:1,progress:0,elapsed:0,condition:100,input:{},inputMeta:{},output:null,status:"IDLE",temp:25,pressure:0,fuelTimer:0,moveTimer:0,autoFeed:false}];
     markSceneDirty();drawWorld();
-    return {clear,blocked:world3d.inspect().cameraCollision};
+    const blockedByMachine=world3d.inspect().cameraCollision;
+    return {clear,blockedByResource,blockedByMachine};
   },
   survival:()=>structuredClone(S.survival),
   consumeFood:()=>{consumeFood();return structuredClone(S.survival)},
