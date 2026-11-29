@@ -76,7 +76,7 @@ export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]
 function priorityOf(building,definition){
   if(Number.isFinite(Number(building.powerPriority)))return Number(building.powerPriority);
   if(Number.isFinite(Number(definition.powerPriority)))return Number(definition.powerPriority);
-  return ["cooling","catalog_control_computer","catalog_fan","catalog_air_conditioner","catalog_heater"].includes(building.type)?0:1;
+  return ["cooling","catalog_rapid_cooler","catalog_control_computer","catalog_fan","catalog_air_conditioner","catalog_heater"].includes(building.type)?0:1;
 }
 
 /** Resolves connected local power islands, then allocates each island by priority.
