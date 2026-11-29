@@ -1755,20 +1755,28 @@ if(E2E_MODE){
       {uid:"fluid-test-refinery",type:"catalog_refinery",x:16,y:10,recipeId:"oil_refining",input:{},inputMeta:{},condition:100,status:"IDLE"}
      ];
      S.buildings=makeFluidBuildings(true);markSceneDirty();
-     const openPower=currentPower(),open=tickFluids(1,openPower);
+     const openPower=currentPower(),firstOpen=tickFluids(.1,openPower);
+     const firstReceiver=S.buildings.find(b=>b.uid==="fluid-test-refinery");
+     const firstTickRemainder=firstReceiver.fluidRemainders?.crudeOil||0;
+     const fractionalSave=structuredClone(S);
+     hydrateState(fractionalSave);
+     const restoredReceiver=S.buildings.find(b=>b.uid==="fluid-test-refinery");
+     const restoredRemainder=restoredReceiver?.fluidRemainders?.crudeOil||0;
+     const resumedOpenPower=currentPower(),open=tickFluids(.1,resumedOpenPower);
      const openPump=S.buildings.find(b=>b.type==="fluidPump"),openTank=S.buildings.find(b=>b.type==="fluidTank"),openReceiver=S.buildings.find(b=>b.uid==="fluid-test-refinery");
-     const openSnapshot={powerRatio:powerRatioForBuilding(openPump,openPower),sourceRemaining:S.nodes["10,10"].amount,receiverLiters:openReceiver.input.crudeOil||0,tankLiters:openTank.fluidAmount,network:open.networks[0]?.status,delivered:open.totals.deliveredLiters};
-     const saved=structuredClone(S);
-     hydrateState(saved);
+     const openSnapshot={powerRatio:powerRatioForBuilding(openPump,resumedOpenPower),sourceRemaining:S.nodes["10,10"].amount,receiverLiters:openReceiver.input.crudeOil||0,remainingRemainder:openReceiver.fluidRemainders?.crudeOil||0,tankLiters:openTank.fluidAmount,network:open.networks[0]?.status,delivered:open.totals.deliveredLiters};
+     const tankSave=structuredClone(S);
+     hydrateState(tankSave);
      const restoredTank=S.buildings.find(b=>b.type==="fluidTank");
      const restoredTankLiters=restoredTank?.fluidAmount??null;
      S=freshState();S.seconds=8*3600;S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);
      S.nodes["10,10"]={type:"oil",amount:100,max:100,cooldown:0,seed:442};
      S.buildings=makeFluidBuildings(false);markSceneDirty();
-     const blockedPower=currentPower(),blocked=tickFluids(1,blockedPower);
+     const blockedPower=currentPower(),blocked=tickFluids(.1,blockedPower);
      const blockedReceiver=S.buildings.find(b=>b.uid==="fluid-test-refinery");
      return {
       connected:openSnapshot,
+      fractional:{firstTickRemainder,restoredRemainder},
       restoredTankLiters,
       blocked:{sourceRemaining:S.nodes["10,10"].amount,receiverLiters:blockedReceiver.input.crudeOil||0,deliveries:blocked.deliveries.length,networks:blocked.networks.map(n=>n.status)}
      };
