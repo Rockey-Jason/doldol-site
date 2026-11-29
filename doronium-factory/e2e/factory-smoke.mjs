@@ -149,7 +149,7 @@ try {
   assert.equal(logistics.wrongProductRejected, true, "Freight contracts must reject the wrong product");
   assert.equal(logistics.loadAccepted, true, "Freight contract must load the configured product");
   assert.equal(logistics.transitStarted, true, "Completed freight batch must enter a timed transit state");
-  assert.equal(logistics.secondShipmentBlocked, true, "Shipping center must not accept a second batch while cargo is in transit");
+  assert.equal(logistics.secondShipmentQueued, true, "Shipping center must queue the next freight batch while the first is in transit");
   assert.equal(logistics.shipmentPaid, true, "Freight payout must occur only after arrival");
   assert.equal(logistics.warehouseCannotBypass, true, "Belt-only machine mode must not pull directly from warehouse stock");
   assert.equal(logistics.beltBufferCanStart, true, "Belt-only machine mode must consume matching conveyor input buffers");
