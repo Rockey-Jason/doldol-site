@@ -8,6 +8,7 @@ import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, award
 import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=2";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=2";
+import { FLUID_TYPES, FLUID_TYPE_INFO, FLUID_FACILITY_TYPES, createFluidState, resolveFluidNetworks, setFluidType, setFluidValve, validateFluidState } from "./fluid-runtime.js?v=1";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -52,7 +53,10 @@ const RESOURCE={
  doronium_resonant:{name:"공명 도로늄",icon:"🪄",price:4200,kind:"doronium"},
  doronium_prismatic:{name:"프리즈매틱 도로늄",icon:"🌈",price:4800,kind:"doronium"},
  doronium_void:{name:"보이드 도로늄",icon:"🌌",price:6000,kind:"doronium"},
- infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"}
+ infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"},
+ coolant:{name:"냉각수",icon:"🧊",price:18,kind:"fluid"},steam:{name:"증기",icon:"♨️",price:12,kind:"fluid"},
+ fuel:{name:"산업 연료",icon:"⛽",price:35,kind:"fluid"},chemicalSolution:{name:"화학 용액",icon:"🧪",price:60,kind:"fluid"},
+ liquidDoronium:{name:"액체 도로늄",icon:"💠",price:2500,kind:"fluid"},specialCoolant:{name:"특수 냉각 유체",icon:"❄️",price:180,kind:"fluid"}
 };
 const VARIANTS=[...CANONICAL_DORONIUM_IDS];
 const BUILDINGS=[
@@ -78,7 +82,16 @@ const BUILDINGS=[
 {id:"cooling",name:"초전도 냉각탑",icon:"❄️",cat:"power",cost:950,materials:{ironPlate:10,circuit:4},desc:"고압 설비와 퓨전 반응로의 열을 안정화합니다.",unlock:"pressure",kind:"cooling",power:5},
 {id:"fusion",name:"인피니티 퓨전 설비",icon:"🌌",cat:"advanced",cost:12000,materials:{ironPlate:100,circuit:50,quartz:30},desc:"15종의 정식 도로늄을 각 100개씩 투입해 7단계 퓨전을 수행합니다.",unlock:"fusion",kind:"fusion",power:40},
 {id:"relay",name:"행성 안정화 릴레이",icon:"📡",cat:"advanced",cost:1500,materials:{ironPlate:25,circuit:15,doronium_normal:10},desc:"행성 에너지 노드에 설치하는 안정화 장치입니다.",unlock:"relay",kind:"relay",power:3},
-{id:"core",name:"중앙 안정화 코어",icon:"💠",cat:"advanced",cost:4800,materials:{ironPlate:45,circuit:30,doronium_special_edition:5},desc:"인피니티 도로늄을 장착해 행성의 에너지 네트워크를 동기화합니다.",unlock:"infinity",kind:"core",power:12}
+{id:"core",name:"중앙 안정화 코어",icon:"💠",cat:"advanced",cost:4800,materials:{ironPlate:45,circuit:30,doronium_special_edition:5},desc:"인피니티 도로늄을 장착해 행성의 에너지 네트워크를 동기화합니다.",unlock:"infinity",kind:"core",power:12},
+{id:"fluidPipe",name:"산업용 유체 파이프",icon:"━",cat:"fluid",cost:28,materials:{ironPlate:1,wire:1},desc:"같은 유체 종류의 설비를 연결합니다. 유체 종류와 압력 등급을 관리하세요.",unlock:null,kind:"utility",power:0},
+{id:"fluidPump",name:"고압 유체 펌프",icon:"💧",cat:"fluid",cost:260,materials:{ironPlate:3,wire:2},desc:"물 수원 또는 원유 지대에서 유체를 끌어올립니다. 물/석유 타일 위에 설치해야 합니다.",unlock:null,kind:"utility",power:3},
+{id:"fluidValve",name:"유량 제어 밸브",icon:"🚰",cat:"fluid",cost:75,materials:{ironPlate:2},desc:"파이프 네트워크를 열거나 닫아 하류 유량을 제어합니다.",unlock:null,kind:"utility",power:0},
+{id:"fluidTank",name:"산업 유체 저장 탱크",icon:"🛢️",cat:"fluid",cost:220,materials:{ironPlate:5,stone:4},desc:"최대 2,000L를 저장합니다. 창고에서 유체를 채우거나 회수할 수 있습니다.",unlock:null,kind:"utility",power:0},
+{id:"fluidFilter",name:"정밀 유체 필터",icon:"▤",cat:"fluid",cost:180,materials:{ironPlate:3,copperOre:2},desc:"연결된 유체의 오염도를 줄입니다. 작동에는 전력이 필요합니다.",unlock:null,kind:"utility",power:1},
+{id:"fluidCooler",name:"유체 냉각기",icon:"❄️",cat:"fluid",cost:260,materials:{ironPlate:4,wire:3},desc:"연결된 유체 온도를 낮춰 공정의 열 조건을 관리합니다.",unlock:null,kind:"utility",power:3},
+{id:"fluidHeater",name:"유체 가열기",icon:"♨️",cat:"fluid",cost:230,materials:{ironPlate:3,wire:2},desc:"연결된 유체 온도를 높입니다. 과열과 압력 한계를 확인하세요.",unlock:null,kind:"utility",power:2},
+{id:"fluidDistributor",name:"유체 분배 매니폴드",icon:"⋔",cat:"fluid",cost:120,materials:{ironPlate:3},desc:"하나의 유체 네트워크를 여러 소비 설비에 분배합니다.",unlock:null,kind:"utility",power:0},
+{id:"fluidReactor",name:"유체 반응기",icon:"🧪",cat:"fluid",cost:640,materials:{ironPlate:8,circuit:3,wire:4},desc:"원유와 파이프를 통해 공급되는 물을 사용해 화학 용액을 생산합니다.",unlock:null,kind:"machine",power:8,recipe:"fluid_reaction"}
 ];
 // Correct the relay's materials without relying on malformed external data.
 
@@ -86,7 +99,8 @@ const RECIPES={
 smelt:{name:"철 제련",inputs:{ironOre:2,coal:1},output:"ironPlate",qty:1,time:12,temp:1538,pressure:100},
 wire:{name:"구리 전선 압연",inputs:{copperOre:1},output:"wire",qty:2,time:8,temp:250,pressure:50},
 circuit:{name:"산업 회로 조립",inputs:{ironPlate:1,wire:2},output:"circuit",qty:1,time:14,temp:120,pressure:20},
-doronium:{name:"도로늄 공명 합성",inputs:{doriMeat:10},output:"doronium_normal",qty:1,time:42,temp:1800,pressure:1000}
+doronium:{name:"도로늄 공명 합성",inputs:{doriMeat:10},output:"doronium_normal",qty:1,time:42,temp:1800,pressure:1000},
+fluid_reaction:{name:"유체 화학 합성",inputs:{crudeOil:1},fluidInputs:{water:20},fluidMinPressureKPa:{water:35},output:"chemicalSolution",qty:1,time:30,temp:120,pressure:30}
 };
 const VARIANT_RECIPE_IDS=Object.freeze({
  doronium_yellow:"yellow_doronium",
@@ -138,6 +152,7 @@ const RESEARCH=[
 /* Expand the live runtime while retaining every legacy save identifier. */
 Object.assign(RESOURCE,CATALOG_ITEMS);
 Object.assign(RECIPES,CATALOG_RECIPES);
+const FLUID_ITEM_BY_TYPE=Object.freeze({water:"water",coolant:"coolant",steam:"steam",fuel:"fuel",chemical_solution:"chemicalSolution",liquid_doronium:"liquidDoronium",special_coolant:"specialCoolant"});
 const skippedCatalogMachineItems=new Set(["machine_wiremill","machine_storage","machine_conveyor","machine_doronium_fusion"]);
 for(const machine of CATALOG_MACHINES){
  if(skippedCatalogMachineItems.has(machine.itemId))continue;
@@ -303,7 +318,7 @@ function makeWorld(){
 }
 function freshState(){
  const world=makeWorld();
- const state={runtime:createRuntimeState(),version:1,worldVersion:5,seed:827142,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:5,seed:827142,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,energyProduced:0},fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,fluidState:createFluidState(),relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureItemStacks(state);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
