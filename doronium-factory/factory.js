@@ -1776,7 +1776,7 @@ if(E2E_MODE){
    S=freshState();const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),layer=getMineLevel(S.mines,mineID,1);
    for(let z=12;z<=14;z++)layer.tunnels["8,"+z]=true;
    layer.deposits["8,12"]={mineId:mineID,level:1,x:8,z:12,type:"stone",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+8,seed:12587};
-   const aimPitch=Math.atan2((mineFloorY(1)+22)-(layer.deposits["8,12"].depthY+5),64);
+   const aimPitch=-Math.atan2((mineFloorY(1)+22)-(layer.deposits["8,12"].depthY+5),64);
    S.player={...S.player,x:8,y:14,mineId:mineID,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:aimPitch};S.survival={health:100,hunger:100,thirst:100};S.activeTool="pickaxe";
    playerMotion={x:8,z:14,y:0,velocityY:0,grounded:true,yaw:0,pitch:aimPitch,path:[],moving:false,facing:0,onArrive:null};
    selectedBuild=null;selectedBuilding=null;world3d.setViewMode("first");world3d.center(8,14);renderAll();return structuredClone(S)
