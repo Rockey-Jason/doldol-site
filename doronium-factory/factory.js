@@ -1218,6 +1218,9 @@ function recipeHasSyntheticInput(b,r){
   const buffered=Math.min(remaining,Math.max(0,Number(b.input?.[id])||0));
   if(buffered>0&&b.inputMeta?.[id]?.synthetic)return true;
   remaining-=buffered;
+  /* Belt-only machines may consume only their own buffered payloads; unrelated
+     warehouse stacks must not influence synthetic-input provenance checks. */
+  if(b.feedMode==="belt_only")continue;
   for(const stack of S.runtime.itemStacks){
    if(stack.itemID!==id||remaining<=0)continue;
    const free=Math.max(0,stack.quantity-(reservedByStack.get(stack.runtimeID)||0));
