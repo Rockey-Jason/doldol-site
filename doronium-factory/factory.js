@@ -1572,6 +1572,16 @@ function boot(){const localTime=loadLocal();playerMotion={x:S.player.x,z:S.playe
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  fluidScenario(){
+   const worldNodes={"10,10":{type:"water",amount:1}};
+   const buildings=[
+    {uid:"fluid-e2e-pump",type:"fluidPump",x:10,y:10,fluidType:"water",maxFlowLps:24,headPressureKPa:180,condition:100},
+    {uid:"fluid-e2e-pipe",type:"fluidPipe",x:11,y:10,fluidType:"water",maxPressureKPa:300,condition:100},
+    {uid:"fluid-e2e-tank",type:"fluidTank",x:12,y:10,fluidType:"water",fluidVolumeL:99.9,fluidCapacityL:100}
+   ];
+   const result=resolveFluidNetworks({buildings,worldNodes,deltaSeconds:.1,state:createFluidState(),getRecipe:()=>null,canRequestFluid:()=>false,powerRatioForBuilding:()=>1});
+   return {metrics:result.metrics,sourceRemaining:worldNodes["10,10"].amount,tankVolume:buildings[2].fluidVolumeL,validation:validateFluidState({buildings,worldNodes,networks:result.networks}),networkCount:result.networks.length};
+  },
   snapshot:()=>structuredClone(S),
   backend:world3d.backend,
   motion:()=>({x:playerMotion.x,z:playerMotion.z,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
@@ -1628,7 +1638,7 @@ if(E2E_MODE){
    uniqueCrystalShapes:new Set(VARIANTS.map(id=>DORONIUM_CRYSTAL_MODEL_SHAPES[id])).size,
    allCrystalModels:VARIANTS.every(id=>DORONIUM_CRYSTAL_MODELS.includes(id)&&!!DORONIUM_CRYSTAL_MODEL_SHAPES[id]),
    researchCount:RESEARCH.length,
-   buildingCount:BUILDINGS.length,worldWidth:WORLD_W,worldHeight:WORLD_H,outerResourceCount:Object.entries(S.nodes).filter(([key,n])=>{const [x,z]=key.split(",").map(Number);return (x>=128||z>=96)&&["wood","dori","water"].includes(n.type)}).length,mineLevels:MINE_LEVELS,biomeCount:new Set(Array.from({length:WORLD_H},(_,z)=>Array.from({length:WORLD_W},(_,x)=>biomeAt(x,z))).flat()).size,terrainHeightRange:[Math.min(...Array.from({length:WORLD_H},(_,z)=>Math.min(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z))))),Math.max(...Array.from({length:WORLD_H},(_,z)=>Math.max(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z)))))],surfaceHasExposedOre:Object.values(S.nodes).some(n=>["stone","ironOre","copperOre","coal","quartz","goldOre","diamond"].includes(n.type)),
+   buildingCount:BUILDINGS.length,fluidFacilityCount:BUILDINGS.filter(definition=>FLUID_FACILITY_TYPES.includes(definition.id)).length,worldWidth:WORLD_W,worldHeight:WORLD_H,outerResourceCount:Object.entries(S.nodes).filter(([key,n])=>{const [x,z]=key.split(",").map(Number);return (x>=128||z>=96)&&["wood","dori","water"].includes(n.type)}).length,mineLevels:MINE_LEVELS,biomeCount:new Set(Array.from({length:WORLD_H},(_,z)=>Array.from({length:WORLD_W},(_,x)=>biomeAt(x,z))).flat()).size,terrainHeightRange:[Math.min(...Array.from({length:WORLD_H},(_,z)=>Math.min(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z))))),Math.max(...Array.from({length:WORLD_H},(_,z)=>Math.max(...Array.from({length:WORLD_W},(_,x)=>terrainHeightAt(x,z)))))],surfaceHasExposedOre:Object.values(S.nodes).some(n=>["stone","ironOre","copperOre","coal","quartz","goldOre","diamond"].includes(n.type)),
    simulationStep:STEP,
    variantRecipeCount:Object.keys(VARIANT_RECIPES).length,
    variantRecipesValid:VARIANTS.filter(id=>id!=="doronium_normal").every(id=>!!VARIANT_RECIPES[id]&&Object.keys(VARIANT_RECIPES[id].inputs).every(k=>!!RESOURCE[k])),
