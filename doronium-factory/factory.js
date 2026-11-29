@@ -2294,7 +2294,7 @@ if(E2E_MODE){
     S=freshState();
     const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),mine=getMine(S.mines,mineID),layer=getMineLevel(S.mines,mineID,1);
     S.player={...S.player,layer:"mine",mineId:mineID,mineLevel:1,x:3,y:12,viewMode:"first"};
-    const testCells=["3,12","4,12","5,12","6,12","7,12","3,13"];
+    const testCells=["3,12","4,12","5,12","6,12","7,12"];
     for(const key of testCells){layer.tunnels[key]=true;delete layer.deposits[key]}
     layer.geology["3,13"]={type:"granite",hardness:1.1,depthM:42};
     const vein={mineId:mineID,level:1,x:3,z:13,type:"ironOre",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+9,seed:778899,veinId:mineID+"_L1_E2E",discovered:false,exposed:false,hostRock:true};
