@@ -332,7 +332,8 @@ export function migrateMineRegistry({
       for(const node of Object.values(legacyDefaults)){
         if(node.level!==level)continue;
         const key=cellKey(node.x,node.z);
-        levelState.deposits[key]={...cloneJSON(node),mineId:targetID};
+        levelState.deposits[key]={...cloneJSON(node),mineId:targetID,discovered:true,exposed:true,hostRock:false,
+          veinId:targetID+"_LEGACY_L"+level+"_"+node.x+"_"+node.z};
       }
     }
   }
