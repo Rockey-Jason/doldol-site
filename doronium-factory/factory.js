@@ -448,13 +448,15 @@ function renderMachineDetails(){
  const processWindow=recipe?.safeTemperatureMin!==undefined?"허용 범위 "+recipe.safeTemperatureMin+"–"+recipe.safeTemperatureMax+"°C · "+recipe.safePressureMin+"–"+recipe.safePressureMax+" MPa":"";
  const recipeDetail=recipe?'<div class="machine-buffer"><span>현재 레시피</span><b>'+recipe.name+'</b></div><div class="machine-buffer"><span>필요 원료</span><b>'+Object.entries(recipe.inputs||{}).map(([id,n])=>(RESOURCE[id]?.name||id)+" × "+n).join(" · ")+'</b></div><div class="machine-buffer"><span>생산 결과</span><b>'+(RESOURCE[recipe.output]?.name||recipe.output)+" × "+(recipe.qty||1)+'</b></div><div class="machine-buffer"><span>공정 목표</span><b>'+(recipe.temp===null||recipe.temp===undefined?"수동 혼합":Math.round(recipe.temp)+"°C · "+(recipe.pressure??0)+" MPa")+' · '+recipe.time+'초</b></div>'+(processWindow?'<div class="machine-buffer"><span>허용 공정 범위</span><b>'+processWindow+'</b></div>':"")+'<div class="machine-buffer"><span>자동 제어</span><b>기계가 목표 온도·압력으로 자동 조정</b></div>':"";
  const fusionInfo=b.type==="fusion"&&S.fusionJob?'<div class="machine-buffer"><span>퓨전 진행</span><b>'+(Math.min(7,S.fusionJob.stage+1))+'/7 단계 · '+(S.fusionJob.inputCustody==="reserved"?"원료 1,500개 예약":"기존 저장 공정")+'</b></div>':"";
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div><div class="machine-kpi"><div><small>생산 공정</small><b>'+(recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이 고기 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비")+'</b></div><div><small>공정 진행률</small><b>'+Math.round((b.progress||0)/(recipe?.time||10)*100)+'%</b></div></div>'+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+'</div>';
+ const fusionDiagnosticMarkup=b.type==="fusion"?'<div class="catalog-machine-recipe"><strong>안전 진단 · 사전 검사 3종</strong>'+(S.fusionDiagnostics?fusionDiagnosticsHTML(S.fusionDiagnostics):'<small>전력 안정성 · 압력 센서 교정 · 비상 냉각</small>')+'<button class="action-button secondary" id="machine-fusion-diagnostics">안전 진단 실행</button></div>':"";
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div><div class="machine-kpi"><div><small>생산 공정</small><b>'+(recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이 고기 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비")+'</b></div><div><small>공정 진행률</small><b>'+Math.round((b.progress||0)/(recipe?.time||10)*100)+'%</b></div></div>'+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
  $("machine-remove").onclick=()=>removeBuilding(b);
  if($("machine-recipe"))$("machine-recipe").onclick=()=>chooseVariant(b);
  if($("machine-fusion"))$("machine-fusion").onclick=startFusion;
+ if($("machine-fusion-diagnostics"))$("machine-fusion-diagnostics").onclick=runFusionDiagnostics;
  if($("machine-fusion-cancel"))$("machine-fusion-cancel").onclick=()=>abortFusionJob("사용자가 퓨전을 중단했습니다.");
  if($("machine-core"))$("machine-core").onclick=()=>installCore(b);
  if($("machine-automation"))$("machine-automation").onclick=()=>{
@@ -881,54 +883,93 @@ function tickResearch(dt,power){
   }else updateResearchCountdownDisplays();
  }
 function abortFusionJob(reason){const job=S.fusionJob;if(!job)return;let released=0;if(job.inputCustody==="reserved"){released=releaseFusionInputs(S,job.reservationIDs||[]);syncLegacyInventory(S)}S.fusionJob=null;const detail=released?reason+" · 예약 원료 1,500개를 창고로 반환했습니다.":reason;log("퓨전 중단 · "+detail,"warn");toast(detail,"warn");markDirty();renderFactory();renderInventory()}
-function updateFusion(dt){
+function getFusionReadiness(){
+ const fusion=S.buildings.find(x=>x.type==="fusion");
+ const cooling=S.buildings.find(x=>x.type==="cooling"||x.type==="catalog_rapid_cooler");
+ const transformer=S.buildings.find(x=>x.type==="catalog_transformer");
+ const controlComputer=S.buildings.find(x=>x.type==="catalog_control_computer");
+ const batteries=S.buildings.filter(x=>buildingDef(x.type)?.batteryStorage).map(x=>{
+  const config=buildingDef(x.type).batteryStorage;
+  return {maxOutputKW:config.maxOutputKW,storedEnergyKJ:x.storedEnergyKJ||0};
+ });
+ return evaluateFusionReadiness({power:currentPower(),fusion,cooling,transformer,controlComputer,batteries});
+}
+function fusionDiagnosticsHTML(result){
+ const rows=(result?.tests||[]).map(test=>'<div class="machine-buffer"><span>'+(test.passed?"✓ ":"! ")+test.name+'</span><b>'+test.detail+'</b></div>').join("");
+ const errors=result?.failures?.length?'<p class="muted-small">미통과 조건 · '+result.failures.join(" / ")+'</p>':'<p class="muted-small">안전 진단이 모두 통과했습니다.</p>';
+ return rows+errors;
+}
+function runFusionDiagnostics(){
+ const result=getFusionReadiness();
+ S.fusionDiagnostics={passed:result.passed,tests:result.tests,failures:result.failures,checkedAt:S.seconds};
+ markDirty();renderMachineDetails();
+ showModal("INFINITY FUSION · 안전 진단",fusionDiagnosticsHTML(result),[{label:"확인",cls:"primary"}]);
+ return result;
+}
+function updateFusion(dt,power=currentPower()){
  if(S.factoryAutomationPaused||!S.fusionJob)return;
  const job=S.fusionJob,b=S.buildings.find(x=>x.type==="fusion");
  if(!b){abortFusionJob("퓨전 설비를 찾을 수 없어 공정이 중단되었습니다.");return}
- if(job.inputCustody==="reserved"&&!validateFusionReservations(S,VARIANTS,job.reservationIDs)){
-  abortFusionJob("퓨전 입력 예약 검증에 실패했습니다. 원료를 안전하게 반환했습니다.");return
+ if(job.inputCustody!=="reserved"||!validateFusionReservations(S,VARIANTS,job.reservationIDs)){
+  abortFusionJob("퓨전 입력 예약 검증에 실패했습니다. 원료를 안전하게 반환했습니다.");return;
  }
  const stage=FUSION_STAGES[job.stage];
  if(!stage){abortFusionJob("퓨전 단계 데이터가 올바르지 않아 공정을 중단했습니다.");return}
- const p=currentPower(),fusionPowerRatio=powerRatioForBuilding(b,p);b.temp+=(stage.temp-b.temp)*Math.min(1,dt*.045);b.pressure+=(stage.pressure-b.pressure)*Math.min(1,dt*.06);
- const tempOK=Math.abs(b.temp-stage.temp)<=Math.max(50,stage.temp*.1),pressureOK=Math.abs(b.pressure-stage.pressure)<=Math.max(25,stage.pressure*.1);
- if(fusionPowerRatio>=.8&&p.gen>=stage.power&&tempOK&&pressureOK){job.progress+=dt*(fusionPowerRatio>=1?1:fusionPowerRatio);b.status="RUNNING"}
- else b.status=p.ratio<.8||p.gen<stage.power?"PAUSED_POWER":"CALIBRATING";
- if(job.progress>=stage.time){
-  log("퓨전 단계 완료 · "+stage.name,"good");job.stage++;job.progress=0;
-  if(job.stage>=FUSION_STAGES.length){
-   if(job.inputCustody==="reserved"){
-    const committed=commitFusionInputs(S,VARIANTS,job.reservationIDs);
-    if(!committed.ok){abortFusionJob("퓨전 원료 확정에 실패했습니다. 출력 결정을 생성하지 않았습니다.");return}
-    syncLegacyInventory(S);
-   }
-   S.fusionJob=null;S.fusionDone=true;addItem("infinity",1,{quality:100,purity:100,synthetic:false});
-   log("인피니티 도로늄 결정화 성공 · 정확히 1개 출력","good");toast("인피니티 도로늄 제작 성공!");
-   $("orbit-dialogue").textContent="“Infinity Doronum secured. Three stabilization relays are still required.”";
-   showModal("INFINITY DORONUM 생성 완료","<p>7단계 결정화 공정이 완료되었습니다. 인피니티 도로늄 1개가 창고에 등록되었습니다.</p><p>이제 지정된 행성 에너지 노드 3곳에 릴레이를 설치하고 중앙 코어를 완성하세요.</p>",[{label:"계속 진행",cls:"primary",action:closeModal}]);
-  }else toast("퓨전 "+(job.stage+1)+"/7 단계로 이동합니다.");
-  markDirty();renderMissions();renderFactory();renderInventory();
- }
+ if(b.output){b.status="PAUSED_OUTPUT";return}
+ const ratio=powerRatioForBuilding(b,power);
+ b.temp+=(stage.temp-b.temp)*Math.min(1,dt*.045*ratio);
+ b.pressure+=(stage.pressure-b.pressure)*Math.min(1,dt*.06*ratio);
+ const tempOK=Math.abs(b.temp-stage.temp)<=Math.max(50,stage.temp*.1);
+ const pressureOK=Math.abs(b.pressure-stage.pressure)<=Math.max(25,stage.pressure*.1);
+ if(ratio>=.8&&tempOK&&pressureOK){
+  job.progress+=dt*(ratio>=1?1:ratio);
+  b.status=ratio>=1?"RUNNING":"BROWNOUT_RUNNING";
+ }else b.status=ratio<.8?"PAUSED_POWER":"CALIBRATING";
+ if(job.progress<stage.time)return;
+
+ log("퓨전 단계 완료 · "+stage.name,"good");
+ job.stage++;job.progress=0;
+ if(job.stage>=FUSION_STAGES.length){
+  const committed=commitFusionInputs(S,VARIANTS,job.reservationIDs);
+  if(!committed.ok){abortFusionJob("퓨전 원료 확정에 실패했습니다. 출력 결정을 생성하지 않았습니다.");return}
+  syncLegacyInventory(S);
+  if(!createOutput(b,"infinity",1,{quality:100,purity:100,synthetic:false})){
+   S.fusionJob=null;log("인피니티 출력 버퍼 확보 실패 · 입력은 소비되었으나 출력이 보류되었습니다.","warn");
+   markDirty();renderFactory();return;
+  }
+  S.fusionJob=null;S.fusionDone=true;
+  log("인피니티 도로늄 결정화 성공 · 출력 버퍼에 정확히 1개 생성","good");
+  toast("인피니티 도로늄 제작 성공 · 퓨전 설비의 출력 버퍼에서 회수하세요.");
+  $("orbit-dialogue").textContent="“Infinity Doronum secured. Three stabilization relays are still required.”";
+  showModal("INFINITY DORONUM 생성 완료","<p>7단계 결정화 공정이 완료되었습니다. 인피니티 도로늄 정확히 1개가 퓨전 설비의 출력 버퍼에 생성되었습니다.</p><p>설비에서 출력물을 회수한 뒤 중앙 안정화 코어에 장착할 수 있습니다.</p>",[{label:"계속 진행",cls:"primary",action:closeModal}]);
+ }else toast("퓨전 "+(job.stage+1)+"/7 단계로 이동합니다.");
+ markDirty();renderMissions();renderFactory();renderMachineDetails();renderInventory();
 }
 function startFusion(){
  if(S.fusionJob){toast("이미 퓨전이 진행 중입니다.");return}
- if(!S.buildings.some(b=>b.type==="fusion")){toast("인피니티 퓨전 설비가 필요합니다.","warn");return}
- if(!S.buildings.some(b=>b.type==="cooling")){toast("초전도 냉각탑을 먼저 건설하세요.","warn");return}
- const p=currentPower();
- if(p.gen<40||p.ratio<.8){toast("퓨전에 필요한 전력 40kW 이상을 확보하세요.","warn");return}
+ if(S.fusionDone||itemCount("infinity")>0){toast("인피니티 도로늄은 1회만 생산할 수 있습니다. 기존 결과물을 사용하세요.","warn");return}
+ const fusion=S.buildings.find(x=>x.type==="fusion");
+ if(!fusion){toast("인피니티 퓨전 설비가 필요합니다.","warn");return}
+ if(fusion.output){toast("퓨전 설비의 기존 출력물을 먼저 회수하세요.","warn");return}
+ const readiness=runFusionDiagnostics();
+ if(!readiness.passed)return;
  const invalid=VARIANTS.filter(id=>availableItemCount(S,id)<100||quality(S,id)<90||purity(S,id)<90||synthetic(S,id));
- if(invalid.length){toast("재료 검증 실패 · "+invalid.map(id=>RESOURCE[id].name).slice(0,2).join(", ")+" 외 "+invalid.length+"종 부족","warn");return}
- showModal("인피니티 퓨전 시작","<p>현재 게임의 15개 결정 계열에서 각 100개, 총 1,500개를 공정에 예약합니다.</p><p>각 입력 스택은 품질 90 이상·순도 90 이상·비합성인지 다시 검사합니다. 예약 중에는 판매·투입·다른 제작에 사용할 수 없으며, 공정이 완료될 때까지 창고 수량으로 보존됩니다.</p><p>설비 제거 또는 예약 오류가 발생하면 예약 원료를 창고로 돌려보냅니다. 7단계의 이상적 가동 시간은 260초입니다.</p>",[{label:"취소",cls:"secondary"},{label:"퓨전 시작",cls:"gold",action:()=>{
+ if(invalid.length){
+  const details=invalid.map(id=>(RESOURCE[id]?.name||id)+" · 사용 가능 "+fmt(availableItemCount(S,id))+"/100 · Q "+Math.round(quality(S,id))+" · P "+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":"")).join("<br>");
+  showModal("퓨전 입력 검증 실패","<p>정식 도로늄 15종을 각각 100개씩 준비해야 합니다. 모든 스택은 품질·순도 90 이상, 비합성이어야 합니다.</p><div class='research-requirements'>"+details+"</div>",[{label:"확인",cls:"primary"}]);
+  return;
+ }
+ showModal("인피니티 퓨전 시작","<p>정식 도로늄 15종 × 100개, 총 1,500개를 예약합니다.</p><p>7단계 목표 전력은 500 / 1,000 / 1,500 / 2,500 / 3,500 / 4,500 / 5,000 kW이며, 이상적인 순수 가동 시간은 260초입니다.</p><p>전력 안정성·압력 센서 교정·비상 냉각 진단을 통과했습니다. 모든 입력은 예약 후 공정 완료 시에만 소비됩니다.</p>",[{label:"취소",cls:"secondary"},{label:"퓨전 시작",cls:"gold",action:()=>{
   const reserved=reserveFusionInputs(S,VARIANTS);
   if(!reserved.ok){
-   const message=reserved.reason==="INPUT_QUALITY_OR_PROVENANCE_REJECTED"?"실제 투입 스택의 품질·순도·합성 여부 검증에 실패했습니다.":"15종 원료를 각 100개씩 확보하거나 예약하는 데 실패했습니다.";
+   const message=reserved.reason==="INPUT_QUALITY_OR_PROVENANCE_REJECTED"?"실제 투입 스택의 품질·순도·합성 여부 검증에 실패했습니다.":"정식 15종 원료를 각 100개씩 확보하거나 예약하는 데 실패했습니다.";
    toast(message,"warn");closeModal();return;
   }
-  S.fusionJob={stage:0,progress:0,startedAt:S.seconds,inputCustody:"reserved",reservationIDs:reserved.reservationIDs};
-  syncLegacyInventory(S);
-  const b=S.buildings.find(x=>x.type==="fusion");if(b){b.temp=25;b.pressure=0}
-  log("인피니티 퓨전 시작 · 1,500개 입력 원료 예약 및 잠금");toast("INFINITY FUSION STARTED");closeModal();markDirty();renderFactory();renderInventory();
- }}])
+  S.fusionJob={stage:0,progress:0,startedAt:S.seconds,inputCustody:"reserved",reservationIDs:reserved.reservationIDs,manifestVersion:2};
+  syncLegacyInventory(S);fusion.temp=25;fusion.pressure=0;
+  log("인피니티 퓨전 시작 · 정식 15종 × 100개 원료 예약 및 잠금");
+  toast("INFINITY FUSION STARTED");closeModal();markDirty();renderFactory();renderMachineDetails();renderInventory();
+ }}]);
 }
 function installCore(b){if(!S.fusionDone||availableItemCount(S,"infinity")<1){toast("사용 가능한 인피니티 도로늄 1개가 필요합니다.","warn");return}if(!S.research.includes("planet")){toast("행성 안정화 프로토콜 연구를 완료하세요.","warn");return}if(!S.relaySites.every(Boolean)){toast("행성 안정화 릴레이 3개가 모두 필요합니다.","warn");return}if(!takeItem("infinity",1))return;S.coreInstalled=true;b.status="INSTALLED";log("인피니티 도로늄을 중앙 코어에 설치");toast("중앙 안정화 코어 설치 완료");showModal("행성 안정화 준비 완료","<p>3개 릴레이와 중앙 코어가 연결되었습니다. ORBIT의 최종 동기화 프로토콜을 실행할 수 있습니다.</p>",[{label:"계속",cls:"secondary"},{label:"행성 안정화 실행",cls:"gold",action:()=>{closeModal();finishPlanetary()}}]);markDirty();renderAll()}
 function finishPlanetary(){if(!S.coreInstalled||!S.relaySites.every(Boolean)){toast("안정화 필수 조건을 충족하지 못했습니다.","warn");return}S.victory=true;S.questIndex=QUESTS.length;log("PLANETARY STABILIZATION COMPLETE","good");$("orbit-dialogue").textContent="“Energy network synchronization complete. Planetary instability: decreasing. Factory status: OPERATIONAL.”";markDirty();renderAll();showModal("PLANETARY STABILIZATION COMPLETE","<div class='ending-visual'>💠</div><h3>돌돌행성의 에너지 네트워크가 안정화되었습니다.</h3><p>공장 전체에 푸른 에너지 흐름이 연결되었습니다. 폐허에서 시작한 작은 산업 기지가 행성을 지키는 거대한 산업 네트워크로 성장했습니다.</p><p><b>DORONIUM FACTORY · INFINITE INDUSTRY</b><br>FINAL STATUS: OPERATIONAL</p>",[{label:"엔딩 보기",cls:"gold",action:closeModal}]);playTone(920,.5,"sine")}
