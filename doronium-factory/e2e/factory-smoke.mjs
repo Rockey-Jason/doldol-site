@@ -96,6 +96,11 @@ try {
     const button = document.querySelector("#new-game-button");
     return button && !button.disabled;
   }, { timeout: 45000 });
+  const beforeConfirmation = await menuPage.evaluate(() => ({
+    pointerLock: document.pointerLockElement?.id || null,
+    fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
+  }));
+  console.log("DORONIUM_BEFORE_CONFIRMATION", JSON.stringify(beforeConfirmation));
   await menuPage.locator("#new-game-button").click();
   await menuPage.locator("#modal-overlay.show").waitFor({ state: "visible" });
   const modalLayer = await menuPage.locator("#modal-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
@@ -107,7 +112,9 @@ try {
     trace: window.__doriModalTrace || null,
     menuHidden: document.querySelector("#main-menu")?.hidden,
     modalOpen: document.querySelector("#modal-overlay")?.classList.contains("show"),
-    storyHidden: document.querySelector("#story-intro")?.hidden
+    storyHidden: document.querySelector("#story-intro")?.hidden,
+    pointerLock: document.pointerLockElement?.id || null,
+    fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
   }));
   console.log("DORONIUM_MODAL_CONFIRM_DEBUG", JSON.stringify(confirmationDebug));
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });

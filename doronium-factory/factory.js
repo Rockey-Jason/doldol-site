@@ -256,6 +256,7 @@ function showMainMenu(options={}){
  gameSessionStarted=false;
  clearAdventureInput();
  if(document.pointerLockElement===canvas)document.exitPointerLock();
+ if(document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
  $("main-menu").hidden=false;
  $("story-intro").hidden=true;
  updateMainMenu();
