@@ -1795,7 +1795,7 @@ function wireControls(){
   if(!scope&&k!=="f")requestDesktopImmersion();
   if(k==="v"){setViewMode(S.player.viewMode==="first"?"third":"first");return}
   if(k==="m"){if(S.player.layer==="mine"){toast("광산 내부에서는 지도를 열 수 없습니다.");return}setViewMode(S.player.viewMode==="map"?"first":"map");return}
-  if(k==="4"){selectTool("pickaxe");return}if(k==="5"){selectTool("axe");return}
+  if(k==="4"){selectTool("pickaxe");return}if(k==="5"){selectTool("axe");return}if(k==="6"){selectTool("scanner");return}
   if(k==="f"){toggleFullscreen();return}
   if(k==="e"&&adventureMode()){adventureKeys.add("e");performAdventureAction();return}
   if(k==="x"){if(selectedBuilding){const b=S.buildings.find(x=>x.uid===selectedBuilding);if(b){b.dir=(b.dir+1)%4;renderMachineDetails();drawWorld();markDirty()}}else toast("시설을 선택한 뒤 X 키로 방향을 회전하세요.");return}
