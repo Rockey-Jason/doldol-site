@@ -150,3 +150,36 @@ export function advanceShipment(building,deltaSeconds,unitPrice=0){
   building.status="SHIPPED";
   return completed;
 }
+
+export function validateLogisticsState({buildings=[],resources=null}={}){
+  const errors=[];
+  for(const building of buildings||[]){
+    if(!building||typeof building!=="object")continue;
+    if(building.type==="catalog_sorter"){
+      if(building.sortMode&&!["item","category","min_quality","min_purity"].includes(building.sortMode))errors.push("invalid-sort-mode:"+building.uid);
+      if(building.filterItemId&&resources&&!resources[building.filterItemId])errors.push("invalid-sort-item:"+building.uid);
+    }
+    if(building.type==="catalog_merger"){
+      if(!Array.isArray(building.logisticsQueue)&&building.logisticsQueue!==undefined)errors.push("invalid-merger-queue:"+building.uid);
+      const queue=Array.isArray(building.logisticsQueue)?building.logisticsQueue:[];
+      if(queue.length>MAX_LOGISTICS_QUEUE_PACKETS)errors.push("merger-packet-capacity:"+building.uid);
+      if(logisticsQueueUnits(building)>MAX_LOGISTICS_QUEUE_UNITS)errors.push("merger-unit-capacity:"+building.uid);
+      for(const payload of queue)if(!normalizeLogisticsPayload(payload))errors.push("invalid-merger-payload:"+building.uid);
+    }
+    if(building.type==="catalog_distributor"){
+      if(building.distributionCursor!==undefined&&(!Number.isInteger(Number(building.distributionCursor))||Number(building.distributionCursor)<0||Number(building.distributionCursor)>3))errors.push("invalid-distributor-cursor:"+building.uid);
+    }
+    if(building.type==="catalog_shipping_center"){
+      if(building.contractItemId&&resources&&!resources[building.contractItemId])errors.push("invalid-shipping-contract-item:"+building.uid);
+      const progress=finite(building.shipmentProgress,0);
+      if(progress<0||progress>MAX_LOGISTICS_QUEUE_UNITS)errors.push("invalid-shipment-progress:"+building.uid);
+      const transit=building.shipmentInTransit;
+      if(transit!==undefined&&transit!==null){
+        if(!transit||typeof transit!=="object"||!String(transit.itemID||"")||!(Number(transit.quantity)>0)||!Number.isFinite(Number(transit.remainingSeconds))||Number(transit.remainingSeconds)<0)errors.push("invalid-shipment-transit:"+building.uid);
+        else if(resources&&!resources[transit.itemID])errors.push("invalid-shipment-transit-item:"+building.uid);
+      }
+    }
+    if(building.feedMode&&!["warehouse","belt_only"].includes(building.feedMode))errors.push("invalid-machine-feed-mode:"+building.uid);
+  }
+  return {valid:errors.length===0,errors};
+}
