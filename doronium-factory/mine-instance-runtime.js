@@ -1,6 +1,13 @@
 /* DORONIUM FACTORY — save-safe, independent mine instance state. */
 const isObject=value=>value&&typeof value==="object"&&!Array.isArray(value);
 const coordinate=value=>Number.isFinite(Number(value))?Math.floor(Number(value)):0;
+function cloneSerializable(value){
+  if(Array.isArray(value))return value.map(cloneSerializable);
+  if(!isObject(value))return value;
+  const copy={};
+  for(const [key,entry] of Object.entries(value))copy[key]=cloneSerializable(entry);
+  return copy;
+}
 export function mineInstanceIDForEntrance(x,y){
   return "mine:"+coordinate(x)+":"+coordinate(y);
 }
@@ -10,7 +17,7 @@ export function createMineInstanceState({mineDeposits,mineEnvironment,mineInfras
     mineDeposits:isObject(mineDeposits)?mineDeposits:{},
     mineEnvironment:isObject(mineEnvironment)?mineEnvironment:{},
     mineInfrastructure:isObject(mineInfrastructure)?mineInfrastructure:{version:1,supports:{},closures:{},events:[],railRoutes:{},lastUpdated:0},
-    powerTopology:isObject(powerTopology)?{...powerTopology}:{}
+    powerTopology:isObject(powerTopology)?cloneSerializable(powerTopology):{}
   };
 }
 export function ensureMineInstance(state,id,createDefault){
