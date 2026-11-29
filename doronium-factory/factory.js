@@ -1568,7 +1568,7 @@ function centerCamera(){camera.x=S.player.x+.5;camera.y=S.player.y+.5;world3d.ce
 function setZoom(z){camera.zoom=clamp(z,.55,1.8);world3d.setZoom(camera.zoom);$("zoom-value").textContent=Math.round(camera.zoom*100)+"%";drawWorld()}
 function bindModalActionDelegation(){
  if(modalActionsBound)return;
- document.addEventListener("click",event=>{
+ window.addEventListener("click",event=>{
   const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
   const button=target?.closest?.("#modal-card [data-modal-action]")||null;
   const modalOpen=!!$("modal-overlay")?.classList.contains("show");
