@@ -61,7 +61,7 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 71, "48 new installable machine definitions plus legacy facilities must be registered");
+  assert.equal(audit.buildingCount, 80, "48 new installable machine definitions plus legacy facilities must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
@@ -73,7 +73,8 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 71, "Legacy facilities and all 48 additional catalogue machine definitions must be registered");
+  assert.equal(audit.buildingCount, 80, "Legacy facilities, catalogue machines and new fluid facilities must be registered");
+  assert.equal(audit.fluidFacilityCount, 8, "All eight physical fluid facility types must be installable");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
@@ -89,6 +90,15 @@ try {
   assert.equal(audit.fusionIdealDuration, 260, "Ideal fusion-stage duration must total 260 seconds");
   assert.equal(audit.recipeInputsValid, true, "All recipe input IDs must resolve");
   assert.equal(audit.buildingMaterialsValid, true, "All construction material IDs must resolve");
+
+  await openPanel(desktop, "fluid");
+  assert.equal(await desktop.locator("#panel-fluid").isVisible(), true, "Dedicated fluid network control panel must open");
+  const fluidScenario = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidScenario());
+  assert.equal(fluidScenario.networkCount, 1, "Fluid pump, pipe and tank must form one physical network");
+  assert.ok(Math.abs(fluidScenario.tankVolume - 100) < 1e-8, "Fluid tank must stop exactly at capacity");
+  assert.ok(Math.abs(fluidScenario.metrics.totalPumpedL - .1) < 1e-8, "Only the actual tank headroom may be pumped");
+  assert.ok(Math.abs(fluidScenario.sourceRemaining - .999) < 1e-8, "Finite source stock must decrease by the extracted volume");
+  assert.equal(fluidScenario.validation.valid, true, "Fluid state and source ledgers must validate");
 
   await openPanel(desktop, "inventory");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");
