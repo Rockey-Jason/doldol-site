@@ -415,7 +415,7 @@ export function createWorld3D(canvas, getState) {
         for(const sx of [-13,13])makeBox(mineRoot,x+sx,floorY+13,z,2.8,26,3.4,rail);
         makeBox(mineRoot,x,floorY+26,z,29,3,3.4,rail);
       }
-      if(highEndDevice&&p.x%6===0&&p.z===12){makeCyl(mineRoot,x+11,floorY+24,z,1.1,2,lampMat,8);const light=new THREE.PointLight(0xf2bd65,.55,112,2);light.position.set(x,floorY+23,z);mineRoot.add(light);}
+      if(highEndDevice&&p.x%6===0&&p.z===12){makeCyl(mineRoot,x+11,floorY+24,z,1.1,2,lampMat,8);const light=new THREE.PointLight(geology.lampColor,.55,112,2);light.position.set(x,floorY+23,z);mineRoot.add(light);}
     }
     for(const node of Object.values(state.mineDeposits||{})){
       if(node.level!==level||node.amount<=0)continue;
