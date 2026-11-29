@@ -211,3 +211,44 @@ Ten installable facilities are available: pipe, pump, valve, tank, filter, coole
 ### Simulation boundary
 
 This is a deterministic, litre-based gameplay network, not a continuous fluid-dynamics solver. It models finite source extraction, graph connectivity, pressure/flow ratings, storage, shared allocation, equipment wear, leakage, contaminant mass accounting, throughput-limited temperature handling and buffer-limited phase conversion. It does not claim continuous CFD, gas compressibility, exact steam expansion or latent-heat thermodynamics, phase-equilibrium calculations, or a complete chemical kinetics solver.
+
+
+## PROJECT INFINITY — Global PHASE 2: Mine Exploration
+
+The mine system expands the existing five independent mines, each with five saved depth levels, into a layered exploration and extraction loop.
+
+### Underground generation
+- Five mine entrances remain independent. Each mine is generated from its own deterministic seed and retains separate terrain, deposits, statistics, equipment and elevator buffers.
+- Every level stores a geology record for each cell in the 40 × 24 underground grid. Rock strata include granite, limestone, basalt, shale and sandstone, with depth and hardness values.
+- Cave branches and irregular chambers are generated deterministically. Natural chambers receive a connecting gallery to the main tunnel so they can be reached from the entrance.
+- Each level includes underground water cells and pools; water cells can be calm or stream-like.
+- New ore deposits are clustered inside solid rock instead of being placed on open tunnel floor. Vein cells share a stable vein ID and a narrow (one-cell) or wide (two-cell) classification.
+
+### Exploration and excavation
+- The scanner is selectable from the tool hotbar (keyboard shortcut 6) and the Mine panel. Scanning marks hidden veins as discovered but does not expose, mine or transfer their ore.
+- A discovered vein remains embedded in rock until a connected cell is excavated. The pickaxe can open ordinary rock up to its strength rating; the dedicated excavator has a higher excavation rating for harder rock.
+- Opening a rock cell changes the actual tunnel map and exposes only the deposit at that cell. Manual mining is blocked until the deposit has been discovered and exposed.
+
+### Mine-only equipment and logistics
+Five mine-local machine types can be installed on open tunnel cells:
+
+| Equipment | Operation |
+|---|---|
+| Underground excavator | Opens adjacent discovered vein cells |
+| Ore drill | Extracts exposed ore into a finite raw-output buffer |
+| Crusher | Converts raw drill output to crushed ore packets |
+| Ore sorter | Sorts crushed packets and improves quality/purity metadata |
+| Mine hauler | Moves sorted ore to that mine level's transport buffer |
+
+- Equipment runs only when the shared factory power budget has enough spare generation for the installed mine load. Below the 80% operating threshold, equipment pauses instead of consuming nonexistent power.
+- Machine buffers have finite capacities. Input/output items do not duplicate when a downstream machine is full or lacks input.
+- The Mine panel reports per-level hidden/exposed deposits, geology, water, installed equipment, current status, power demand and transport stock.
+- Sorted cargo can be transferred to the existing elevator buffer for the selected mine and level. The same ore ID and quality/purity values are retained in the warehouse path.
+
+### Save compatibility
+- The world save version advances to 7. Each mine and level stores its tunnel map, geology, water, hidden deposits, excavated cells, machine state and local transport buffer.
+- Existing legacy deposits remain revealed if they were already on a saved tunnel. Previously mined amounts and per-mine progress are retained. New generated hidden veins are backfilled without placing them in existing walkable tunnels.
+- Mine selection and level state remain isolated; cargo from one mine cannot appear in another mine's buffer.
+
+### Simulation boundary
+This is a deterministic grid-based exploration and production simulation. It does not model continuous geological stress, realistic 3D voxel fracture physics, underground hydrology CFD, real-world geophysical surveying, or full rock-mechanics material failure. Vein size, hardness, cave layout and water are game-world properties generated from a persisted deterministic seed.
