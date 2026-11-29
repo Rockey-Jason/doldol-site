@@ -1145,7 +1145,7 @@ function tickBuilding(b,dt,power){const d=buildingDef(b.type);if(!d)return;const
  if(b.type==="catalog_control_computer"){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  if(["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  const automationControlled=d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"||POWERED_LOGISTICS_TYPES.has(b.type)||["catalog_resource_copier","catalog_item_copier","catalog_auto_miner","catalog_oil_drill","catalog_dori_harvester","doriFarm"].includes(b.type);
- if(S.factoryAutomationPaused&&automationControlled){b.status="PAUSED_CONTROL";return}
+ if(S.factoryAutomationPaused&&automationControlled){if(POWERED_LOGISTICS_TYPES.has(b.type))b.logisticsPowerReady=false;b.status="PAUSED_CONTROL";return}
  if(b.type==="coalgen"){if(b.fuelTimer<=0){if(takeItem("coal",1)){b.fuelTimer=24;log("화력 발전소 석탄 투입")}else b.status="NO_INPUT"}else{b.fuelTimer=Math.max(0,b.fuelTimer-dt);b.status="RUNNING"}return}if(d.generation==="coal"||d.generation==="doronium"){if(b.fuelTimer<=0){const fuel=d.generation==="coal"?"coal":"doronium_normal";if(takeItem(fuel,1)){b.fuelTimer=d.generation==="coal"?28:45;log(d.name+" 연료 투입 · "+RESOURCE[fuel].name)}else b.status="NO_INPUT"}else{b.fuelTimer=Math.max(0,b.fuelTimer-dt);b.status="RUNNING"}return}
  if(b.type==="catalog_resource_copier"||b.type==="catalog_item_copier"){
   const ratio=localRatio,copyID=b.copyItemId,item=RESOURCE[copyID];
@@ -1271,7 +1271,7 @@ function logisticsTargetCanAccept(target,item){
  if(!target)return false;
  if(isBeltType(target.type))return !target.item;
  if(["storage","warehouse","market"].includes(target.type))return true;
- if(POWERED_LOGISTICS_TYPES.has(target.type)&&target.logisticsPowerReady===false)return false;
+ if(POWERED_LOGISTICS_TYPES.has(target.type)&&target.logisticsPowerReady!==true)return false;
  if(target.type==="catalog_shipping_center")return canAcceptShipmentPayload(target,item);
  if(target.type==="catalog_merger")return canEnqueueLogisticsPayload(target,item);
  if(["catalog_sorter","catalog_distributor","catalog_magnetic_inserter","catalog_quality_checker","catalog_auto_quality_checker"].includes(target.type))return !target.output;
@@ -1297,7 +1297,7 @@ function logisticsDirection(b,item){
 }
 function acceptFactoryLogisticsItem(target,item){
  const type=target.type,copy=normalizeLogisticsPayload(item);if(!copy)return false;
- if(POWERED_LOGISTICS_TYPES.has(type)&&target.logisticsPowerReady===false)return false;
+ if(POWERED_LOGISTICS_TYPES.has(type)&&target.logisticsPowerReady!==true)return false;
  if(type==="storage"||type==="warehouse"){
   addItem(copy.id,copy.qty,copy.meta,false);log("물류 센터 회수 · "+(RESOURCE[copy.id]?.name||copy.id));return true;
  }
