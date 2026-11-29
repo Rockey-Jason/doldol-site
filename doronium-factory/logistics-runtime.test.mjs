@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  MAX_LOGISTICS_QUEUE_PACKETS,MAX_LOGISTICS_QUEUE_UNITS,
+  normalizeLogisticsPayload,logisticsQueueUnits,canEnqueueLogisticsPayload,
+  enqueueLogisticsPayload,dequeueLogisticsPayload,sorterMatchesPayload,
+  chooseRoundRobinRoute,canAcceptShipmentPayload,acceptShipmentPayload,advanceShipment
+} from "./logistics-runtime.js";
+
+test("logistics payload normalization preserves and bounds item provenance",()=>{
+  const payload=normalizeLogisticsPayload({id:"ironPlate",qty:3,stackID:"stack-1",meta:{quality:130,purity:72,synthetic:true}});
+  assert.deepEqual(payload,{id:"ironPlate",qty:3,stackID:"stack-1",meta:{quality:100,purity:72,synthetic:true}});
+  assert.equal(normalizeLogisticsPayload({id:"",qty:1}),null);
+  assert.equal(normalizeLogisticsPayload({id:"ironPlate",qty:0}),null);
+});
+
+test("merger queue preserves FIFO order, quantity and per-payload metadata",()=>{
+  const merger={logisticsQueue:[]};
+  assert.equal(enqueueLogisticsPayload(merger,{id:"ironOre",qty:2,meta:{quality:81,purity:88,synthetic:false},stackID:"a"}),true);
+  assert.equal(enqueueLogisticsPayload(merger,{id:"copperOre",qty:4,meta:{quality:96,purity:93,synthetic:true},stackID:"b"}),true);
+  assert.equal(logisticsQueueUnits(merger),6);
+  assert.deepEqual(dequeueLogisticsPayload(merger),{id:"ironOre",qty:2,meta:{quality:81,purity:88,synthetic:false},stackID:"a"});
+  assert.deepEqual(dequeueLogisticsPayload(merger),{id:"copperOre",qty:4,meta:{quality:96,purity:93,synthetic:true},stackID:"b"});
+  assert.equal(dequeueLogisticsPayload(merger),null);
+  assert.equal(merger.logisticsQueuedUnits,0);
+});
+
+test("merger queue enforces packet and total-unit capacity without dropping cargo",()=>{
+  const merger={logisticsQueue:[]};
+  assert.equal(canEnqueueLogisticsPayload(merger,{id:"stone",qty:MAX_LOGISTICS_QUEUE_UNITS}),true);
+  assert.equal(enqueueLogisticsPayload(merger,{id:"stone",qty:MAX_LOGISTICS_QUEUE_UNITS}),true);
+  assert.equal(canEnqueueLogisticsPayload(merger,{id:"ironOre",qty:1}),false);
+  assert.equal(enqueueLogisticsPayload(merger,{id:"ironOre",qty:1}),false);
+  assert.equal(logisticsQueueUnits(merger),MAX_LOGISTICS_QUEUE_UNITS);
+
+  const packetLimited={logisticsQueue:[]};
+  for(let i=0;i<MAX_LOGISTICS_QUEUE_PACKETS;i++)assert.equal(enqueueLogisticsPayload(packetLimited,{id:"stone",qty:1}),true);
+  assert.equal(enqueueLogisticsPayload(packetLimited,{id:"stone",qty:1}),false);
+  assert.equal(packetLimited.logisticsQueue.length,MAX_LOGISTICS_QUEUE_PACKETS);
+});
+
+test("sorter supports exact item, resource category, quality and purity rules",()=>{
+  const payload={id:"ironPlate",qty:2,meta:{quality:94,purity:88}};
+  const resources={ironPlate:{kind:"material"},ironOre:{kind:"raw"}};
+  assert.equal(sorterMatchesPayload({mode:"item",filterItemId:"ironPlate"},payload,resources),true);
+  assert.equal(sorterMatchesPayload({mode:"item",filterItemId:"copperOre"},payload,resources),false);
+  assert.equal(sorterMatchesPayload({mode:"category",filterCategory:"material"},payload,resources),true);
+  assert.equal(sorterMatchesPayload({mode:"category",filterCategory:"raw"},payload,resources),false);
+  assert.equal(sorterMatchesPayload({mode:"min_quality",minQuality:92},payload,resources),true);
+  assert.equal(sorterMatchesPayload({mode:"min_quality",minQuality:96},payload,resources),false);
+  assert.equal(sorterMatchesPayload({mode:"min_purity",minPurity:90},payload,resources),false);
+  assert.equal(sorterMatchesPayload({mode:"min_purity",minPurity:88},payload,resources),true);
+});
+
+test("distributor selects a free port in stable round-robin order",()=>{
+  const directions=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+  const first=chooseRoundRobinRoute({baseDirection:1,cursor:0,directions,canAccept:dir=>dir===3||dir===1});
+  assert.deepEqual(first,{direction:1,nextCursor:1,relativeIndex:0});
+  const second=chooseRoundRobinRoute({baseDirection:1,cursor:first.nextCursor,directions,canAccept:dir=>dir===3||dir===1});
+  assert.deepEqual(second,{direction:3,nextCursor:3,relativeIndex:2});
+  const blocked=chooseRoundRobinRoute({baseDirection:0,cursor:0,directions,canAccept:()=>false});
+  assert.equal(blocked,null);
+});
+
+test("shipping contract rejects wrong products and keeps matching cargo until batch complete",()=>{
+  const shipping={contractItemId:"ironPlate",contractBatchSize:5};
+  assert.equal(canAcceptShipmentPayload(shipping,{id:"copperOre",qty:5}),false);
+  assert.equal(acceptShipmentPayload(shipping,{id:"copperOre",qty:5}),false);
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:2,meta:{quality:80,purity:90}}),true);
+  assert.equal(shipping.shipmentProgress,2);
+  assert.equal(shipping.shipmentInTransit,undefined);
+  assert.equal(acceptShipmentPayload(shipping,{id:"ironPlate",qty:3,meta:{quality:100,purity:100,synthetic:true}}),true);
+  assert.equal(shipping.shipmentProgress,0);
+  assert.equal(shipping.shipmentInTransit.quantity,5);
+  assert.equal(shipping.shipmentInTransit.quality,92);
+  assert.equal(shipping.shipmentInTransit.purity,96);
+  assert.equal(shipping.shipmentInTransit.synthetic,true);
+  assert.equal(canAcceptShipmentPayload(shipping,{id:"ironPlate",qty:1}),false);
+});
+
+test("freight contract completes after travel time and pays by quantity, quality and provenance",()=>{
+  const natural={contractItemId:"ironPlate",contractBatchSize:2};
+  acceptShipmentPayload(natural,{id:"ironPlate",qty:2,meta:{quality:100,purity:100,synthetic:false}});
+  assert.equal(advanceShipment(natural,3,100),null);
+  const delivered=advanceShipment(natural,20,100);
+  assert.equal(delivered.itemID,"ironPlate");
+  assert.equal(delivered.quantity,2);
+  assert.equal(delivered.payout,220);
+  assert.equal(natural.shipped,2);
+  assert.equal(natural.lastShipment,"ironPlate");
+  assert.equal(natural.shipmentInTransit,null);
+  assert.equal(natural.status,"SHIPPED");
+
+  const synthetic={contractItemId:"ironPlate",contractBatchSize:1};
+  acceptShipmentPayload(synthetic,{id:"ironPlate",qty:1,meta:{quality:100,purity:100,synthetic:true}});
+  const syntheticDelivery=advanceShipment(synthetic,100,100);
+  assert.equal(syntheticDelivery.payout,165);
+});
+
+test("partial freight order never pays before its contracted quantity is loaded",()=>{
+  const shipping={contractItemId:"stone",contractBatchSize:10};
+  assert.equal(acceptShipmentPayload(shipping,{id:"stone",qty:4}),true);
+  assert.equal(advanceShipment(shipping,100,2),null);
+  assert.equal(shipping.shipped||0,0);
+  assert.equal(shipping.shipmentProgress,4);
+});
