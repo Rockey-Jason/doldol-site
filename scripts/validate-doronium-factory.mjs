@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import {
+  allocatePowerConsumers, resolveFactoryPower, transferConveyorItems,
+  CANONICAL_DORONIUM_IDS, DORONIUM_SAVE_ALIASES, FUSION_STAGES,
+  migrateDoroniumSave, evaluateFusionReadiness
+} from "../doronium-factory/factory-systems.js";
+
+const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<=e, `${a} != ${b}`);
+let result=allocatePowerConsumers(1000,0,[{uid:"m",loadKW:1000,priority:1}]);
+near(result.ratios.m,1);
+result=allocatePowerConsumers(900,0,[{uid:"m",loadKW:1000,priority:1}]);
+near(result.ratios.m,.9);
+result=allocatePowerConsumers(799,0,[{uid:"m",loadKW:1000,priority:1}]);
+near(result.ratios.m,.799);
+result=allocatePowerConsumers(4000,0,[{uid:"safety",loadKW:1000,priority:0},{uid:"production",loadKW:4000,priority:1}]);
+near(result.ratios.safety,1);
+near(result.ratios.production,.75);
+
+const definitions={
+  generator:{generation:"wind",gen:1000},
+  transformer:{isTransformer:true,power:0},
+  machine:{power:500},
+  battery:{batteryStorage:{capacityKJ:100000,maxInputKW:500,maxOutputKW:1000}}
+};
+let power=resolveFactoryPower({
+  buildings:[
+    {uid:"g",type:"generator",x:0,y:0},
+    {uid:"t",type:"transformer",x:12,y:0},
+    {uid:"connected",type:"machine",x:22,y:0},
+    {uid:"isolated",type:"machine",x:30,y:30}
+  ],
+  getDefinition:type=>definitions[type],weather:"Clear"
+});
+near(power.localRatios.connected,1);
+near(power.localRatios.isolated,0);
+assert.equal(power.network.disconnectedConsumers,1);
+
+const battery={uid:"bat",type:"battery",x:0,y:0,storedEnergyKJ:100};
+power=resolveFactoryPower({
+  buildings:[battery,{uid:"load",type:"machine",x:2,y:0}],
+  getDefinition:type=>type==="battery"?definitions.battery:{power:5000},
+  deltaSeconds:.1,commitBattery:true
+});
+near(power.localRatios.load,.19);
+near(battery.storedEnergyKJ,0);
+const charging={uid:"charging",type:"battery",x:0,y:0,storedEnergyKJ:0};
+resolveFactoryPower({
+  buildings:[
+    {uid:"g",type:"generator",x:0,y:0},
+    charging,
+    {uid:"load",type:"machine",x:2,y:0}
+  ],
+  getDefinition:type=>definitions[type],weather:"Storm",deltaSeconds:1,commitBattery:true
+});
+assert.ok(charging.storedEnergyKJ>0);
+
+const dirs=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+const item={id:"ironOre",qty:3,meta:{quality:90},stackID:"stack-1"};
+const belts=[
+  {uid:"a",type:"belt",x:0,y:0,dir:1,item,moveTimer:.75},
+  {uid:"b",type:"belt",x:1,y:0,dir:1,item:null,moveTimer:.75},
+  {uid:"c",type:"belt",x:2,y:0,dir:1,item:null,moveTimer:0}
+];
+const lookup=(x,y)=>belts.find(b=>b.x===x&&b.y===y)||null;
+result=transferConveyorItems({buildings:belts,getBuildingAt:lookup,isBelt:t=>t==="belt",directions:dirs,deltaSeconds:.1});
+assert.equal(result.beltMoves,1);
+assert.equal(belts[0].item,null);
+assert.equal(belts[1].item.stackID,"stack-1");
+assert.equal(belts[2].item,null);
+belts[1].moveTimer=.75;
+transferConveyorItems({buildings:belts,getBuildingAt:lookup,isBelt:t=>t==="belt",directions:dirs,deltaSeconds:.1});
+assert.equal(belts[2].item.stackID,"stack-1");
+
+const full=[
+  {uid:"up",type:"belt",x:0,y:0,dir:1,item:{id:"copper",qty:1},moveTimer:.75},
+  {uid:"down",type:"belt",x:1,y:0,dir:1,item:{id:"iron",qty:1},moveTimer:0}
+];
+transferConveyorItems({buildings:full,getBuildingAt:(x,y)=>full.find(b=>b.x===x&&b.y===y)||null,isBelt:t=>t==="belt",directions:dirs,deltaSeconds:.1});
+assert.equal(full[0].item.id,"copper");
+
+const output={uid:"out",type:"machine",x:0,y:0,dir:1,output:{id:"ironPlate",qty:1}};
+const receiver={uid:"receiver",type:"machine",x:1,y:0,output:{id:"occupied",qty:1}};
+transferConveyorItems({buildings:[output,receiver],getBuildingAt:(x,y)=>[output,receiver].find(b=>b.x===x&&b.y===y)||null,isBelt:()=>false,directions:dirs,acceptItem:()=>false});
+assert.equal(output.output.id,"ironPlate");
+
+assert.equal(CANONICAL_DORONIUM_IDS.length,15);
+assert.equal(new Set(CANONICAL_DORONIUM_IDS).size,15);
+assert.equal(FUSION_STAGES.reduce((sum,stage)=>sum+stage.time,0),260);
+assert.deepEqual(FUSION_STAGES.map(stage=>stage.power),[500,1000,1500,2500,3500,4500,5000]);
+assert.equal(DORONIUM_SAVE_ALIASES.doronium_clear,"doronium_translucent");
+
+const save={
+  inventory:{doronium_clear:2},
+  meta:{doronium_clear:{quality:95,purity:96,synthetic:false}},
+  runtime:{
+    itemStacks:[{runtimeID:"IS-10",itemID:"doronium_clear",quantity:2,quality:95,purity:96,synthetic:false}],
+    reservations:{"RS-1":{reservationID:"RS-1",itemID:"doronium_clear",ownerID:"test",status:"reserved",quantity:1,allocations:[{stackID:"IS-10",quantity:1}]}}
+  },
+  stats:{produced:{doronium_clear:1},gathered:{}},
+  buildings:[{uid:"v1",variant:"doronium_clear"}]
+};
+assert.equal(migrateDoroniumSave(save).migrated,true);
+assert.equal(save.runtime.itemStacks[0].itemID,"doronium_translucent");
+assert.equal(save.runtime.reservations["RS-1"].itemID,"doronium_translucent");
+assert.equal(save.buildings[0].variant,"doronium_translucent");
+assert.equal(save.inventory.doronium_translucent,2);
+assert.equal(save.stats.produced.doronium_translucent,1);
+
+const readiness=evaluateFusionReadiness({power:{},fusion:null,cooling:null,transformer:null,controlComputer:null});
+assert.equal(readiness.passed,false);
+assert.equal(readiness.tests.length,3);
+
+console.log("PASS doronium factory systems regression suite");
