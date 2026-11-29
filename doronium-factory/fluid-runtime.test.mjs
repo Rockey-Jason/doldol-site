@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   FLUID_TYPES,FLUID_CONVERTER_CONFIG,createFluidState,resolveFluidNetworks,
   advanceFluidConverters,validateFluidState,setFluidValve,setFluidType,
-  normalizeFluidFacility,replaceFluidFilterMedia
+  normalizeFluidFacility,replaceFluidFilterMedia,repairFluidFacility
 } from "./fluid-runtime.js";
 
 const recipe=(fluidInputs,time=10)=>({fluidInputs,time});
@@ -361,4 +361,104 @@ test("boiler and condenser normalize fixed fluid ports and conversion buffers",(
   assert.equal(setFluidType(boiler,"coolant"),false);
   assert.equal(setFluidType(condenser,"fuel"),false);
   assert.equal(FLUID_CONVERTER_CONFIG.fluidCondenser.outputYield,.95);
+});
+
+
+test("shared distributor supply allocates proportionally without creating fluid",()=>{
+  const source={type:"water",amount:.2};
+  const first=machine("consumer-a",3,1,{water:10},10);
+  const second=machine("consumer-b",1,3,{water:30},10);
+  first.fluidRecipe.time=1;
+  second.fluidRecipe.time=1;
+  const buildings=[
+    pump("shared-pump",0,0,"water",100),
+    pipe("shared-main",1,0),
+    {uid:"shared-distributor",type:"fluidDistributor",x:1,y:1,fluidType:"water"},
+    pipe("shared-branch-a",2,1),
+    first,
+    pipe("shared-branch-b",1,2),
+    second
+  ];
+  const result=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  assert.ok(Math.abs(result.deliveries["consumer-a"].water-5)<1e-8);
+  assert.ok(Math.abs(result.deliveries["consumer-b"].water-15)<1e-8);
+  assert.ok(Math.abs(result.deliveries["consumer-a"].water/10-result.deliveries["consumer-b"].water/30)<1e-8);
+  assert.ok(Math.abs(result.metrics.totalDeliveredL-20)<1e-8);
+  assert.ok(Math.abs(result.metrics.totalPumpedL-20)<1e-8);
+  assert.ok(Math.abs(source.amount)<1e-8);
+  assert.equal(result.networks[0].distributorCount,1);
+  assert.equal(validateFluidState({buildings,worldNodes:{"0,0":source},networks:result.networks}).valid,true);
+});
+
+test("pump wear causes a real breakdown, stops extraction, and repair restores flow",()=>{
+  const source={type:"water",amount:1};
+  const pumpNode=pump("wear-pump",0,0,"water",24);
+  pumpNode.condition=.00005;
+  const consumer=machine("wear-consumer",2,0,{water:20});
+  consumer.fluidRecipe.time=1;
+  const buildings=[pumpNode,pipe("wear-pipe",1,0),consumer];
+  const first=resolveFluidNetworks({buildings,worldNodes:{"0,0":source},deltaSeconds:1,state:createFluidState(),
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+  assert.ok(first.deliveries["wear-consumer"].water>0);
+  assert.equal(pumpNode.condition,0);
+  assert.equal(pumpNode.status,"BROKEN");
+  const remaining=source.amount;
+  const stopped=resolveFluidNetworks({buildings,worldNodes:{"0,0":source},deltaSeconds:1,state:first.state,
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+  assert.equal(stopped.deliveries["wear-consumer"]?.water||0,0);
+  assert.equal(source.amount,remaining);
+  assert.equal(stopped.networks[0].brokenPumpCount,1);
+  assert.equal(repairFluidFacility(pumpNode),true);
+  assert.equal(pumpNode.condition,100);
+  const resumed=resolveFluidNetworks({buildings,worldNodes:{"0,0":source},deltaSeconds:1,state:stopped.state,
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+  assert.ok(resumed.deliveries["wear-consumer"].water>0);
+  assert.equal(repairFluidFacility(pumpNode),false);
+});
+
+test("damaged pipes leak a conserved portion of finite flow and record contaminant loss",()=>{
+  const source={type:"water",amount:1,contaminationPPM:100};
+  const damaged=pipe("leaking-pipe",1,0,"water",{condition:20,maxFlowLps:20});
+  const consumer=machine("leak-consumer",2,0,{water:20});
+  consumer.fluidRecipe.time=1;
+  const buildings=[pump("leak-pump",0,0,"water",24),damaged,consumer];
+  const result=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  const network=result.networks[0];
+  assert.ok(network.leakedL>0);
+  assert.ok(network.deliveredL>0);
+  assert.ok(Math.abs(network.deliveredL+network.leakedL-4)<1e-8);
+  assert.ok(Math.abs(source.amount-.96)<1e-8);
+  assert.ok(Math.abs(network.leakedContaminantsMG-network.leakedL*100)<1e-8);
+  assert.ok(Math.abs(result.metrics.totalLeakedContaminantsMG-network.leakedContaminantsMG)<1e-8);
+  assert.ok(damaged.condition<20);
+  assert.equal(damaged.status,"LEAKING");
+  assert.equal(repairFluidFacility(damaged),true);
+  assert.equal(damaged.condition,100);
+  assert.equal(damaged.actualLeakLps,0);
+});
+
+test("heater and cooler thermal throughput is limited to fluid actually processed",()=>{
+  const source={type:"water",amount:1};
+  const cooler={uid:"flow-cooler",type:"fluidCooler",x:2,y:0,fluidType:"water",targetTemperatureC:5,thermalMaxFlowLps:2};
+  const consumer=machine("thermal-consumer",3,0,{water:10});
+  consumer.fluidRecipe.time=1;
+  const buildings=[pump("thermal-pump",0,0,"water",100),pipe("thermal-pipe",1,0),cooler,consumer];
+  const result=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  assert.ok(Math.abs(cooler.thermalProcessedL-2)<1e-8);
+  assert.ok(Math.abs(result.networks[0].temperatureC-16)<1e-8);
+  assert.ok(Math.abs(cooler.fluidTempC-16)<1e-8);
+  const noFlow=resolver([cooler],{}, {deltaSeconds:1,canRequestFluid:()=>false});
+  assert.equal(cooler.thermalProcessedL,0);
+  assert.equal(cooler.status,"WAITING_FLOW");
+  assert.equal(noFlow.networks.length,1);
+});
+
+test("pump, pipe and thermal facility ratings are validated against save state",()=>{
+  const badPump={uid:"bad-pump",type:"fluidPump",fluidType:"water",condition:101,maxFlowLps:24,headPressureKPa:180};
+  const badPipe={uid:"bad-pipe",type:"fluidPipe",fluidType:"water",condition:100,maxFlowLps:120,maxPressureKPa:10001};
+  const badCooler={uid:"bad-cooler",type:"fluidCooler",fluidType:"water",condition:100,thermalMaxFlowLps:1001};
+  const result=validateFluidState({buildings:[badPump,badPipe,badCooler]});
+  assert.ok(result.errors.includes("invalid-pump-condition-or-rating:bad-pump"));
+  assert.ok(result.errors.includes("invalid-pipe-condition-or-flow:bad-pipe"));
+  assert.ok(result.errors.includes("invalid-thermal-facility-rating:bad-cooler"));
 });
