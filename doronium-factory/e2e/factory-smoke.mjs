@@ -98,6 +98,9 @@ try {
   }, { timeout: 45000 });
   await menuPage.locator("#new-game-button").click();
   await menuPage.locator("#modal-overlay.show").waitFor({ state: "visible" });
+  const modalLayer = await menuPage.locator("#modal-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
+  const titleLayer = await menuPage.locator("#main-menu").evaluate(el => Number(getComputedStyle(el).zIndex));
+  assert.ok(modalLayer > titleLayer, "New-game confirmation must be displayed above the title menu");
   await menuPage.locator('[data-modal-action="1"]').click();
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
