@@ -98,3 +98,26 @@ See `SPEC_GAP_MATRIX.md`. Overall v4.5.0 Gate remains Partial/Conflict while Flu
 ### Remaining Phase 1 / project boundaries
 
 This pass hardens inventory transaction and player-input foundations; it does not close the entire v4.5.0 specification. All 18 tick stages are not yet independent authoritative handlers, domain-wide ownership/provenance and reward-claim guarantees are incomplete, and external authenticated Supabase behavior was not exercised. The overall specification remains **Partial/Conflict** as tracked in `SPEC_GAP_MATRIX.md`.
+
+
+## 2026-11-29 — Phase 2 player, camera and recovery hardening
+
+1. **Collision-aware third-person camera** — added a camera-only raycaster against terrain, machine and mine geometry, with a lightweight world-resource occupancy check along the follow path. The camera pulls inward immediately when an obstruction is detected and eases back to its configured follow distance when the path clears.
+2. **Safe player restoration** — saved or restored surface positions are checked against walkable cells; a breadth-first search chooses the nearest free tile if the old tile is occupied. Mine exit returns to the saved precise surface position when possible, then applies the same safety check. Respawn now uses a verified walkable tile.
+3. **Swept movement collision** — large frame movement deltas are divided into small substeps (at most 0.2 tile per step), preventing a delayed/resumed frame from skipping over a blocked cell while retaining axis sliding along obstacles.
+4. **Transition input cleanup** — mine entry/exit, mine depth changes, view changes and respawn clear held movement/mining inputs. Mine entry preserves the player's precise fractional position instead of only the rounded save tile.
+5. **Browser regressions** — Playwright verifies a clear follow path, resource-tree camera obstruction and pull-in distance, blocked saved spawn recovery, diagonal movement around an occupied tile, west-edge boundary clamping, and all existing desktop/mobile WebGL movement, jump, save and factory regression cases.
+6. **Cache versions** — factory entry is `factory.js?v=69`; the world renderer import is `world3d.js?v=27`; the repository runtime validator expects the new entry version. Save schema, account-scoped local key and Supabase key were unchanged.
+
+### Verification
+
+- Verified source commit: `39eb21133364a819acf4232bd2234f2660a46e8e`.
+- Doronium Factory validation run [#2082](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567652) — **success**: static/runtime contracts and the full Playwright WebGL regression passed.
+- Playwright passed on desktop WebGL and mobile-emulation WebGL. The 390×844 mobile-emulation test still verifies touch movement; this is not a physical handset test.
+- The browser suite also ran its existing 36,000 fixed-tick virtual hour, produced 296 iron plates and preserved equivalent ore/coal ledgers at 50,000 / 30,000. This is not a wall-clock 60-minute soak.
+- Screenshots were uploaded as artifact [15308474583](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567652#artifacts).
+- Doronium systems tests [run #99](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567682), site quality gate [run #800](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567709), ROCKEY deployment [run #1105](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567681), and GitHub Pages build/deployment [run #3832](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567255) — **success**.
+
+### Remaining Phase 2 boundaries
+
+The camera is now obstruction-aware for tested world geometry and resource occupancy, but this is not a substitute for broad real-device camera testing. Gamepad coverage, physical Android/iOS input, unusual low-frame-rate hardware, and exhaustive camera edge cases remain open. The full v4.5.0 gate therefore stays **Partial**.

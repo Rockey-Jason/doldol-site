@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 0 프로젝트 감사 | Partial | `Docs/PROJECT_AUDIT.md`, 본 문서, `SAVE_COMPATIBILITY_REPORT.md` | 기존 파일·저장 키·월드·CI를 조사했고 Unity/웹 차이를 기록 | 실제 Android/iOS 기기, 장시간 실제 실행, 전체 사용자 세이브 표본은 확인하지 못함 |
 | 1 Core Runtime / 데이터 | Partial | `simulation-core.js`, `game-data-validation.js`, `failure-runtime.js` | 0.1초 고정 간격, 18개 Stage trace, stack ID/예약/검증, 전체 활성 예약 원장의 stack별 합계 검증 및 초과 차감 fail-closed, 연구 그래프 검증, 저장 가능한 RNG/실패 이벤트 구조 | 모든 Stage의 별도 권위 처리기, 도메인 이벤트/RewardClaimID 전역 적용, Stack 소유권·provenance 완전 구현 미완 |
-| 2 플레이어·카메라·입력 | Partial | `factory.js`, `world3d.js`, `e2e/factory-smoke.mjs` | 1·3인칭/전략 시점, 프레임 기반 이동, 실제 Playwright W/Space 이동·점프·착지, blur/hidden 입력 초기화, 키보드/터치 HUD, 생존·채집 상호작용 | 실제 장치 입력/카메라 충돌·안전 복구 지점·게임패드 전체 검증 미완 |
+| 2 플레이어·카메라·입력 | Partial | `factory.js`, `world3d.js`, `e2e/factory-smoke.mjs` | 1·3인칭/전략 시점, 실제 W/Space 이동·점프, blur/hidden/전환 입력 초기화, ≤0.2타일 충돌 substep, 저장 위치/광산 귀환/리스폰 안전 칸 복구, 장애물 감지 후 3인칭 카메라 자동 후퇴·부드러운 복귀, 경계 제한. CI #2082 Playwright 데스크톱/모바일 에뮬레이션 통과 | 실제 Android/iOS·게임패드, 저사양 실기기, 장시간 실제 실행과 더 넓은 카메라/충돌 edge-case 검증 미완 |
 | 3 월드·자원·채굴 | Conflict | `terrain-system.js`, `world3d.js`, `factory.js` | 두 대륙 192×160 타일, 8 바이옴, 높낮이 지형, 5층 지하 광산, Seed 기반 생성, 현재 정적 광산 데이터에 자연 도로늄 광맥 없음 | 사양의 2048m×2048m와 현재 타일 월드 실제 범위/좌표 체계가 다름. 기존 세이브/건물 무손실 월드 스케일 변환 정책 필요 |
 | 4 인벤토리·아이템·제작 트랜잭션 | Partial | simulation-core.js, factory.js, fusion-runtime.js | ItemStack 단위 수량/품질/순도/synthetic, split/merge, 5000 상한, per-stack reservation, 전체 활성 예약 원장의 stack별 aggregate 검증, 잘못된 예약 상태에서 fail-closed 원자적 차감. 퓨전 예약 재료는 판매·제작·생존·수확·건설·연료 사용에서 잠기며, 수동 기계 투입은 실제 소비된 스택의 품질/순도/synthetic 메타데이터를 보존 | owner-domain, NeverSplit/NeverMerge 정책, 컨베이어/창고/배송의 모든 소유권 이전 원자성, 메타데이터 추적의 모든 자동 물류 경로 적용 미완 |
 | 5 기계·생산 | Partial | `production-runtime.js`, `factory.js`, `failure-runtime.js` | 전력 gate, ramp 온도/압력, 안전범위, wear, completion buffer 1개, 결정론적 hazard 계산기 | 실제 MachineData 기반 FailureProfile·등급별 결과가 미등록이므로 게임 내 고장 롤/자원 손실/잔류물 적용은 비활성. 정비 레시피/재개 경계 미완 |
@@ -25,7 +25,7 @@
 | 11 스토리·ORBIT·퀘스트 | Partial | `factory.js`, `index.html` | 10개 메인 퀘스트, 5개 chapter label, 보상/대사/인트로/다음 임무 표시 | 사양의 Chapter 1–8/Act I–VI와 현재 5개 chapter 모델 대응 불완전. Lore Archive, 이벤트 기반 StoryRuntime, 컷신 skip/보상 ClaimID 전면 적용 미완 |
 | 12 Infinity Fusion / 엔딩 | Conflict | factory.js, fusion-runtime.js, simulation-core.js, e2e/factory-smoke.mjs | 기존 15개 변형에서 각 100개씩 per-stack 예약(총 1,500개), 각 Stack의 품질/순도 90 이상·비합성 확인, 공정 중 다른 사용 경로 잠금, 7단계 260초 진행, 성공 시 1,500개 일괄 확정 소비 후 출력 1개. 플레이어 취소·설비 유실·예약 오류 시 원료 반환, 재시작 가능, 창고 총량/사용 가능/예약량 구분 | B9의 정확한 15개 canonical ID와 기존 변형 ID가 불일치. Stage power는 canonical 0.5–5.0MW와 불일치. FailureProfile input outcome, CompletionBuffer, 저장 후 재접속 이어하기 E2E와 canonical manifest checksum은 미완 |
 | 13 UI·아트·애니메이션·오디오·접근성 | Partial | `index.html`, `factory.css`, `world3d.js`, `factory.js` | Three.js 환경/기계/결정, 모바일 HUD, 모션 감소 설정, 이벤트 Tone | 40개 챕터별 음악 자산/믹싱, 전체 UI 키보드 포커스·스크린리더, 실제 고장/성공 애니메이션과 효과음 트리거 미완 |
-| 14 성능·안정성·출시 | Partial | .github/workflows/doronium-factory-validation.yml, e2e/factory-smoke.mjs | CI run #2078: 정적/런타임 검사와 54개 단위 테스트 통과, Playwright 데스크톱·모바일 에뮬레이션 WebGL, 실제 키보드 이동/점프/착지, blur 입력 초기화, 저장 후 새로고침 복원, 가상 1시간(36,000 fixed tick) 회귀, 생산 ledger 보존과 Fusion/예약 우회 회귀 검증 성공 | 가상 1시간은 벽시계 60분 soak가 아님. 실제 Android/iOS·저사양 PC·장시간 메모리 누수 테스트 미완 |
+| 14 성능·안정성·출시 | Partial | .github/workflows/doronium-factory-validation.yml, e2e/factory-smoke.mjs | CI run #2082: 정적/런타임 검사 및 Playwright 데스크톱·모바일 에뮬레이션 WebGL 통과. 실제 키보드 이동/점프, blur 입력 초기화, save/reload, 3인칭 카메라 자원 장애물 후퇴, 막힌 spawn 복구, 대각선 충돌 회피, 월드 경계 제한, 가상 36,000-tick soak와 생산 ledger 보존 성공 | 가상 soak는 벽시계 60분 soak가 아님. 실제 Android/iOS·게임패드·저사양 PC·장시간 메모리 누수 테스트 미완 |
 
 ## 2026-11-29 Phase 1 verification update
 
@@ -37,6 +37,18 @@
 - The browser test uploaded desktop and mobile-emulation screenshots as artifact [15308355819](https://github.com/Rockey-Jason/doldol-site/actions/runs/46255778958#artifacts).
 - Site quality gate, ROCKEY Pages pipeline and GitHub Pages build/deployment also passed after updating the cache-version assertion to the current `factory.js?v=68`.
 - These are CI/browser-emulation results, not physical-device results or a wall-clock 60-minute soak. Authenticated external Supabase sync was not exercised. Phase 1 and the overall v4.5.0 gate remain **Partial** until remaining authoritative tick, ownership/provenance and related requirements are implemented.
+
+## 2026-11-29 Phase 2 verification update
+
+- Doronium Factory validation run [#2082](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567652) passed both static/runtime checks and the full Playwright browser regression.
+- Third-person camera checks terrain/machine/mine geometry and nearby resource occupancy along its follow path. It pulls inward immediately when a resource obstructs the path and smoothly returns to its configured distance after clearance.
+- Player save restoration, mine exit and respawn repair blocked surface positions to the nearest free walkable cell. View/mine transitions clear held movement and mining inputs.
+- Frame movement is split into ≤0.2-tile collision substeps to avoid skipping occupied cells during long frame deltas. Diagonal collision and west-world boundary regressions passed.
+- Desktop WebGL and mobile-emulation WebGL passed. The 390×844 touch test is still emulation, not a physical device.
+- The existing virtual soak ran 36,000 fixed ticks, produced 296 iron plates and preserved equivalent ore/coal ledgers at 50,000/30,000. This is accelerated simulation time, not a wall-clock one-hour test.
+- Screenshot artifact: [15308474583](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567652#artifacts).
+- Systems tests run #99, Site Quality Gate #800, ROCKEY Deploy #1105 and Pages build/deploy #3832 also succeeded.
+- Physical device/gamepad tests and broad edge-case testing remain open; Phase 2 and the overall v4.5.0 gate remain **Partial**.
 
 ## 중요 사양 충돌과 안전 결정
 
