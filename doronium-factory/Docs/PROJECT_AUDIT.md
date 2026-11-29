@@ -88,3 +88,9 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The v5→v6 merge adds missing seeded veins without replacing existing saved deposit records, so a depleted vein remains depleted and partially mined quantities are not reset.
 - The original 192×160 surface scale and legacy coordinates remain unchanged. The 2048m×2048m spec conflict and canonical Doronium-ID conflict remain open by design.
 - Phase 4 remains the power/fluid/logistics network stage; Phase 5 is the final integration, audit and release stage. Browser/CI status will be appended after verification.
+### Phase 3 CI verification evidence
+
+- Doronium Factory validation run [#2099](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196) completed successfully: static/runtime checks, six geology unit tests, and the full Playwright browser regression.
+- The existing Node core suite passed 54/54; Doronium Factory Systems Tests [#112](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325209) and Dori Site Quality Gate [#816](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325186) passed.
+- Browser audit recorded 72 generated veins with per-level counts 16/11/16/15/14. Desktop and mobile-emulation WebGL passed; physical-device validation remains outstanding.
+- The virtual 36,000-tick soak produced 296 iron plates and passed the ore/coal ledger checks. It must not be described as a real-time 60-minute hardware soak.
