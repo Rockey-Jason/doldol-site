@@ -121,3 +121,27 @@ This pass hardens inventory transaction and player-input foundations; it does no
 ### Remaining Phase 2 boundaries
 
 The camera is now obstruction-aware for tested world geometry and resource occupancy, but this is not a substitute for broad real-device camera testing. Gamepad coverage, physical Android/iOS input, unusual low-frame-rate hardware, and exhaustive camera edge cases remain open. The full v4.5.0 gate therefore stays **Partial**.
+
+## 2026-11-29 — Phase 3 seeded world geology and mining
+
+1. Five geological strata — introduced five depth profiles with separate allowed minerals, rock/floor colors and lighting palettes. The mine HUD reports the active stratum.
+2. Deterministic vein generation — each world seed generates five connected mineral clusters per level (2–4 cells per vein) inside the existing traversable tunnel layout. Vein cells store a stable vein ID, size, ore seed, quality and purity. No unverified legacy Doronium aliases are spawned.
+3. Legacy deposit preservation — retained the original fixed deposit rows and starter vein. Save worldVersion advanced to 6; loading v5 merges generated veins from the saved world seed while the saved deposit state overrides defaults, preserving mined quantities and depleted deposits.
+4. Mining metadata — the exact generated ore quality/purity is transferred into the created ItemStack. The 3D mine renderer uses depth-specific geology palettes and distinct tints for the newly generated ore types.
+5. Regression coverage — added deterministic generation, cross-seed variation, tunnel reachability, connected-vein shape, depth distribution, legacy starter-vein preservation and Playwright generated-ore extraction/save migration checks.
+6. Scope guard — world dimensions and legacy coordinate scale remain unchanged; conversion to the canonical 2048m×2048m spec is deferred until a no-loss migration is designed. Natural Doronium deposits remain disabled until the canonical item-ID conflict is resolved.
+
+### Phase 3 verification
+
+- Source implementation is committed on main; CI/browser verification is being checked before marking Phase 3 complete.
+- Phase 4 is the industrial network stage (power topology, fluid network and complete material logistics).
+- Phase 5 is the final stage: cross-system progression and transaction integration, canonical Doronium data migration, failure/repair and packaging/contract coverage, save compatibility, performance/security audits, and final browser/device release verification.
+### Confirmed Phase 3 verification results
+
+- Doronium Factory validation run [#2099](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196) — **success** (both static/runtime validation and browser regression jobs).
+- Node test logs: existing core runtime tests **54/54 passed**, new geology tests **6/6 passed**.
+- Doronium Factory Systems Tests [#112](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325209) and Dori Site Quality Gate [#816](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325186) — **success**.
+- Playwright verified 72 generated mine deposits across the five layers (16/11/16/15/14), generated ore extraction and metadata transfer, and v5→v6 migration. Desktop WebGL and mobile-emulation WebGL both passed.
+- The existing 36,000-tick virtual soak produced 296 iron plates with ore/coal balance checks preserved. This is accelerated simulation, not a wall-clock hour. The 390×844 mobile profile is emulation, not physical hardware.
+- Browser screenshots: artifact [15309643346](https://github.com/Rockey-Jason/doldol-site/actions/runs/46260325196#artifacts).
+- The overall Phase 3 spec matrix remains **Conflict** only for the unresolved 2048m×2048m coordinate migration and canonical Doronium-ID mismatch. The implemented five-layer deterministic mining foundation has passed its current CI coverage.
