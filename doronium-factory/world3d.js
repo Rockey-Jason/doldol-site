@@ -1,5 +1,5 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
-import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, biomeGroundColor } from "./terrain-system.js?v=7";
+import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -40,7 +40,9 @@ const palette = {
   ground: [0x193a3d, 0x1b4142, 0x203f40, 0x244746],
   water: 0x155b78, wood: 0x397b53, stone: 0x71818b, ironOre: 0x8c9ba7,
   copperOre: 0xc77d49, coal: 0x323b49, quartz: 0x65b5c9, goldOre: 0xd9b65c,
-  diamond: 0x82e2ed, dori: 0x45b68b, relaySite: 0x65d8e4, coreSite: 0xc1a6ff
+  diamond: 0x82e2ed, leadOre: 0x697887, magnetite: 0x485d72, nickelOre: 0x56a18d,
+  aluminumOre: 0xb6c5ca, chromiumOre: 0x93a1aa, titaniumOre: 0x9aadc4, neodymiumOre: 0x9674bf,
+  diamondOre: 0x8feaff, dori: 0x45b68b, relaySite: 0x65d8e4, coreSite: 0xc1a6ff
 };
 const buildingColor = {
   belt:0x6c8e9a, beltAdaptive:0x48b99f, storage:0x627d8c, warehouse:0x617d91, solar:0x2c6c9b,
@@ -396,10 +398,10 @@ export function createWorld3D(canvas, getState) {
     return mesh;
   }
   function buildMine(state){
-    const level=clamp(Number(state.player?.mineLevel)||1,1,5),floorY=mineFloorY(level);
-    const rock=mat(0x34414a,.12,.95),rail=mat(0x8b9aa0,.72,.42),lampMat=mat(0xf0c76c,.22,.24,0x9a5a13);
+    const level=clamp(Number(state.player?.mineLevel)||1,1,5),floorY=mineFloorY(level),geology=mineGeologyForLevel(level);
+    const rock=mat(geology.rockColor,.12,.95),rail=mat(0x8b9aa0,.72,.42),lampMat=mat(geology.lampColor,.22,.24,geology.lampColor);
     const cells=[];for(let z=0;z<MINE_H;z++)for(let x=0;x<MINE_W;x++)if(mineTunnelAt(x,z))cells.push({x,z});
-    const floorGeo=new THREE.BoxGeometry(31.7,3,31.7),floorMat=mat(0x444c50,.1,.92);
+    const floorGeo=new THREE.BoxGeometry(31.7,3,31.7),floorMat=mat(geology.floorColor,.1,.92);
     const floors=new THREE.InstancedMesh(floorGeo,floorMat,cells.length),dummy=new THREE.Object3D();
     cells.forEach((p,i)=>{dummy.position.set(p.x*32,floorY-1.5,p.z*32);dummy.updateMatrix();floors.setMatrixAt(i,dummy.matrix);});
     floors.receiveShadow=true;mineRoot.add(floors);
