@@ -10,7 +10,7 @@ import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, val
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=2";
 import { FLUID_TYPES, FLUID_TYPE_INFO, FLUID_FACILITY_TYPES, createFluidState, resolveFluidNetworks, setFluidType, setFluidValve, validateFluidState } from "./fluid-runtime.js?v=1";
-import { MAX_LOGISTICS_QUEUE_PACKETS, MAX_LOGISTICS_QUEUE_UNITS, normalizeLogisticsPayload, logisticsQueueUnits, canEnqueueLogisticsPayload, enqueueLogisticsPayload, dequeueLogisticsPayload, sorterMatchesPayload, chooseRoundRobinRoute, canAcceptShipmentPayload, acceptShipmentPayload, loadShipmentQueue, shipmentQueueUnits, advanceShipment, validateLogisticsState } from "./logistics-runtime.js?v=1";
+import { MAX_LOGISTICS_QUEUE_PACKETS, MAX_LOGISTICS_QUEUE_UNITS, normalizeLogisticsPayload, logisticsQueueUnits, canEnqueueLogisticsPayload, enqueueLogisticsPayload, dequeueLogisticsPayload, sorterMatchesPayload, chooseRoundRobinRoute, canAcceptShipmentPayload, acceptShipmentPayload, loadShipmentQueue, shipmentQueueUnits, advanceShipment, validateLogisticsState } from "./logistics-runtime.js?v=2";
 
 let createClient = null;
 
