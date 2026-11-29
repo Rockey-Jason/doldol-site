@@ -1826,9 +1826,9 @@ if(E2E_MODE){
     delete legacyDeposits[newOre[0]];legacyDeposits["1:8:12"]={...preserved,amount:7};
     const legacy={...original,worldVersion:4,player:{...original.player,mineId:primaryID},mineDeposits:legacyDeposits};delete legacy.mines;
     hydrateState(legacy);
-    const migrated=getMineLevel(S.mines,primaryID,1),newOreKey=mineCellKey(...newOre[0].split(":").slice(1).map(Number));
+    const migrated=getMineLevel(S.mines,primaryID,1),newOreLevel=getMineLevel(S.mines,primaryID,newOre[1].level),newOreKey=mineCellKey(newOre[1].x,newOre[1].z);
     const independent=Object.values(S.mines).filter(m=>m.id!==primaryID).every(m=>Object.values(m.levels["1"].deposits).every(d=>d.mineId===m.id));
-    return {mineCount:Object.keys(S.mines).length,newOreKey:newOre[0],newOrePresent:!!migrated.deposits[newOreKey],newOreType:migrated.deposits[newOreKey]?.type,legacyAmount:migrated.deposits["8,12"]?.amount,worldVersion:S.worldVersion,independentMines:independent,saveValid:validateRuntimeState(S).valid,mineAudit:validateMineRegistry(S.mines).valid};
+    return {mineCount:Object.keys(S.mines).length,newOreKey:newOre[0],newOrePresent:!!newOreLevel?.deposits?.[newOreKey],newOreType:newOreLevel?.deposits?.[newOreKey]?.type,legacyAmount:migrated.deposits["8,12"]?.amount,worldVersion:S.worldVersion,independentMines:independent,saveValid:validateRuntimeState(S).valid,mineAudit:validateMineRegistry(S.mines).valid};
    }finally{S=previous;markSceneDirty();renderAll()}
   },
   expandedSystemsTest(){
