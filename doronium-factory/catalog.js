@@ -516,17 +516,17 @@ export function validateCatalog() {
     for (const [ingredient,quantity] of Object.entries(recipe.inputs||{})) {
       if (!CATALOG_ITEMS[ingredient] && ![
         "wood","stone","water","ironOre","copperOre","coal","quartz","goldOre","diamond","ironPlate","wire","circuit","doriMeat",
-        "doronium_normal","doronium_blue","doronium_red","doronium_iron","doronium_orange","doronium_thermal","doronium_cold",
-        "doronium_black","doronium_clear","doronium_special","doronium_limited","doronium_crystal","doronium_resonant",
-        "doronium_prismatic","doronium_void","infinity"
+        "doronium_normal","doronium_yellow","doronium_ultra","doronium_blue","doronium_red",
+        "doronium_iron","doronium_orange","doronium_slightly_rusted","doronium_rusted","doronium_translucent",
+        "doronium_thermal_crystal","doronium_cold_crystal","doronium_black","doronium_special_edition","doronium_limited_edition","infinity"
       ].includes(ingredient)) errors.push("unknown-input:"+id+":"+ingredient);
       if (!Number.isInteger(quantity) || quantity<=0) errors.push("invalid-quantity:"+id+":"+ingredient);
     }
     if (!CATALOG_ITEMS[recipe.output] && ![
       "wood","stone","water","ironOre","copperOre","coal","quartz","goldOre","diamond","ironPlate","wire","circuit","doriMeat",
-      "doronium_normal","doronium_blue","doronium_red","doronium_iron","doronium_orange","doronium_thermal","doronium_cold",
-      "doronium_black","doronium_clear","doronium_special","doronium_limited","doronium_crystal","doronium_resonant",
-      "doronium_prismatic","doronium_void","infinity"
+      "doronium_normal","doronium_yellow","doronium_ultra","doronium_blue","doronium_red",
+        "doronium_iron","doronium_orange","doronium_slightly_rusted","doronium_rusted","doronium_translucent",
+        "doronium_thermal_crystal","doronium_cold_crystal","doronium_black","doronium_special_edition","doronium_limited_edition","infinity"
     ].includes(recipe.output)) errors.push("unknown-output:"+id+":"+recipe.output);
   }
   return {valid:errors.length===0,errors,itemCount:Object.keys(CATALOG_ITEMS).length,recipeCount:Object.keys(CATALOG_RECIPES).length,machineCount:CATALOG_MACHINES.length};
