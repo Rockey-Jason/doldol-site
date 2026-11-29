@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { allocatePowerConsumers, resolveFactoryPower, transferConveyorItems, CANONICAL_DORONIUM_IDS, DORONIUM_SAVE_ALIASES, FUSION_STAGES, migrateDoroniumSave, evaluateFusionReadiness } from "../doronium-factory/factory-systems.js";
 import { CATALOG_ITEMS, CATALOG_RECIPES, validateCatalog } from "../doronium-factory/catalog.js";
+import { resolveFluidNetworks, isFluidResource } from "../doronium-factory/fluid-runtime.js";
 
 const near=(a,b,e=1e-6)=>assert.ok(Math.abs(a-b)<=e, String(a)+" != "+String(b));
 const catalog=validateCatalog();
@@ -147,4 +148,38 @@ for(const file of [
   const checked=spawnSync(process.execPath,["--check",file],{encoding:"utf8"});
   assert.equal(checked.status,0,file+" syntax check failed: "+(checked.stderr||checked.stdout||""));
 }
+
+const fluidSource={uid:"fluid-source",type:"fluidPump",x:0,y:0,fluidRateLps:8};
+const fluidTank={uid:"fluid-tank",type:"fluidTank",x:2,y:0,fluidCapacityL:500,fluidAmount:0,fluidType:null};
+const fluidReceiver={uid:"fluid-receiver",type:"refinery",x:4,y:0,input:{}};
+let fluidAvailable=100;
+const fluidNetwork=resolveFluidNetworks({
+  buildings:[fluidSource,{uid:"fluid-pipe-a",type:"fluidPipe",x:1,y:0},fluidTank,{uid:"fluid-pipe-b",type:"fluidPipe",x:3,y:0},fluidReceiver],
+  directions:dirs,deltaSeconds:1,
+  getFluidSource:()=>({fluidID:"crudeOil",available:fluidAvailable,rateLps:8}),
+  getFluidDemand:()=>[{fluidID:"crudeOil",required:4}],
+  getFluidBuffered:(building,id)=>building.input?.[id]||0,
+  getPowerRatio:()=>1,
+  onSourceWithdraw:(building,quantity)=>{fluidAvailable-=quantity},
+  onDeliver:(building,id,quantity)=>{building.input[id]=(building.input[id]||0)+quantity}
+});
+assert.equal(fluidNetwork.networks.length,1);
+assert.equal(fluidNetwork.networks[0].status,"RUNNING");
+near(fluidReceiver.input.crudeOil,4);
+near(fluidTank.fluidAmount,4);
+near(fluidAvailable,92);
+const valveNetwork=resolveFluidNetworks({
+  buildings:[{uid:"pump",type:"fluidPump",x:0,y:0},{uid:"left",type:"fluidPipe",x:1,y:0},{uid:"valve",type:"fluidValve",x:2,y:0,valveOpen:false},{uid:"right",type:"fluidPipe",x:3,y:0},{uid:"consumer",type:"machine",x:4,y:0}],
+  directions:dirs,deltaSeconds:1,
+  getFluidSource:()=>({fluidID:"water",available:20,rateLps:8}),
+  getFluidDemand:()=>[{fluidID:"water",required:2}],
+  getFluidBuffered:()=>0,getPowerRatio:()=>1,onSourceWithdraw:()=>{throw new Error("Closed valve must prevent source withdrawal")},onDeliver:()=>{throw new Error("Closed valve must prevent fluid delivery")}
+});
+assert.equal(valveNetwork.networks.length,2);
+assert.equal(valveNetwork.deliveries.length,0);
+assert.equal(isFluidResource("water"),true);
+assert.equal(isFluidResource("ironOre"),false);
+
+const fluidSyntax=spawnSync(process.execPath,["--check","doronium-factory/fluid-runtime.js"],{encoding:"utf8"});
+assert.equal(fluidSyntax.status,0,"fluid-runtime.js syntax check failed: "+(fluidSyntax.stderr||""));
 console.log("PASS Doronium Factory Phase 3 + Phase 4 regression suite");
