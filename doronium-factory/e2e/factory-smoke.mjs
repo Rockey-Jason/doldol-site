@@ -189,7 +189,7 @@ try {
   assert.equal(migration.newOrePresent, true, "Legacy mine saves must receive new resource veins");
   assert.equal(migration.newOreType, "aluminumOre", "New mineral deposits must keep their canonical type");
   assert.equal(migration.legacyAmount, 7, "Existing mine deposit quantities must be preserved during migration");
-  assert.equal(migration.worldVersion, 6, "Legacy saves must upgrade to the independent mine world schema");
+  assert.equal(migration.worldVersion, 7, "Legacy saves must upgrade to the mine exploration world schema");
   assert.equal(migration.mineCount, 5, "Legacy migration must retain all five mine instances");
   assert.equal(migration.independentMines, true, "Legacy deposits must migrate into one mine while other mines remain isolated");
   assert.equal(migration.mineAudit, true, "Migrated mine registry must pass all tunnel and deposit invariants");
