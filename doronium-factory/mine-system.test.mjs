@@ -209,7 +209,7 @@ test("mine equipment forms a powered drill-crusher-sorter-hauler chain and moves
   const layer={
     level:1,tunnels:{"3,12":true,"4,12":true,"5,12":true,"6,12":true,"3,13":true},
     geology:{"3,13":{type:"granite",hardness:1,depthM:42}},
-    deposits:{"3,13":{mineId,level:1,x:3,z:13,type:"ironOre",amount:8,max:8,depthY:-34,seed:123,veinId:mineID+"_L1_FIX",discovered:true,exposed:true,hostRock:false}},
+    deposits:{"3,13":{mineId:mineID,level:1,x:3,z:13,type:"ironOre",amount:8,max:8,depthY:-34,seed:123,veinId:mineID+"_L1_FIX",discovered:true,exposed:true,hostRock:false}},
     equipment:[],transportBuffer:[],excavatedCells:{}
   };
   const placements=[
