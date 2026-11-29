@@ -23,7 +23,7 @@ const LEVEL_POOLS = Object.freeze({
 const MINE_SPECIALTIES=["copperOre","ironOre","quartz","goldOre","diamond"];
 const RARE_ORES=new Set(["diamond","diamondOre","titaniumOre","neodymiumOre","chromiumOre"]);
 export const MINE_EQUIPMENT_CONFIG=Object.freeze({
-  mineExcavator:Object.freeze({name:"지하 굴착기",icon:"🚜",powerKW:3,cycleSeconds:7,range:5,outputCapacity:24,cost:{ironPlate:8,gear:5,motor:2},description:"탐지된 숨은 광맥 앞의 암석을 굴착해 채굴 공간을 엽니다."}),
+  mineExcavator:Object.freeze({name:"지하 굴착기",icon:"🚜",powerKW:3,cycleSeconds:7,range:5,excavationStrength:2.4,outputCapacity:24,cost:{ironPlate:8,gear:5,motor:2},description:"탐지된 숨은 광맥 앞의 암석을 굴착해 채굴 공간을 엽니다."}),
   mineDrill:Object.freeze({name:"광맥 드릴",icon:"⛏️",powerKW:2,cycleSeconds:6,range:4,outputCapacity:30,cost:{ironPlate:6,gear:4,motor:1},description:"노출된 광맥에서 원광을 채취해 출력 버퍼에 보관합니다."}),
   mineCrusher:Object.freeze({name:"광물 분쇄기",icon:"⚙️",powerKW:4,cycleSeconds:4,range:2,outputCapacity:40,cost:{ironPlate:10,gear:8,motor:3},description:"광맥 드릴의 원광을 분쇄해 선별 공정으로 보냅니다."}),
   mineSorter:Object.freeze({name:"광석 선별기",icon:"▤",powerKW:3,cycleSeconds:5,range:2,outputCapacity:40,cost:{ironPlate:8,wire:4,motor:2},description:"분쇄 광석을 종류별로 선별하고 품질 정보를 보존합니다."}),
@@ -367,6 +367,13 @@ export function migrateMineRegistry({
       layer.deposits[key]=deposit;
     }
   }
+  for(let level=1;level<=MINE_LEVELS;level++){
+    const layer=target.levels[String(level)];
+    for(const [key,deposit] of Object.entries(generatedHiddenByLevel[String(level)]||{})){
+      if(layer.deposits[key]||layer.tunnels[key])continue;
+      layer.deposits[key]=deposit;
+    }
+  }
   target.legacyLayout=true;
   return registry;
 }
@@ -388,14 +395,14 @@ export function scanMineVeins(levelState,x,z,radius=6){
   }
   return {found:deposits.length,veins:[...veins],deposits};
 }
-export function excavateMineCell(levelState,x,z){
+export function excavateMineCell(levelState,x,z,strength=1.35){
   const cx=Math.round(Number(x)),cz=Math.round(Number(z)),key=cellKey(cx,cz);
   if(!levelState||!Number.isInteger(cx)||!Number.isInteger(cz)||cx<1||cz<1||cx>=MINE_W-1||cz>=MINE_H-1)return {ok:false,reason:"OUT_OF_BOUNDS"};
   if(mineTunnelAt(levelState,cx,cz))return {ok:false,reason:"ALREADY_OPEN"};
   const adjacent=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>mineTunnelAt(levelState,cx+dx,cz+dz));
   if(!adjacent)return {ok:false,reason:"NO_ACCESS"};
   const geology=levelState.geology?.[key]||{hardness:1};
-  if(Number(geology.hardness)>1.35)return {ok:false,reason:"ROCK_TOO_HARD",hardness:geology.hardness};
+  if(Number(geology.hardness)>clamp(Number(strength)||1.35,1,3))return {ok:false,reason:"ROCK_TOO_HARD",hardness:geology.hardness};
   levelState.tunnels[key]=true;levelState.excavatedCells??={};levelState.excavatedCells[key]=true;
   const deposit=levelState.deposits?.[key]||null;
   if(deposit){deposit.discovered=true;deposit.exposed=true;deposit.hostRock=false;}
@@ -446,7 +453,7 @@ export function tickMineEquipment(mine,levelState,deltaSeconds,powerRatio=1,now=
       if(!target){machine.status="WAITING_VEIN";machine.progress=0;continue}
       machine.progress+=dt;machine.status="EXCAVATING";
       if(machine.progress>=config.cycleSeconds){
-        const result=excavateMineCell(levelState,target.x,target.z);machine.progress=0;
+        const result=excavateMineCell(levelState,target.x,target.z,config.excavationStrength);machine.progress=0;
         if(result.ok){machine.totalProcessed++;produced++;changed=true;machine.status="RUNNING"}
         else machine.status=result.reason==="ROCK_TOO_HARD"?"BLOCKED_ROCK":"WAITING_ACCESS";
       }
@@ -455,7 +462,7 @@ export function tickMineEquipment(mine,levelState,deltaSeconds,powerRatio=1,now=
     if(machine.type==="mineDrill"){
       if(bufferUnits(machine.outputBuffer)>=config.outputCapacity){machine.status="PAUSED_OUTPUT";continue}
       const target=Object.values(levelState.deposits||{}).filter(node=>node.amount>0&&node.discovered&&node.exposed&&
-        Math.abs(node.x-machine.x)+Math.abs(node.z-machine.z)<=config.range).sort((a,b)=>a.veinId.localeCompare(b.veinId)||a.z-b.z||a.x-b.x)[0];
+        Math.abs(node.x-machine.x)+Math.abs(node.z-machine.z)<=config.range&&[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>mineTunnelAt(levelState,node.x+dx,node.z+dz))).sort((a,b)=>Math.hypot(a.x-machine.x,a.z-machine.z)-Math.hypot(b.x-machine.x,b.z-machine.z)||a.veinId.localeCompare(b.veinId))[0];
       if(!target){machine.status="WAITING_VEIN";machine.progress=0;continue}
       machine.progress+=dt;machine.status="DRILLING";
       if(machine.progress>=config.cycleSeconds){
