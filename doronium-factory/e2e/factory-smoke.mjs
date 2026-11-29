@@ -63,6 +63,8 @@ try {
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
   assert.equal(audit.buildingCount, 80, "48 new installable machine definitions plus legacy facilities must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
+  assert.equal(audit.mineCount, 5, "The surface must lead to five separately persisted mines");
+  assert.equal(audit.mineRegistryValidation.valid, true, "Every generated mine tunnel and deposit must validate");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
   assert.equal(audit.uniqueCrystalModels, 15, "All 15 variants must have 3D models");
@@ -125,7 +127,14 @@ try {
   assert.equal(migration.newOrePresent, true, "Legacy mine saves must receive new resource veins");
   assert.equal(migration.newOreType, "aluminumOre", "New mineral deposits must keep their canonical type");
   assert.equal(migration.legacyAmount, 7, "Existing mine deposit quantities must be preserved during migration");
-  assert.equal(migration.worldVersion, 5, "Legacy saves must upgrade to the latest world schema");
+  assert.equal(migration.worldVersion, 6, "Legacy saves must upgrade to the independent mine world schema");
+  assert.equal(migration.mineCount, 5, "Legacy migration must retain all five mine instances");
+  assert.equal(migration.independentMines, true, "Legacy deposits must migrate into one mine while other mines remain isolated");
+  assert.equal(migration.mineAudit, true, "Migrated mine registry must pass all tunnel and deposit invariants");
+  const mineIsolation = await desktop.evaluate(() => window.__doroniumFactoryTest.mineIsolationTest());
+  assert.equal(mineIsolation.mineCount, 5, "Five mine instances must be loaded");
+  assert.equal(mineIsolation.isolated, true, "Changing one mine must not change another mine's deposits");
+  assert.equal(mineIsolation.distinctSeeds, true, "Mine terrain and deposits must use independent deterministic seeds");
   assert.equal(migration.saveValid, true, "Migrated world state must pass the save runtime validator");
   const expandedSystems = await desktop.evaluate(() => window.__doroniumFactoryTest.expandedSystemsTest());
   assert.equal(expandedSystems.bridge.placed, true, "A bridge machine item must install on a river tile");
@@ -218,7 +227,7 @@ try {
   await desktop.locator("#action-button").click();
   const miningAfter = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(miningAfter.inventory.stone, miningBefore.stone + 2, "Clicking the desktop Use button must mine the aimed stone vein");
-  assert.equal(miningAfter.mineDeposits["1:8:12"].amount, 10, "A successful mouse Use action must reduce the vein by two");
+  assert.equal(miningAfter.mines[miningAfter.player.mineId].levels["1"].deposits["8,12"].amount, 10, "A successful mouse Use action must reduce only the active mine vein by two");
   assert.equal(miningAfter.player.layer, "mine", "The Use button must preserve the underground layer");
   const toolGuard = await desktop.evaluate(() => window.__doroniumFactoryTest.toolGuard());
   assert.equal(toolGuard.tool, "axe", "The tool guard must register the equipped axe");
