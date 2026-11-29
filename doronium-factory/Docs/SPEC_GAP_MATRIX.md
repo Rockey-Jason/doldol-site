@@ -686,3 +686,13 @@ Code commit: `f0ff3f430f07dd9feef660e56bd04840eb9cb13c`; documentation commit: `
 | Automated miner 8-second completion boundary | PARTIAL — hardening committed, latest CI pending | Code `a67163dfa1b7d25f94c49110fa8177bd68f64a92` uses a 1e-7-second comparison tolerance. The custody rollback fixture starts at 7.99999995 seconds to exercise the boundary and ensure failed ownership commit retains deposit/drill/progress for retry. |
 | Latest pre-change browser regression | COMPLETE for that commit only | [CI run 45342264817](https://github.com/Rockey-Jason/doldol-site/actions/runs/45342264817): browser-regression and validate-web-game succeeded. This is prior evidence, not validation of the new commit. |
 | New code commit CI | UNVERIFIED / pending | Check the workflow triggered by `a67163d` and subsequent documentation commits. Do not mark this gate complete until browser regression succeeds. |
+
+
+## 2026-11-29 nested mine power-topology isolation — partial
+
+- `mine-instance-runtime.js` now deep-copies nested power topology values when constructing mine-instance state; shallow top-level copying could otherwise preserve shared nested references from a reused default/template object.
+- `mine-instance-runtime.test.mjs` adds cross-instance nested mutation, save/switch, and owner-instance persistence assertions.
+- Code/test commits: [4410d999](https://github.com/Rockey-Jason/doldol-site/commit/4410d9999b967fddb78ce11e37046e9ab78f94ce), [2cc2074](https://github.com/Rockey-Jason/doldol-site/commit/2cc2074c15d0062aa80c5fc63aa58786f4d2e568).
+- CI status was not available from the connected workflow/status query at update time; this test remains **UNVERIFIED**, not passed.
+- This does not close the broader independent mine state acceptance gate, nor does it establish authoritative item ownership or world-scale migration.
+
