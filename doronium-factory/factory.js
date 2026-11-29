@@ -1159,8 +1159,10 @@ function tickBuilding(b,dt,power){const d=buildingDef(b.type);if(!d)return;const
    b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";
    if(b.progress>=18){
     b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);
+    const mine=getMine(S.mines,b.mineId);
+    if(mine){mine.stats??={mined:{},totalMined:0,lastMinedAt:null};mine.stats.mined[deposit.type]=(Number(mine.stats.mined[deposit.type])||0)+1;mine.stats.totalMined=(Number(mine.stats.totalMined)||0)+1;mine.stats.lastMinedAt=S.seconds}
     createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});
-    log("자동 채굴 · "+RESOURCE[deposit.type].name+" · "+(getMine(S.mines,b.mineId)?.name||"광산")+" "+deposit.level+"층");
+    log("자동 채굴 · "+RESOURCE[deposit.type].name+" · "+(mine?.name||"광산")+" "+deposit.level+"층");
    }
    return;
   }if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){if(availableItemCount(S,"water")<2){b.status="NO_INPUT";b.progress=59;return}if(!takeItem("water",2)){b.status="NO_INPUT";return}startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))addItem("doriFur",1,{quality:92,purity:96,synthetic:false})}return}
