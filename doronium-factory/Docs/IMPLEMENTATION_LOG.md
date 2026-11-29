@@ -132,8 +132,27 @@ This phase implements deterministic game-level conveyors/facility logistics and 
 - Tanks: retained and incoming contamination is mixed by mass; manually transferring clean inventory fluid dilutes the tank's existing contamination without inventing additional stock.
 - Validation: checks source/tank ppm, filter media bounds/ratings, pipe throughput bounds and network contamination. Regression tests cover finite source extraction, priority delivery, media exhaustion/replacement, power cutoff, tank concentration, invalid save state and browser integration.
 - UI: fluid network cards show contamination ppm, captured mg and exhausted/total filter count; filter and pipe inspectors expose replacement and throughput controls.
-- Verification status: GitHub Actions will provide the definitive Node and Playwright browser result after this commit is pushed to the existing Phase 1–3 PR branch.
+- Verification: Phase 4 commit `1f61bbd1ab97682b96e37a47b788e881a4155acb` — factory validation runs [#46237369035](https://github.com/Rockey-Jason/doldol-site/actions/runs/46237369035) and [#46237374476](https://github.com/Rockey-Jason/doldol-site/actions/runs/46237374476) both succeeded; Phase 3–4 Systems Tests [#46237374467](https://github.com/Rockey-Jason/doldol-site/actions/runs/46237374467) and Dori Site Quality Gate [#46237374480](https://github.com/Rockey-Jason/doldol-site/actions/runs/46237374480) succeeded. The six commit checks were all green.
 
 ### Phase 4 limitations
 
 This is a deterministic game-level quality and throughput approximation, not a continuous fluid solver. It does not yet simulate vapor/liquid transitions, condensation, gas compressibility or a complete chemical conversion graph. Legacy saves are preserved; old water/oil sources without contamination metadata are treated as clean until their source records are explicitly migrated.
+
+
+## 2026-11-29 — PROJECT INFINITY Fluid Phase 5: steam generation and condensation
+
+- Runtime: `fluid-runtime.js` schema version 3. This is an additive fluid-state extension; save-envelope and `worldVersion` identifiers remain unchanged.
+- New facility types: `fluidBoiler` and `fluidCondenser`; total installable fluid facilities: 10, plus the fluid-consuming chemical reactor.
+- Boiler: finite water input buffer, 100°C thermal target, 12 L/s rated input, 10 L/s process limit and finite steam output buffer. The input is only consumed after the target temperature is reached.
+- Condenser: finite steam input buffer, 80°C target, 10 L/s rated input and 9 L/s process limit. It returns 95% of converted steam-equivalent litres as water and records the remaining 5% as explicit conversion loss.
+- Network integration: converter output buffers register as finite source ports on the output fluid type's existing graph. Pumps, process buffers and tank stock are drawn only for actually delivered or stored volumes; downstream pipe throughput/pressure limits still apply.
+- Contaminant mass: input ppm is converted into mg on receipt, retained during heating/cooling, then emitted with the output fluid. Downstream filter/tank handling uses the same contaminant-mass accounting.
+- Power and automation: both converters require at least 80% power. Global factory automation pause prevents converter input and processing while preserving output-buffer cargo for downstream handling.
+- Output handling: a converter with any remaining input or output buffer cannot be demolished; this prevents fractional-litre fluid loss. The inspector exposes input/output networks, temperatures, buffer volumes, converted totals and loss totals.
+- Validation: persistently checks input/output buffer capacities, contaminant mass bounds, process temperature and conversion ledgers.
+- Regression: unit tests cover boiler conditioning and conversion, 95% condenser yield, 5% loss, impurity carry-through, brownout pause, output-full pause, downstream network delivery and save validation. Browser E2E builds a complete finite water→boiler→steam pipes→condenser→water return-tank scenario over 500 fixed ticks.
+- Verification status: CI on the new Phase 5 commit is required before release approval.
+
+### Fluid Phase 5 limitations
+
+The phase-change model uses deterministic game-equivalent litres and fixed-step thermal ramps. It does not calculate actual steam volume expansion, latent heat, gas compressibility, two-phase equilibrium, CFD or a complete multi-stage chemical plant network. The converter model must not be described as a physically accurate steam simulator.

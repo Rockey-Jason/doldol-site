@@ -61,7 +61,7 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 80, "48 new installable machine definitions plus legacy facilities must be registered");
+  assert.equal(audit.buildingCount, 82, "50 new installable machine definitions plus legacy facilities must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.mineCount, 5, "The surface must lead to five separately persisted mines");
   assert.equal(audit.mineRegistryValidation.valid, true, "Every generated mine tunnel and deposit must validate");
@@ -75,8 +75,8 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 80, "Legacy facilities, catalogue machines and new fluid facilities must be registered");
-  assert.equal(audit.fluidFacilityCount, 8, "All eight physical fluid facility types must be installable");
+  assert.equal(audit.buildingCount, 82, "Legacy facilities, catalogue machines and all ten fluid facilities must be registered");
+  assert.equal(audit.fluidFacilityCount, 10, "All ten physical fluid facility types, including the boiler and condenser, must be installable");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
@@ -109,6 +109,19 @@ try {
   assert.ok(Math.abs(fluidQuality.metrics.totalCapturedContaminantsMG - 180) < 1e-8, "The fluid ledger must count captured contaminant mass");
   assert.equal(fluidQuality.network.flowCapacityLimited, true, "The network must report an active pipe flow constraint");
   assert.equal(fluidQuality.validation.valid, true, "Contamination, filter media and throughput state must pass save validation");
+  const fluidCycle = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidPhaseChangeScenario());
+  assert.ok(fluidCycle.waterFedL > 100, "The boiler must receive finite water through its connected input network");
+  assert.ok(fluidCycle.boilerConvertedL > 50, "The boiler must convert buffered water only after reaching its heat target");
+  assert.ok(fluidCycle.steamFedL > 25, "Steam must flow from the boiler through pipes into the condenser");
+  assert.ok(fluidCycle.condenserConvertedL > 20, "The condenser must cool and convert connected steam");
+  assert.ok(fluidCycle.recoveredWaterL > 15, "Condensed water must reach its independent return tank");
+  assert.ok(fluidCycle.sourceRemaining < 20, "Every litre-equivalent of boiler input must be drawn from the finite source");
+  assert.ok(fluidCycle.conversionLossL > 0, "The condenser's 5% recovery loss must be recorded");
+  for (const networkID of [fluidCycle.boilerInputNetworkID, fluidCycle.boilerOutputNetworkID,
+    fluidCycle.condenserInputNetworkID, fluidCycle.condenserOutputNetworkID]) {
+    assert.ok(networkID && networkID.startsWith("FN-"), "Every converter input/output port must join a real fluid network");
+  }
+  assert.equal(fluidCycle.validation.valid, true, "Both converters, their buffers and all fluid networks must pass save validation");
 
   await openPanel(desktop, "inventory");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");

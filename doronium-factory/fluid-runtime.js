@@ -17,8 +17,24 @@ export const FLUID_TYPE_INFO = Object.freeze({
 });
 export const FLUID_FACILITY_TYPES = Object.freeze([
   "fluidPipe","fluidPump","fluidValve","fluidTank","fluidFilter",
-  "fluidCooler","fluidHeater","fluidDistributor"
+  "fluidCooler","fluidHeater","fluidDistributor","fluidBoiler","fluidCondenser"
 ]);
+export const FLUID_CONVERTER_CONFIG = Object.freeze({
+  fluidBoiler:Object.freeze({
+    inputFluidType:"water",outputFluidType:"steam",
+    inputFlowLps:12,processFlowLps:10,outputYield:1,
+    inputPressureKPa:25,outputPressureKPa:220,
+    initialTemperatureC:20,targetTemperatureC:100,temperatureRateCps:20,
+    inputBufferCapacityL:300,outputBufferCapacityL:500
+  }),
+  fluidCondenser:Object.freeze({
+    inputFluidType:"steam",outputFluidType:"water",
+    inputFlowLps:10,processFlowLps:9,outputYield:.95,
+    inputPressureKPa:15,outputPressureKPa:120,
+    initialTemperatureC:120,targetTemperatureC:80,temperatureRateCps:12,
+    inputBufferCapacityL:300,outputBufferCapacityL:500
+  })
+});
 const FACILITY_SET = new Set(FLUID_FACILITY_TYPES);
 const EPSILON = 1e-9;
 const finite = (value,fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
@@ -29,7 +45,7 @@ const uidOf = (value,index=0) => String(value?.uid ?? "facility-"+index);
 
 export function createFluidState(){
   return {
-    schemaVersion:2,
+    schemaVersion:3,
     tick:0,
     networks:[],
     delivered:{},
@@ -38,6 +54,8 @@ export function createFluidState(){
     totalPumpedL:0,
     totalLeakedL:0,
     totalCapturedContaminantsMG:0,
+    totalConvertedL:0,
+    totalConversionLossL:0,
     incompatibleConnections:0,
     lastErrors:[]
   };
@@ -73,6 +91,24 @@ export function normalizeFluidFacility(building){
     building.maxFlowLps=clamp(building.maxFlowLps,0,1000,24);
     building.headPressureKPa=clamp(building.headPressureKPa,0,5000,180);
   }
+  const converter=FLUID_CONVERTER_CONFIG[building.type];
+  if(converter){
+    building.fluidType=converter.inputFluidType;
+    building.fluidInputFlowLps=clamp(building.fluidInputFlowLps,0,1000,converter.inputFlowLps);
+    building.fluidProcessFlowLps=clamp(building.fluidProcessFlowLps,0,1000,converter.processFlowLps);
+    building.fluidInputBufferCapacityL=clamp(building.fluidInputBufferCapacityL,10,10000,converter.inputBufferCapacityL);
+    building.fluidInputBufferL=clamp(building.fluidInputBufferL,0,building.fluidInputBufferCapacityL,0);
+    building.fluidInputContaminantMG=clamp(building.fluidInputContaminantMG,0,100000000,0);
+    building.fluidOutputBufferCapacityL=clamp(building.fluidOutputBufferCapacityL,10,10000,converter.outputBufferCapacityL);
+    building.fluidOutputBufferL=clamp(building.fluidOutputBufferL,0,building.fluidOutputBufferCapacityL,0);
+    building.fluidOutputContaminantMG=clamp(building.fluidOutputContaminantMG,0,100000000,0);
+    building.fluidOutputPressureKPa=clamp(building.fluidOutputPressureKPa,0,5000,converter.outputPressureKPa);
+    building.processTemperatureC=clamp(building.processTemperatureC,-100,1000,converter.initialTemperatureC);
+    building.targetTemperatureC=clamp(building.targetTemperatureC,-100,1000,converter.targetTemperatureC);
+    building.fluidConversionLossL=clamp(building.fluidConversionLossL,0,100000000,0);
+    building.fluidConvertedL=clamp(building.fluidConvertedL,0,100000000,0);
+    building.condition=clamp(building.condition,0,100,100);
+  }
   return building;
 }
 
@@ -83,13 +119,21 @@ function sourceForPump(pump,worldNodes){
   return node;
 }
 
-function machineFluidPorts(buildings,getRecipe,canRequestFluid){
-  const ports=[];
+function machineFluidPorts(buildings,getRecipe,canRequestFluid,deltaSeconds=.1){
+  const ports=[],dt=clamp(deltaSeconds,.001,10,.1);
   for(let index=0;index<buildings.length;index++){
-    const building=buildings[index];
-    const recipe=getRecipe?.(building);
-    const inputs=recipe?.fluidInputs;
-    if(!inputs||typeof inputs!=="object"||building.output)continue;
+    const building=buildings[index],converter=FLUID_CONVERTER_CONFIG[building.type];
+    const recipe=converter
+      ?{inputs:{},fluidInputs:{[converter.inputFluidType]:1},fluidMinPressureKPa:{[converter.inputFluidType]:converter.inputPressureKPa},time:1}
+      :getRecipe?.(building);
+    const inputs=converter
+      ?{[converter.inputFluidType]:Math.min(
+        clamp(building.fluidInputFlowLps,0,1000,converter.inputFlowLps)*dt,
+        Math.max(0,clamp(building.fluidInputBufferCapacityL,10,10000,converter.inputBufferCapacityL)-finite(building.fluidInputBufferL)),
+        Math.max(0,clamp(building.fluidOutputBufferCapacityL,10,10000,converter.outputBufferCapacityL)-finite(building.fluidOutputBufferL))/Math.max(.001,converter.outputYield)
+      )}
+      :recipe?.fluidInputs;
+    if(!inputs||typeof inputs!=="object"||(!converter&&building.output))continue;
     if(typeof canRequestFluid==="function"&&!canRequestFluid(building,recipe))continue;
     for(const [fluidType,litres] of Object.entries(inputs)){
       if(!isFluidType(fluidType)||finite(litres)<=0)continue;
@@ -101,8 +145,8 @@ function machineFluidPorts(buildings,getRecipe,canRequestFluid){
         fluidType,
         role:"consumer",
         building,
-        rateLps:finite(litres)/Math.max(.1,finite(recipe.time,1)),
-        priority:finite(building.fluidPriority,10),
+        rateLps:converter?finite(litres)/dt:finite(litres)/Math.max(.1,finite(recipe.time,1)),
+        priority:finite(building.fluidPriority,converter?-1:10),
         minPressureKPa:Math.max(0,finite(recipe.fluidMinPressureKPa?.[fluidType],0)),
         viscosity:FLUID_TYPE_INFO[fluidType].viscosity
       });
@@ -117,9 +161,26 @@ function buildNodes(buildings,consumerPorts){
     const building=normalizeFluidFacility(buildings[index]);
     if(!building)continue;
     if(building.type==="fluidValve"&&!building.valveOpen)continue;
+    const converter=FLUID_CONVERTER_CONFIG[building.type];
+    if(converter){
+      nodes.push({
+        id:uidOf(building,index)+"#output",
+        uid:uidOf(building,index)+"#output",
+        ownerUID:uidOf(building,index),
+        x:Math.floor(finite(building.x)),
+        y:Math.floor(finite(building.y)),
+        fluidType:converter.outputFluidType,
+        role:"facility",
+        building,
+        type:"fluidProcessOutput",
+        viscosity:FLUID_TYPE_INFO[converter.outputFluidType].viscosity
+      });
+      continue;
+    }
     nodes.push({
       id:uidOf(building,index),
       uid:uidOf(building,index),
+      ownerUID:uidOf(building,index),
       x:Math.floor(finite(building.x)),
       y:Math.floor(finite(building.y)),
       fluidType:building.fluidType,
@@ -225,7 +286,7 @@ export function resolveFluidNetworks({
   state=createFluidState()
 }={}){
   const dt=clamp(deltaSeconds,0,10,.1),fluidState=state&&typeof state==="object"?state:createFluidState();
-  const consumers=machineFluidPorts(buildings,getRecipe,canRequestFluid);
+  const consumers=machineFluidPorts(buildings,getRecipe,canRequestFluid,dt);
   const nodes=buildNodes(buildings,consumers);
   const components=buildComponents(nodes);
   const deliveries={},networks=[];
@@ -242,21 +303,23 @@ export function resolveFluidNetworks({
     if(!isFluidType(fluidType))continue;
     const facilities=component.nodes.filter(n=>n.role==="facility");
     const sinks=component.nodes.filter(n=>n.role==="consumer");
-    /* A consumer without any physical facility is disconnected, not a fluid network. */
     if(!facilities.length)continue;
     const pumps=facilities.filter(n=>n.type==="fluidPump").map(n=>({node:n,source:sourceForPump(n.building,worldNodes)})).filter(x=>x.source);
     const tanks=facilities.filter(n=>n.type==="fluidTank");
     const pipeNodes=facilities.filter(n=>n.type==="fluidPipe");
     const filters=facilities.filter(n=>n.type==="fluidFilter").sort((a,b)=>a.uid.localeCompare(b.uid));
+    const processOutputs=facilities.filter(n=>n.type==="fluidProcessOutput"&&finite(n.building.fluidOutputBufferL)>EPSILON);
     const sourceNodes=[
       ...pumps.map(x=>x.node),
-      ...tanks.filter(x=>finite(x.building.fluidVolumeL)>0)
+      ...tanks.filter(x=>finite(x.building.fluidVolumeL)>0),
+      ...processOutputs
     ];
     const distanceMap=pressureDistances(component,sourceNodes);
     const basePressure=Math.max(
       0,
       ...pumps.map(x=>finite(x.node.building.headPressureKPa,180)),
-      ...tanks.filter(x=>finite(x.building.fluidVolumeL)>0).map(x=>finite(x.building.fluidPressureKPa,90))
+      ...tanks.filter(x=>finite(x.building.fluidVolumeL)>0).map(x=>finite(x.building.fluidPressureKPa,90)),
+      ...processOutputs.map(x=>finite(x.building.fluidOutputPressureKPa,160))
     );
     const maxDistance=Math.max(0,...distanceMap.values());
     const pressureLoss=FLUID_TYPE_INFO[fluidType].pressureLoss;
@@ -274,8 +337,14 @@ export function resolveFluidNetworks({
       pumpAvailableL+=available;
       return {node,source,available,used:0};
     });
+    const processRows=processOutputs.map(node=>{
+      const b=node.building,available=Math.max(0,finite(b.fluidOutputBufferL));
+      const concentration=available>EPSILON?clamp(finite(b.fluidOutputContaminantMG)/available,0,100000,0):0;
+      return {node,building:b,available,used:0,contaminationPPM:concentration};
+    });
+    const processAvailableL=processRows.reduce((sum,row)=>sum+row.available,0);
     const tankStock=tanks.reduce((sum,n)=>sum+clamp(n.building.fluidVolumeL,0,n.building.fluidCapacityL,0),0);
-    const availableL=pumpAvailableL+tankStock;
+    const availableL=pumpAvailableL+processAvailableL+tankStock;
     const demandRows=sinks.map(node=>{
       const steps=distanceMap.get(node.id)??Infinity;
       const localPressure=Math.max(0,basePressure-(Number.isFinite(steps)?steps:100000)*pressureLoss);
@@ -296,10 +365,9 @@ export function resolveFluidNetworks({
       const b=node.building;
       return sum+Math.max(0,clamp(b.fluidCapacityL,100,100000,2000)-clamp(b.fluidVolumeL,0,b.fluidCapacityL,0));
     },0);
-    const potentialTankFillL=Math.min(pumpAvailableL,tankHeadroomL);
+    const potentialTankFillL=Math.min(pumpAvailableL+processAvailableL,tankHeadroomL);
     const requestedMovementL=requestedDemandL+requestedLeakL+potentialTankFillL;
     const flowCapacityLimited=Number.isFinite(pipeCapacityL)&&requestedMovementL>pipeCapacityL+EPSILON&&availableL>pipeCapacityL+EPSILON;
-    /* A broken pipe cannot leak fluid that was never present or exceed rated throughput. */
     const leakL=Math.min(availableL,requestedLeakL,pipeCapacityL);
     const usableL=Math.max(0,availableL-leakL);
     const deliveryBudgetL=Number.isFinite(pipeCapacityL)?Math.max(0,pipeCapacityL-leakL):Infinity;
@@ -311,7 +379,8 @@ export function resolveFluidNetworks({
       uid:row.uid,fluidType,rowID:row.id,requestedL:row.requestedL,
       deliveredL:allocation.delivered[row.id]||0,
       pressureKPa:row.localPressure,
-      contaminationPPM:0
+      contaminationPPM:0,
+      building:row.building
     }));
     for(const row of deliveredRows){
       deliveries[row.uid]??={};
@@ -319,8 +388,20 @@ export function resolveFluidNetworks({
       totalDeliveredL+=row.deliveredL;
     }
     const deliveredL=deliveredRows.reduce((sum,row)=>sum+row.deliveredL,0);
-    const pumpUseForConsumers=Math.min(pumpAvailableL,deliveredL+leakL);
-    const tankDraw=Math.max(0,deliveredL+leakL-pumpUseForConsumers);
+    const consumerNeedL=deliveredL+leakL;
+    let pumpRemaining=Math.max(0,consumerNeedL),pumpUsedForConsumers=0;
+    for(const row of pumpRows){
+      const draw=Math.min(row.available,pumpRemaining);
+      row.used+=draw;pumpRemaining-=draw;pumpUsedForConsumers+=draw;
+      if(pumpRemaining<=EPSILON)break;
+    }
+    let processRemaining=pumpRemaining,processUsedForConsumers=0;
+    for(const row of processRows){
+      const draw=Math.min(row.available,processRemaining);
+      row.used+=draw;processRemaining-=draw;processUsedForConsumers+=draw;
+      if(processRemaining<=EPSILON)break;
+    }
+    const tankDraw=Math.max(0,processRemaining);
     let remainingTankDraw=tankDraw,tankDrawContaminantMG=0;
     for(const tank of tanks){
       const b=tank.building,volume=clamp(b.fluidVolumeL,0,b.fluidCapacityL,0);
@@ -331,38 +412,55 @@ export function resolveFluidNetworks({
       remainingTankDraw-=draw;
       if(remainingTankDraw<=EPSILON)break;
     }
-    let pumpSurplus=Math.max(0,pumpAvailableL-pumpUseForConsumers),tankFillTotal=0;
-    const tankFillRows=[];
     let remainingPipeCapacityL=Number.isFinite(pipeCapacityL)?Math.max(0,pipeCapacityL-leakL-deliveredL):Infinity;
+    let pumpSurplus=Math.max(0,pumpAvailableL-pumpUsedForConsumers);
+    let processSurplus=Math.max(0,processAvailableL-processUsedForConsumers);
+    const tankFillRows=[];
+    let pumpFillTotal=0,processFillTotal=0,tankFillTotal=0,pumpFillContaminantMG=0,processFillContaminantMG=0;
     for(const tank of tanks){
-      if(pumpSurplus<=EPSILON||remainingPipeCapacityL<=EPSILON)break;
+      if(remainingPipeCapacityL<=EPSILON)break;
       const b=tank.building,capacity=clamp(b.fluidCapacityL,100,100000,2000);
-      const volume=clamp(b.fluidVolumeL,0,capacity,0);
-      const fill=Math.min(capacity-volume,pumpSurplus,remainingPipeCapacityL);
+      const volume=clamp(b.fluidVolumeL,0,capacity,0),headroom=Math.max(0,capacity-volume);
+      if(headroom<=EPSILON)continue;
+      const pumpFill=Math.min(headroom,pumpSurplus,remainingPipeCapacityL);
+      pumpSurplus-=pumpFill;remainingPipeCapacityL-=pumpFill;pumpFillTotal+=pumpFill;
+      const processFill=Math.min(Math.max(0,headroom-pumpFill),processSurplus,remainingPipeCapacityL);
+      processSurplus-=processFill;remainingPipeCapacityL-=processFill;processFillTotal+=processFill;
+      const fill=pumpFill+processFill;
       if(fill<=EPSILON)continue;
-      tankFillRows.push({building:b,oldVolume:volume,oldContaminationPPM:clamp(b.fluidContaminationPPM,0,100000,0),fill});
-      b.fluidVolumeL=volume+fill;
-      pumpSurplus-=fill;
-      remainingPipeCapacityL-=fill;
-      tankFillTotal+=fill;
-      b.fluidType=fluidType;
+      tankFillRows.push({building:b,oldVolume:volume,oldContaminationPPM:clamp(b.fluidContaminationPPM,0,100000,0),fill,pumpFill,processFill});
+      b.fluidVolumeL=volume+fill;b.fluidType=fluidType;
       b.fluidTempC=finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC);
+      tankFillTotal+=fill;
     }
-    /* Pumped litres include consumer delivery, leakage, and tank filling only. */
-    const pumpUseTarget=Math.min(pumpAvailableL,pumpUseForConsumers+tankFillTotal);
-    let pumpRemaining=pumpUseTarget,pumpContaminantMG=0;
+    /* Apply the actual per-source draw after consumers and tank fills have been allocated. */
+    const pumpUseTarget=pumpUsedForConsumers+pumpFillTotal;
+    let pumpUsed=0,pumpContaminantMG=0;
     for(const row of pumpRows){
-      row.used=Math.min(row.available,pumpRemaining);
-      pumpRemaining-=row.used;
-      if(row.used>0){
-        const sourceContamination=clamp(row.source.contaminationPPM,0,100000,0);
-        pumpContaminantMG+=row.used*sourceContamination;
-        row.source.amount=Math.max(0,finite(row.source.amount)-row.used/100);
-        totalPumpedL+=row.used;
-      }
+      const draw=Math.min(row.available,pumpUseTarget-pumpUsed);
+      if(draw<=0)continue;
+      const sourceContamination=clamp(row.source.contaminationPPM,0,100000,0);
+      pumpContaminantMG+=draw*sourceContamination;
+      row.source.amount=Math.max(0,finite(row.source.amount)-draw/100);
+      totalPumpedL+=draw;pumpUsed+=draw;
     }
+    const processUseTarget=processUsedForConsumers+processFillTotal;
+    let processUsed=0,processContaminantMG=0;
+    for(const row of processRows){
+      const draw=Math.min(row.available,processUseTarget-processUsed);
+      if(draw<=0)continue;
+      processContaminantMG+=draw*row.contaminationPPM;
+      const b=row.building,oldVolume=Math.max(EPSILON,finite(b.fluidOutputBufferL));
+      const oldMass=Math.max(0,finite(b.fluidOutputContaminantMG));
+      const remaining=oldVolume-draw;
+      const remainingMass=Math.max(0,oldMass-draw*row.contaminationPPM);
+      b.fluidOutputBufferL=Math.max(0,remaining);
+      b.fluidOutputContaminantMG=remaining>EPSILON?remainingMass:0;
+      processUsed+=draw;
+    }
+    /* Attribute source contaminant mass to tank fill using the exact draw proportions. */
     const transferredL=deliveredL+leakL+tankFillTotal;
-    let transferredContaminantMG=pumpContaminantMG+tankDrawContaminantMG;
+    let transferredContaminantMG=pumpContaminantMG+processContaminantMG+tankDrawContaminantMG;
     let capturedInNetworkMG=0,exhaustedFilterCount=0;
     if(transferredL>EPSILON){
       for(const filter of filters){
@@ -393,7 +491,14 @@ export function resolveFluidNetworks({
       transferredContaminantMG=storedVolume>EPSILON?storedMass/storedVolume:0;
     }
     const networkContaminationPPM=transferredL>EPSILON?transferredContaminantMG/transferredL:transferredContaminantMG;
-    for(const row of deliveredRows)row.contaminationPPM=networkContaminationPPM;
+    for(const row of deliveredRows){
+      row.contaminationPPM=networkContaminationPPM;
+      if(FLUID_CONVERTER_CONFIG[row.building?.type]){
+        row.building.lastFluidInputContaminationPPM=networkContaminationPPM;
+        row.building.lastFluidInputNetworkID="FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0];
+        row.building.fluidInputNetworkID=row.building.lastFluidInputNetworkID;
+      }
+    }
     for(const fill of tankFillRows){
       const totalVolume=fill.oldVolume+fill.fill;
       const oldMass=fill.oldVolume*fill.oldContaminationPPM;
@@ -405,7 +510,11 @@ export function resolveFluidNetworks({
     const initialTemperature=storedTemperatures.length?storedTemperatures.reduce((sum,value)=>sum+value,0)/storedTemperatures.length:FLUID_TYPE_INFO[fluidType].temperatureC;
     const temperatureC=applyThermalCondition(facilities,initialTemperature,dt,powerRatioForBuilding);
     for(const node of facilities)if(node.building){
-      node.building.fluidNetworkID="FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0];
+      if(node.type==="fluidProcessOutput"){
+        node.building.fluidOutputNetworkID="FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0];
+      }else{
+        node.building.fluidNetworkID="FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0];
+      }
       node.building.fluidPressureKPa=pressureKPa;
       node.building.fluidFlowLps=dt>0?deliveredL/dt:0;
       node.building.fluidTempC=temperatureC;
@@ -417,6 +526,7 @@ export function resolveFluidNetworks({
       id:"FN-"+fluidType+"-"+facilities.map(x=>x.uid).sort()[0],
       fluidType,name:FLUID_TYPE_INFO[fluidType].name,
       facilityCount:facilities.length,pipeCount:pipeNodes.length,pumpCount:pumps.length,
+      processOutputCount:processOutputs.length,
       tankCount:tanks.length,filterCount,exhaustedFilterCount,consumerCount:sinks.length,
       requestedL:demandRows.reduce((sum,row)=>sum+row.requestedL,0),
       deliveredL,flowLps:dt>0?deliveredL/dt:0,
@@ -437,7 +547,7 @@ export function resolveFluidNetworks({
     networks.push(network);
     totalLeakedL+=leakL;
   }
-  fluidState.schemaVersion=2;
+  fluidState.schemaVersion=3;
   fluidState.tick=Math.max(0,Math.floor(finite(fluidState.tick))+1);
   fluidState.networks=networks;
   fluidState.delivered=deliveries;
@@ -447,24 +557,106 @@ export function resolveFluidNetworks({
   fluidState.totalLeakedL=totalLeakedL;
   fluidState.totalCapturedContaminantsMG=Math.max(0,finite(fluidState.totalCapturedContaminantsMG,0))+totalCapturedContaminantsMG;
   fluidState.incompatibleConnections=incompatibleConnections;
-  /* Full source/stack validation is performed before persistence, not on every 0.1s tick. */
   fluidState.lastErrors=[];
   return {state:fluidState,deliveries,networks,metrics:{
     totalRequestedL,totalDeliveredL,totalPumpedL,totalLeakedL,totalCapturedContaminantsMG,
     incompatibleConnections,networkCount:networks.length
   }};
 }
+
+/** Advances powered fluid phase-change equipment after input networks resolve.
+ * Volumes are game-equivalent litres; condenser recovery losses are explicitly counted.
+ */
+export function advanceFluidConverters({buildings=[],fluidState=createFluidState(),deltaSeconds=.1,powerRatioForBuilding=()=>1}={}){
+  const dt=clamp(deltaSeconds,0,10,.1);
+  let convertedL=0,conversionLossL=0,changed=false,waitingForTemperature=0,blockedByOutput=0;
+  for(const building of buildings){
+    const config=FLUID_CONVERTER_CONFIG[building?.type];
+    if(!config)continue;
+    normalizeFluidFacility(building);
+    const power=clamp(powerRatioForBuilding(building),0,1);
+    const delivered=Math.max(0,finite(fluidState.delivered?.[building.uid]?.[config.inputFluidType]));
+    if(delivered>EPSILON){
+      const inputCapacity=clamp(building.fluidInputBufferCapacityL,10,10000,config.inputBufferCapacityL);
+      const accepted=Math.min(delivered,Math.max(0,inputCapacity-building.fluidInputBufferL));
+      if(accepted>EPSILON){
+        const incomingPPM=clamp(building.lastFluidInputContaminationPPM,0,100000,0);
+        building.fluidInputBufferL+=accepted;
+        building.fluidInputContaminantMG+=accepted*incomingPPM;
+        changed=true;
+      }
+    }
+    if(power<.8){
+      building.status="PAUSED_POWER";
+      continue;
+    }
+    const processTemp=finite(building.processTemperatureC,config.initialTemperatureC);
+    const deltaTemp=config.targetTemperatureC-processTemp;
+    const nextTemp=processTemp+Math.sign(deltaTemp)*Math.min(Math.abs(deltaTemp),config.temperatureRateCps*dt*power);
+    if(Math.abs(nextTemp-processTemp)>EPSILON){building.processTemperatureC=nextTemp;changed=true}
+    const ready=building.type==="fluidBoiler"?building.processTemperatureC+EPSILON>=config.targetTemperatureC:building.processTemperatureC<=config.targetTemperatureC+EPSILON;
+    if(!ready){building.status="CONDITIONING";waitingForTemperature++;continue}
+    const outputCapacity=clamp(building.fluidOutputBufferCapacityL,10,10000,config.outputBufferCapacityL);
+    const outputVolume=clamp(building.fluidOutputBufferL,0,outputCapacity,0);
+    const outputRoom=Math.max(0,outputCapacity-outputVolume);
+    const yieldRatio=config.outputYield;
+    const inputLimit=Math.min(
+      clamp(building.fluidProcessFlowLps,0,1000,config.processFlowLps)*dt,
+      Math.max(0,finite(building.fluidInputBufferL)),
+      outputRoom/Math.max(EPSILON,yieldRatio)
+    );
+    if(inputLimit<=EPSILON){
+      building.status=outputRoom<=EPSILON?"PAUSED_OUTPUT":"WAITING_INPUT";
+      if(outputRoom<=EPSILON)blockedByOutput++;
+      continue;
+    }
+    const inputVolume=Math.max(EPSILON,finite(building.fluidInputBufferL));
+    const inputPPM=clamp(finite(building.fluidInputContaminantMG)/inputVolume,0,100000,0);
+    const consumedMassMG=inputLimit*inputPPM;
+    const outputL=inputLimit*yieldRatio;
+    const oldOutputMass=Math.max(0,finite(building.fluidOutputContaminantMG));
+    building.fluidInputBufferL=Math.max(0,inputVolume-inputLimit);
+    building.fluidInputContaminantMG=Math.max(0,finite(building.fluidInputContaminantMG)-consumedMassMG);
+    if(building.fluidInputBufferL<=EPSILON){building.fluidInputBufferL=0;building.fluidInputContaminantMG=0}
+    building.fluidOutputBufferL=outputVolume+outputL;
+    building.fluidOutputContaminantMG=oldOutputMass+consumedMassMG;
+    building.fluidConvertedL=Math.max(0,finite(building.fluidConvertedL))+inputLimit;
+    const loss=Math.max(0,inputLimit-outputL);
+    building.fluidConversionLossL=Math.max(0,finite(building.fluidConversionLossL))+loss;
+    building.status="RUNNING";
+    building.lastFluidConversionTick=Math.max(0,Math.floor(finite(building.lastFluidConversionTick)))+1;
+    convertedL+=inputLimit;conversionLossL+=loss;changed=true;
+  }
+  fluidState.totalConvertedL=Math.max(0,finite(fluidState.totalConvertedL))+convertedL;
+  fluidState.totalConversionLossL=Math.max(0,finite(fluidState.totalConversionLossL))+conversionLossL;
+  return {convertedL,conversionLossL,changed,waitingForTemperature,blockedByOutput};
+}
+
 export function validateFluidState({buildings=[],worldNodes={},networks=[]}={}){
   const errors=[],ids=new Set();
   for(const b of buildings){
     if(!FACILITY_SET.has(b?.type))continue;
     if(ids.has(String(b.uid)))errors.push("duplicate-fluid-facility:"+b.uid);
     ids.add(String(b.uid));
-    if(!isFluidType(b.fluidType))errors.push("invalid-fluid-type:"+b.uid);
+    const expectedFluidType=FLUID_CONVERTER_CONFIG[b.type]?.inputFluidType||b.fluidType;
+    if(!isFluidType(expectedFluidType))errors.push("invalid-fluid-type:"+b.uid);
     if(b.type==="fluidTank"){
       const volume=Number(b.fluidVolumeL),capacity=Number(b.fluidCapacityL),contamination=Number(b.fluidContaminationPPM??0);
       if(!Number.isFinite(volume)||!Number.isFinite(capacity)||capacity<=0||volume<0||volume>capacity+EPSILON)errors.push("invalid-tank-volume:"+b.uid);
       if(!Number.isFinite(contamination)||contamination<0||contamination>100000)errors.push("invalid-tank-contamination:"+b.uid);
+    }
+    if(FLUID_CONVERTER_CONFIG[b.type]){
+      const input=Number(b.fluidInputBufferL??0),inputCapacity=Number(b.fluidInputBufferCapacityL??FLUID_CONVERTER_CONFIG[b.type].inputBufferCapacityL);
+      const output=Number(b.fluidOutputBufferL??0),outputCapacity=Number(b.fluidOutputBufferCapacityL??FLUID_CONVERTER_CONFIG[b.type].outputBufferCapacityL);
+      const inputMass=Number(b.fluidInputContaminantMG??0),outputMass=Number(b.fluidOutputContaminantMG??0);
+      const processTemp=Number(b.processTemperatureC??FLUID_CONVERTER_CONFIG[b.type].initialTemperatureC);
+      const converted=Number(b.fluidConvertedL??0),conversionLoss=Number(b.fluidConversionLossL??0);
+      if(!Number.isFinite(input)||!Number.isFinite(inputCapacity)||inputCapacity<=0||input<0||input>inputCapacity+EPSILON)errors.push("invalid-converter-input-buffer:"+b.uid);
+      if(!Number.isFinite(output)||!Number.isFinite(outputCapacity)||outputCapacity<=0||output<0||output>outputCapacity+EPSILON)errors.push("invalid-converter-output-buffer:"+b.uid);
+      if(!Number.isFinite(inputMass)||inputMass<0||inputMass>input*100000+EPSILON)errors.push("invalid-converter-input-contamination:"+b.uid);
+      if(!Number.isFinite(outputMass)||outputMass<0||outputMass>output*100000+EPSILON)errors.push("invalid-converter-output-contamination:"+b.uid);
+      if(!Number.isFinite(processTemp)||processTemp< -100||processTemp>1000)errors.push("invalid-converter-temperature:"+b.uid);
+      if(!Number.isFinite(converted)||converted<0||!Number.isFinite(conversionLoss)||conversionLoss<0)errors.push("invalid-converter-production-ledger:"+b.uid);
     }
     if(b.type==="fluidValve"&&typeof b.valveOpen!=="boolean")errors.push("invalid-valve-state:"+b.uid);
     if(b.type==="fluidPipe"&&(
@@ -509,6 +701,7 @@ export function replaceFluidFilterMedia(building){
 export function setFluidType(building,fluidType){
   if(!building||!FACILITY_SET.has(building.type)||!isFluidType(fluidType))return false;
   if(building.type==="fluidPump"&&!["water","fuel"].includes(fluidType))return false;
+  if(FLUID_CONVERTER_CONFIG[building.type])return false;
   if(building.type==="fluidTank"&&finite(building.fluidVolumeL)>EPSILON&&building.fluidType!==fluidType)return false;
   building.fluidType=fluidType;return true;
 }

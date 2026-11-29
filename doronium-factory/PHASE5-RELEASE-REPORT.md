@@ -1,6 +1,8 @@
-# Doronium Factory — Phase 5 Release Readiness Report
+# Doronium Factory — Save Integrity Phase 5 Release Readiness Report
 
-Date: 2026-11-29  
+Date: 2026-11-29
+
+> Numbering note: this report's “Phase 5” refers to the independent save-integrity/provenance milestone below, not Fluid System Phase 5. The fluid-network stages are tracked separately in `Docs/IMPLEMENTATION_LOG.md` and `Docs/SPEC_GAP_MATRIX.md`. 
 Branch: `feature/doronium-phase3-4-finalize`  
 Scope: browser-based Three.js implementation in `doronium-factory/`
 
@@ -23,7 +25,7 @@ Scope: browser-based Three.js implementation in `doronium-factory/`
 
 ## Remaining release limitations
 
-- The independent full fluid network (pipes, pumps, valves, pressure/flow routing) is not part of the completed Phase 3/4 PR and remains separate work.
+- The fluid simulation is deterministic game logic, not a continuous CFD or thermodynamic steam solver. Its implementation milestones are separate from this save-integrity report; consult the fluid Phase 1–5 log for current status.
 - This report does not claim completion of every Unity-only asset/audio requirement in the larger design document, including final production LOD assets, a complete 40-track OST manifest, advanced subtitle/volume mixing, or a measured physical-device performance profile.
 - Production deployment is not considered complete until the reviewed branch is merged and the repository's actual deployment result is verified.
 

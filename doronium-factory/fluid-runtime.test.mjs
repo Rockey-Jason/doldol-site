@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  FLUID_TYPES,createFluidState,resolveFluidNetworks,validateFluidState,
-  setFluidValve,setFluidType,normalizeFluidFacility,replaceFluidFilterMedia
+  FLUID_TYPES,FLUID_CONVERTER_CONFIG,createFluidState,resolveFluidNetworks,
+  advanceFluidConverters,validateFluidState,setFluidValve,setFluidType,
+  normalizeFluidFacility,replaceFluidFilterMedia
 } from "./fluid-runtime.js";
 
 const recipe=(fluidInputs,time=10)=>({fluidInputs,time});
@@ -263,4 +264,101 @@ test("fluid validation rejects invalid filter media, pipe throughput and source 
   assert.ok(second.errors.includes("invalid-pipe-condition-or-flow:pipe"));
   const third=validateFluidState({worldNodes:{"1,1":{type:"water",amount:2,contaminationPPM:-1}}});
   assert.ok(third.errors.includes("invalid-fluid-source:1,1"));
+});
+
+
+test("boiler stores finite input, heats to boiling target and converts only buffered water",()=>{
+  const boiler={uid:"boiler",type:"fluidBoiler",fluidInputBufferL:0,
+    fluidOutputBufferL:0,processTemperatureC:20};
+  const state=createFluidState();
+  state.delivered={boiler:{water:10}};
+  boiler.lastFluidInputContaminationPPM=40;
+  advanceFluidConverters({buildings:[boiler],fluidState:state,deltaSeconds:.1,powerRatioForBuilding:()=>1});
+  assert.equal(boiler.fluidInputBufferL,10);
+  assert.equal(boiler.fluidOutputBufferL,0,"water must remain buffered while the boiler heats");
+  assert.equal(boiler.status,"CONDITIONING");
+  state.delivered={};
+  for(let i=0;i<60;i++)advanceFluidConverters({buildings:[boiler],fluidState:state,deltaSeconds:.1,powerRatioForBuilding:()=>1});
+  assert.ok(boiler.processTemperatureC>=100);
+  assert.ok(boiler.fluidOutputBufferL>0);
+  assert.ok(boiler.fluidOutputBufferL<=10);
+  assert.ok(Math.abs(boiler.fluidOutputContaminantMG/boiler.fluidOutputBufferL-40)<1e-8,
+    "the boiler must carry input contaminant mass into the steam buffer");
+  assert.ok(state.totalConvertedL>0);
+  assert.equal(state.totalConversionLossL,0);
+});
+
+test("condenser returns 95 percent of steam as water and records conversion loss",()=>{
+  const condenser={uid:"condenser",type:"fluidCondenser",fluidInputBufferL:10,
+    fluidInputContaminantMG:500,fluidOutputBufferL:0,fluidOutputContaminantMG:0,
+    processTemperatureC:120};
+  const state=createFluidState();
+  for(let i=0;i<50;i++)advanceFluidConverters({buildings:[condenser],fluidState:state,deltaSeconds:.1,powerRatioForBuilding:()=>1});
+  assert.ok(condenser.processTemperatureC<=80);
+  assert.ok(condenser.fluidOutputBufferL>0);
+  assert.ok(Math.abs(condenser.fluidOutputBufferL/10-.95)<1e-8);
+  assert.ok(Math.abs(condenser.fluidConversionLossL-.5)<1e-8);
+  assert.ok(Math.abs(state.totalConversionLossL-.5)<1e-8);
+  assert.ok(Math.abs(condenser.fluidOutputContaminantMG-500)<1e-8,
+    "contaminant mass must be carried through the phase-change process");
+});
+
+test("unpowered or full-output converters pause without creating or discarding fluid",()=>{
+  const unpowered={uid:"boiler",type:"fluidBoiler",fluidInputBufferL:10,
+    fluidInputContaminantMG:100,fluidOutputBufferL:0,processTemperatureC:100};
+  const full={uid:"condenser",type:"fluidCondenser",fluidInputBufferL:10,
+    fluidInputContaminantMG:100,fluidOutputBufferL:500,fluidOutputContaminantMG:50000,processTemperatureC:80};
+  const state=createFluidState();
+  const off=advanceFluidConverters({buildings:[unpowered],fluidState:state,deltaSeconds:1,powerRatioForBuilding:()=>.79});
+  assert.equal(unpowered.fluidInputBufferL,10);
+  assert.equal(unpowered.fluidOutputBufferL,0);
+  assert.equal(unpowered.status,"PAUSED_POWER");
+  const blocked=advanceFluidConverters({buildings:[full],fluidState:state,deltaSeconds:1,powerRatioForBuilding:()=>1});
+  assert.equal(full.fluidInputBufferL,10);
+  assert.equal(full.fluidOutputBufferL,500);
+  assert.equal(full.status,"PAUSED_OUTPUT");
+  assert.equal(blocked.blockedByOutput,1);
+  assert.equal(state.totalConvertedL,0);
+  assert.equal(off.changed,false);
+});
+
+test("converter output buffer is a finite source in the downstream fluid network",()=>{
+  const boiler={uid:"boiler",type:"fluidBoiler",x:0,y:0,fluidOutputBufferL:5,
+    fluidOutputBufferCapacityL:100,fluidOutputContaminantMG:200,
+    fluidOutputPressureKPa:220,processTemperatureC:100};
+  const pipeNode=pipe("steam-pipe",1,0,"steam");
+  const consumer=machine("steam-consumer",2,0,{steam:10});
+  consumer.fluidRecipe.time=1;
+  const state=createFluidState();
+  const result=resolveFluidNetworks({buildings:[boiler,pipeNode,consumer],deltaSeconds:1,state,
+    getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
+  assert.ok(Math.abs(result.deliveries["steam-consumer"].steam-5)<1e-8);
+  assert.equal(boiler.fluidOutputBufferL,0);
+  assert.ok(Math.abs(result.networks[0].contaminationPPM-40)<1e-8);
+  assert.equal(result.networks[0].processOutputCount,1);
+  assert.equal(validateFluidState({buildings:[boiler,pipeNode,consumer],networks:result.networks}).valid,true);
+});
+
+test("converter persistence validation rejects overfilled or impossible buffers",()=>{
+  const boiler={uid:"boiler",type:"fluidBoiler",fluidInputBufferL:301,
+    fluidInputBufferCapacityL:300,fluidOutputBufferL:0,fluidOutputBufferCapacityL:500};
+  const result=validateFluidState({buildings:[boiler]});
+  assert.ok(result.errors.includes("invalid-converter-input-buffer:boiler"));
+});
+
+
+test("boiler and condenser normalize fixed fluid ports and conversion buffers",()=>{
+  const boiler={uid:"boiler",type:"fluidBoiler",fluidType:"coolant"};
+  const condenser={uid:"condenser",type:"fluidCondenser",fluidType:"fuel"};
+  normalizeFluidFacility(boiler);
+  normalizeFluidFacility(condenser);
+  assert.equal(boiler.fluidType,"water");
+  assert.equal(condenser.fluidType,"steam");
+  assert.equal(boiler.fluidInputBufferCapacityL,300);
+  assert.equal(boiler.fluidOutputBufferCapacityL,500);
+  assert.equal(condenser.fluidInputBufferCapacityL,300);
+  assert.equal(condenser.fluidOutputBufferCapacityL,500);
+  assert.equal(setFluidType(boiler,"coolant"),false);
+  assert.equal(setFluidType(condenser,"fuel"),false);
+  assert.equal(FLUID_CONVERTER_CONFIG.fluidCondenser.outputYield,.95);
 });
