@@ -41,7 +41,7 @@
 
 See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 1. 192×160 tiles and legacy coordinate scale do not equal the 2048m×2048m spec world.
-2. No full graph-based FluidNetwork, tanks/valves/flow/contamination/reservations.
+2. Fluid network baseline is now implemented (separate typed graph, finite extraction, pumps, pipes, valves, tanks, pressure/flow, powered heating/cooling/filter primitives and production gating); full chemical conversion, contaminant-source/refinement contracts and continuous fluid physics remain open.
 3. Power uses aggregate generator/consumer totals, not isolated NetworkID topology and battery/transmission graph.
 4. Conveyor logic is one-dimensional adjacency transfer, without full sorter/splitter/merger/loop policy and global ownership ledger.
 5. Machine failure profiles/outcomes are not connected to live production.
@@ -66,3 +66,43 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The virtual one-hour test executes 36,000 fixed simulation ticks; it does not observe the app for a real wall-clock hour.
 - CI and Pages deployment results must be recorded from their actual workflow runs.
 - No Unity project/build is part of the approved browser-game target.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 1–2 re-audit
+
+### Current implementation verified on branch `project-infinity/phase1-fluid-networks-20261129`
+
+- Latest verified source commit: `495c2e9ea94bdfae471e287e8793f22947e8fe3d`.
+- GitHub Actions run [46230882057](https://github.com/Rockey-Jason/doldol-site/actions/runs/46230882057) — both `validate-web-game` and `browser-regression` succeeded.
+- Node/static job: all **73/73** Node unit tests passed, including new fluid-runtime and mine-system suites, existing data/runtime/save tests, and syntax checks.
+- Browser regression: desktop and mobile-emulation Three.js WebGL renderer initialized; assertions for five mine instances, legacy mine migration, independent ore state, per-mine extraction statistics, per-mine elevator buffers, mine reticle/harvest, fluid dashboard, finite tank/source accounting and factory systems passed.
+- Virtual stress loop ran **36,000 fixed simulation ticks** and produced **296 iron plates**, with existing production ledger assertions preserved. This is a virtual simulation run, not a wall-clock 60-minute device soak.
+- Mobile viewport regression used 390×844 browser emulation; it is not a physical Android/iOS test.
+
+### Phase 1 — Fluid network
+
+- New renderer-independent `fluid-runtime.js`: seven fluid types, deterministic connected networks, source/pump flow, priority allocation, pressure drop, consumer minimum pressure, finite tanks, valve isolation, pipe wear/leak, thermal state and filter primitives.
+- Eight placeable fluid infrastructure facilities and one example fluid-reactor production facility integrated into `BUILDINGS`.
+- Dedicated fluid construction category, management tab and machine inspector controls added.
+- Simulation calls the fluid resolver once per canonical 0.1-second tick after power allocation. Fluid recipe production is throttled by actual delivered fraction and halts when no fluid is delivered.
+- Save path validates mine registry, fluid facilities, source quantities and network data before snapshot persistence. Existing local key, cloud key/table and save-envelope/checksum mechanism remain unchanged.
+- Performance safeguard: full fluid/world validation is not repeated on each simulation tick; authoritative validation runs before persistence.
+
+### Phase 2 — Independent mine exploration
+
+- New `mine-system.js` and tests generate five named mine instances from world seed + mine ID.
+- Each mine independently owns five levels of tunnel topology, branches, mineral locations and quantities; deposits include mine ID, level, coordinates, seed and depth.
+- Mine entry/exit, current mine ID/level, tunnel collision/pathing, renderer rebuild identity, mining, automated miner selection and statistics are connected to the active mine.
+- Mine-specific stats store per-resource mined quantities, total mined count and last extraction simulation time.
+- Mine elevator buffers use `mineID:level` keys, with a mine selector in the equipment inspector. Legacy level-only buffers migrate to the legacy player's nearest/primary mine.
+- Legacy mine registry absence in older saves migrates prior deposits into one mine; other mine instances retain their independent generated deposits. Legacy mine-aware buildings lacking an ID are assigned by nearest entrance during migration.
+- Save `worldVersion` is now 6. Existing account/cloud storage keys and save envelope format remain unchanged.
+
+### Known limitations retained deliberately
+
+- Pressure and flow are game-level deterministic approximations based on grid connectivity, path distance and per-fluid resistance; they are not a continuous computational-fluid-dynamics solver.
+- Direct world extraction currently covers water and crude-oil/fuel source nodes. Other fluid types can be staged through finite inventory-to-tank transfer; full material conversion, steam generation/condensation, chemical process chains and contamination sources/refinement are not complete.
+- The filter, heater and cooler currently expose runtime primitives; a full catalog of contaminant sources, filter cartridges and all recipe temperature compatibility contracts is still required.
+- Mine worlds are independently generated within the existing finite 40×24 underground dimensions and 5 levels; this does not resolve the separate canonical 2048m×2048m surface-world scale conflict.
+- Actual Android/iOS, low-end physical PC, thermal/memory soak and wall-clock one-hour tests remain Not Verifiable from GitHub CI.
+- Production, shipping contracts, global power topology/batteries/transmission and canonical Infinity manifest/power units remain separate Partial/Conflict gates.
