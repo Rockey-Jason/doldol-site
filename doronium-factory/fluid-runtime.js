@@ -84,6 +84,7 @@ export function resolveFluidNetworks({
       tank.fluidCapacityL=capacity;tank.fluidAmount=amount;
       return {tank,capacity,amount,fluidID:amount>0?String(tank.fluidType||""):""};
     });
+    const unknownTankFluid=storedByTank.some(x=>x.amount>1e-9&&!x.fluidID);
     const tankTypes=[...new Set(storedByTank.filter(x=>x.amount>1e-9).map(x=>x.fluidID).filter(Boolean))];
     const pumpSources=pumps.map(pump=>{
       const source=getFluidSource(pump);
@@ -108,6 +109,7 @@ export function resolveFluidNetworks({
     consumersForNetwork.sort((a,b)=>a.priority-b.priority||compareUID(a.consumer,b.consumer)||a.fluidID.localeCompare(b.fluidID));
     const baseSummary={id,pipeCount,tankCount:tanks.length,pumpCount:pumps.length,valveCount:network.valves.length,consumerCount:new Set(consumersForNetwork.map(x=>x.consumer.uid)).size,fluidID:fluidTypes.length===1?fluidTypes[0]:null,producedLiters:0,deliveredLiters:0,storedLiters:storedByTank.reduce((sum,x)=>sum+x.amount,0),overflowLiters:0,flowCapacityLps:pipeCount*FLUID_PIPE_FLOW_LPS,status:"IDLE"};
     if(pipeCount===0){baseSummary.status="PIPE_REQUIRED";summaries.push(baseSummary);continue}
+    if(unknownTankFluid){baseSummary.status="UNKNOWN_TANK_FLUID";summaries.push(baseSummary);continue}
     if(fluidTypes.length>1){baseSummary.status="MIXED_FLUID";summaries.push(baseSummary);continue}
     const fluidID=fluidTypes[0]||"";
     if(!fluidID){baseSummary.status=pumps.length&&pumpSources.length===0?"NO_SOURCE":"IDLE";summaries.push(baseSummary);continue}
@@ -139,10 +141,10 @@ export function resolveFluidNetworks({
       stock-=amount;flowRemaining-=amount;delivered+=amount;
     }
     for(const row of storedByTank)row.tank.fluidAmount=0;
-    let toStore=Math.min(stock,tankRoom,flowRemaining);
+    let toStore=Math.min(stock,storedByTank.reduce((sum,row)=>sum+row.capacity,0),flowRemaining);
     for(const row of storedByTank){
       if(toStore<=1e-9)break;
-      const amount=Math.min(toStore,Math.max(0,row.capacity-row.amount));
+      const amount=Math.min(toStore,row.capacity);
       if(amount<=1e-9)continue;
       row.tank.fluidType=fluidID;row.tank.fluidAmount=amount;
       toStore-=amount;stock-=amount;
