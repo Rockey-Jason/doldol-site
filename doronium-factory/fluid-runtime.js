@@ -232,6 +232,8 @@ export function resolveFluidNetworks({
     if(!isFluidType(fluidType))continue;
     const facilities=component.nodes.filter(n=>n.role==="facility");
     const sinks=component.nodes.filter(n=>n.role==="consumer");
+    /* A consumer without any physical facility is disconnected, not a fluid network. */
+    if(!facilities.length)continue;
     const pumps=facilities.filter(n=>n.type==="fluidPump").map(n=>({node:n,source:sourceForPump(n.building,worldNodes)})).filter(x=>x.source);
     const tanks=facilities.filter(n=>n.type==="fluidTank");
     const pipeNodes=facilities.filter(n=>n.type==="fluidPipe");
