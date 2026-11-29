@@ -224,6 +224,9 @@ try {
   assert.ok(depleted.health < 100, "Hunger and thirst depletion must damage health");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
+  const aimedMineTarget=await desktop.evaluate(()=>window.__doroniumFactoryTest.aimedMineTarget());
+  assert.equal(aimedMineTarget?.type,"stone","The first-person mining reticle must hit the intended mine deposit");
+  assert.equal(aimedMineTarget?.mine,true,"The reticle must identify a per-mine deposit, not a surface node");
   const miningBefore = await desktop.evaluate(() => ({ stone: window.__doroniumFactoryTest.snapshot().inventory.stone || 0 }));
   await desktop.locator("#action-button").click();
   const miningAfter = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot());
