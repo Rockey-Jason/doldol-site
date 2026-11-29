@@ -413,7 +413,10 @@ test("pump wear causes a real breakdown, stops extraction, and repair restores f
   const resumed=resolveFluidNetworks({buildings,worldNodes:{"0,0":source},deltaSeconds:1,state:stopped.state,
     getRecipe:b=>b.fluidRecipe||null,canRequestFluid:b=>!!b.fluidRecipe,powerRatioForBuilding:()=>1});
   assert.ok(resumed.deliveries["wear-consumer"].water>0);
-  assert.equal(repairFluidFacility(pumpNode),false);
+  assert.ok(pumpNode.condition<100,"a repaired pump must accumulate wear again when it resumes real extraction");
+  assert.equal(repairFluidFacility(pumpNode),true,"a pump that has worn again must be eligible for another repair");
+  assert.equal(pumpNode.condition,100);
+  assert.equal(repairFluidFacility(pumpNode),false,"a fully repaired pump must not consume repair materials twice");
 });
 
 test("damaged pipes leak a conserved portion of finite flow and record contaminant loss",()=>{
