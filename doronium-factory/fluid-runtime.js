@@ -316,7 +316,9 @@ export function resolveFluidNetworks({
       b.fluidVolumeL=volume+fill;pumpSurplus-=fill;
       if(fill>0){b.fluidType=fluidType;b.fluidTempC=finite(b.fluidTempC,FLUID_TYPE_INFO[fluidType].temperatureC)}
     }
-    const temperatureC=applyThermalCondition(facilities,FLUID_TYPE_INFO[fluidType].temperatureC,dt,powerRatioForBuilding);
+    const storedTemperatures=facilities.map(node=>Number(node.building.fluidTempC)).filter(Number.isFinite);
+    const initialTemperature=storedTemperatures.length?storedTemperatures.reduce((sum,value)=>sum+value,0)/storedTemperatures.length:FLUID_TYPE_INFO[fluidType].temperatureC;
+    const temperatureC=applyThermalCondition(facilities,initialTemperature,dt,powerRatioForBuilding);
     for(const node of facilities)if(node.type==="fluidFilter"){
       const b=node.building,ratio=clamp(powerRatioForBuilding(b),0,1);
       if(ratio>=.8)b.contaminationPPM=Math.max(0,finite(b.contaminationPPM)*Math.max(0,1-.015*dt));
