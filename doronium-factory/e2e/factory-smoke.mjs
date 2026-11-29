@@ -230,6 +230,8 @@ try {
   assert.equal(miningAfter.inventory.stone, miningBefore.stone + 2, "Clicking the desktop Use button must mine the aimed stone vein");
   assert.equal(miningAfter.mines[miningAfter.player.mineId].levels["1"].deposits["8,12"].amount, 10, "A successful mouse Use action must reduce only the active mine vein by two");
   assert.equal(miningAfter.player.layer, "mine", "The Use button must preserve the underground layer");
+  assert.equal(miningAfter.mines[miningAfter.player.mineId].stats.mined.stone, 2, "Manual mining records must be stored on the active mine only");
+  assert.equal(miningAfter.mines[miningAfter.player.mineId].stats.totalMined, 2, "Each mine must keep its own total extraction ledger");
   const toolGuard = await desktop.evaluate(() => window.__doroniumFactoryTest.toolGuard());
   assert.equal(toolGuard.tool, "axe", "The tool guard must register the equipped axe");
   assert.equal(toolGuard.after, toolGuard.before, "An axe must not mine stone");
