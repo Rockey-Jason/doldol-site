@@ -1775,6 +1775,7 @@ if(E2E_MODE){
    if(!held)throw new Error("Unable to reserve high-grade metadata test stack");
    addItem("doronium_normal",3,{quality:70,purity:75,synthetic:false},false);
    addItem("quartz",2,{quality:90,purity:90,synthetic:false},false);
+   addItem("coldCrystal",2,{quality:90,purity:90,synthetic:false},false);
    addItem("water",8,{quality:90,purity:100,synthetic:false},false);
    syncLegacyInventory(S);
    const aggregateMeta={...S.meta.doronium_normal};
