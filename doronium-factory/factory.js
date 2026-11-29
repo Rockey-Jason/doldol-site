@@ -153,6 +153,28 @@ const RESEARCH=[
 Object.assign(RESOURCE,CATALOG_ITEMS);
 Object.assign(RECIPES,CATALOG_RECIPES);
 const FLUID_ITEM_BY_TYPE=Object.freeze({water:"water",coolant:"coolant",steam:"steam",fuel:"fuel",chemical_solution:"chemicalSolution",liquid_doronium:"liquidDoronium",special_coolant:"specialCoolant"});
+function transferFluidTank(building,mode){
+ if(building?.type!=="fluidTank")return false;
+ const itemID=FLUID_ITEM_BY_TYPE[building.fluidType];if(!itemID||!RESOURCE[itemID]){toast("이 유체 종류는 창고 아이템과 연결되지 않았습니다.","warn");return false}
+ const requested=Math.max(0,Math.floor(Number($("fluid-tank-transfer")?.value)||0)/10)*10;
+ const capacity=Math.max(0,Number(building.fluidCapacityL)||2000),volume=Math.max(0,Number(building.fluidVolumeL)||0);
+ if(requested<10){toast("10L 이상의 양을 입력하세요.","warn");return false}
+ if(mode==="fill"){
+  const units=Math.min(Math.floor(requested/10),Math.floor((capacity-volume)/10));
+  if(units<=0){toast("탱크가 가득 찼습니다.","warn");return false}
+  if(!takeItem(itemID,units)){toast("창고에 충전할 유체가 부족합니다.","warn");return false}
+  building.fluidVolumeL=volume+units*10;
+  if(!Number.isFinite(Number(building.fluidTempC)))building.fluidTempC=FLUID_TYPE_INFO[building.fluidType].temperatureC;
+  log("유체 탱크 충전 · "+FLUID_TYPE_INFO[building.fluidType].name+" "+(units*10)+" L");
+ }else{
+  const units=Math.min(Math.floor(requested/10),Math.floor(volume/10));
+  if(units<=0){toast("회수할 수 있는 유체가 10L 미만입니다.","warn");return false}
+  addItem(itemID,units,{quality:90,purity:100,synthetic:false},false);
+  building.fluidVolumeL=volume-units*10;
+  log("유체 탱크 회수 · "+FLUID_TYPE_INFO[building.fluidType].name+" "+(units*10)+" L");
+ }
+ markDirty();renderMachineDetails();renderFluidPanel();renderInventory();return true;
+}
 const skippedCatalogMachineItems=new Set(["machine_wiremill","machine_storage","machine_conveyor","machine_doronium_fusion"]);
 for(const machine of CATALOG_MACHINES){
  if(skippedCatalogMachineItems.has(machine.itemId))continue;
@@ -440,10 +462,20 @@ function renderInventory(){const items=Object.entries(S.inventory).filter(([id,n
 function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
 
 function renderFactory(){
- const p=currentPower(),built=S.buildings.length;
- const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
+ const p=currentPower(),built=S.buildings.length,fluid=S.fluidState||createFluidState();
+ const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["💧","유체 네트워크",String(fluid.networks?.length||0)+" 개"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
  $("operation-cards").innerHTML=lines.map(x=>'<div class="operation-card"><small>'+x[0]+" "+x[1]+'</small><strong>'+x[2]+'</strong><em>실시간 운영 지표</em></div>').join("");
- renderMachineDetails();renderEvents();
+ renderMachineDetails();renderEvents();renderFluidPanel();
+}
+function renderFluidPanel(){
+ const el=$("fluid-network-panel");if(!el)return;
+ const state=S.fluidState||createFluidState(),networks=state.networks||[];
+ const facilities=S.buildings.filter(b=>FLUID_FACILITY_TYPES.includes(b.type));
+ const totals=networks.reduce((a,n)=>({flow:a.flow+n.flowLps,stored:a.stored+n.storedL,pressure:Math.max(a.pressure,n.pressureKPa)}),{flow:0,stored:0,pressure:0});
+ const cards=networks.map(n=>'<article class="fluid-network-card"><div class="fluid-network-head"><strong>'+n.name+'</strong><span>'+n.facilityCount+' 설비 · '+n.consumerCount+' 소비처</span></div><div class="fluid-network-metrics"><div><small>압력</small><b>'+n.pressureKPa.toFixed(1)+' kPa</b></div><div><small>유량</small><b>'+n.flowLps.toFixed(2)+' L/s</b></div><div><small>온도</small><b>'+n.temperatureC.toFixed(1)+' °C</b></div><div><small>저장</small><b>'+fmt(n.storedL)+' / '+fmt(n.capacityL)+' L</b></div></div><div class="fluid-network-foot"><span>요청 '+n.requestedL.toFixed(2)+' L</span><span>공급 '+n.deliveredL.toFixed(2)+' L</span><span>누출 '+n.leakedL.toFixed(3)+' L</span></div></article>').join("");
+ const rows=facilities.map(b=>{const name=buildingDef(b.type)?.name||b.type;const amount=b.type==="fluidTank"?(fmt(b.fluidVolumeL||0)+" / "+fmt(b.fluidCapacityL||2000)+" L"):(Number(b.fluidFlowLps||0).toFixed(2)+" L/s");return '<button class="fluid-facility-row" data-fluid-facility="'+b.uid+'"><span><b>'+name+'</b><small>'+(FLUID_TYPE_INFO[b.fluidType]?.name||b.fluidType)+' · '+(b.fluidNetworkID||"네트워크 미연결")+'</small></span><strong>'+amount+'</strong></button>'}).join("");
+ el.innerHTML='<div class="fluid-summary-grid"><div><small>연결 네트워크</small><b>'+networks.length+'</b></div><div><small>최대 압력</small><b>'+totals.pressure.toFixed(1)+' kPa</b></div><div><small>총 유량</small><b>'+totals.flow.toFixed(2)+' L/s</b></div><div><small>탱크 저장량</small><b>'+fmt(totals.stored)+' L</b></div></div>'+(cards||'<div class="inspector-empty"><span>💧</span><strong>연결된 유체 네트워크가 없습니다.</strong><p>물 또는 유정 위에 펌프를 설치하고 파이프, 탱크, 소비 설비를 연결하세요.</p></div>')+'<div class="fluid-facility-list">'+(rows||'<p class="muted-small">아직 설치된 유체 설비가 없습니다.</p>')+'</div>';
+ el.querySelectorAll("[data-fluid-facility]").forEach(button=>button.addEventListener("click",()=>{selectedBuilding=button.dataset.fluidFacility;changePanel("factory");renderMachineDetails()}));
 }
 function renderMachineDetails(){
  const el=$("machine-details"),b=S.buildings.find(x=>x.uid===selectedBuilding);
@@ -471,6 +503,10 @@ function renderMachineDetails(){
   const fusionInfo=fusionStage?'<div class="machine-buffer"><span>퓨전 단계</span><b>'+(S.fusionJob.stage+1)+'/7 · '+fusionStage.name+'</b></div><div class="machine-buffer"><span>단계 목표</span><b>'+fusionStage.temp+'°C · '+fusionStage.pressure+' MPa · '+fmt(fusionStage.power)+' kW · '+fusionStage.time+'초</b></div>':"";
  const fusionDiagnosticMarkup=b.type==="fusion"?'<div class="catalog-machine-recipe"><strong>안전 진단 · 사전 검사 3종</strong>'+(S.fusionDiagnostics?fusionDiagnosticsHTML(S.fusionDiagnostics):'<small>전력 안정성 · 압력 센서 교정 · 비상 냉각</small>')+'<button class="action-button secondary" id="machine-fusion-diagnostics">안전 진단 실행</button></div>':"";
  const powerStorageInfo=d?.batteryStorage?'<div class="machine-buffer"><span>축전 에너지</span><b>'+fmt(b.storedEnergyKJ||0)+' / '+fmt(d.batteryStorage.capacityKJ)+' kJ</b></div><div class="machine-buffer"><span>충전·방전 한도</span><b>'+fmt(d.batteryStorage.maxInputKW)+' / '+fmt(d.batteryStorage.maxOutputKW)+' kW</b></div>':"";
+ const isFluidFacility=FLUID_FACILITY_TYPES.includes(b.type);
+ const fluidOptions=(b.type==="fluidPump"?FLUID_TYPES.filter(t=>["water","fuel"].includes(t)):FLUID_TYPES).map(t=>'<option value="'+t+'" '+((b.fluidType||"water")===t?"selected":"")+'>'+FLUID_TYPE_INFO[t].name+'</option>').join("");
+ const fluidNetwork=(S.fluidState?.networks||[]).find(n=>n.id===b.fluidNetworkID);
+ const fluidFacilityMarkup=isFluidFacility?'<div class="catalog-machine-recipe fluid-config"><label for="machine-fluid-type">유체 종류</label><select id="machine-fluid-type">'+fluidOptions+'</select><div class="machine-buffer"><span>네트워크 압력</span><b>'+Number(b.fluidPressureKPa||0).toFixed(1)+' kPa</b></div><div class="machine-buffer"><span>현재 유량</span><b>'+Number(b.fluidFlowLps||0).toFixed(2)+' L/s</b></div><div class="machine-buffer"><span>상태</span><b>'+(fluidNetwork?"연결됨":"네트워크 미연결")+'</b></div>'+(b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+fmt(b.fluidVolumeL||0)+' / '+fmt(b.fluidCapacityL||2000)+' L</b></div><label for="fluid-tank-transfer">이동할 양 (L, 10L 단위)</label><input id="fluid-tank-transfer" type="number" min="10" step="10" value="100"><div class="lift-actions"><button class="action-button secondary" id="fluid-tank-fill">창고에서 충전</button><button class="action-button" id="fluid-tank-drain">창고로 회수</button></div>':"")+(b.type==="fluidValve"?'<button class="action-button secondary" id="fluid-valve-toggle">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"")+(b.type==="fluidHeater"||b.type==="fluidCooler"?'<div class="machine-buffer"><span>목표 온도</span><b>'+Number(b.targetTemperatureC??(b.type==="fluidHeater"?120:5)).toFixed(1)+' °C</b></div>':"")+'<small>유체는 네트워크 공급량만큼만 이동합니다. 종류가 다른 파이프는 서로 연결되지 않습니다.</small></div>':"";
  el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div><div class="machine-kpi"><div><small>생산 공정</small><b>'+(recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이 고기 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비")+'</b></div><div><small>공정 진행률</small><b>'+Math.round(clamp(b.type==="fusion"&&S.fusionJob?(S.fusionJob.progress/(fusionStage?.time||1))*100:(b.progress||0)/(recipe?.time||10)*100,0,100))+'%</b></div></div>'+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
