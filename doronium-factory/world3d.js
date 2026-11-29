@@ -1,6 +1,6 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, biomeGroundColor } from "./terrain-system.js?v=7";
-import { getMine, getMineLevel, mineTunnelAt } from "./mine-system.js?v=1";
+import { getMine, getMineLevel, mineTunnelAt, MINE_EQUIPMENT_CONFIG } from "./mine-system.js?v=3";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -369,7 +369,12 @@ export function createWorld3D(canvas, getState) {
       console.warn("Mine instance or level is missing",mineID,level);
       return;
     }
-    const rock=mat(0x34414a,.12,.95),rail=mat(0x8b9aa0,.72,.42);
+    const rock=mat(0x34414a,.12,.95);
+    const geologyMaterials={
+      granite:mat(0x47545d,.12,.97),limestone:mat(0x68726e,.15,.96),
+      basalt:mat(0x303b43,.1,.98),shale:mat(0x51535a,.2,.96),sandstone:mat(0x806d54,.18,.96)
+    };
+    const rockAt=(x,z)=>geologyMaterials[layer.geology?.[x+","+z]?.type]||rock;
     const supportWood=mat(0x604a34,.1,.94),supportMetal=mat(0x73838b,.66,.5);
     const cells=Object.keys(layer.tunnels||{}).filter(key=>layer.tunnels[key]===true).map(key=>{
       const [x,z]=key.split(",").map(Number);return {x,z};
@@ -387,10 +392,18 @@ export function createWorld3D(canvas, getState) {
     const wallHeight=29,wallThickness=3;
     for(const p of cells){
       const x=p.x*32,z=p.z*32;
-      if(!mineTunnelAt(layer,p.x-1,p.z))makeBox(mineRoot,x-16,floorY+13,z,wallThickness,wallHeight,32,rock);
-      if(!mineTunnelAt(layer,p.x+1,p.z))makeBox(mineRoot,x+16,floorY+13,z,wallThickness,wallHeight,32,rock);
-      if(!mineTunnelAt(layer,p.x,p.z-1))makeBox(mineRoot,x,floorY+13,z-16,32,wallHeight,wallThickness,rock);
-      if(!mineTunnelAt(layer,p.x,p.z+1))makeBox(mineRoot,x,floorY+13,z+16,32,wallHeight,wallThickness,rock);
+      const faces=[
+        {dx:-1,dz:0,px:x-16,pz:z,sx:wallThickness,sz:32},
+        {dx:1,dz:0,px:x+16,pz:z,sx:wallThickness,sz:32},
+        {dx:0,dz:-1,px:x,pz:z-16,sx:32,sz:wallThickness},
+        {dx:0,dz:1,px:x,pz:z+16,sx:32,sz:wallThickness}
+      ];
+      for(const face of faces){
+        const rx=p.x+face.dx,rz=p.z+face.dz;
+        if(mineTunnelAt(layer,rx,rz))continue;
+        const wall=makeBox(mineRoot,face.px,floorY+13,face.pz,face.sx,wallHeight,face.sz,rockAt(rx,rz));
+        wall.userData={cell:{x:rx,z:rz},targetKind:{kind:"mineRock",mineId,level,x:rx,z:rz}};
+      }
     }
 
     // Timber/metal support arches follow each generated main tunnel instead of
@@ -410,19 +423,22 @@ export function createWorld3D(canvas, getState) {
 
     for(const node of Object.values(layer.deposits||{})){
       if(node.amount<=0)continue;
+      if(!node.exposed){
+        if(node.discovered){
+          const trace=new THREE.Group();trace.position.set(node.x*32,floorY+18,node.z*32);
+          trace.userData={cell:{x:node.x,z:node.z},targetKind:{kind:"mineRock",mineId:mineID,level,x:node.x,z:node.z}};
+          mineRoot.add(trace);
+          const glow=makeSphere(trace,0,0,0,3.2,mat(0x4db8cc,.24,.45,0x1b718a));
+          glow.material.transparent=true;glow.material.opacity=.52;
+          if(highEndDevice){const light=new THREE.PointLight(0x54dbe2,.22,24,2);light.position.y=2;trace.add(light);}
+        }
+        continue;
+      }
       const g=new THREE.Group();g.position.set(node.x*32,node.depthY,node.z*32);
-      g.userData={
-        cell:{x:node.x,z:node.z},
-        targetKind:{kind:"resource",type:node.type,mine:true,mineId:mineID,level,depthY:node.depthY}
-      };
+      g.userData={cell:{x:node.x,z:node.z},targetKind:{kind:"resource",type:node.type,mine:true,mineId:mineID,level,depthY:node.depthY}};
       mineRoot.add(g);
-      // Reliable central aim proxy: the visible ore shards intentionally sit
-      // around the deposit core, so a thin invisible collider keeps the player
-      // from aiming through gaps between decorative crystals.
-      const aimProxy=new THREE.Mesh(
-        new THREE.BoxGeometry(18,16,18),
-        new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide})
-      );
+      const aimProxy=new THREE.Mesh(new THREE.BoxGeometry(18,16,18),
+        new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
       aimProxy.position.y=5;aimProxy.userData.mineHitProxy=true;g.add(aimProxy);
       makeBox(g,0,-2,0,13,8,13,mat(0x1a2932,.08,.98));
       if(String(node.type).startsWith("doronium_"))makeCrystal(g,node.type,0,5,0,3.1);
@@ -434,9 +450,45 @@ export function createWorld3D(canvas, getState) {
           m.rotation.set(i*.3,i*.6,i*.2);m.castShadow=true;g.add(m);
         }
       }
-      if(highEndDevice){
-        const glow=new THREE.PointLight(String(node.type).startsWith("doronium_")?0x55dcec:0x8ca8b5,.35,34,2);
-        glow.position.y=8;g.add(glow);
+      if(highEndDevice){const glow=new THREE.PointLight(String(node.type).startsWith("doronium_")?0x55dcec:0x8ca8b5,.35,34,2);glow.position.y=8;g.add(glow);}
+    }
+    const waterMaterial=new THREE.MeshStandardMaterial({color:0x1685a4,roughness:.22,metalness:.12,transparent:true,opacity:.68,emissive:0x063748,emissiveIntensity:.25});
+    for(const key of Object.keys(layer.waterCells||{})){
+      const [x,z]=key.split(",").map(Number);
+      if(!mineTunnelAt(layer,x,z))continue;
+      const water=makeBox(mineRoot,x*32,floorY+1.1,z*32,27,.7,27,waterMaterial,false);
+      water.userData={cell:{x,z},targetKind:{kind:"mineWater",mineId:mineID,level,x,z}};
+    }
+    const machineMaterials={
+      metal:mat(0x657781,.72,.42),dark:mat(0x263943,.28,.76),
+      gold:mat(0xd7af62,.55,.36),rubber:mat(0x202b32,.05,.98)
+    };
+    for(const machine of layer.equipment||[]){
+      const cfg=MINE_EQUIPMENT_CONFIG[machine.type];if(!cfg)continue;
+      const g=new THREE.Group();g.position.set(machine.x*32,floorY+2,machine.z*32);
+      g.userData={cell:{x:machine.x,z:machine.z},mineEquipment:machine.id};
+      mineRoot.add(g);
+      if(machine.type==="mineExcavator"){
+        makeBox(g,0,5,0,22,9,18,machineMaterials.gold);
+        for(const side of [-1,1])makeCyl(g,side*8,1,0,3,20,machineMaterials.rubber,10);
+        makeBox(g,2,12,7,5,12,5,machineMaterials.metal);
+        makeBox(g,8,18,7,17,3,3,machineMaterials.gold);
+      }else if(machine.type==="mineDrill"){
+        makeBox(g,0,6,0,20,12,20,machineMaterials.dark);
+        makeCyl(g,0,15,0,5,12,machineMaterials.gold,10);
+        makeCyl(g,0,23,0,2.2,10,machineMaterials.metal,8);
+      }else if(machine.type==="mineCrusher"){
+        makeBox(g,0,8,0,22,16,20,machineMaterials.metal);
+        makeBox(g,0,18,0,13,4,12,machineMaterials.gold);
+        makeCyl(g,0,4,0,4,8,machineMaterials.dark,10);
+      }else if(machine.type==="mineSorter"){
+        makeBox(g,0,6,0,24,10,19,machineMaterials.dark);
+        makeBox(g,0,13,0,18,3,14,machineMaterials.gold);
+        makeBox(g,-6,2,0,3,4,17,machineMaterials.metal);
+      }else{
+        makeBox(g,0,5,0,21,8,17,machineMaterials.gold);
+        for(const side of [-1,1])for(const z of [-5,5])makeCyl(g,side*8,2,z,3,4,machineMaterials.rubber,10);
+        makeBox(g,0,12,-2,11,7,10,machineMaterials.metal);
       }
     }
 
@@ -877,5 +929,5 @@ export function createWorld3D(canvas, getState) {
   function center(x,y){target.set(x*32,terrainHeightAt(x,y),y*32);cameraUpdate();}
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,mineCount:Object.keys(lastRenderedState?.mines||{}).length,activeMineID:lastRenderedState?.player?.mineId||null,activeMineLevel:lastRenderedState?.player?.mineLevel||1,activeTunnelCount:Object.keys(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.tunnels||{}).length,activeDepositCount:Object.keys(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.deposits||{}).length,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:compactDevice?"mobile":lowEndDevice?"low":shadowsEnabled?"high":"balanced",undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return {fps:Math.round(measuredFps),averageFrameMs:Number(measuredFrameMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,mineCount:Object.keys(lastRenderedState?.mines||{}).length,activeMineID:lastRenderedState?.player?.mineId||null,activeMineLevel:lastRenderedState?.player?.mineLevel||1,activeTunnelCount:Object.keys(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.tunnels||{}).length,activeDepositCount:Object.keys(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.deposits||{}).length,activeHiddenVeinCount:Object.values(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.deposits||{}).filter(node=>!node.exposed&&node.amount>0).length,activeExposedVeinCount:Object.values(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.deposits||{}).filter(node=>node.exposed&&node.amount>0).length,activeUndergroundWaterCells:Object.keys(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.waterCells||{}).length,activeMineEquipmentCount:(getMineLevel(lastRenderedState?.mines,lastRenderedState?.player?.mineId,lastRenderedState?.player?.mineLevel)?.equipment||[]).length,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:compactDevice?"mobile":lowEndDevice?"low":shadowsEnabled?"high":"balanced",undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return {fps:Math.round(measuredFps),averageFrameMs:Number(measuredFrameMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
 }
