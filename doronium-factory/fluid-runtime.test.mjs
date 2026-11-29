@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   FLUID_TYPES,createFluidState,resolveFluidNetworks,validateFluidState,
-  setFluidValve,setFluidType,normalizeFluidFacility
+  setFluidValve,setFluidType,normalizeFluidFacility,replaceFluidFilterMedia
 } from "./fluid-runtime.js";
 
 const recipe=(fluidInputs,time=10)=>({fluidInputs,time});
@@ -154,4 +154,113 @@ test("a broken pipe cannot leak fluid beyond the finite network stock",()=>{
   const result=resolver(buildings);
   assert.equal(result.metrics.totalLeakedL,0);
   assert.equal(result.metrics.totalDeliveredL,0);
+});
+
+
+test("pipe flow rating caps delivered volume and finite source extraction",()=>{
+  const source={type:"water",amount:1};
+  const consumer=machine("consumer",2,0,{water:20});
+  consumer.fluidRecipe.time=1;
+  const buildings=[
+    pump("pump",0,0,"water",100),
+    pipe("rated-pipe",1,0,"water",{maxFlowLps:2}),
+    consumer
+  ];
+  const result=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  assert.ok(Math.abs(result.deliveries.consumer.water-2)<1e-8);
+  assert.ok(Math.abs(source.amount-.98)<1e-8);
+  assert.ok(Math.abs(result.networks[0].throughputLps-2)<1e-8);
+  assert.equal(result.networks[0].pipeCapacityLps,2);
+  assert.equal(result.networks[0].flowCapacityLimited,true);
+});
+
+test("powered filter captures contaminant mass and preserves output concentration",()=>{
+  const source={type:"water",amount:1,contaminationPPM:100};
+  const filter={uid:"filter",type:"fluidFilter",x:2,y:0,fluidType:"water",
+    filterMediaCapacityMG:1000,filterMediaLoadMG:0,filterEfficiency:.9,
+    filterMaxFlowLps:10,filterCaptureMGps:1000};
+  const consumer=machine("consumer",3,0,{water:10});
+  consumer.fluidRecipe.time=1;
+  const buildings=[pump("pump",0,0,"water",10),pipe("p1",1,0),filter,consumer];
+  const result=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  assert.ok(Math.abs(result.deliveries.consumer.water-10)<1e-8);
+  assert.ok(Math.abs(result.networks[0].contaminationPPM-10)<1e-8);
+  assert.ok(Math.abs(result.networks[0].capturedContaminantsMG-900)<1e-8);
+  assert.ok(Math.abs(filter.filterMediaLoadMG-900)<1e-8);
+  assert.ok(Math.abs(result.networks[0].consumers[0].contaminationPPM-10)<1e-8);
+});
+
+test("filter media capacity is finite and replacement resets a spent cartridge",()=>{
+  const filter={uid:"filter",type:"fluidFilter",fluidType:"water",
+    filterMediaCapacityMG:100,filterMediaLoadMG:0};
+  assert.equal(replaceFluidFilterMedia(filter),false);
+  filter.filterMediaLoadMG=100;
+  assert.equal(replaceFluidFilterMedia(filter),true);
+  assert.equal(filter.filterMediaLoadMG,0);
+  assert.equal(replaceFluidFilterMedia(filter),false);
+  assert.equal(replaceFluidFilterMedia({uid:"pipe",type:"fluidPipe"}),false);
+});
+
+test("a filter stops capturing when its finite media capacity is exhausted",()=>{
+  const source={type:"water",amount:1,contaminationPPM:75};
+  const filter={uid:"filter",type:"fluidFilter",x:2,y:0,fluidType:"water",
+    filterMediaCapacityMG:100,filterMediaLoadMG:0,filterEfficiency:1,
+    filterMaxFlowLps:10,filterCaptureMGps:1000};
+  const consumer=machine("consumer",3,0,{water:10});
+  consumer.fluidRecipe.time=1;
+  const buildings=[pump("pump",0,0,"water",10),pipe("p1",1,0),filter,consumer];
+  const first=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  assert.ok(Math.abs(filter.filterMediaLoadMG-100)<1e-8);
+  assert.equal(first.networks[0].exhaustedFilterCount,1);
+  assert.ok(Math.abs(first.networks[0].contaminationPPM-65)<1e-8);
+  const second=resolver(buildings,{"0,0":source},{deltaSeconds:1});
+  assert.equal(filter.filterMediaLoadMG,100);
+  assert.equal(second.metrics.totalCapturedContaminantsMG,0);
+  assert.ok(Math.abs(second.networks[0].contaminationPPM-75)<1e-8);
+});
+
+test("unpowered filters do not capture pollutants or consume filter media",()=>{
+  const source={type:"water",amount:1,contaminationPPM:75};
+  const filter={uid:"filter",type:"fluidFilter",x:2,y:0,fluidType:"water",
+    filterMediaCapacityMG:1000,filterMediaLoadMG:0,filterEfficiency:.9,
+    filterMaxFlowLps:10,filterCaptureMGps:1000};
+  const consumer=machine("consumer",3,0,{water:10});
+  consumer.fluidRecipe.time=1;
+  const buildings=[pump("pump",0,0,"water",10),pipe("p1",1,0),filter,consumer];
+  const result=resolver(buildings,{"0,0":source},{
+    deltaSeconds:1,powerRatioForBuilding:b=>b.type==="fluidFilter"?.79:1
+  });
+  assert.ok(Math.abs(result.networks[0].contaminationPPM-75)<1e-8);
+  assert.equal(filter.filterMediaLoadMG,0);
+  assert.equal(result.networks[0].capturedContaminantsMG,0);
+});
+
+test("tank filling stores the filtered concentration and obeys pipe throughput",()=>{
+  const source={type:"water",amount:10,contaminationPPM:100};
+  const filter={uid:"filter",type:"fluidFilter",x:2,y:0,fluidType:"water",
+    filterMediaCapacityMG:1000,filterMediaLoadMG:0,filterEfficiency:.9,
+    filterMaxFlowLps:2,filterCaptureMGps:1000};
+  const tank={uid:"tank",type:"fluidTank",x:3,y:0,fluidType:"water",fluidVolumeL:0,fluidCapacityL:100};
+  const buildings=[
+    pump("pump",0,0,"water",100),
+    pipe("rated-pipe",1,0,"water",{maxFlowLps:2}),
+    filter,tank
+  ];
+  const result=resolver(buildings,{"0,0":source},{deltaSeconds:1,canRequestFluid:()=>false});
+  assert.ok(Math.abs(tank.fluidVolumeL-2)<1e-8);
+  assert.ok(Math.abs(tank.fluidContaminationPPM-10)<1e-8);
+  assert.ok(Math.abs(source.amount-9.98)<1e-8);
+  assert.ok(Math.abs(result.networks[0].throughputLps-2)<1e-8);
+  assert.ok(Math.abs(filter.filterMediaLoadMG-180)<1e-8);
+});
+
+test("fluid validation rejects invalid filter media, pipe throughput and source contamination",()=>{
+  const filter={uid:"filter",type:"fluidFilter",fluidType:"water",filterMediaCapacityMG:100,filterMediaLoadMG:101};
+  const first=validateFluidState({buildings:[filter]});
+  assert.ok(first.errors.includes("invalid-filter-media-or-rating:filter"));
+  const pipeNode={uid:"pipe",type:"fluidPipe",fluidType:"water",condition:100,maxFlowLps:1001};
+  const second=validateFluidState({buildings:[pipeNode]});
+  assert.ok(second.errors.includes("invalid-pipe-condition-or-flow:pipe"));
+  const third=validateFluidState({worldNodes:{"1,1":{type:"water",amount:2,contaminationPPM:-1}}});
+  assert.ok(third.errors.includes("invalid-fluid-source:1,1"));
 });

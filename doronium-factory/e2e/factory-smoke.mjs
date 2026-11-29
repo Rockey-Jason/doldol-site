@@ -101,6 +101,14 @@ try {
   assert.ok(Math.abs(fluidScenario.metrics.totalPumpedL - .1) < 1e-8, "Only the actual tank headroom may be pumped");
   assert.ok(Math.abs(fluidScenario.sourceRemaining - .999) < 1e-8, "Finite source stock must decrease by the extracted volume");
   assert.equal(fluidScenario.validation.valid, true, "Fluid state and source ledgers must validate");
+  const fluidQuality = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidQualityScenario());
+  assert.ok(Math.abs(fluidQuality.sourceRemaining - 9.98) < 1e-8, "Only rated pipe throughput may be extracted from a finite contaminated source");
+  assert.ok(Math.abs(fluidQuality.tankVolume - 2) < 1e-8, "Tank fill must obey the pipe's per-second flow rating");
+  assert.ok(Math.abs(fluidQuality.tankContaminationPPM - 10) < 1e-8, "The tank must store the filtered concentration");
+  assert.ok(Math.abs(fluidQuality.filterLoadMG - 180) < 1e-8, "Captured contaminant mass must consume finite filter media");
+  assert.ok(Math.abs(fluidQuality.metrics.totalCapturedContaminantsMG - 180) < 1e-8, "The fluid ledger must count captured contaminant mass");
+  assert.equal(fluidQuality.network.flowCapacityLimited, true, "The network must report an active pipe flow constraint");
+  assert.equal(fluidQuality.validation.valid, true, "Contamination, filter media and throughput state must pass save validation");
 
   await openPanel(desktop, "inventory");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");

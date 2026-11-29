@@ -119,3 +119,21 @@ See `SPEC_GAP_MATRIX.md`. Overall v4.5.0 Gate remains Partial/Conflict while Flu
 ### Phase 3 limitations
 
 This phase implements deterministic game-level conveyors/facility logistics and timed freight contracts. It does not yet render freight vehicles or solve road/rail routes in the 3D world. Multiple freight hubs, dynamic external market demand/pricing, full Stack ownership-ledger coverage of every transport route and physical device throughput/soak testing remain future work.
+
+
+## 2026-11-29 — PROJECT INFINITY Phase 4: fluid quality and rated flow
+
+- Runtime: `fluid-runtime.js` schema version 2; old fluid save envelopes and world-version identifiers remain unchanged.
+- Source quality: new worlds seed deterministic contamination values on finite water/oil nodes. Legacy source nodes without this optional field remain 0ppm.
+- Mass accounting: source-pump extraction, tank withdrawal, pipe leakage and tank filling are reconciled as actual transferred litres. Contaminant mass is tracked in mg (ppm represented as mg/L) and reported as the transferred network concentration.
+- Filtration: filters run only at the existing 80% power threshold. Each filter has persisted media capacity/load, efficiency, rated liquid throughput and maximum capture rate. Exhausted media stops filtering rather than producing unbounded purification.
+- Replacement: a spent filter can be reset only through the exported replacement API; the in-game action atomically consumes two coal and one wire before replacing the media.
+- Rated flow: each pipe defaults to 120 L/s and may be adjusted from 0 to 1,000 L/s in the inspector. The slowest pipe in a connected network constrains delivery, leakage and tank fill. Unused source inventory is not extracted when the pipe is flow-limited.
+- Tanks: retained and incoming contamination is mixed by mass; manually transferring clean inventory fluid dilutes the tank's existing contamination without inventing additional stock.
+- Validation: checks source/tank ppm, filter media bounds/ratings, pipe throughput bounds and network contamination. Regression tests cover finite source extraction, priority delivery, media exhaustion/replacement, power cutoff, tank concentration, invalid save state and browser integration.
+- UI: fluid network cards show contamination ppm, captured mg and exhausted/total filter count; filter and pipe inspectors expose replacement and throughput controls.
+- Verification status: GitHub Actions will provide the definitive Node and Playwright browser result after this commit is pushed to the existing Phase 1–3 PR branch.
+
+### Phase 4 limitations
+
+This is a deterministic game-level quality and throughput approximation, not a continuous fluid solver. It does not yet simulate vapor/liquid transitions, condensation, gas compressibility or a complete chemical conversion graph. Legacy saves are preserved; old water/oil sources without contamination metadata are treated as clean until their source records are explicitly migrated.
