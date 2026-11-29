@@ -819,6 +819,10 @@ function harvestMineDeposit(target){
  addItem(id,amount,{quality:qualityValue,purity:Math.min(99,86+node.level*2),synthetic:false});
  S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;
  const mine=getMine(S.mines,mineID),label=mine?.name||"광산";
+ mine.stats??={mined:{},totalMined:0,lastMinedAt:null};
+ mine.stats.mined[id]=(Number(mine.stats.mined[id])||0)+amount;
+ mine.stats.totalMined=(Number(mine.stats.totalMined)||0)+amount;
+ mine.stats.lastMinedAt=S.seconds;
  log(label+" · "+RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");
  toast(RESOURCE[id].name+" +"+amount+" · "+label+" · Y="+node.depthY+"m");
  playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld();return true;
@@ -1762,7 +1766,7 @@ if(E2E_MODE){
    S=freshState();const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),layer=getMineLevel(S.mines,mineID,1);
    for(let z=12;z<=14;z++)layer.tunnels["8,"+z]=true;
    layer.deposits["8,12"]={mineId:mineID,level:1,x:8,z:12,type:"stone",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+8,seed:12587};
-   S.player={...S.player,x:8,y:14,mineId,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:.06};S.survival={health:100,hunger:100,thirst:100};S.activeTool="pickaxe";
+   S.player={...S.player,x:8,y:14,mineId:mineID,viewMode:"first",layer:"mine",mineLevel:1,yaw:0,pitch:.06};S.survival={health:100,hunger:100,thirst:100};S.activeTool="pickaxe";
    playerMotion={x:8,z:14,y:0,velocityY:0,grounded:true,yaw:0,pitch:.06,path:[],moving:false,facing:0,onArrive:null};
    selectedBuild=null;selectedBuilding=null;world3d.center(8,14);renderAll();return structuredClone(S)
   },
