@@ -13,7 +13,7 @@
 | Entry | `doronium-factory/index.html` | Implemented |
 | Runtime | `factory.js`, ES module | Partial |
 | Renderer | `world3d.js`, Three.js 0.180.0 WebGL, compatibility fallback | Partial |
-| Terrain | `terrain-system.js`, 192×160 tile world, 8 biomes, 5 mine levels | Conflict with canonical 2048m×2048m coordinate world |
+| Terrain | `terrain-system.js`, 192×160 tile world, 8 biomes, 5 geological mine levels, seed-generated connected mineral veins, versioned v5→v6 deposit migration | Conflict with canonical 2048m×2048m coordinate world; conversion remains deferred |
 | Items | `simulation-core.js`, ItemStack, per-stack reservation, split/merge, metadata-preserving consumption and validation | Partial |
 | Data validation | `game-data-validation.js` | Implemented for present static registries; not the complete spec registry |
 | Production | `production-runtime.js` | Partial |
@@ -32,7 +32,7 @@
 - Machine processing includes power ratio gating, temperature/pressure ramp and safety bands, condition wear and one-result completion buffer.
 - Failure hazard calculation uses reference duration and exposure time. Actual grade outcomes are deliberately not applied without validated profiles.
 - Main static data defines 15 legacy Doronium variants, 18 research records, 23 building definitions, 10 main campaign quests and seven Infinity stages. The 15 legacy variant IDs do **not** match the exact B9 canonical Infinity manifest; see `SPEC_GAP_MATRIX.md`.
-- Current mine deposit list contains conventional mineral types (stone/copper/iron/coal/quartz/gold/diamond); it has no natural Doronium entries. Older prose claiming natural Doronium veins was incorrect.
+- Mine generation is version 6: five depth-specific geological profiles create deterministic connected mineral veins on existing tunnel cells, with quality/purity metadata; the original fixed deposits and saved depleted quantities are retained on v5→v6 migration. Current mine ores remain conventional metal/stone/rare minerals; no natural Doronium entries are generated pending canonical item-ID migration.
 - Local save key: `doronium_factory_infinite_industry_local_v1`; account suffix remains user-specific.
 - Supabase table/key remain `dori_cloud_storage` / `doronium_factory_infinite_industry_v1`.
 - Existing `worldVersion` migration logic is still in place. No global world-resize migration was made.
@@ -79,3 +79,12 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The same Playwright run retained the existing 36,000-tick virtual soak (296 iron plates; conserved 50,000 ore-equivalent and 30,000 coal-equivalent). It is not a real-time hour-long soak.
 - The screenshot artifact is [15308474583](https://github.com/Rockey-Jason/doldol-site/actions/runs/46258567652#artifacts). Site quality, ROCKEY and Pages deployment workflows also passed; see the implementation log for exact run IDs.
 - Physical Android/iOS devices and gamepads remain untested. Phase 2 remains **Partial** for real hardware and wider edge-case coverage.
+
+## 2026-11-29 — Phase 3 geology and mining update
+
+- World generation now declares version 6 and uses the saved world seed to generate five levels of connected mineral veins within traversable mine tunnels.
+- Each geological stratum defines its mineral families, rock/floor palette and mine lighting. The HUD identifies the current stratum.
+- Generated ore nodes persist vein identity, cell index/size, quality and purity; mining transfers quality/purity into ItemStack metadata.
+- The v5→v6 merge adds missing seeded veins without replacing existing saved deposit records, so a depleted vein remains depleted and partially mined quantities are not reset.
+- The original 192×160 surface scale and legacy coordinates remain unchanged. The 2048m×2048m spec conflict and canonical Doronium-ID conflict remain open by design.
+- Phase 4 remains the power/fluid/logistics network stage; Phase 5 is the final integration, audit and release stage. Browser/CI status will be appended after verification.
