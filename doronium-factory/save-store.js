@@ -33,6 +33,14 @@ export function saveCandidateKeys(key){
  return [key,key+"_tmp",...Array.from({length:SAVE_BACKUP_COUNT},(_,index)=>key+"_backup_"+(index+1))];
 }
 export function readBestSave(storage,key,maxSchemaVersion=SAVE_SCHEMA_VERSION){
+ const primaryRaw=storage.getItem(key);
+ if(primaryRaw){
+  const primary=decodeSave(primaryRaw,maxSchemaVersion);
+  if(primary.reason==="UNSUPPORTED_FUTURE_SCHEMA"){
+   const primaryEnvelope=JSON.parse(primaryRaw);
+   return {...primary,source:key,savedAt:primaryEnvelope.savedAt||primaryEnvelope.state?.lastSavedAt||null,blocked:true};
+  }
+ }
  const valid=[],future=[];
  for(const [priority,candidateKey] of saveCandidateKeys(key).entries()){
   const raw=storage.getItem(candidateKey);
@@ -57,7 +65,7 @@ export function readBestSave(storage,key,maxSchemaVersion=SAVE_SCHEMA_VERSION){
  if(future.length){
   const newestFuture=future[0],futureTime=Date.parse(newestFuture.savedAt||"")||0;
   const newestValid=valid[0],validTime=Date.parse(newestValid?.savedAt||"")||0;
-  if(!newestValid||!futureTime||futureTime>=validTime)return {...newestFuture,blocked:true};
+  if(!newestValid||(futureTime>0&&futureTime>=validTime))return {...newestFuture,blocked:true};
  }
  return valid[0]||null;
 }
