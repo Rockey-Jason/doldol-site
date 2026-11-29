@@ -492,3 +492,10 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
  .fluid-network-head{align-items:flex-start;flex-direction:column}
  .fluid-network-foot{justify-content:flex-start}
 }
+
+
+/* PROJECT INFINITY · automated logistics controls */
+.logistics-config{margin:12px 0;padding:12px;border:1px solid #2c5366;border-radius:11px;background:linear-gradient(145deg,#0b2030,#0a1a28)}
+.logistics-config label{display:block;margin:9px 0 5px;color:#a9c3cf;font-size:11px}
+.logistics-config select,.logistics-config input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #31556a;border-radius:8px;background:#081a28;color:#e7f4f8}
+.logistics-config>small{display:block;margin-top:10px;color:#91aebd;font-size:10px;line-height:1.55}
