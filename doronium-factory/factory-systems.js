@@ -30,31 +30,57 @@ const distance=(a,b)=>Math.hypot((Number(a.x)||0)-(Number(b.x)||0),(Number(a.y)|
 
 export function migrateDoroniumSave(state){
   if(!state||typeof state!=="object")return {migrated:false};
-  const remap=id=>DORONIUM_SAVE_ALIASES[id]||id;
+  const remap=id=>typeof id==="string"?(DORONIUM_SAVE_ALIASES[id]||id):id;
   let migrated=false;
+  const remapMap=(map,mode="first")=>{
+    if(!map||typeof map!=="object"||Array.isArray(map))return;
+    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
+      if(!(oldID in map))continue;
+      const oldValue=map[oldID],newValue=map[newID];
+      if(mode==="sum")map[newID]=(Number(newValue)||0)+(Number(oldValue)||0);
+      else if(mode==="arrays")map[newID]=[...(Array.isArray(newValue)?newValue:[]),...(Array.isArray(oldValue)?oldValue:[])];
+      else if(!(newID in map))map[newID]=oldValue;
+      delete map[oldID];migrated=true;
+    }
+  };
   const runtime=state.runtime;
   for(const stack of runtime?.itemStacks||[]){const id=remap(stack.itemID);if(id!==stack.itemID){stack.itemID=id;migrated=true}}
   for(const reservation of Object.values(runtime?.reservations||{})){const id=remap(reservation.itemID);if(id!==reservation.itemID){reservation.itemID=id;migrated=true}}
-  for(const field of ["inventory","meta"]){
-    const map=state[field];if(!map||typeof map!=="object")continue;
-    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
-      if(!(oldID in map))continue;
-      if(field==="inventory")map[newID]=(Number(map[newID])||0)+(Number(map[oldID])||0);
-      else if(!map[newID])map[newID]=map[oldID];
-      delete map[oldID];migrated=true;
+  remapMap(state.inventory,"sum");
+  remapMap(state.meta,"first");
+  for(const field of ["produced","gathered"])remapMap(state.stats?.[field],"sum");
+  for(const building of state.buildings||[]){
+    if(!building||typeof building!=="object")continue;
+    for(const field of ["variant","copyItemId","filterItemId","lastShipment","fluidType"]){
+      const id=remap(building[field]);if(id!==building[field]){building[field]=id;migrated=true}
+    }
+    remapMap(building.input,"sum");
+    remapMap(building.inputMeta,"first");
+    remapMap(building.inputStackIDs,"arrays");
+    if(building.output&&typeof building.output==="object"){
+      const id=remap(building.output.id);if(id!==building.output.id){building.output.id=id;migrated=true}
+    }
+    for(const output of Array.isArray(building.outputQueue)?building.outputQueue:[]){
+      if(!output||typeof output!=="object")continue;
+      const id=remap(output.id);if(id!==output.id){output.id=id;migrated=true}
     }
   }
-  for(const field of ["produced","gathered"]){
-    const map=state.stats?.[field];if(!map)continue;
+  for(const buffer of Object.values(state.mineElevatorBuffers||{})){
+    if(!buffer||typeof buffer!=="object")continue;
     for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
-      if(!(oldID in map))continue;
-      map[newID]=(Number(map[newID])||0)+(Number(map[oldID])||0);delete map[oldID];migrated=true;
+      if(!(oldID in buffer))continue;
+      const oldStack=buffer[oldID],newStack=buffer[newID];
+      if(newStack&&oldStack&&typeof newStack==="object"&&typeof oldStack==="object"){
+        const oldQty=Math.max(0,Number(oldStack.quantity)||0),newQty=Math.max(0,Number(newStack.quantity)||0),total=oldQty+newQty;
+        newStack.quality=total?(Number(newStack.quality??90)*newQty+Number(oldStack.quality??90)*oldQty)/total:90;
+        newStack.purity=total?(Number(newStack.purity??90)*newQty+Number(oldStack.purity??90)*oldQty)/total:90;
+        newStack.quantity=total;newStack.synthetic=!!(newStack.synthetic||oldStack.synthetic);
+      }else if(!(newID in buffer))buffer[newID]=oldStack;
+      delete buffer[oldID];migrated=true;
     }
   }
-  for(const building of state.buildings||[])if(building?.variant)building.variant=remap(building.variant);
   return {migrated};
 }
-
 export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]){
   const supply=Math.max(0,Number(generationKW)||0)+Math.max(0,Number(batterySupplyKW)||0);
   const rows=consumers.map((item,index)=>({...item,uid:String(item.uid??index),loadKW:Math.max(0,Number(item.loadKW)||0),priority:Number(item.priority)||0}));
@@ -166,10 +192,11 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
       const id=String(target.uid);if(occupied.has(id)||reserved.has(id)){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
       reserved.add(id);moves.push({from:belt,to:target,item:belt.item,belt:true});continue;
     }
-    if(typeof acceptItem==="function"&&acceptItem(target,belt.item))moves.push({from:belt,item:belt.item,belt:false});
+    if(typeof acceptItem==="function"&&acceptItem(target,belt.item))moves.push({from:belt,to:target,item:belt.item,belt:false});
     else belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);
   }
-  for(const move of moves){if(move.from.item!==move.item)continue;if(move.belt)move.to.item=move.item;move.from.item=null;move.from.moveTimer=0}
+  const completedMoves=[];
+  for(const move of moves){if(move.from.item!==move.item)continue;if(move.belt)move.to.item=move.item;move.from.item=null;move.from.moveTimer=0;completedMoves.push(move)}
 
   const outputs=[];
   for(const source of buildings){
@@ -181,12 +208,19 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
       reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
     }else if(typeof acceptItem==="function"&&acceptItem(target,source.output))outputs.push({source,target,item:source.output,belt:false});
   }
+  const completedOutputs=[];
   for(const move of outputs){
     if(move.source.output!==move.item)continue;
     if(move.belt)move.target.item=move.item;
     move.source.output=null;move.source.completionBuffer=null;move.source.status="IDLE";move.source.outputDir=null;
+    completedOutputs.push(move);
   }
-  return {beltMoves:moves.length,outputMoves:outputs.length};
+  const custodyTransfer=(item,fromOwner,toOwner,reason)=>({itemID:String(item?.id||""),quantity:Number(item?.qty)||0,fromOwner,toOwner,reason,sourceStackIDs:Array.isArray(item?.meta?.sourceStackIDs)?item.meta.sourceStackIDs:[]});
+  const transfers=[
+    ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"BUILDING_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER")),
+    ...completedOutputs.map(move=>custodyTransfer(move.item,"BUILDING_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"BUILDING_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER"))
+  ].filter(event=>event.itemID&&Number.isSafeInteger(event.quantity)&&event.quantity>0);
+  return {beltMoves:completedMoves.length,outputMoves:completedOutputs.length,transfers};
 }
 
 export function evaluateFusionReadiness({power,fusion,cooling,transformer,controlComputer,batteries=[]}={}){

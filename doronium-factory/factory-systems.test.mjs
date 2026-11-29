@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {migrateDoroniumSave,transferConveyorItems} from "./factory-systems.js";
+
+test("legacy Doronium aliases migrate through inventories, runtime, machine buffers and elevator stores",()=>{
+ const state={
+  runtime:{itemStacks:[{runtimeID:"IS-1",itemID:"doronium_thermal",quantity:2}],reservations:{r:{itemID:"doronium_cold"}}},
+  inventory:{doronium_thermal:3,doronium_thermal_crystal:2},
+  meta:{doronium_clear:{quality:88},doronium_translucent:{quality:95}},
+  stats:{produced:{doronium_special:4,doronium_special_edition:1},gathered:{doronium_limited:2}},
+  buildings:[{
+   variant:"doronium_clear",copyItemId:"doronium_special",filterItemId:"doronium_limited",
+   lastShipment:"doronium_cold",input:{doronium_thermal:2,doronium_thermal_crystal:4},
+   inputMeta:{doronium_clear:{quality:88},doronium_translucent:{quality:96}},
+   inputStackIDs:{doronium_special:["IS-2"],doronium_special_edition:["IS-3"]},
+   output:{id:"doronium_limited",qty:1},fluidType:"doronium_thermal"
+  }],
+  mineElevatorBuffers:{"1":{doronium_thermal:{quantity:2,quality:80,purity:82},doronium_thermal_crystal:{quantity:5,quality:96,purity:98}}}
+ };
+ const result=migrateDoroniumSave(state);
+ assert.equal(result.migrated,true);
+ assert.equal(state.inventory.doronium_thermal_crystal,5);
+ assert.equal("doronium_thermal" in state.inventory,false);
+ assert.equal(state.runtime.itemStacks[0].itemID,"doronium_thermal_crystal");
+ assert.equal(state.runtime.reservations.r.itemID,"doronium_cold_crystal");
+ assert.equal(state.stats.produced.doronium_special_edition,5);
+ assert.equal(state.stats.gathered.doronium_limited_edition,2);
+ const b=state.buildings[0];
+ assert.equal(b.variant,"doronium_translucent");
+ assert.equal(b.copyItemId,"doronium_special_edition");
+ assert.equal(b.filterItemId,"doronium_limited_edition");
+ assert.equal(b.lastShipment,"doronium_cold_crystal");
+ assert.equal(b.input.doronium_thermal_crystal,6);
+ assert.ok(b.inputMeta.doronium_translucent);
+ assert.deepEqual(b.inputStackIDs.doronium_special_edition,["IS-2","IS-3"]);
+ assert.equal(b.output.id,"doronium_limited_edition");
+ assert.equal(b.fluidType,"doronium_thermal_crystal");
+ assert.equal(state.mineElevatorBuffers["1"].doronium_thermal_crystal.quantity,7);
+ assert.equal(migrateDoroniumSave(state).migrated,false);
+});
+
+test("conveyor belt hops expose only committed single-segment custody transfers",()=>{
+ const beltA={uid:"belt-a",type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:2,meta:{sourceStackIDs:["IS-8"]}},moveTimer:0};
+ const beltB={uid:"belt-b",type:"belt",x:1,y:0,dir:1,item:null,moveTimer:0};
+ const map=new Map([["0,0",beltA],["1,0",beltB]]);
+ const result=transferConveyorItems({buildings:[beltA,beltB],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:t=>t==="belt",directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.75,acceptItem:()=>false});
+ assert.equal(result.beltMoves,1);
+ assert.deepEqual(result.transfers,[{itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-a",toOwner:"BELT:belt-b",reason:"CONVEYOR_TRANSFER",sourceStackIDs:["IS-8"]}]);
+ assert.equal(beltA.item,null);
+ assert.equal(beltB.item.id,"ironPlate");
+});
+
+test("machine output routed into an input records the actual output-to-input owner edge",()=>{
+ const machine={uid:"smelter-1",type:"machine",x:0,y:0,dir:1,output:{id:"ironPlate",qty:1,meta:{sourceStackIDs:["IS-9"]}}};
+ const receiver={uid:"assembler-1",type:"machine",x:1,y:0,dir:1};
+ const map=new Map([["0,0",machine],["1,0",receiver]]);
+ const result=transferConveyorItems({buildings:[machine,receiver],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:()=>false,directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.1,acceptItem:()=>true});
+ assert.equal(result.outputMoves,1);
+ assert.equal(result.transfers[0].fromOwner,"BUILDING_OUTPUT:smelter-1");
+ assert.equal(result.transfers[0].toOwner,"BUILDING_INPUT:assembler-1");
+ assert.equal(machine.output,null);
+});
