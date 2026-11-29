@@ -139,6 +139,8 @@ const machineRows = [
   ["machine_wind_turbine","풍력 발전기","🌬️","power","wind_turbine",0],
   ["machine_thermal_generator","화력 발전기","♨️","power","thermal_generator",0],
   ["machine_doronium_generator","도로늄 발전기","🔷","power","doronium_generator",0],
+  ["machine_energy_battery","산업용 축전지","🔋","power","auto_crafting",0],
+  ["machine_large_energy_battery","대형 산업용 축전지","🔋","power","auto_crafting",0],
   ["machine_shape_converter","형태 변환기","💠","shapeConverter","shape_converter",14],
   ["machine_magnetic_inserter","자성 삽입기","🧲","magneticInserter","magnetic_inserter",10],
   ["machine_item_elevator","아이템 엘리베이터","↕️","elevator","item_elevator",3],
@@ -378,7 +380,9 @@ const machineRecipes = [
   ["machine_quality_checker","품질 검사기 제작","crafting",{ironPlate:10,glass:5,sensor:5,led:3,midCircuit:3},32],
   ["machine_auto_quality_checker","자동 품질 검사기 제작","auto_crafting",{steelPlate:20,titaniumPlate:10,sensor:10,led:5,advancedCircuit:5,controlModule:3,motor:2},60],
   ["machine_doronium_compressor","도로늄 압축기 제작","auto_crafting",{doronium_normal:30,titaniumPlate:25,steelPlate:30,machine_high_pressure_compressor:2,machine_ultra_compressor:1,advancedCircuit:15,controlModule:8,largeBattery:5,transformer:3,diamond:15},145],
-  ["machine_doronium_fusion","도로늄 융합기 제작","auto_crafting",{machine_doronium_compressor:1,machine_doronium_furnace:2,machine_ultra_compressor:3,titaniumPlate:40,advancedCircuit:20,controlModule:15,largeBattery:10,transformer:5,diamond:30,obsidian:30,gold:20,doronium_thermal_crystal:10,doronium_cold_crystal:10,doronium_ultra:5},240]
+  ["machine_doronium_fusion","도로늄 융합기 제작","auto_crafting",{machine_doronium_compressor:1,machine_doronium_furnace:2,machine_ultra_compressor:3,titaniumPlate:40,advancedCircuit:20,controlModule:15,largeBattery:10,transformer:5,diamond:30,obsidian:30,gold:20,doronium_thermal_crystal:10,doronium_cold_crystal:10,doronium_ultra:5},240],
+  ["machine_energy_battery","산업용 축전지 제작","auto_crafting",{largeBattery:1,steelPlate:8,copperWire:15,advancedCircuit:2},40],
+  ["machine_large_energy_battery","대형 산업용 축전지 제작","auto_crafting",{largeBattery:4,titaniumPlate:20,advancedCircuit:8,controlModule:4,insulatedWire:25},85]
 ];
 for (const [id,name,station,inputs,time] of machineRecipes) {
   const output=id;
