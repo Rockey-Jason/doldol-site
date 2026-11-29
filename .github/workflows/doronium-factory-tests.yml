@@ -24,5 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Doronium Factory runtime regression tests
+      - name: Run Doronium Factory Phase 3-4 regression tests
         run: node scripts/validate-doronium-factory.mjs
+      - name: Run Doronium Factory Phase 5 stability and recovery tests
+        run: node scripts/validate-doronium-phase5.mjs
