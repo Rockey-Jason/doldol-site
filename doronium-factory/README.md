@@ -185,3 +185,29 @@
 - **운영 UI:** 유체 대시보드와 설비 상세에서 입력/출력 네트워크, 온도, 버퍼 잔량, 누계 변환량 및 손실량 확인
 
 **물리 모델 경계:** 증기와 물은 게임 내 등가 리터 단위로 전환됩니다. 실제 열역학적 증기 팽창, 압력-온도 상평형, 응축 잠열, CFD를 계산하는 시뮬레이터는 아닙니다.
+
+
+## PROJECT INFINITY — Global PHASE 1: Complete Fluid System
+
+The fluid simulation supports seven typed fluids: water, coolant, steam, fuel, chemical solution, liquid doronium and special coolant.
+
+Ten installable facilities are available: pipe, pump, valve, tank, filter, cooler, heater, distributor, boiler and condenser. Compatible orthogonally adjacent ports form a network; different fluid types do not merge, and a closed valve isolates its downstream connection.
+
+### Supply and production rules
+
+- Volumes use litres (L), flow rates use L/s, and pressure uses kPa on the game's deterministic fixed simulation tick.
+- Water and fuel pumps draw only from finite mapped world sources. The other fluid types can be supplied by transferring their matching inventory fluid items into tanks, or through finite process output buffers such as the boiler/condenser chain.
+- Tank transfers consume or return matching fluid inventory in 10L increments and respect each tank's capacity.
+- Multiple consumers share one finite network. Priority tiers are honored; consumers at the same priority receive a proportional share based on their requested quantity.
+- Machines receive only the fluid delivered in that tick. A shortage reduces production progress; missing fluid is not synthesized.
+- Pipe pressure and flow ratings constrain network movement. Pressure and actual use wear pipe condition; damaged or broken pipes reduce service flow and can leak finite fluid.
+- Pumps wear while actually extracting fluid. A pump at zero condition enters BROKEN state and stops extracting until repaired.
+- Pipe and pump repairs are available in the facility inspector. Pipe repair costs one iron plate and one wire; pump repair costs three iron plates and two wire.
+- Heaters and coolers change temperature only while fluid is moving and are limited by their configured thermal throughput. Tanks blend incoming and stored temperature by volume.
+- Filter media has finite capacity. Captured contaminant mass and contaminant mass lost through leaks are recorded separately.
+- The boiler converts buffered water to steam; the condenser converts buffered steam to water with a 95% equivalent-volume recovery. Both use finite input/output buffers and the output connects to a typed downstream network.
+- A tank containing fluid or a converter with buffered fluid cannot be demolished until its contents are recovered.
+
+### Simulation boundary
+
+This is a deterministic, litre-based gameplay network, not a continuous fluid-dynamics solver. It models finite source extraction, graph connectivity, pressure/flow ratings, storage, shared allocation, equipment wear, leakage, contaminant mass accounting, throughput-limited temperature handling and buffer-limited phase conversion. It does not claim continuous CFD, gas compressibility, exact steam expansion or latent-heat thermodynamics, phase-equilibrium calculations, or a complete chemical kinetics solver.
