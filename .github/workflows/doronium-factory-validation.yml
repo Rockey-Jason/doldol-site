@@ -25,7 +25,11 @@ jobs:
           node-version: 22
       - name: Parse game JavaScript
         run: |
-          node --check doronium-factory/factory.js\n          grep -q "FAILURE_CHECK()" doronium-factory/factory.js\n          grep -q "FAILURE_RESOLUTION()" doronium-factory/factory.js\n          grep -q "machine-repair" doronium-factory/factory.js\n          grep -q "recordCustodyTransfer" doronium-factory/factory.js
+          node --check doronium-factory/factory.js
+          grep -q "FAILURE_CHECK()" doronium-factory/factory.js
+          grep -q "FAILURE_RESOLUTION()" doronium-factory/factory.js
+          grep -q "machine-repair" doronium-factory/factory.js
+          grep -q "recordCustodyTransfer" doronium-factory/factory.js
           node --check doronium-factory/catalog.js
           node --check doronium-factory/catalog.test.mjs
           node --check doronium-factory/simulation-core.js
@@ -37,7 +41,11 @@ jobs:
           node --check doronium-factory/production-runtime.js
           node --check doronium-factory/production-runtime.test.mjs
           node --check doronium-factory/failure-runtime.js
-          node --check doronium-factory/failure-runtime.test.mjs\n          node --check doronium-factory/custody-runtime.js\n          node --check doronium-factory/custody-runtime.test.mjs\n          node --check doronium-factory/factory-systems.js\n          node --check doronium-factory/factory-systems.test.mjs
+          node --check doronium-factory/failure-runtime.test.mjs
+          node --check doronium-factory/custody-runtime.js
+          node --check doronium-factory/custody-runtime.test.mjs
+          node --check doronium-factory/factory-systems.js
+          node --check doronium-factory/factory-systems.test.mjs
           node --check doronium-factory/skill-runtime.js
           node --check doronium-factory/skill-runtime.test.mjs
           node --check doronium-factory/save-store.js
@@ -67,7 +75,10 @@ jobs:
           test -s doronium-factory/production-runtime.js
           test -s doronium-factory/production-runtime.test.mjs
           test -s doronium-factory/failure-runtime.js
-          test -s doronium-factory/failure-runtime.test.mjs\n          test -s doronium-factory/custody-runtime.js\n          test -s doronium-factory/custody-runtime.test.mjs\n          test -s doronium-factory/factory-systems.test.mjs
+          test -s doronium-factory/failure-runtime.test.mjs
+          test -s doronium-factory/custody-runtime.js
+          test -s doronium-factory/custody-runtime.test.mjs
+          test -s doronium-factory/factory-systems.test.mjs
           test -s doronium-factory/skill-runtime.js
           test -s doronium-factory/skill-runtime.test.mjs
           test -s doronium-factory/save-store.js

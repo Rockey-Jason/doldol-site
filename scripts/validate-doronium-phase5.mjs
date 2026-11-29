@@ -19,7 +19,7 @@ const stored=(state,time)=>JSON.stringify(createSaveEnvelope(state,time));
 const storage=new MemoryStorage();
 const key="factory-save";
 
-assert.equal(SAVE_SCHEMA_VERSION,4);
+assert.equal(SAVE_SCHEMA_VERSION,5);
 const original={inventory:{ironOre:4},tick:10};
 storage.setItem(key,stored(original,"2026-11-29T01:00:00.000Z"));
 assert.equal(decodeSave(storage.getItem(key)).valid,true,"a valid checksummed envelope should decode");
