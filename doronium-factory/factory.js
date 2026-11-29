@@ -1601,9 +1601,9 @@ function settingsModal(){const body='<div class="setting-row"><div><strong>효�
 function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
- if($("main-menu")&&!$("main-menu").hidden)return $("main-menu");
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
  if($("story-intro")&&!$("story-intro").hidden)return $("story-intro").querySelector(".story-intro-content");
+ if($("main-menu")&&!$("main-menu").hidden)return $("main-menu");
  if(controlPanelOpen)return $("control-column");
  return null;
 }
