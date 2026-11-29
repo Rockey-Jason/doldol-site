@@ -2288,6 +2288,43 @@ if(E2E_MODE){
    recipeInputsValid:Object.values(RECIPES).every(r=>Object.keys(r.inputs).every(id=>!!RESOURCE[id])),
    buildingMaterialsValid:BUILDINGS.every(b=>Object.keys(b.materials||{}).every(id=>!!RESOURCE[id]))
   }),
+  minePhase2Scenario(){
+   const previous=structuredClone(S);
+   try{
+    S=freshState();
+    const mineID=mineIdFromEntrance(MINE_ENTRANCES[0].x,MINE_ENTRANCES[0].z),mine=getMine(S.mines,mineID),layer=getMineLevel(S.mines,mineID,1);
+    S.player={...S.player,layer:"mine",mineId:mineID,mineLevel:1,x:3,y:12,viewMode:"first"};
+    const testCells=["3,12","4,12","5,12","6,12","7,12","3,13"];
+    for(const key of testCells){layer.tunnels[key]=true;delete layer.deposits[key]}
+    layer.geology["3,13"]={type:"granite",hardness:1.1,depthM:42};
+    const vein={mineId:mineID,level:1,x:3,z:13,type:"ironOre",amount:12,max:12,cooldown:0,depthY:mineFloorY(1)+9,seed:778899,veinId:mineID+"_L1_E2E",discovered:false,exposed:false,hostRock:true};
+    layer.deposits["3,13"]=vein;
+    const scan=scanMineVeins(layer,3,12,2);
+    const scanDidNotExpose=!vein.exposed&&!isMineTunnel(layer,3,13);
+    const excavation=excavateMineCell(layer,3,13,2.4);
+    const installed=[
+      ["mineDrill",3,12],["mineCrusher",4,12],["mineSorter",5,12],["mineHauler",6,12]
+    ].map(([type,x,z])=>installMineEquipment(layer,type,x,z,"E2E-"+type));
+    let produced=0,moved=0,paused=0;
+    for(let i=0;i<700;i++){const result=tickMineEquipment(mine,layer,.1,1,i*.1);produced+=result.produced;moved+=result.moved;paused+=result.paused}
+    const equipmentSummary=Object.fromEntries(layer.equipment.map(machine=>[machine.type,{processed:machine.totalProcessed,moved:machine.totalMoved,status:machine.status}]));
+    const beforeElevator=layer.transportBuffer.reduce((sum,packet)=>sum+packet.quantity,0);
+    const transferredToElevator=loadMineTransportToElevator();
+    const elevator=elevatorBufferSummary(1,mineID),elevatorIron=elevator.find(packet=>packet.id==="ironOre")?.quantity||0;
+    const secondMine=Object.values(S.mines).find(item=>item.id!==mineID),secondLayer=secondMine?.levels?.["1"];
+    return {
+      mineCount:Object.keys(S.mines).length,scanFound:scan.found,scanVeinCount:scan.veins.length,
+      scanDidNotExpose,excavated:excavation.ok,exposedAfterExcavation:vein.exposed,tunnelAfterExcavation:isMineTunnel(layer,3,13),
+      equipmentInstalled:installed.every(result=>result.ok),equipmentCount:layer.equipment.length,
+      drillProcessed:equipmentSummary.mineDrill?.processed||0,crusherProcessed:equipmentSummary.mineCrusher?.processed||0,
+      sorterProcessed:equipmentSummary.mineSorter?.processed||0,haulerMoved:equipmentSummary.mineHauler?.moved||0,
+      produced,moved,paused,beforeElevator,transferredToElevator,elevatorIron,
+      transportRemaining:layer.transportBuffer.reduce((sum,packet)=>sum+packet.quantity,0),
+      secondMineTransport:secondLayer?.transportBuffer?.reduce((sum,packet)=>sum+packet.quantity,0)||0,
+      mineValidation:validateMineRegistry(S.mines)
+    };
+   }finally{S=previous;markSceneDirty();renderAll()}
+  },
   saveMigrationTest(){
    const previous=structuredClone(S);
    try{
