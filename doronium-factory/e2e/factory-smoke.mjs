@@ -135,6 +135,7 @@ try {
   assert.equal(mineIsolation.mineCount, 5, "Five mine instances must be loaded");
   assert.equal(mineIsolation.isolated, true, "Changing one mine must not change another mine's deposits");
   assert.equal(mineIsolation.distinctSeeds, true, "Mine terrain and deposits must use independent deterministic seeds");
+  assert.equal(mineIsolation.elevatorIsolated, true, "Mine elevator stock buffers must remain separate by mine and depth");
   assert.equal(migration.saveValid, true, "Migrated world state must pass the save runtime validator");
   const expandedSystems = await desktop.evaluate(() => window.__doroniumFactoryTest.expandedSystemsTest());
   assert.equal(expandedSystems.bridge.placed, true, "A bridge machine item must install on a river tile");
