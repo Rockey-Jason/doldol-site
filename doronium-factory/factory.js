@@ -1878,11 +1878,12 @@ if(E2E_MODE){
     S.buildings=[shipping];markSceneDirty();S.money=0;S.stats.sold=0;
     const wrongProductRejected=!acceptFactoryLogisticsItem(shipping,{id:"copperOre",qty:2,meta:{quality:99,purity:99}});
     const loadAccepted=acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:2,meta:{quality:100,purity:100,synthetic:false},stackID:"shipment-1"});
+    tickBuilding(shipping,STEP,{ratio:1,localRatios:{[shipping.uid]:1}});
     const transitStarted=!!shipping.shipmentInTransit&&shipping.status==="IN_TRANSIT";
-    const secondShipmentBlocked=!acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:1,meta:{quality:100,purity:100}});
+    const secondShipmentQueued=acceptFactoryLogisticsItem(shipping,{id:"ironPlate",qty:2,meta:{quality:95,purity:96,synthetic:false},stackID:"shipment-2"})&&shipmentQueueUnits(shipping)===2;
     const transitDuration=shipping.shipmentInTransit?.remainingSeconds||0;
     tickBuilding(shipping,transitDuration+1,{ratio:1,localRatios:{[shipping.uid]:1}});
-    const shipmentPaid=shipping.shipped===2&&shipping.shipmentCompleted===1&&S.money>0&&S.stats.sold===2&&shipping.shipmentInTransit===null;
+    const shipmentPaid=shipping.shipped===2&&shipping.shipmentCompleted===1&&S.money>0&&S.stats.sold===2&&shipping.shipmentInTransit?.quantity===2&&shipmentQueueUnits(shipping)===0;
     const machine={uid:"belt-only-machine",type:"smelter",x:50,y:50,feedMode:"belt_only",input:{},inputMeta:{}};
     S.buildings=[machine];markSceneDirty();
     const warehouseCannotBypass=!canConsumeRecipe(machine,recipeFor(machine));
@@ -1898,7 +1899,7 @@ if(E2E_MODE){
      fifo,firstPacket,secondPacket,queuedOrder,stoppedAtBrownout,blockedAtBrownout,resumed,
      sorterForward:sorterGood===1,sorterReject:sorterReject===2,sorterUI,
      distributorAvoidsBlockedPorts,distributorDirection:selectedRoute,
-     wrongProductRejected,loadAccepted,transitStarted,secondShipmentBlocked,transitDuration,shipmentPaid,shipmentRevenue:S.money,
+     wrongProductRejected,loadAccepted,transitStarted,secondShipmentQueued,transitDuration,shipmentPaid,shipmentRevenue:S.money,
      warehouseCannotBypass,beltBufferCanStart,feedModeUI,shippingUI,validation
     };
    }finally{S=previous;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
