@@ -164,6 +164,7 @@ export function createWorld3D(canvas, getState) {
   const target = new THREE.Vector3(64*32,terrainHeightAt(64,52),52*32);
   let zoom = 1, width = 1, height = 1, lastSignature = "", yaw = 0.68, pitch = 0.73;
   const raycaster = new THREE.Raycaster();
+  const cameraCollisionRaycaster = new THREE.Raycaster();
   let stateLayerForPicking="surface";
   const pointer = new THREE.Vector2();
   const groundPick = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W*32,WORLD_H*32), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,colorWrite:false}));
@@ -282,17 +283,51 @@ export function createWorld3D(canvas, getState) {
   function updateGameCamera(state){
     const motion=state.playerMotion||{x:state.player.x,z:state.player.y,yaw:0,pitch:-.12,y:0};
     const px=motion.x*32,pz=motion.z*32,py=(state.player?.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,Math.floor(motion.x+.5),Math.floor(motion.z+.5)) )+(Number(motion.y)||0),yaw=Number(motion.yaw)||0,pitch=Number(motion.pitch??-.12);
-    const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+    const fx=-Math.sin(yaw),fz=-Math.cos(yaw),underground=state.player?.layer==="mine";
     camera=gameCamera;
-    const targetFar=state.player?.layer==="mine"?520:activeViewMode==="first"?980:1320;
+    const targetFar=underground?520:activeViewMode==="first"?980:1320;
     if(gameCamera.far!==targetFar){gameCamera.far=targetFar;gameCamera.updateProjectionMatrix();}
     if(activeViewMode==="first"){
       gameCamera.position.set(px,22+py,pz);
       gameCamera.rotation.order="YXZ";gameCamera.rotation.set(pitch,yaw,0);
+      smoothedThirdPersonDistance=null;lastCameraUpdateMs=0;cameraCollisionLayer="";
+      cameraCollisionState={blocked:false,desiredDistance:0,actualDistance:0,hitDistance:null,source:"none"};
     }else{
-      const underground=state.player?.layer==="mine",distance=underground?66:112,cameraHeight=underground?21:66,lookHeight=underground?14:18;
-      gameCamera.position.set(px-fx*distance,cameraHeight+py,pz-fz*distance);
+      const desiredDistance=underground?66:112,cameraHeight=underground?21:66,lookHeight=underground?14:18;
+      const anchor=new THREE.Vector3(px+fx*9,py+(underground?14:19),pz+fz*9);
+      const desiredCamera=new THREE.Vector3(px-fx*desiredDistance,py+cameraHeight,pz-fz*desiredDistance);
+      const rayVector=desiredCamera.clone().sub(anchor),rayLength=rayVector.length(),rayDirection=rayVector.clone().normalize();
+      let obstructionDistance=rayLength,obstructionSource="none";
+      cameraCollisionRaycaster.set(anchor,rayDirection);cameraCollisionRaycaster.near=5;cameraCollisionRaycaster.far=rayLength;
+      const meshRoots=underground?mineRoot.children:[...terrainChunks,...machineRoot.children];
+      const meshHit=cameraCollisionRaycaster.intersectObjects(meshRoots,true).find(hit=>hit.distance>5&&hit.distance<rayLength-2);
+      if(meshHit){obstructionDistance=meshHit.distance;obstructionSource="geometry";}
+      // Resource/tree collision uses the same tile occupancy as player movement.
+      // This avoids a per-frame raycast over every instanced tree in the world.
+      if(!underground){
+        const visitedCells=new Set();
+        for(let distance=14;distance<obstructionDistance;distance+=12){
+          const point=anchor.clone().addScaledVector(rayDirection,distance);
+          const cellX=Math.floor(point.x/32+.5),cellZ=Math.floor(point.z/32+.5),key=cellX+","+cellZ;
+          if(visitedCells.has(key)||cellX<0||cellZ<0||cellX>=WORLD_W||cellZ>=WORLD_H)continue;
+          visitedCells.add(key);
+          const node=state.nodes?.[key];
+          if(node&&Number(node.amount)>0&&!["water","grassPatch"].includes(node.type)&&point.y<surfaceY(state,cellX,cellZ)+48){
+            obstructionDistance=distance;obstructionSource="resource";break;
+          }
+        }
+      }
+      const blocked=obstructionDistance<rayLength-2,safeDistance=blocked?Math.max(8,obstructionDistance-9):rayLength;
+      const now=performance.now(),layerKey=underground?"mine:"+String(state.player?.mineLevel||1):"surface";
+      const delta=lastCameraUpdateMs?clamp((now-lastCameraUpdateMs)/1000,0,.12):1/60;
+      if(!Number.isFinite(smoothedThirdPersonDistance)||cameraCollisionLayer!==layerKey)smoothedThirdPersonDistance=rayLength;
+      // Pull in immediately to avoid clipping; ease back out when the path clears.
+      if(safeDistance<smoothedThirdPersonDistance)smoothedThirdPersonDistance=safeDistance;
+      else smoothedThirdPersonDistance+=(safeDistance-smoothedThirdPersonDistance)*(1-Math.exp(-delta*6));
+      lastCameraUpdateMs=now;cameraCollisionLayer=layerKey;
+      gameCamera.position.copy(anchor).addScaledVector(rayDirection,smoothedThirdPersonDistance);
       gameCamera.lookAt(px+fx*(underground?24:40),lookHeight+py,pz+fz*(underground?24:40));
+      cameraCollisionState={blocked,desiredDistance:rayLength,actualDistance:smoothedThirdPersonDistance,hitDistance:blocked?obstructionDistance:null,source:blocked?obstructionSource:"none"};
     }
     gameCamera.updateMatrixWorld(true);
     if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";
@@ -319,6 +354,8 @@ export function createWorld3D(canvas, getState) {
   }
   function resize(){const r=canvas.getBoundingClientRect();width=Math.max(1,r.width);height=Math.max(1,r.height);renderer.setSize(width,height,false);gameCamera.aspect=width/height;gameCamera.updateProjectionMatrix();cameraUpdate();}
   let playerModel=null,playerRing=null;
+  let smoothedThirdPersonDistance=null,lastCameraUpdateMs=0,cameraCollisionLayer="";
+  let cameraCollisionState={blocked:false,desiredDistance:0,actualDistance:0,hitDistance:null,source:"none"};
   function surfaceY(state,x,z){const key=Math.floor(x+.5)+","+Math.floor(z+.5),v=state.flattened?.[key];return v&&typeof v==="object"&&Number.isFinite(v.height)?v.height:terrainHeightAt(x,z);}
   function buildTerrainChunk(state,x0,z0,chunkWidth,chunkHeight){
     const subdivisions=compactDevice?2:lowEndDevice?3:4,segmentsX=chunkWidth*subdivisions,segmentsZ=chunkHeight*subdivisions;
@@ -811,5 +848,5 @@ export function createWorld3D(canvas, getState) {
   function center(x,y){target.set(x*32,terrainHeightAt(x,y),y*32);cameraUpdate();}
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:compactDevice?"mobile":lowEndDevice?"low":shadowsEnabled?"high":"balanced",undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return {fps:Math.round(measuredFps),averageFrameMs:Number(measuredFrameMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:compactDevice?"mobile":lowEndDevice?"low":shadowsEnabled?"high":"balanced",undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return {fps:Math.round(measuredFps),averageFrameMs:Number(measuredFrameMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
 }

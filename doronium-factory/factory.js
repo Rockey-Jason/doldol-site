@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=26";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=27";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, makeMineDeposits } from "./terrain-system.js?v=7";
@@ -628,6 +628,7 @@ function movePlayerTo(x,y,onArrive=null){const origin=playerMotion.path.length?p
 function approachTile(x,y,onArrive=null){const origin=playerMotion.path.length?playerMotion.path[playerMotion.path.length-1]:{x:S.player.x,y:S.player.y},options=[];for(const d of DIRS){const nx=x+d.x,ny=y+d.y;if(!isWalkable(nx,ny))continue;const path=findPlayerPath(origin.x,origin.y,nx,ny);if(path!==null)options.push({path,nx,ny})}options.sort((a,b)=>a.path.length-b.path.length);if(!options.length){toast("대상 주변으로 접근할 경로가 없습니다.","warn");return false}const best=options[0];playerMotion.path=playerMotion.path.concat(best.path);playerMotion.onArrive=onArrive;if(!best.path.length){const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}return true}
 function adventureMode(){return S.player.viewMode!=="map"}
 function setViewMode(mode){
+ clearAdventureInput();lookPointer=null;
  if(S.player.layer==="mine"&&mode==="map"){toast("광산 내부에서는 1인칭 또는 3인칭만 사용할 수 있습니다.","warn");return}
  let next=["first","third","map"].includes(mode)?mode:"first";
  if(next!=="map"&&world3d.backend!=="webgl"){toast("이 기기는 WebGL 3D 시점을 지원하지 않아 전략 지도를 사용합니다.","warn");next="map"}
@@ -641,12 +642,46 @@ function setViewMode(mode){
  if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>생존 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 사용</span><span>마우스를 움직여 시점 회전 · 좌클릭 채집/사용</span><span>V 1인칭/3인칭 · M 전략 지도 · B/O/I/C/T/J 메뉴</span>";
  renderHud();drawWorld();markDirty();
 }
-function isAdventureCellFree(x,z){
+function isAdventureCellFree(x,z,allowCurrentCell=true){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
  if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(cx,cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
- if(cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
- const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||node.amount<=0);
+ if(allowCurrentCell&&cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
+ const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||Number(node.amount)<=0);
+}
+function findNearestSafeSurfacePosition(x,y){
+ const startX=clamp(Math.round(Number(x)||0),0,WORLD_W-1),startY=clamp(Math.round(Number(y)||0),0,WORLD_H-1);
+ const queue=[{x:startX,y:startY}],visited=new Set([startX+","+startY]);
+ for(let head=0;head<queue.length;head++){
+  const point=queue[head];
+  if(isAdventureCellFree(point.x,point.y,false))return point;
+  for(const direction of DIRS){
+   const nx=point.x+direction.x,ny=point.y+direction.y,key=nx+","+ny;
+   if(nx<0||ny<0||nx>=WORLD_W||ny>=WORLD_H||visited.has(key))continue;
+   visited.add(key);queue.push({x:nx,y:ny});
+  }
+ }
+ return null;
+}
+function restorePlayerToSafePosition({persist=true}={}){
+ clearAdventureInput();lookPointer=null;
+ const old={layer:S.player.layer,x:S.player.x,y:S.player.y};
+ if(S.player.layer==="mine"){
+  const x=clamp(Math.round(Number(S.player.x)||3),0,MINE_W-1),y=clamp(Math.round(Number(S.player.y)||12),0,MINE_H-1);
+  const safe=mineTunnelAt(x,y)?{x,y}:{x:3,y:12};
+  S.player.x=safe.x;S.player.y=safe.y;playerMotion.x=safe.x;playerMotion.z=safe.y;
+ }else{
+  S.player.layer="surface";
+  const safe=findNearestSafeSurfacePosition(S.player.x,S.player.y)||findNearestSafeSurfacePosition(72,52);
+  if(safe){S.player.x=safe.x;S.player.y=safe.y;playerMotion.x=safe.x;playerMotion.z=safe.y;}
+ }
+ playerMotion.y=0;playerMotion.velocityY=0;playerMotion.grounded=true;
+ playerMotion.path=[];playerMotion.moving=false;playerMotion.onArrive=null;
+ playerMotion.yaw=Number(S.player.yaw)||0;playerMotion.pitch=clamp(Number(S.player.pitch??-.12),-1.25,1.25);
+ const changed=old.layer!==S.player.layer||old.x!==S.player.x||old.y!==S.player.y;
+ if(changed&&persist)markDirty();
+ if(changed){if(S.player.viewMode==="map")centerCamera();else world3d.center(playerMotion.x,playerMotion.z);}
+ return changed;
 }
 function updatePlayerMotion(dt){
  if(S.paused){playerMotion.moving=false;return}
@@ -664,18 +699,23 @@ function updatePlayerMotion(dt){
  }
  const forward=(adventureKeys.has("w")||adventureKeys.has("arrowup")?1:0)-(adventureKeys.has("s")||adventureKeys.has("arrowdown")?1:0);
  const side=(adventureKeys.has("d")||adventureKeys.has("arrowright")?1:0)-(adventureKeys.has("a")||adventureKeys.has("arrowleft")?1:0);
- const length=Math.hypot(forward,side)||1,speed=(adventureKeys.has("shift")?7.1:4.6)*dt;
+ const length=Math.hypot(forward,side)||1,speed=(adventureKeys.has("shift")?7.1:4.6)*Math.max(0,Number(dt)||0);
  const fx=-Math.sin(playerMotion.yaw),fz=-Math.cos(playerMotion.yaw);
  const dx=(fx*forward+Math.cos(playerMotion.yaw)*side)/length*speed;
  const dz=(fz*forward-Math.sin(playerMotion.yaw)*side)/length*speed;
  let moved=false;
  const maxX=S.player.layer==="mine"?MINE_W-.35:WORLD_W-.35,maxZ=S.player.layer==="mine"?MINE_H-.35:WORLD_H-.35;
- const nextX=clamp(playerMotion.x+dx,.35,maxX);
- const stepX=S.player.layer==="mine"?0:Math.abs(surfaceElevation(nextX,playerMotion.z)-surfaceElevation(playerMotion.x,playerMotion.z));
- if(isAdventureCellFree(nextX,playerMotion.z)&&stepX<=(playerMotion.y>7?18:12)&&Math.abs(nextX-playerMotion.x)>.0001){playerMotion.x=nextX;moved=true}
- const nextZ=clamp(playerMotion.z+dz,.35,maxZ);
- const stepZ=S.player.layer==="mine"?0:Math.abs(surfaceElevation(playerMotion.x,nextZ)-surfaceElevation(playerMotion.x,playerMotion.z));
- if(isAdventureCellFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
+ // Substep long frame deltas so a resumed or delayed frame cannot tunnel through an occupied tile.
+ const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.2));
+ const stepDx=dx/steps,stepDz=dz/steps;
+ for(let i=0;i<steps;i++){
+  const nextX=clamp(playerMotion.x+stepDx,.35,maxX);
+  const stepX=S.player.layer==="mine"?0:Math.abs(surfaceElevation(nextX,playerMotion.z)-surfaceElevation(playerMotion.x,playerMotion.z));
+  if(isAdventureCellFree(nextX,playerMotion.z)&&stepX<=(playerMotion.y>7?18:12)&&Math.abs(nextX-playerMotion.x)>.0001){playerMotion.x=nextX;moved=true}
+  const nextZ=clamp(playerMotion.z+stepDz,.35,maxZ);
+  const stepZ=S.player.layer==="mine"?0:Math.abs(surfaceElevation(playerMotion.x,nextZ)-surfaceElevation(playerMotion.x,playerMotion.z));
+  if(isAdventureCellFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
+ }
  playerMotion.moving=moved;if(moved)playerMotion.facing=Math.atan2(dx,dz);
  if(adventureKeys.has(" ")&&playerMotion.grounded){playerMotion.velocityY=34;playerMotion.grounded=false}
  if(!playerMotion.grounded){playerMotion.velocityY-=72*dt;playerMotion.y+=playerMotion.velocityY*dt;if(playerMotion.y<=0){playerMotion.y=0;playerMotion.velocityY=0;playerMotion.grounded=true}}
@@ -690,9 +730,20 @@ function updateAdventureHud(){
  const label=$("target-label");if(label){label.textContent=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.classList.toggle("target-found",!!target)}
  const mode=S.player.viewMode;$("view-first")?.classList.toggle("active",mode==="first");$("view-third")?.classList.toggle("active",mode==="third");$("view-map")?.classList.toggle("active",mode==="map");
 }
-function enterMine(){if(S.player.layer==="mine")return;S.player.surfacePosition={x:S.player.x,y:S.player.y,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
-function exitMine(){if(S.player.layer!=="mine")return;const pos=S.player.surfacePosition||{x:72,y:52,yaw:0,pitch:-.12,viewMode:"first"};S.player.layer="surface";S.player.surfacePosition=null;S.player.x=pos.x;S.player.y=pos.y;S.player.viewMode=pos.viewMode||"first";playerMotion={...playerMotion,x:pos.x,z:pos.y,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:pos.yaw||0,pitch:pos.pitch??-.12};world3d.setViewMode(S.player.viewMode);toast("지상으로 귀환했습니다.");markDirty();renderAll()}
-function descendMine(){if(S.player.mineLevel>=MINE_LEVELS){toast("현재 도달 가능한 최심부입니다.","warn");return}S.player.mineLevel++;if(S.player.mineLevel>=3)claimSkillPoint("EXPLORATION_MINE_DEPTH_3");if(S.player.mineLevel>=5)claimSkillPoint("EXPLORATION_MINE_DEPTH_5");S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};toast("광산 "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");log("광산 심층 진입 · "+S.player.mineLevel+"층 · Y="+mineFloorY(S.player.mineLevel)+"m");markDirty();drawWorld()}
+function enterMine(){if(S.player.layer==="mine")return;clearAdventureInput();lookPointer=null;S.player.surfacePosition={x:playerMotion.x,y:playerMotion.z,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
+function exitMine(){
+ if(S.player.layer!=="mine")return;
+ const pos=S.player.surfacePosition||{x:72,y:52,yaw:0,pitch:-.12,viewMode:"first"};
+ clearAdventureInput();lookPointer=null;
+ S.player.layer="surface";S.player.surfacePosition=null;
+ S.player.x=Number(pos.x)||72;S.player.y=Number(pos.y)||52;
+ S.player.yaw=Number(pos.yaw)||0;S.player.pitch=Number(pos.pitch??-.12);
+ S.player.viewMode=pos.viewMode||"first";
+ playerMotion={...playerMotion,x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:S.player.yaw,pitch:S.player.pitch};
+ restorePlayerToSafePosition({persist:false});
+ world3d.setViewMode(S.player.viewMode);toast("지상으로 귀환했습니다.");markDirty();renderAll()
+}
+function descendMine(){clearAdventureInput();lookPointer=null;if(S.player.mineLevel>=MINE_LEVELS{toast("현재 도달 가능한 최심부입니다.","warn");return}S.player.mineLevel++;if(S.player.mineLevel>=3)claimSkillPoint("EXPLORATION_MINE_DEPTH_3");if(S.player.mineLevel>=5)claimSkillPoint("EXPLORATION_MINE_DEPTH_5");S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};toast("광산 "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");log("광산 심층 진입 · "+S.player.mineLevel+"층 · Y="+mineFloorY(S.player.mineLevel)+"m");markDirty();drawWorld()}
 function harvestMineDeposit(node){if(S.player.layer!=="mine"||S.activeTool!=="pickaxe"){toast("곡괭이를 장착해야 광물을 채굴할 수 있습니다.","warn");return}if(node.amount<=0){toast("광맥이 고갈되었습니다.","warn");return}const amount=Math.min(node.amount,node.type.startsWith("doronium_")?1:node.type==="diamond"?1:2),id=node.type;node.amount-=amount;if(node.amount<=0)markSceneDirty();if(RESOURCE[id]){const qualityValue=clamp(82+Math.floor((node.seed%1700)/100)+Math.max(0,node.level-2),80,99);addItem(id,amount,{quality:qualityValue,purity:Math.min(99,86+node.level*2),synthetic:false});S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;log(RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");toast(RESOURCE[id].name+" +"+amount+" · Y="+node.depthY+"m");playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld()}}
 function selectTool(tool){if(!["axe","pickaxe"].includes(tool)||!S.tools?.[tool])return;S.activeTool=tool;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));const label=$("equipped-tool-label");if(label)label.textContent=tool==="axe"?"도끼 장착":"곡괭이 장착";toast(label?.textContent||"도구 변경")}
 function performAdventureAction(){
@@ -731,11 +782,11 @@ function drinkWater(){
  S.survival.thirst=clamp(S.survival.thirst+42,0,100);log("식수 섭취 · 갈증 회복");toast("식수 + 갈증 회복");markDirty();renderInventory();renderHud()
 }
 function respawnEngineer(){
+ clearAdventureInput();lookPointer=null;
  S.player.layer="surface";S.player.mineLevel=1;S.player.surfacePosition=null;
  const lossIds=["wood","stone","ironOre","copperOre","coal","quartz","goldOre"];
  for(const id of lossIds){const loss=Math.floor(availableItemCount(S,id)*.1);if(loss>0)takeItem(id,loss)}
- playerMotion.x=72;playerMotion.z=52;playerMotion.y=0;playerMotion.velocityY=0;playerMotion.grounded=true;playerMotion.path=[];
- S.player.x=72;S.player.y=52;S.survival={health:65,hunger:65,thirst:65};
+ S.player.x=72;S.player.y=52;playerMotion.x=72;playerMotion.z=52;playerMotion.yaw=Number(S.player.yaw)||0;playerMotion.pitch=Number(S.player.pitch??-.12);restorePlayerToSafePosition({persist:false});S.survival={health:65,hunger:65,thirst:65};
  revealAround();log("엔지니어 구조 완료 · 원자재 10% 손실","warn");toast("구조 지점에서 다시 시작합니다. 원자재 10%를 잃었습니다.","warn");markDirty();renderAll()
 }
 function updateSurvival(dt){
@@ -1498,7 +1549,7 @@ function animationFrame(time){
  if(frameRenderAccumulator>=1000/60){frameRenderAccumulator-=1000/60;drawWorld()}
  scheduleWorldFrame();
 }
-function boot(){const localTime=loadLocal();playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};camera.x=S.player.x;camera.y=S.player.y;revealAround();wireControls();renderAll();setViewMode(S.player.viewMode);if(!E2E_MODE){initCloud();setInterval(()=>saveGame(false),12000);setInterval(()=>pollCloud(),25000);window.addEventListener("beforeunload",()=>{try{saveLocal()}catch{}});}else setCloud("online","테스트 모드");lastFrame=performance.now();if(S.fusionMigrationNotice){toast("기존 퓨전 예약은 새 정식 원료 규격으로 이전할 수 없어 예약 원료를 안전하게 반환했습니다.","warn");S.fusionMigrationNotice=false;markDirty()}scheduleWorldFrame();if(!E2E_MODE){if(Number(S.campaign?.prologueVersion||0)<2)showStoryIntro();else if(getQuest())setTimeout(()=>notifyNewMission(getQuest()),350);if(!localTime)log("공장 복구 프로토콜 시작 · ORBIT 온라인 대기")}}
+function boot(){const localTime=loadLocal();playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};restorePlayerToSafePosition();camera.x=S.player.x;camera.y=S.player.y;revealAround();wireControls();renderAll();setViewMode(S.player.viewMode);if(!E2E_MODE){initCloud();setInterval(()=>saveGame(false),12000);setInterval(()=>pollCloud(),25000);window.addEventListener("beforeunload",()=>{try{saveLocal()}catch{}});}else setCloud("online","테스트 모드");lastFrame=performance.now();if(S.fusionMigrationNotice){toast("기존 퓨전 예약은 새 정식 원료 규격으로 이전할 수 없어 예약 원료를 안전하게 반환했습니다.","warn");S.fusionMigrationNotice=false;markDirty()}scheduleWorldFrame();if(!E2E_MODE){if(Number(S.campaign?.prologueVersion||0)<2)showStoryIntro();else if(getQuest())setTimeout(()=>notifyNewMission(getQuest()),350);if(!localTime)log("공장 복구 프로토콜 시작 · ORBIT 온라인 대기")}}
 
 boot();
 if(E2E_MODE){
@@ -1525,6 +1576,38 @@ if(E2E_MODE){
     playerMotion={x:72,z:52,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
     selectedBuild=null;selectedBuilding=null;selectedLandTool=null;clearAdventureInput();world3d.center(72,52);setViewMode("first");renderAll();
     return {x:playerMotion.x,z:playerMotion.z,viewMode:S.player.viewMode,paused:S.paused};
+  },
+  move3DKeys(keys,seconds=.3){
+    const values=(Array.isArray(keys)?keys:[keys]).map(key=>String(key).toLowerCase());
+    for(const key of values)adventureKeys.add(key);
+    updatePlayerMotion(seconds);
+    for(const key of values)adventureKeys.delete(key);
+    return {x:playerMotion.x,z:playerMotion.z};
+  },
+  setupBlockedSpawnTest(){
+    this.setupMovementTest();
+    S.nodes["72,52"]={type:"wood",amount:1,max:1,cooldown:0,seed:19};
+    const changed=restorePlayerToSafePosition({persist:false});renderAll();
+    return {changed,player:{x:S.player.x,y:S.player.y},free:isAdventureCellFree(S.player.x,S.player.y,false)};
+  },
+  setupMovementCollisionTest(){
+    this.setupMovementTest();
+    S.nodes["72,51"]={type:"wood",amount:1,max:1,cooldown:0,seed:21};
+    const before={x:playerMotion.x,z:playerMotion.z},after=this.move3DKeys(["w","d"],1.5);
+    return {before,after,blockedTileOccupied:!isAdventureCellFree(72,51,false)};
+  },
+  setupBoundaryTest(){
+    this.setupMovementTest();
+    playerMotion.x=.4;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=0;S.player.y=52;
+    const after=this.move3DKeys("w",2);
+    return {after,width:WORLD_W,height:WORLD_H};
+  },
+  setupCameraCollisionTest(){
+    this.setupMovementTest();setViewMode("third");drawWorld();
+    const clear=world3d.inspect().cameraCollision;
+    S.buildings=[{uid:"e2e-camera-obstacle",type:"fusion",x:72,y:53,dir:1,progress:0,elapsed:0,condition:100,input:{},inputMeta:{},output:null,status:"IDLE",temp:25,pressure:0,fuelTimer:0,moveTimer:0,autoFeed:false}];
+    markSceneDirty();drawWorld();
+    return {clear,blocked:world3d.inspect().cameraCollision};
   },
   survival:()=>structuredClone(S.survival),
   consumeFood:()=>{consumeFood();return structuredClone(S.survival)},

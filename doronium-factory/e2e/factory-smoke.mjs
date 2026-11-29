@@ -211,6 +211,27 @@ try {
   assert.equal(mapVisual.firstPersonHandsVisible, false, "First-person hands must stay hidden in the strategy map");
   await desktop.evaluate(() => window.__doroniumFactoryTest.setViewMode("first"));
 
+  const cameraCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupCameraCollisionTest());
+  assert.equal(cameraCollision.clear.blocked, false, "A clear third-person camera path must keep the normal follow distance");
+  assert.equal(cameraCollision.blocked.blocked, true, "A tall factory machine behind the engineer must obstruct the third-person camera");
+  assert.ok(cameraCollision.blocked.actualDistance < cameraCollision.blocked.desiredDistance - 20,
+    "The third-person camera must move forward before intersecting the obstructing machine");
+  assert.ok(cameraCollision.blocked.hitDistance > 0, "Camera obstruction must expose a positive hit distance");
+
+  const blockedSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBlockedSpawnTest());
+  assert.equal(blockedSpawn.changed, true, "A saved player position inside a blocking resource tile must be repaired");
+  assert.equal(blockedSpawn.free, true, "Recovered player position must be a free walkable tile");
+  assert.notDeepEqual(blockedSpawn.player, {x:72,y:52}, "Safe-position recovery must not leave the engineer inside the obstruction");
+
+  const sweptCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMovementCollisionTest());
+  assert.equal(sweptCollision.blockedTileOccupied, true, "The movement fixture must contain a blocked resource tile");
+  assert.ok(sweptCollision.after.x > sweptCollision.before.x + 1, "The engineer should slide sideways along a blocked tile");
+  assert.ok(sweptCollision.after.z >= 51.5, "Swept movement must stop before entering the occupied tile");
+
+  const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
+  assert.ok(worldBoundary.after.x >= .35 && worldBoundary.after.x < 1,
+    "Movement must remain inside the west world boundary without escaping the map");
+
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupSurvivalTest());
   assert.equal(await desktop.locator("#control-column").evaluate(el => el.classList.contains("panel-open")), false, "The panel overlay must be closed before testing the adventure HUD");
   await desktop.locator('[data-tool="pickaxe"]').waitFor({ state: "visible" });
