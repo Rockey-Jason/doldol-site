@@ -141,11 +141,13 @@ function generateTunnels(seed,level){
   const chambers=[],chamberCount=2+Math.floor(random()*3);
   for(let i=0;i<chamberCount;i++){
     const x=8+Math.floor(random()*27),cz=5+Math.floor(random()*15),radiusX=2+Math.floor(random()*3),radiusZ=2+Math.floor(random()*3);
+    const mainZ=centerline[x]||12,step=Math.sign(cz-mainZ);
+    if(step)for(let z=mainZ;z!==cz;z+=step)for(let offset=-1;offset<=1;offset++)carve(tunnels,x+offset,z);
     for(let z=cz-radiusZ;z<=cz+radiusZ;z++)for(let cx=x-radiusX;cx<=x+radiusX;cx++){
       const dx=(cx-x)/radiusX,dz=(z-cz)/radiusZ;
       if(dx*dx+dz*dz<=1+random()*.14)carve(tunnels,cx,z);
     }
-    chambers.push({x,z:cz,radiusX,radiusZ,kind:i%2?"collapsedGallery":"naturalCavern"});
+    chambers.push({x,z:cz,radiusX,radiusZ,kind:i%2?"collapsedGallery":"naturalCavern",connectedTo:{x,z:mainZ}});
   }
   return {tunnels,centerline,branches,chambers};
 }
