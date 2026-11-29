@@ -63,6 +63,10 @@ try {
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
   assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
+  assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
+  assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
+  assert.equal(audit.saveSchemaVersion, 5, "Phase 5 must use save schema version 5");
+  assert.equal(audit.runtimeSchemaVersion, 5, "Phase 5 must use runtime schema version 5");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
   assert.equal(audit.uniqueCrystalModels, 15, "All 15 variants must have 3D models");
@@ -153,6 +157,19 @@ try {
   assert.equal(fluidNetwork.blocked.receiverLiters, 0, "A closed valve must prevent fluid from reaching a downstream machine");
   assert.equal(fluidNetwork.blocked.deliveries, 0, "A closed valve must split the fluid topology without deliveries");
   assert.equal(fluidNetwork.blocked.sourceRemaining, 100, "A disconnected pump must not drain a source when no demand or tank is reachable");
+  const reliability = await desktop.evaluate(() => window.__doroniumFactoryTest.machineReliabilityTest());
+  assert.equal(reliability.failed.status, "PAUSED_FAILURE", "A deterministic failure must halt a machine");
+  assert.equal(reliability.failed.activeMetaPreserved, true, "A failure must preserve committed process inputs");
+  assert.equal(reliability.repaired, true, "A damaged machine must be repairable by paying the service cost");
+  assert.equal(reliability.repairedStatus, "IDLE", "Repair must clear the failure lock");
+  assert.equal(reliability.repairedCondition, 100, "Repair must restore machine condition to 100 percent");
+  assert.equal(reliability.activeMetaPreserved, true, "Repair must preserve the interrupted recipe and its committed inputs");
+  const custody = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyLedgerTest());
+  assert.equal(custody.validation.valid, true, "The live machine custody event journal must validate");
+  for (const reason of ["RESOURCE_ACQUISITION","INVENTORY_TRANSFER_OR_CONSUMPTION","RECIPE_CONSUMPTION","PRODUCTION_OUTPUT","SYSTEM_CREDIT"]) {
+    assert.ok(custody.events.some(event => event.reason === reason), "Custody journal must include " + reason);
+  }
+  assert.ok(custody.events.some(event => event.fromOwner.startsWith("BUILDING_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
   await openPanel(desktop, "research");
   assert.equal(await desktop.locator("[data-skill]").count(), 20, "All twenty specialization nodes must be visible");
   await desktop.locator('[data-skill="FIELD_SURVEYOR"]').click();
