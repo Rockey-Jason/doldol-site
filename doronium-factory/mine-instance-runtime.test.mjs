@@ -99,3 +99,20 @@ test("mine power topology settings are isolated and restored per entrance",()=>{
  assert.deepEqual(state.powerTopologyLayers.mine,{1:true});
  assert.equal(state.powerTopologyLayers.surface,true,"surface topology remains shared and unchanged");
 });
+
+test("saving active mine deep-clones nested power topology snapshot",()=>{
+ const state={player:{layer:"surface"},powerTopologyLayers:{surface:false,mine:{nodes:{pump:{priority:3,limits:{maxKW:65}}}}}};
+ const mine=activateMineInstance(state,"mine:5:6",defaults);
+ state.player.layer="mine";
+ saveActiveMineInstance(state);
+ const saved=state.mineInstances["mine:5:6"].powerTopology;
+ state.powerTopologyLayers.mine.nodes.pump.limits.maxKW=1;
+ state.powerTopologyLayers.mine.nodes.pump.priority=99;
+ assert.equal(saved.nodes.pump.limits.maxKW,65,"saved snapshot must not alias active nested nodes");
+ assert.equal(saved.nodes.pump.priority,3,"saved priority must remain immutable after active topology edits");
+ state.player.layer="surface";
+ activateMineInstance(state,"mine:7:8",defaults);
+ state.powerTopologyLayers.mine.nodes.pump.limits.maxKW=7;
+ activateMineInstance(state,"mine:5:6",defaults);
+ assert.equal(state.powerTopologyLayers.mine.nodes.pump.limits.maxKW,65,"re-entering a mine restores its own saved topology");
+});
