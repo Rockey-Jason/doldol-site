@@ -687,3 +687,12 @@ PR #8 remains the separate Godot implementation and was not integrated. PR #9 ov
 - The ownership rollback E2E fixture now begins at `7.99999995` seconds so the next fixed tick crosses the completion boundary while forcing an invalid custody audit. It must retain the source deposit, drill durability and completed progress; after custody repair, the same extraction must retry and commit once.
 - Latest confirmed prior browser regression: [run 45342264817](https://github.com/Rockey-Jason/doldol-site/actions/runs/45342264817) — `browser-regression` SUCCESS and `validate-web-game` SUCCESS, including automatic mining output, rollback and recovery assertions. This run preceded commit `a67163d`; the new commit's CI is pending and is not counted as passed.
 - Remaining: wait for CI on `a67163d`; then continue authoritative ownership integration, non-water live fluids, Fusion interlocks/restart recovery, and world-scale migration. No main merge, deployment, or production data change.
+
+
+## 2026-11-30 — mine topology save snapshot alias fix
+
+- **Code:** [8bb6112](https://github.com/Rockey-Jason/doldol-site/commit/8bb6112eae68d6959e6f58a2deee0330a0ea781b) fixes a remaining alias at `saveActiveMineInstance`: although mine instance creation deep-cloned power topology, saving the active mine used a shallow spread and reintroduced shared nested node/limit objects. The saved topology now uses the same recursive serializable clone.
+- **Regression test:** [aefe0a4](https://github.com/Rockey-Jason/doldol-site/commit/aefe0a49dc2674a949f71e7664f87c4dfed352d0) mutates nested active topology after saving and verifies the stored snapshot remains isolated and restores correctly on re-entry.
+- **Cache:** [8ea38eb](https://github.com/Rockey-Jason/doldol-site/commit/8ea38eb9d4c588c05563a2d593ba5f4748ba6652) bumps the factory import cache version for `mine-instance-runtime.js` to v2.
+- **Validation:** tests were added but not executed in this runtime; current commit CI must run before marking the regression passed. The branch is still a draft PR and no main merge/deployment was performed.
+- **Remaining:** mine topology isolation is defense-in-depth, not completion of mine world streaming, global item ownership, all-fluid live integration, Fusion recovery or the full master checklist.
