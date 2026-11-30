@@ -696,3 +696,12 @@ Code commit: `f0ff3f430f07dd9feef660e56bd04840eb9cb13c`; documentation commit: `
 - CI status was not available from the connected workflow/status query at update time; this test remains **UNVERIFIED**, not passed.
 - This does not close the broader independent mine state acceptance gate, nor does it establish authoritative item ownership or world-scale migration.
 
+
+
+## 2026-11-30 mine-instance topology snapshot follow-up
+
+| Area | Status | New finding/fix | Acceptance evidence |
+|---|---|---|---|
+| Mine-instance power topology persistence | PARTIAL | `saveActiveMineInstance` had reintroduced nested-object aliasing with a shallow spread after creation-time deep cloning. It now recursively clones the saved active topology; factory cache version bumped to v2. | Regression test mutates nested node priority and kW limits after save and checks snapshot isolation plus re-entry restoration. Test execution/CI is pending and must not be treated as passed. |
+
+Overall master roadmap remains PARTIAL/NOT RELEASE READY. Global ownership authority, five non-water live fluid families, canonical live recipe/model source, Fusion interlock/restart E2E, 2,048m world migration, complete contract/failure/skill coverage, physical devices and real 60-minute soak remain open. No main merge or deployment.
