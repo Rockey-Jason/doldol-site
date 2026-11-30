@@ -60,7 +60,7 @@ export function saveActiveMineInstance(state){
   instance.mineDeposits=state.mineDeposits;
   instance.mineEnvironment=state.mineEnvironment;
   instance.mineInfrastructure=state.mineInfrastructure;
-  instance.powerTopology={...(state.powerTopologyLayers?.mine||instance.powerTopology||{})};
+  instance.powerTopology=cloneSerializable(state.powerTopologyLayers?.mine||instance.powerTopology||{});
   return instance;
 }
 export function activateMineInstance(state,id,createDefault){
