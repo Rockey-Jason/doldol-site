@@ -361,6 +361,21 @@ body{
  .month-day{animation:none!important}
  *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Room-owner permission switch for adding events to another participant's calendar. */
+.room-permission-control{display:flex;align-items:center;gap:10px;min-height:37px;padding:6px 9px;border:1px solid rgba(229,200,121,.22);border-radius:11px;background:linear-gradient(120deg,rgba(125,96,42,.13),rgba(13,32,53,.72));cursor:pointer}
+.room-permission-control[hidden]{display:none}
+.room-permission-copy{display:grid;gap:3px;min-width:0}
+.room-permission-copy strong{color:#e9d9a6;font-size:9px;font-weight:400;white-space:nowrap}
+.room-permission-copy small{color:#829ab3;font-size:8px;white-space:nowrap}
+.room-permission-switch{appearance:none;-webkit-appearance:none;position:relative;display:inline-block;width:37px;height:21px;flex:0 0 37px;margin:0;border:1px solid rgba(143,170,196,.36);border-radius:999px;background:#172b40;cursor:pointer;transition:background .2s,border-color .2s}
+.room-permission-switch:before{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#a7b8c8;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .2s,background .2s}
+.room-permission-switch:checked{border-color:rgba(229,200,121,.7);background:linear-gradient(90deg,#9b7939,#d1b76f)}
+.room-permission-switch:checked:before{transform:translateX(16px);background:#fff7df}
+.room-permission-switch:focus-visible{outline:2px solid #98cfff;outline-offset:3px}
+@media(max-width:760px){.room-head{align-items:flex-start;flex-direction:column}.room-actions{width:100%;justify-content:flex-start}.room-permission-control{margin-right:auto}}
+@media(max-width:480px){.room-actions{gap:6px}.room-actions>.ghost,.room-actions>.gold-button{min-height:35px;padding:7px 9px}.room-permission-control{width:100%;justify-content:space-between}}
+
 </style>
 </head>
 <body>
@@ -370,7 +385,7 @@ body{
 <section class="surface room-section"><div class="section-head"><div><div class="section-title">내 공유 캘린더</div><div class="section-caption">내가 만든 방과 초대받아 참여 중인 방</div></div><button class="gold-button" id="createRoomButton">＋ 새 캘린더 만들기</button></div><div class="room-list" id="roomList"><div class="empty-state">내 캘린더를 불러오고 있어요.</div></div></section>
 <div id="emptyState" class="surface empty-state"><strong>함께할 캘린더를 시작해 보세요.</strong>새 캘린더를 만들고 돌이사이트 닉네임으로 친구를 초대하거나,<br>다른 사용자의 초대를 수락하면 이곳에 캘린더가 표시됩니다.</div>
 <section id="workspace" hidden>
-<header class="surface room-head"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription"></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions"><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="proposeEventButton" hidden>다른 사람 일정 제안</button><button class="ghost" id="manageProposalsButton" hidden>일정 제안 관리</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
+<header class="surface room-head"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription"></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions"><label class="room-permission-control" id="memberEventPermissionControl" hidden><span class="room-permission-copy"><strong>다른 사람 일정 직접 추가</strong><small id="memberEventPermissionStatus">상대방 승인 후 등록</small></span><input class="room-permission-switch" id="memberEventPermissionToggle" type="checkbox" role="switch" aria-label="참여자의 다른 사람 일정 직접 추가 허용"></label><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="proposeEventButton" hidden>다른 사람 일정 제안</button><button class="ghost" id="manageProposalsButton" hidden>일정 제안 관리</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
 <div class="workspace">
 <section class="surface calendar-panel"><div class="calendar-head"><div class="month-label"><strong id="periodTitle">불러오는 중</strong><span id="periodCaption"></span></div><div class="calendar-controls"><button class="today-btn calendar-font-toggle" id="toggleCalendarFontPanel" type="button" aria-expanded="false" aria-controls="calendarFontPanel">글씨 크기</button><button class="today-btn date-color-open" id="openDateColorPanel" type="button" aria-expanded="false">날짜 색상 표시</button><button class="icon-btn" id="prevPeriod" type="button" aria-label="이전 달">‹</button><button class="icon-btn" id="nextPeriod" type="button" aria-label="다음 달">›</button><button class="today-btn" id="goToday" type="button">오늘</button></div></div>
 <div class="calendar-tools-row">
@@ -441,7 +456,7 @@ body{
 
 <dialog class="modal" id="eventDialog"><div class="modal-head"><h2 id="eventDialogTitle">새 일정 추가</h2><button class="close" type="button" data-close="eventDialog">×</button></div><form class="form" id="eventForm">
 <div class="field full"><label for="eventTitle">일정 제목</label><input class="control" id="eventTitle" maxlength="120" required placeholder="예: 수학 공부, 프로젝트 회의"></div>
-<div class="field full" id="eventTargetField" hidden><label for="eventTargetUser">일정을 등록할 사람</label><select class="control" id="eventTargetUser" required></select><span class="field-hint">상대방이 승인해야 그 사람의 일정으로 등록됩니다.</span></div>
+<div class="field full" id="eventTargetField" hidden><label for="eventTargetUser">일정을 등록할 사람</label><select class="control" id="eventTargetUser" required></select><span class="field-hint" id="eventTargetHint">상대방이 승인해야 그 사람의 일정으로 등록됩니다.</span></div>
 <div class="field full" id="eventScheduleModeField"><label for="eventScheduleType">일정 방식</label><select class="control" id="eventScheduleType"><option value="single">그날 일정</option><option value="recurring">반복 일정</option></select><span class="field-hint">선택한 방식에 필요한 입력 항목만 표시됩니다.</span></div>
 <section class="field full schedule-mode-panel" id="singleScheduleFields"><div class="recurrence-title">그날 일정</div><div class="event-time-grid"><div class="field"><label for="eventStart">시작 날짜 및 시간</label><input class="control" id="eventStart" type="datetime-local" required></div><div class="field"><label for="eventEnd">종료 날짜 및 시간</label><input class="control" id="eventEnd" type="datetime-local" required></div></div><label class="field-hint"><input type="checkbox" id="singleAllDay"> 종일 일정</label></section>
 <section class="field full schedule-mode-panel" id="recurringScheduleFields" hidden><div class="recurrence-title">반복 일정</div><div class="event-time-grid"><div class="field"><label for="recurrenceStart">첫 일정 시작 날짜 및 시간</label><input class="control" id="recurrenceStart" type="datetime-local" disabled></div><div class="field"><label for="recurrenceEnd">첫 일정 종료 날짜 및 시간</label><input class="control" id="recurrenceEnd" type="datetime-local" disabled></div></div><label class="field-hint"><input type="checkbox" id="recurrenceAllDay" disabled> 종일 반복 일정</label><div class="recurrence-options" style="margin-top:9px"><label for="recurrenceFrequency">반복 방식</label><select class="control" id="recurrenceFrequency" disabled><option value="daily">매일</option><option value="weekly">매주</option><option value="monthly">매달</option><option value="yearly">매년</option><option value="interval_days">X일마다</option></select><span id="recurrenceSummary" class="field-hint">반복 방식을 선택해 주세요.</span></div>
