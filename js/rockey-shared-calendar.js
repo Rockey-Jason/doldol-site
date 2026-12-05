@@ -127,7 +127,7 @@ async function openRoom(roomId){
   state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:room.id,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
   state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",room.id).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
   state.sb.from(TABLES.proposals).select("*").eq("room_id",room.id).order("created_at",{ascending:false}).limit(50),
-  state.sb.from(TABLES.management).select("*").eq("room_id",room.id).order("created_at",{ascending:false}).limit(100),
+  state.sb.from(TABLES.management).select("*").eq("room_id",room.id).in("status",["pending","approved"]).order("created_at",{ascending:false}).limit(100),
   state.sb.from(TABLES.overrides).select("*").eq("room_id",room.id).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
  ]);
   if(state.room?.id!==room.id||requestToken!==state.rangeRequestToken)return;
@@ -751,8 +751,8 @@ function deletionEventSummary(event){
 }
 function updateBulkDeleteCount(){
  const selected=$("deletableEventList").querySelectorAll(".bulk-delete-checkbox:checked").length;
- $("bulkDeleteSelectionCount").textContent="선택 "+selected+"개";
- $("deleteSelectedEventsButton").disabled=selected===0;
+ $("bulkDeleteSelectionCount").textContent=selected>100?"선택 "+selected+"개 · 한 번에 최대 100개":"선택 "+selected+"개";
+ $("deleteSelectedEventsButton").disabled=selected===0||selected>100;
 }
 function renderDeletionManager(){
  const activeHost=$("deletableEventList"),trashHost=$("trashEventList");
@@ -811,6 +811,7 @@ async function openDeletionManager(){
 async function deleteSelectedEvents(){
  const ids=[...$("deletableEventList").querySelectorAll(".bulk-delete-checkbox:checked")].map(input=>input.value);
  if(!ids.length)return;
+ if(ids.length>100){notice("한 번에 최대 100개까지 삭제할 수 있어요.",true);return;}
  const selected=(state.deletionActive||[]).filter(event=>ids.includes(event.id));
  const names=selected.map(event=>"• "+event.title+" ("+memberName(event.creator_id)+")");
  const message="다음 "+selected.length+"개 일정을 휴지통으로 이동할까요?\n"+names.join("\n")+"\n반복 일정은 반복 규칙 전체가 함께 이동하며, 휴지통에서 복구할 수 있어요.";
@@ -839,7 +840,7 @@ async function restoreCalendarEvent(event,button){
 async function loadManagement(){
  if(!state.room)return;
  const roomId=state.room.id;
- const {data,error}=await state.sb.from(TABLES.management).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(100);
+ const {data,error}=await state.sb.from(TABLES.management).select("*").eq("room_id",roomId).in("status",["pending","approved"]).order("created_at",{ascending:false}).limit(100);
  if(error)throw error;
  if(state.room?.id!==roomId)return;
  state.management=data||[];renderRoomHeader();
@@ -1182,7 +1183,7 @@ async function loadRoomData(){
   state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:roomId,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
   state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",roomId).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
   state.sb.from(TABLES.proposals).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(50),
-  state.sb.from(TABLES.management).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(100),
+  state.sb.from(TABLES.management).select("*").eq("room_id",roomId).in("status",["pending","approved"]).order("created_at",{ascending:false}).limit(100),
   state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
  ]);
  if(state.room?.id!==roomId||token!==state.rangeRequestToken)return;
