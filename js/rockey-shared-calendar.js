@@ -4,7 +4,7 @@ const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",proposals:"rockey_calendar_event_proposals",management:"rockey_calendar_management_requests",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
 const $=id=>document.getElementById(id);
-const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],management:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,proposalRequestToken:0,dayCommentRequestToken:0};
+const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],proposals:[],management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,proposalRequestToken:0,dayCommentRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
 const CATEGORY={general:"일반",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모"};
 
@@ -116,7 +116,7 @@ async function openRoom(roomId){
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();
  $("calendarSurface").hidden=true;$("memberLock").hidden=true;$("addEventButton").hidden=true;$("proposeEventButton").hidden=true;$("manageProposalsButton").hidden=true;
- $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;$("manageCalendarPermissionsButton").hidden=true;$("addManagedEventButton").hidden=true;
+ $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;$("manageCalendarPermissionsButton").hidden=true;$("addManagedEventButton").hidden=true;$("deletionManagerButton").hidden=true;
  $("memberCount").textContent="불러오는 중";$("liveState").textContent="연결 중";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
  $("activeRoomName").textContent=room.name;$("activeRoomDescription").textContent=room.description||"초대된 참여자와 일정을 공유합니다.";
@@ -152,7 +152,7 @@ function renderRoomHeader(){
  const label=document.createElement("span");label.className="member-label";label.textContent=state.members.length+"명 참여";mini.append(label);
  $("memberCount").textContent=state.members.length+"명";
  const canManageSomeone=(state.management||[]).some(row=>row.requester_id===state.user.id&&row.status==="approved");
- $("manageCalendarPermissionsButton").hidden=state.members.length<2;$("addManagedEventButton").hidden=!canManageSomeone;
+ $("manageCalendarPermissionsButton").hidden=state.members.length<2;$("addManagedEventButton").hidden=!canManageSomeone;$("deletionManagerButton").hidden=state.members.length<2;
  $("roomInviteButton").hidden=state.roomRole!=="owner";$("lockedInviteButton").hidden=state.roomRole!=="owner";
  $("leaveRoomButton").hidden=false;$("leaveRoomButton").textContent=state.roomRole==="owner"?"방 나가기 · 방장":"방 나가기";
  $("memberLock").hidden=state.members.length>=2;$("calendarSurface").hidden=state.members.length<2;
@@ -681,37 +681,35 @@ async function saveEvent(event){
   if(persisted){state.editing=null;state.editingOccurrenceOnly=false;state.editingOccurrenceDate=null;state.eventMode="own";}
  }
 }
+async function softDeleteCalendarEvents(eventIds){
+ if(!state.room||!Array.isArray(eventIds)||!eventIds.length)throw new Error("삭제할 일정을 선택해 주세요.");
+ const {data,error}=await state.sb.rpc("rockey_calendar_soft_delete_events",{
+  p_room_id:state.room.id,p_event_ids:eventIds
+ });
+ if(error)throw error;
+ const count=Number(data);
+ if(count!==eventIds.length)throw new Error("선택한 일정을 모두 휴지통으로 이동하지 못했어요.");
+ return count;
+}
 async function deleteEvent(){
  const event=state.editing;
  if(!event||!state.room||!userCanManage(event)||state.eventMode==="proposal")return;
  const recurring=(event.recurrence_frequency||"none")!=="none";
  const message=recurring
-  ? "‘"+event.title+"’은 반복 일정입니다.\n삭제하면 반복 규칙과 이 일정의 모든 반복 날짜가 함께 삭제됩니다.\n정말 삭제할까요?"
-  : "‘"+event.title+"’ 일정을 삭제할까요?\n삭제한 일정은 복구할 수 없습니다.";
+  ?"‘"+event.title+"’은 반복 일정입니다.\n삭제하면 반복 규칙과 모든 반복 날짜가 휴지통으로 이동합니다. 휴지통에서 복구할 수 있어요.\n반복 전체를 삭제할까요?"
+  :"‘"+event.title+"’ 일정을 휴지통으로 이동할까요? 휴지통에서 복구할 수 있어요.";
  if(!window.confirm(message))return;
- const button=$("deleteEventButton");
- button.disabled=true;
+ const button=$("deleteEventButton");button.disabled=true;
  try{
-  const {data,error}=await state.sb.from(TABLES.events)
-   .delete().eq("id",event.id).eq("room_id",state.room.id)
-   .select("id").maybeSingle();
-  if(error)throw error;
-  if(!data)throw new Error("일정 삭제 권한이 없거나 이미 삭제된 일정입니다.");
-  $("eventDialog").close();
-  state.editing=null;state.eventMode="own";
-  try{
-   await loadRoomData();
-   notice(recurring?"반복 일정 전체를 삭제했어요.":"일정을 삭제했어요.");
-  }catch(refreshError){
-   console.error("[ROCKEY Calendar] 삭제 후 새로고침 실패:",refreshError);
-   notice("일정은 삭제했지만 화면을 새로고침하지 못했어요. 페이지를 새로고침해 주세요.",true);
-  }
+  await softDeleteCalendarEvents([event.id]);
+  $("eventDialog").close();state.editing=null;state.eventMode="own";
+  await loadRoomData();
+  if($("deletionManagerDialog").open)await loadDeletionManager();
+  notice(recurring?"반복 일정 전체를 휴지통으로 이동했어요.":"일정을 휴지통으로 이동했어요.");
  }catch(error){
-  console.error("[ROCKEY Calendar] 일정 삭제 실패:",error);
-  notice("일정을 삭제하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);
- }finally{
-  button.disabled=false;
- }
+  console.error("[ROCKEY Calendar] 일정 휴지통 이동 실패:",error);
+  notice("일정을 휴지통으로 이동하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);
+ }finally{button.disabled=false;}
 }
 async function deleteDetailEvent(){
  const occurrence=state.detailOccurrence;
@@ -721,18 +719,19 @@ async function deleteDetailEvent(){
  const recurring=(event.recurrence_frequency||"none")!=="none";
  const ownerName=memberName(event.creator_id);
  const message=recurring
-  ?"‘"+event.title+"’은 "+ownerName+"님의 반복 일정입니다.\n삭제하면 모든 반복 날짜가 함께 삭제됩니다. 이번 날짜만 제외하려면 ‘이번 날짜만 취소’를 사용하세요.\n정말 전체 삭제할까요?"
-  :"‘"+event.title+"’은 "+ownerName+"님의 일정입니다.\n정말 삭제할까요? 삭제 후에는 현재 복구 기능으로 되돌릴 수 없습니다.";
+  ?"‘"+event.title+"’은 "+ownerName+"님의 반복 일정입니다.\n전체 반복 일정이 휴지통으로 이동합니다. 이번 날짜만 제외하려면 ‘이번 날짜만 취소’를 사용하세요.\n전체 반복을 휴지통으로 이동할까요?"
+  :"‘"+event.title+"’은 "+ownerName+"님의 일정입니다.\n이 일정을 휴지통으로 이동할까요?";
  if(!window.confirm(message))return;
  const button=$("deleteDetailEventButton");button.disabled=true;
  try{
-  const {data,error}=await state.sb.from(TABLES.events).delete().eq("id",event.id).eq("room_id",state.room.id).select("id").maybeSingle();
-  if(error)throw error;if(!data)throw new Error("일정 삭제 권한이 없거나 이미 삭제된 일정입니다.");
+  await softDeleteCalendarEvents([event.id]);
   $("detailDialog").close();state.detail=null;state.detailOccurrence=null;
-  await loadRoomData();notice(recurring?"반복 일정 전체를 삭제했어요.":"일정을 삭제했어요.");
+  await loadRoomData();
+  if($("deletionManagerDialog").open)await loadDeletionManager();
+  notice(recurring?"반복 일정 전체를 휴지통으로 이동했어요.":"일정을 휴지통으로 이동했어요.");
  }catch(error){
-  console.error("[ROCKEY Calendar] 상세 화면 일정 삭제 실패:",error);
-  notice("일정을 삭제하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);
+  console.error("[ROCKEY Calendar] 상세 화면 일정 휴지통 이동 실패:",error);
+  notice("일정을 휴지통으로 이동하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);
  }finally{button.disabled=false;}
 }
 async function skipEventOccurrence(){
@@ -743,6 +742,98 @@ async function skipEventOccurrence(){
  const button=$("skipOccurrenceButton");button.disabled=true;
  try{const {error}=await state.sb.from(TABLES.overrides).upsert(payload,{onConflict:"event_id,occurrence_date"});if(error)throw error;$("detailDialog").close();await loadRoomData();notice(dateLabel+" 반복 일정만 취소했어요.");}
  catch(error){console.error("[ROCKEY Calendar] 반복 일정 예외 저장 실패:",error);notice("이번 날짜를 취소하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);}
+ finally{button.disabled=false;}
+}
+function deletionEventSummary(event){
+ const start=new Date(event.starts_at),end=new Date(event.ends_at);
+ const when=formatDate(start,{year:"numeric",month:"long",day:"numeric",weekday:"short"})+" · "+(event.all_day?"종일":formatTime(start)+"–"+formatTime(end));
+ return when+(event.recurrence_frequency&&event.recurrence_frequency!=="none"?" · 반복 일정":"");
+}
+function updateBulkDeleteCount(){
+ const selected=$("deletableEventList").querySelectorAll(".bulk-delete-checkbox:checked").length;
+ $("bulkDeleteSelectionCount").textContent="선택 "+selected+"개";
+ $("deleteSelectedEventsButton").disabled=selected===0;
+}
+function renderDeletionManager(){
+ const activeHost=$("deletableEventList"),trashHost=$("trashEventList");
+ activeHost.replaceChildren();trashHost.replaceChildren();
+ const active=state.deletionActive||[],trash=state.deletionTrash||[];
+ if(!active.length){
+  const empty=document.createElement("div");empty.className="empty-state";empty.textContent="현재 내가 삭제할 수 있는 일정이 없습니다.";activeHost.append(empty);
+ }
+ active.forEach(event=>{
+  const card=document.createElement("label");card.className="proposal-card bulk-event-card";
+  const top=document.createElement("div");top.className="proposal-card-top";
+  const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="bulk-delete-checkbox";checkbox.value=event.id;checkbox.setAttribute("aria-label",event.title+" 선택");
+  checkbox.addEventListener("change",updateBulkDeleteCount);
+  const title=document.createElement("strong");title.className="proposal-card-title";title.textContent=event.title;
+  top.append(checkbox,title);card.append(top);
+  const meta=document.createElement("div");meta.className="proposal-card-meta";meta.textContent=memberName(event.creator_id)+" · "+deletionEventSummary(event);card.append(meta);
+  activeHost.append(card);
+ });
+ if(!trash.length){
+  const empty=document.createElement("div");empty.className="empty-state";empty.textContent="휴지통이 비어 있어요.";trashHost.append(empty);
+ }
+ trash.forEach(event=>{
+  const card=document.createElement("article");card.className="proposal-card";
+  const top=document.createElement("div");top.className="proposal-card-top";
+  const title=document.createElement("strong");title.className="proposal-card-title";title.textContent=event.title;
+  const badge=document.createElement("span");badge.className="proposal-status";badge.textContent="휴지통";top.append(title,badge);
+  const meta=document.createElement("div");meta.className="proposal-card-meta";
+  const deletedAt=event.deleted_at?formatDate(new Date(event.deleted_at),{year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  meta.textContent=memberName(event.creator_id)+" · "+deletionEventSummary(event)+" · 삭제 "+deletedAt+(event.deleted_by?" · 삭제한 사람 "+memberName(event.deleted_by):"");
+  const restore=managementAction("복구","primary",button=>void restoreCalendarEvent(event,button));
+  const actions=document.createElement("div");actions.className="proposal-actions";actions.append(restore);
+  card.append(top,meta,actions);trashHost.append(card);
+ });
+ $("bulkDeleteSelectAll").checked=false;
+ updateBulkDeleteCount();
+}
+async function loadDeletionManager(){
+ if(!state.room)return;
+ const roomId=state.room.id;
+ const [activeResult,trashResult]=await Promise.all([
+  state.sb.from(TABLES.events).select("*").eq("room_id",roomId).is("deleted_at",null).order("starts_at",{ascending:true}).limit(500),
+  state.sb.from(TABLES.events).select("*").eq("room_id",roomId).not("deleted_at","is",null).order("deleted_at",{ascending:false}).limit(100)
+ ]);
+ if(activeResult.error)throw activeResult.error;if(trashResult.error)throw trashResult.error;
+ if(state.room?.id!==roomId)return;
+ state.deletionActive=(activeResult.data||[]).filter(userCanManage);
+ state.deletionTrash=(trashResult.data||[]).filter(userCanManage);
+ renderDeletionManager();
+}
+async function openDeletionManager(){
+ if(!state.room||state.members.length<2)return;
+ $("deletionManagerDialog").showModal();
+ try{await loadDeletionManager();}
+ catch(error){notice("일정 삭제·복구 목록을 불러오지 못했어요. "+(error.message||""),true);}
+}
+async function deleteSelectedEvents(){
+ const ids=[...$("deletableEventList").querySelectorAll(".bulk-delete-checkbox:checked")].map(input=>input.value);
+ if(!ids.length)return;
+ const selected=(state.deletionActive||[]).filter(event=>ids.includes(event.id));
+ const names=selected.map(event=>"• "+event.title+" ("+memberName(event.creator_id)+")");
+ const message="다음 "+selected.length+"개 일정을 휴지통으로 이동할까요?\n"+names.join("\n")+"\n반복 일정은 반복 규칙 전체가 함께 이동하며, 휴지통에서 복구할 수 있어요.";
+ if(!window.confirm(message))return;
+ const button=$("deleteSelectedEventsButton");button.disabled=true;
+ try{
+  await softDeleteCalendarEvents(ids);
+  await loadRoomData();await loadDeletionManager();
+  notice(selected.length+"개 일정을 휴지통으로 이동했어요.");
+ }catch(error){notice("일괄 삭제를 완료하지 못했어요. "+(error.message||""),true);}
+ finally{button.disabled=false;}
+}
+async function restoreCalendarEvent(event,button){
+ if(!state.room||!userCanManage(event))return;
+ const message="‘"+event.title+"’ ("+memberName(event.creator_id)+"님의 일정)을 복구할까요?\n복구하면 공유 캘린더에 다시 표시됩니다.";
+ if(!window.confirm(message))return;
+ button.disabled=true;
+ try{
+  const {error}=await state.sb.rpc("rockey_calendar_restore_event",{p_room_id:state.room.id,p_event_id:event.id});
+  if(error)throw error;
+  await loadRoomData();await loadDeletionManager();
+  notice("‘"+event.title+"’ 일정을 복구했어요.");
+ }catch(error){notice("일정을 복구하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);}
  finally{button.disabled=false;}
 }
 async function loadManagement(){
@@ -1145,10 +1236,10 @@ function wire(){
  $("roomForm").addEventListener("submit",createRoom);$("roomUserSearch").addEventListener("input",()=>scheduleSearch("roomUserSearch","roomSearchResults","create"));
  $("inviteUserSearch").addEventListener("input",()=>scheduleSearch("inviteUserSearch","inviteSearchResults","invite"));
  $("roomInviteButton").addEventListener("click",openInviteDialog);$("lockedInviteButton").addEventListener("click",openInviteDialog);
- $("manageCalendarPermissionsButton").addEventListener("click",openManagementDialog);$("addManagedEventButton").addEventListener("click",()=>openEventEditor(null,null,"direct"));
+ $("manageCalendarPermissionsButton").addEventListener("click",openManagementDialog);$("addManagedEventButton").addEventListener("click",()=>openEventEditor(null,null,"direct"));$("deletionManagerButton").addEventListener("click",openDeletionManager);
   $("leaveRoomButton").addEventListener("click",leaveRoom);$("proposeEventButton").addEventListener("click",()=>openEventEditor(null,null,"proposal"));$("manageProposalsButton").addEventListener("click",openProposalInbox);
  $("addEventButton").addEventListener("click",()=>openEventEditor());$("addEventFromDayButton").addEventListener("click",()=>{$("dayViewDialog").close();openEventEditor();});$("eventForm").addEventListener("submit",saveEvent);$("deleteEventButton").addEventListener("click",deleteEvent);
- $("deleteDetailEventButton").addEventListener("click",deleteDetailEvent);$("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);
+ $("deleteDetailEventButton").addEventListener("click",deleteDetailEvent);$("deleteSelectedEventsButton").addEventListener("click",deleteSelectedEvents);$("bulkDeleteSelectAll").addEventListener("change",event=>{$("deletableEventList").querySelectorAll(".bulk-delete-checkbox").forEach(box=>{box.checked=event.target.checked;});updateBulkDeleteCount();});$("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);
  $("editEventButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(state.events.find(row=>row.id===event.id)||event);});
  $("editOccurrenceButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(event,null,"own",true);});
  $("skipOccurrenceButton").addEventListener("click",skipEventOccurrence);
@@ -1164,7 +1255,7 @@ function wire(){
  $("finishDateColorSelection").addEventListener("click",finishDateColorSelection);
  $("cancelDateColorSelection").addEventListener("click",cancelDateColorSelection);
  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
- ["roomDialog","inviteDialog","eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target===$(id))$(id).close();}));
+ ["roomDialog","inviteDialog","eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","deletionManagerDialog"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target===$(id))$(id).close();}));
  const setAllDayRange=(checkboxId,startId,endId)=>$(checkboxId).addEventListener("change",()=>{
    if(!$(checkboxId).checked)return;
    const startDate=$(startId).value.slice(0,10),endDate=$(endId).value.slice(0,10)||startDate;
