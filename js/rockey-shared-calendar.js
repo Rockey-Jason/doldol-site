@@ -65,9 +65,9 @@ async function loadRooms(preferredId){
  renderRoomList();
  if(!state.rooms.length){
   if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
-  ["eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
+  ["eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","deletionManagerDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
   state.rangeRequestToken++;state.proposalRequestToken++;state.dayCommentRequestToken++;
-  state.room=null;state.events=[];state.members=[];state.proposals=[];state.management=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
+  state.room=null;state.events=[];state.members=[];state.proposals=[];state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
   state.activeDay=null;$("workspace").hidden=true;$("emptyState").hidden=false;return;
  }
  $("emptyState").hidden=true;$("workspace").hidden=false;
@@ -90,9 +90,9 @@ function renderRoomList(){
 async function recoverUnavailableRoom(roomId){
  if(state.room?.id!==roomId)return;
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
- ["eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
+ ["eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","deletionManagerDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
  state.rangeRequestToken++;state.proposalRequestToken++;state.dayCommentRequestToken++;
- state.room=null;state.events=[];state.members=[];state.proposals=[];state.management=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();state.activeDay=null;
+ state.room=null;state.events=[];state.members=[];state.proposals=[];state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();state.activeDay=null;
  try{
   await loadRooms();
   notice("현재 캘린더의 참여 권한이 변경되어 목록을 새로 불러왔어요.",true);
@@ -107,16 +107,16 @@ async function openRoom(roomId){
  const requestToken=++state.rangeRequestToken,proposalToken=++state.proposalRequestToken;
  if(changingRoom){
   state.dayCommentRequestToken++;
-  ["eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
+  ["eventDialog","detailDialog","dayViewDialog","proposalDialog","managementDialog","deletionManagerDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
   state.activeDay=null;state.pendingMentions=[];
  }
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
- state.room=room;state.events=[];state.proposals=[];state.management=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
+ state.room=room;state.events=[];state.proposals=[];state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();
  $("calendarSurface").hidden=true;$("memberLock").hidden=true;$("addEventButton").hidden=true;$("proposeEventButton").hidden=true;$("manageProposalsButton").hidden=true;
- $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;$("manageCalendarPermissionsButton").hidden=true;$("addManagedEventButton").hidden=true;$("deletionManagerButton").hidden=true;
+ $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;$("manageCalendarPermissionsButton").hidden=true;$("addManagedEventButton").hidden=true;$("deletionManagerButton").hidden=true;$("deletionManagerButton").hidden=true;
  $("memberCount").textContent="불러오는 중";$("liveState").textContent="연결 중";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
  $("activeRoomName").textContent=room.name;$("activeRoomDescription").textContent=room.description||"초대된 참여자와 일정을 공유합니다.";
@@ -844,6 +844,7 @@ async function loadManagement(){
  if(state.room?.id!==roomId)return;
  state.management=data||[];renderRoomHeader();
  if($("managementDialog").open)renderManagementDialog();
+ if($("deletionManagerDialog").open)void loadDeletionManager().catch(error=>notice("삭제·복구 권한을 새로고침하지 못했어요. "+(error.message||""),true));
 }
 function managementCard(host,titleText,detailText,statusText,actions=[]){
  const card=document.createElement("article");card.className="proposal-card";
@@ -1195,6 +1196,7 @@ async function loadRoomData(){
  state.overrides=new Map((overrides.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
  state.dayColors=new Map((colors.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
  renderRoomHeader();render();
+ if($("deletionManagerDialog").open)void loadDeletionManager().catch(error=>notice("삭제·복구 목록을 새로고침하지 못했어요. "+(error.message||""),true));
 }
 function refreshRoomData(roomId=state.room?.id){
  if(!roomId||state.room?.id!==roomId)return Promise.resolve();
