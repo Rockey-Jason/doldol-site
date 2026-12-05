@@ -385,7 +385,7 @@ body{
 <section class="surface room-section"><div class="section-head"><div><div class="section-title">내 공유 캘린더</div><div class="section-caption">내가 만든 방과 초대받아 참여 중인 방</div></div><button class="gold-button" id="createRoomButton">＋ 새 캘린더 만들기</button></div><div class="room-list" id="roomList"><div class="empty-state">내 캘린더를 불러오고 있어요.</div></div></section>
 <div id="emptyState" class="surface empty-state"><strong>함께할 캘린더를 시작해 보세요.</strong>새 캘린더를 만들고 돌이사이트 닉네임으로 친구를 초대하거나,<br>다른 사용자의 초대를 수락하면 이곳에 캘린더가 표시됩니다.</div>
 <section id="workspace" hidden>
-<header class="surface room-head"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription"></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions"><button class="ghost" id="manageCalendarPermissionsButton" hidden>일정 의존하기</button><button class="ghost" id="addManagedEventButton" hidden>위임받은 일정 추가</button><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="proposeEventButton" hidden>다른 사람 일정 제안</button><button class="ghost" id="manageProposalsButton" hidden>일정 제안 관리</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
+<header class="surface room-head"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription"></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions"><button class="ghost" id="manageCalendarPermissionsButton" hidden>일정 의존하기</button><button class="ghost" id="addManagedEventButton" hidden>위임받은 일정 추가</button><button class="ghost" id="deletionManagerButton" hidden>일정 삭제 · 복구</button><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="proposeEventButton" hidden>다른 사람 일정 제안</button><button class="ghost" id="manageProposalsButton" hidden>일정 제안 관리</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
 <div class="workspace">
 <section class="surface calendar-panel"><div class="calendar-head"><div class="month-label"><strong id="periodTitle">불러오는 중</strong><span id="periodCaption"></span></div><div class="calendar-controls"><button class="today-btn calendar-font-toggle" id="toggleCalendarFontPanel" type="button" aria-expanded="false" aria-controls="calendarFontPanel">글씨 크기</button><button class="today-btn date-color-open" id="openDateColorPanel" type="button" aria-expanded="false">날짜 색상 표시</button><button class="icon-btn" id="prevPeriod" type="button" aria-label="이전 달">‹</button><button class="icon-btn" id="nextPeriod" type="button" aria-label="다음 달">›</button><button class="today-btn" id="goToday" type="button">오늘</button></div></div>
 <div class="calendar-tools-row">
@@ -492,10 +492,19 @@ body{
 <section class="field full"><div class="recurrence-title">다른 참여자에게 권한 요청</div><div id="managementCandidatesList"></div></section>
 </div><div class="form-actions" style="padding:0 18px 16px"><button class="ghost" type="button" data-close="managementDialog">닫기</button></div></dialog>
 
+<dialog class="modal" id="deletionManagerDialog"><div class="modal-head"><div><h2>일정 삭제 · 복구</h2><div class="field-hint">내 일정과 승인받은 일정만 관리할 수 있어요. 반복 일정을 선택하면 전체 반복 규칙이 휴지통으로 이동합니다.</div></div><button class="close" type="button" data-close="deletionManagerDialog" aria-label="닫기">×</button></div>
+<div class="proposal-list" style="max-height:min(66vh,680px);overflow:auto">
+<section class="field full"><div class="side-heading"><div class="recurrence-title">일정 선택 삭제</div><span id="bulkDeleteSelectionCount" class="field-hint">선택 0개</span></div>
+<label class="field-hint" style="display:flex;align-items:center;gap:8px;margin:8px 0 12px"><input id="bulkDeleteSelectAll" type="checkbox"> 표시된 일정 전체 선택</label>
+<div id="deletableEventList"><div class="empty-state">일정을 불러오고 있어요.</div></div>
+<div class="form-actions"><button class="danger" id="deleteSelectedEventsButton" type="button" disabled>선택한 일정 휴지통으로 이동</button></div></section>
+<section class="field full"><div class="recurrence-title">휴지통 · 삭제한 일정 복구</div><div class="field-hint">복구하면 일정과 반복 규칙이 원래 캘린더에 다시 표시됩니다.</div><div id="trashEventList"><div class="empty-state">휴지통을 불러오고 있어요.</div></div></section>
+</div><div class="form-actions" style="padding:0 18px 16px"><button class="ghost" type="button" data-close="deletionManagerDialog">닫기</button></div></dialog>
+
 <dialog class="modal" id="detailDialog"><div class="modal-head"><h2>일정 상세</h2><button class="close" type="button" data-close="detailDialog">×</button></div><div class="detail-body"><h3 id="detailTitle" style="margin:0;font-size:17px;font-weight:400"></h3><div class="detail-meta" id="detailMeta"></div><div class="detail-notes" id="detailNotes"></div><div class="form-actions detail-action-row" style="margin-top:16px;flex-wrap:wrap"><button class="ghost" type="button" data-close="detailDialog">닫기</button><button class="ghost" id="skipOccurrenceButton" type="button" hidden>이번 날짜만 취소</button><button class="ghost" id="editOccurrenceButton" type="button" hidden>이번 날짜만 수정</button><button class="primary" id="editEventButton" type="button" hidden>일정 전체 수정</button><button class="danger" id="deleteDetailEventButton" type="button" hidden>일정 삭제</button></div></div></dialog>
 
 <script src="js/supabase.min.js?v=2.117.2"></script>
-<script src="js/rockey-shared-calendar.js?v=20261206-personal-delegation-1"></script>
+<script src="js/rockey-shared-calendar.js?v=20261206-personal-delegation-2"></script>
 <script src="js/rockey-calendar-invites.js?v=20261123-2"></script>
 <script src="js/rockey-calendar-mention-alerts.js?v=20261123-3"></script>
 <script src="js/dori-text-scale.js?v=20261126-font-scale-stability-1"></script>
