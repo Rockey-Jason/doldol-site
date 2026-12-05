@@ -723,6 +723,112 @@ async function skipEventOccurrence(){
  catch(error){console.error("[ROCKEY Calendar] 반복 일정 예외 저장 실패:",error);notice("이번 날짜를 취소하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);}
  finally{button.disabled=false;}
 }
+async function loadManagement(){
+ if(!state.room)return;
+ const roomId=state.room.id;
+ const {data,error}=await state.sb.from(TABLES.management).select("*").eq("room_id",roomId).order("created_at",{ascending:false}).limit(100);
+ if(error)throw error;
+ if(state.room?.id!==roomId)return;
+ state.management=data||[];renderRoomHeader();
+ if($("managementDialog").open)renderManagementDialog();
+}
+function managementCard(host,titleText,detailText,statusText,actions=[]){
+ const card=document.createElement("article");card.className="proposal-card";
+ const top=document.createElement("div");top.className="proposal-card-top";
+ const title=document.createElement("strong");title.className="proposal-card-title";title.textContent=titleText;
+ const status=document.createElement("span");status.className="proposal-status "+(statusText==="승인됨"?"accepted":statusText==="승인 대기"?"pending":"");status.textContent=statusText;
+ top.append(title,status);card.append(top);
+ if(detailText){const detail=document.createElement("div");detail.className="proposal-card-meta";detail.textContent=detailText;card.append(detail);}
+ if(actions.length){const row=document.createElement("div");row.className="proposal-actions";actions.forEach(action=>row.append(action));card.append(row);}
+ host.append(card);
+}
+function managementAction(label,style,handler){
+ const button=document.createElement("button");button.type="button";button.className=style;button.textContent=label;
+ button.addEventListener("click",()=>handler(button));return button;
+}
+function renderManagementDialog(){
+ if(!state.user||!state.room)return;
+ const rows=state.management||[],me=state.user.id;
+ const granted=rows.filter(row=>row.requester_id===me&&row.status==="approved");
+ const managers=rows.filter(row=>row.owner_id===me&&row.status==="approved");
+ const incoming=rows.filter(row=>row.owner_id===me&&row.status==="pending");
+ const outgoing=rows.filter(row=>row.requester_id===me&&row.status==="pending");
+ const lists=[
+  ["managementGrantedList",granted,"아직 내가 관리할 수 있도록 승인된 일정이 없습니다."],
+  ["managementManagersList",managers,"내 일정을 관리하도록 승인한 사람이 없습니다."],
+  ["managementIncomingList",incoming,"받은 권한 요청이 없습니다."],
+  ["managementOutgoingList",outgoing,"보낸 권한 요청이 없습니다."]
+ ];
+ lists.forEach(([id,data,empty])=>{
+  const host=$(id);host.replaceChildren();
+  if(!data.length){const p=document.createElement("div");p.className="empty-state";p.textContent=empty;host.append(p);}
+ });
+ granted.forEach(row=>{
+  const action=managementAction("의존하기 취소","ghost",button=>void changeManagementRequest("relinquish",row,button));
+  managementCard($("managementGrantedList"),memberName(row.owner_id),"이 사람의 일정 추가 · 수정 · 삭제 가능","승인됨",[action]);
+ });
+ managers.forEach(row=>{
+  const action=managementAction("관리 권한 취소","ghost",button=>void changeManagementRequest("revoke",row,button));
+  managementCard($("managementManagersList"),memberName(row.requester_id),"내 일정을 대신 관리할 수 있음","승인됨",[action]);
+ });
+ incoming.forEach(row=>{
+  const accept=managementAction("수락","primary",button=>void changeManagementRequest("respond-yes",row,button));
+  const decline=managementAction("거절","ghost",button=>void changeManagementRequest("respond-no",row,button));
+  managementCard($("managementIncomingList"),memberName(row.requester_id),"내 일정 관리 권한을 요청했어요.","승인 대기",[accept,decline]);
+ });
+ outgoing.forEach(row=>{
+  const cancel=managementAction("요청 취소","ghost",button=>void changeManagementRequest("cancel",row,button));
+  managementCard($("managementOutgoingList"),memberName(row.owner_id),"상대방의 승인을 기다리고 있어요.","승인 대기",[cancel]);
+ });
+ const candidates=$("managementCandidatesList");candidates.replaceChildren();
+ let count=0;
+ state.members.filter(member=>member.member_user_id!==me).forEach(member=>{
+  const active=rows.find(row=>row.requester_id===me&&row.owner_id===member.member_user_id&&["pending","approved"].includes(row.status));
+  if(active){managementCard(candidates,member.display_name,"",active.status==="approved"?"이미 승인됨":"요청 대기 중",[]);return;}
+  count++;
+  const request=managementAction("권한 요청","primary",button=>void requestCalendarManagement(member.member_user_id,button));
+  managementCard(candidates,member.display_name,"이 사람에게 일정 관리 권한을 요청합니다.","요청 가능",[request]);
+ });
+ if(!count){const p=document.createElement("div");p.className="empty-state";p.textContent="새로 요청할 수 있는 참여자가 없습니다.";candidates.append(p);}
+}
+async function openManagementDialog(){
+ if(!state.room||state.members.length<2)return;
+ $("managementDialog").showModal();
+ try{await loadManagement();renderManagementDialog();}
+ catch(error){notice("일정 의존하기 정보를 불러오지 못했어요. "+(error.message||""),true);}
+}
+async function requestCalendarManagement(targetId,button){
+ const roomId=state.room?.id;if(!roomId||!targetId)return;
+ button.disabled=true;
+ try{
+  const {error}=await state.sb.rpc("rockey_calendar_request_management",{p_room_id:roomId,p_owner_user_id:targetId});
+  if(error)throw error;
+  await loadManagement();notice(memberName(targetId)+"님에게 일정 관리 권한을 요청했어요.");
+ }catch(error){notice(error.message||"권한 요청을 보내지 못했어요.",true);}
+ finally{button.disabled=false;}
+}
+async function changeManagementRequest(action,row,button){
+ button.disabled=true;
+ try{
+  let result;
+  if(action==="respond-yes"||action==="respond-no"){
+   result=await state.sb.rpc("rockey_calendar_respond_management_request",{p_request_id:row.id,p_approve:action==="respond-yes"});
+  }else if(action==="cancel"){
+   result=await state.sb.rpc("rockey_calendar_cancel_management_request",{p_request_id:row.id});
+  }else if(action==="revoke"){
+   if(!window.confirm(memberName(row.requester_id)+"님의 내 일정 관리 권한을 취소할까요?"))return;
+   result=await state.sb.rpc("rockey_calendar_revoke_management",{p_request_id:row.id});
+  }else{
+   if(!window.confirm(memberName(row.owner_id)+"님의 일정을 관리하는 권한을 취소할까요?"))return;
+   result=await state.sb.rpc("rockey_calendar_relinquish_management",{p_request_id:row.id});
+  }
+  if(result.error)throw result.error;
+  await loadManagement();
+  const messages={"respond-yes":"일정 관리 요청을 수락했어요.","respond-no":"일정 관리 요청을 거절했어요.","cancel":"보낸 권한 요청을 취소했어요."};
+  notice(messages[action]||"일정 의존하기 권한을 취소했어요.");
+ }catch(error){notice(error.message||"권한을 변경하지 못했어요.",true);}
+ finally{button.disabled=false;}
+}
 function renderProposalButtonState(){
  const n=(state.proposals||[]).filter(p=>p.target_user_id===state.user?.id&&p.status==="pending").length;
  $("manageProposalsButton").textContent=n?"일정 제안 관리 · "+n:"일정 제안 관리";
