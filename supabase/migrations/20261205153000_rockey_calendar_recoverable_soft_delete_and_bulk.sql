@@ -93,7 +93,7 @@ $function$;
 revoke all on function public.rockey_calendar_soft_delete_events(uuid,uuid[]) from public,anon;
 revoke all on function public.rockey_calendar_restore_event(uuid,uuid) from public,anon;
 grant execute on function public.rockey_calendar_soft_delete_events(uuid,uuid[]) to authenticated;
-grant execute on function public.rockey_calendar_restore_event(uuid,uuid[]) to authenticated;
+grant execute on function public.rockey_calendar_restore_event(uuid,uuid) to authenticated;
 
 create or replace function public.rockey_calendar_events_for_range(p_room_id uuid,p_from date,p_to_exclusive date)
 returns setof public.rockey_calendar_events language sql stable set search_path = ''
