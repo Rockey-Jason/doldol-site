@@ -473,6 +473,42 @@ async function changePeriod(delta){
  state.selected=dayStart(next);state.month=monthStart(state.selected);
  await loadRoomData().catch(error=>notice("기간 데이터를 불러오지 못했어요. "+(error.message||""),true));
 }
+function wireCalendarSwipe(){
+ const surface=$("calendarSurface");
+ if(!surface)return;
+ // 세로 스크롤은 그대로 두고 가로 제스처만 달력 월 이동으로 사용합니다.
+ surface.style.touchAction="pan-y";
+ let start=null,suppressClick=false,resetTimer=null;
+ surface.addEventListener("pointerdown",event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  if(event.isPrimary===false)return;
+  start={pointerId:event.pointerId,x:event.clientX,y:event.clientY};
+ },{passive:true});
+ window.addEventListener("pointerup",event=>{
+  if(!start||start.pointerId!==event.pointerId)return;
+  const dx=event.clientX-start.x,dy=event.clientY-start.y;
+  start=null;
+  if(state.viewMode!=="month")return;
+  if(Math.abs(dx)<52||Math.abs(dx)<Math.abs(dy)*1.25)return;
+  // 스와이프 직후 발생하는 합성 click이 날짜/일정 상세를 열지 않도록 차단합니다.
+  suppressClick=true;
+  if(resetTimer)clearTimeout(resetTimer);
+  resetTimer=setTimeout(()=>{suppressClick=false;resetTimer=null;},450);
+  void changePeriod(dx<0?1:-1);
+ });
+ window.addEventListener("pointercancel",event=>{
+  if(start&&start.pointerId===event.pointerId)start=null;
+ });
+ surface.addEventListener("click",event=>{
+  if(!suppressClick)return;
+  suppressClick=false;
+  if(resetTimer)clearTimeout(resetTimer);
+  resetTimer=null;
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+ },true);
+}
 async function setCalendarView(mode){
  if(!["month","week","day"].includes(mode)||state.viewMode===mode)return;
  if(state.dateColorSelectionActive)cancelDateColorSelection();
@@ -1001,6 +1037,7 @@ function fillRecurrenceSelectors(){
  for(let m=1;m<=12;m++){const o=document.createElement("option");o.value=String(m);o.textContent=m+"월";month.append(o);}
 }
 function wire(){
+ wireCalendarSwipe();
  $("createRoomButton").addEventListener("click",openCreateRoom);$("createRoomSubmit").addEventListener("click",()=>{});
  $("roomForm").addEventListener("submit",createRoom);$("roomUserSearch").addEventListener("input",()=>scheduleSearch("roomUserSearch","roomSearchResults","create"));
  $("inviteUserSearch").addEventListener("input",()=>scheduleSearch("inviteUserSearch","inviteSearchResults","invite"));
