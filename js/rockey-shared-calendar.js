@@ -116,7 +116,7 @@ async function openRoom(roomId){
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();
  $("calendarSurface").hidden=true;$("memberLock").hidden=true;$("addEventButton").hidden=true;$("proposeEventButton").hidden=true;$("manageProposalsButton").hidden=true;
- $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;
+ $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;$("manageCalendarPermissionsButton").hidden=true;$("addManagedEventButton").hidden=true;
  $("memberCount").textContent="불러오는 중";$("liveState").textContent="연결 중";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
  $("activeRoomName").textContent=room.name;$("activeRoomDescription").textContent=room.description||"초대된 참여자와 일정을 공유합니다.";
@@ -713,6 +713,28 @@ async function deleteEvent(){
   button.disabled=false;
  }
 }
+async function deleteDetailEvent(){
+ const occurrence=state.detailOccurrence;
+ if(!occurrence||!state.room||!userCanManage(occurrence))return;
+ const event=state.events.find(item=>item.id===occurrence.id);
+ if(!event){notice("삭제할 일정을 찾을 수 없어요. 새로고침 후 다시 시도해 주세요.",true);return;}
+ const recurring=(event.recurrence_frequency||"none")!=="none";
+ const ownerName=memberName(event.creator_id);
+ const message=recurring
+  ?"‘"+event.title+"’은 "+ownerName+"님의 반복 일정입니다.\n삭제하면 모든 반복 날짜가 함께 삭제됩니다. 이번 날짜만 제외하려면 ‘이번 날짜만 취소’를 사용하세요.\n정말 전체 삭제할까요?"
+  :"‘"+event.title+"’은 "+ownerName+"님의 일정입니다.\n정말 삭제할까요? 삭제 후에는 현재 복구 기능으로 되돌릴 수 없습니다.";
+ if(!window.confirm(message))return;
+ const button=$("deleteDetailEventButton");button.disabled=true;
+ try{
+  const {data,error}=await state.sb.from(TABLES.events).delete().eq("id",event.id).eq("room_id",state.room.id).select("id").maybeSingle();
+  if(error)throw error;if(!data)throw new Error("일정 삭제 권한이 없거나 이미 삭제된 일정입니다.");
+  $("detailDialog").close();state.detail=null;state.detailOccurrence=null;
+  await loadRoomData();notice(recurring?"반복 일정 전체를 삭제했어요.":"일정을 삭제했어요.");
+ }catch(error){
+  console.error("[ROCKEY Calendar] 상세 화면 일정 삭제 실패:",error);
+  notice("일정을 삭제하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);
+ }finally{button.disabled=false;}
+}
 async function skipEventOccurrence(){
  const event=state.detailOccurrence;if(!event||!state.room||!userCanManage(event)||(event.recurrence_frequency||"none")==="none")return;
  const dateLabel=formatCalendarDate(civilDateFromKey(event.occurrenceDate),{year:"numeric",month:"long",day:"numeric"});
@@ -907,6 +929,7 @@ async function openDetail(occurrence){
  const manage=userCanManage(occurrence),repeating=(occurrence.recurrence_frequency||"none")!=="none";
  $("editEventButton").hidden=!manage;$("editEventButton").textContent=repeating?"반복 일정 전체 수정":"일정 수정";
  $("editOccurrenceButton").hidden=!(manage&&repeating);$("skipOccurrenceButton").hidden=!(manage&&repeating);
+ $("deleteDetailEventButton").hidden=!manage;$("deleteDetailEventButton").textContent=repeating?"반복 일정 전체 삭제":"일정 삭제";
  $("detailDialog").showModal();
 }
 function openDayView(date){
@@ -1125,7 +1148,7 @@ function wire(){
  $("manageCalendarPermissionsButton").addEventListener("click",openManagementDialog);$("addManagedEventButton").addEventListener("click",()=>openEventEditor(null,null,"direct"));
   $("leaveRoomButton").addEventListener("click",leaveRoom);$("proposeEventButton").addEventListener("click",()=>openEventEditor(null,null,"proposal"));$("manageProposalsButton").addEventListener("click",openProposalInbox);
  $("addEventButton").addEventListener("click",()=>openEventEditor());$("addEventFromDayButton").addEventListener("click",()=>{$("dayViewDialog").close();openEventEditor();});$("eventForm").addEventListener("submit",saveEvent);$("deleteEventButton").addEventListener("click",deleteEvent);
- $("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);
+ $("deleteDetailEventButton").addEventListener("click",deleteDetailEvent);$("dayCommentForm").addEventListener("submit",postDayComment);$("dayCommentBody").addEventListener("input",updateTagSuggestions);$("dayCommentBody").addEventListener("click",updateTagSuggestions);$("dayCommentBody").addEventListener("keyup",updateTagSuggestions);
  $("editEventButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(state.events.find(row=>row.id===event.id)||event);});
  $("editOccurrenceButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(event,null,"own",true);});
  $("skipOccurrenceButton").addEventListener("click",skipEventOccurrence);
