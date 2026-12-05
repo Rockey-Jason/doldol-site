@@ -57,7 +57,7 @@ function getClient(){
 }
 function userColor(userId){return state.memberMap.get(userId)?.member_color||"#76B7E8";}
 function memberName(userId){return state.memberMap.get(userId)?.display_name||"참여자";}
-function userCanManage(e){if(!state.user||!e)return false;if(e.creator_id===state.user.id||state.roomRole==="owner")return true;return (state.management||[]).some(row=>row.room_id===state.room?.id&&row.requester_id===state.user.id&&row.owner_id===e.creator_id&&row.status==="approved");}
+function userCanManage(e){if(!state.user||!e)return false;if(e.creator_id===state.user.id)return true;return (state.management||[]).some(row=>row.room_id===state.room?.id&&row.requester_id===state.user.id&&row.owner_id===e.creator_id&&row.status==="approved");}
 async function loadRooms(preferredId){
  const {data,error}=await state.sb.from(TABLES.rooms).select("id,name,description,owner_id,created_at,updated_at").order("created_at",{ascending:false});
  if(error)throw error;
