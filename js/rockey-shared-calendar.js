@@ -2,11 +2,12 @@
 "use strict";
 const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
-const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",management:"rockey_calendar_management_requests",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
+const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",management:"rockey_calendar_management_requests",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads",monthlyMemos:"rockey_calendar_monthly_memos"};
 const $=id=>document.getElementById(id);
-const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],createRoomType:"shared",searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,dayCommentRequestToken:0};
+const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],todayEvents:[],todayOccurrences:null,todayRequestToken:0,management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],createRoomType:"shared",searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,dayCommentRequestToken:0,monthlyMemoMonth:null,monthlyMemoContent:"",monthlyMemoUpdatedAt:null,monthlyMemoUpdatedBy:null,monthlyMemoDirty:false,monthlyMemoOpen:false,monthlyMemoSaving:false,monthlyMemoRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
-const CATEGORY={general:"일반",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모"};
+const CATEGORY={general:"일반 일정",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모",appointment:"약속",exercise:"운동",meal:"식사",travel:"여행",work:"업무",school:"학교",family:"가족",shopping:"쇼핑",holiday:"휴가",important:"중요",other:"기타"};
+function categoryLabel(category){const value=String(category||"");return CATEGORY[value]||(value.startsWith("custom:")?value.slice(7):value)||"기타";}
 
 const FREQUENCY={none:"일반 일정",daily:"매일",weekly:"매주",monthly:"매달",yearly:"매년",interval_days:"X일마다"};
 const pad=n=>String(n).padStart(2,"0");
@@ -209,8 +210,11 @@ function renderMemberFilter(){
 }
 function currentRange(){
  const selected=dayStart(state.selected);
- if(state.viewMode==="day"){const to=new Date(selected);to.setUTCDate(to.getUTCDate()+1);return {from:selected,to};}
- if(state.viewMode==="week"){const from=new Date(selected);from.setUTCDate(from.getUTCDate()-from.getUTCDay());const to=new Date(from);to.setUTCDate(to.getUTCDate()+7);return {from,to};}
+ if(state.viewMode==="week"){
+  const from=new Date(selected),offset=(from.getUTCDay()+6)%7;
+  from.setUTCDate(from.getUTCDate()-offset);
+  const to=new Date(from);to.setUTCDate(to.getUTCDate()+7);return {from,to};
+ }
  const first=monthStart(state.month),from=new Date(first);from.setUTCDate(from.getUTCDate()-from.getUTCDay());const to=new Date(from);to.setUTCDate(to.getUTCDate()+42);return {from,to};
 }
 async function loadOccurrenceOverrides(roomId,range,sourceFrom){
@@ -254,10 +258,10 @@ function occursOn(e,day,baseDay){
  }
  return false;
 }
-function occurrencesBetween(from,to){
+function occurrencesBetween(from,to,eventRows=state.events,overrideMap=state.overrides){
  const items=[],rendered=new Set(),rangeStart=seoulDateTime(dateKey(from),"00:00"),rangeEnd=seoulDateTime(dateKey(to),"00:00");
  const push=(event,key,start,end)=>{
-  const occurrenceId=event.id+"::"+key,override=state.overrides.get(occurrenceId);
+  const occurrenceId=event.id+"::"+key,override=overrideMap.get(occurrenceId);
   if(override?.is_cancelled)return;
   const actualStart=override?.starts_at?new Date(override.starts_at):start,actualEnd=override?.ends_at?new Date(override.ends_at):end;
   if(actualEnd<=rangeStart||actualStart>=rangeEnd)return;
@@ -266,7 +270,7 @@ function occurrencesBetween(from,to){
    creatorColor:userColor(event.creator_id),isOccurrenceOverride:!!override});
   rendered.add(occurrenceId);
  };
- state.events.forEach(event=>{
+ eventRows.forEach(event=>{
   const baseStart=new Date(event.starts_at),baseEnd=new Date(event.ends_at),baseKey=seoulDateKey(baseStart),baseDay=civilDateFromKey(baseKey);
   const duration=Math.max(60000,baseEnd-baseStart),until=event.recurrence_until?String(event.recurrence_until):null;
   if((event.recurrence_frequency||"none")==="none"){push(event,baseKey,baseStart,baseEnd);return;}
@@ -276,12 +280,11 @@ function occurrencesBetween(from,to){
    const start=seoulDateTime(key,seoulTimeString(baseStart));push(event,key,start,new Date(start.getTime()+duration));
   }
  });
- // Include one-off exceptions moved away from their original source occurrence date.
- state.overrides.forEach(override=>{
+ overrideMap.forEach(override=>{
   if(!override||override.is_cancelled||!override.starts_at||!override.ends_at)return;
   const key=String(override.occurrence_date),occurrenceId=override.event_id+"::"+key;
   if(rendered.has(occurrenceId))return;
-  const event=state.events.find(row=>row.id===override.event_id);if(!event)return;
+  const event=eventRows.find(row=>row.id===override.event_id);if(!event)return;
   const sourceDay=civilDateFromKey(key),baseStart=new Date(event.starts_at),baseKey=seoulDateKey(baseStart),baseDay=civilDateFromKey(baseKey);
   if(!Number.isFinite(sourceDay.getTime())||key<baseKey)return;
   const until=event.recurrence_until?String(event.recurrence_until):null;
@@ -300,9 +303,9 @@ function occurrencesBetween(from,to){
  });
  return items.sort((a,b)=>a.occurrenceStart-b.occurrenceStart);
 }
-function filteredOccurrences(){
+function filteredOccurrences(rows=state.occurrences){
  const query=String(state.filters.query||"").trim().toLocaleLowerCase("ko-KR");
- return state.occurrences.filter(event=>(state.filters.category==="all"||event.category===state.filters.category)&&
+ return rows.filter(event=>(state.filters.category==="all"||event.category===state.filters.category)&&
   (state.filters.member==="all"||event.creator_id===state.filters.member)&&
   (!query||String(event.title||"").toLocaleLowerCase("ko-KR").includes(query)||String(event.notes||"").toLocaleLowerCase("ko-KR").includes(query)));
 }
@@ -316,20 +319,21 @@ function render(){
  if(!state.room)return;
  const range=currentRange();state.occurrences=occurrencesBetween(range.from,range.to);
  if(canUseCurrentCalendar()){
-  if(state.viewMode==="week")renderWeek(range);else if(state.viewMode==="day")renderCalendarDay();else renderMonth(range);
+  if(state.viewMode==="week")renderWeek(range);else renderMonth(range);
  }
- renderAgenda();renderPeriodTitle();renderDateColorToolbar();
+ renderAgenda();renderPeriodTitle();renderDateColorToolbar();renderMonthlyMemo();
 }
 function renderPeriodTitle(){
  const monthName=new Intl.DateTimeFormat("ko-KR",{month:"long",timeZone:"UTC"}).format(state.month);
  const holidayYearKnown=window.doriKoreanHolidayCalendar?.supportsYear(state.month.getUTCFullYear())||false;
  const holidayCoverage=holidayYearKnown?"공휴일 반영":"공휴일 자료 미등록";
- if(state.viewMode==="month"){$("periodTitle").textContent=monthName;$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기 · "+holidayCoverage;}
- else if(state.viewMode==="week"){
+ if(state.viewMode==="week"){
   const range=currentRange(),last=new Date(range.to);last.setUTCDate(last.getUTCDate()-1);
   $("periodTitle").textContent=formatCalendarDate(range.from,{month:"short",day:"numeric"})+" – "+formatCalendarDate(last,{month:"short",day:"numeric"});
   $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 주간 보기 · "+holidayCoverage;
- }else{$("periodTitle").textContent=formatCalendarDate(state.selected,{month:"long",day:"numeric"});$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 일간 보기 · "+holidayCoverage;}
+ }else{
+  $("periodTitle").textContent=monthName;$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기 · "+holidayCoverage;
+ }
  document.querySelectorAll("[data-view-mode]").forEach(button=>{const active=button.dataset.viewMode===state.viewMode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
 }
 function renderWeek(range){
@@ -339,13 +343,12 @@ function renderWeek(range){
   const day=new Date(range.from);day.setUTCDate(day.getUTCDate()+i);const key=dateKey(day);
   const col=document.createElement("section");col.className="week-day"+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
   const head=document.createElement("button");head.type="button";head.className="week-day-head";
-  const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
+  const weekday=document.createElement("span");weekday.className="week-day-name";weekday.textContent=WEEKDAYS[day.getUTCDay()];
   const number=document.createElement("strong");number.textContent=day.getUTCDate();head.append(weekday,number);
   head.addEventListener("click",()=>openDayView(day));col.append(head);
   const holiday=koreanHoliday(key);
   if(holiday){col.classList.add("has-holiday");if(holiday.type==="substitute")col.classList.add("has-substitute");}
-  appendWeekHolidayMarker(col,key);
-  const list=document.createElement("div");list.className="week-day-events";
+  const list=document.createElement("div");list.className="week-day-events";appendWeekHolidayMarker(list,key);
   const events=occurrencesForDay(day);
   events.forEach(event=>{
    const button=document.createElement("button");button.type="button";button.className="week-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
