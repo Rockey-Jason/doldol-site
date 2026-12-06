@@ -348,6 +348,7 @@ function renderPeriodTitle(){
  }else{
   $("periodTitle").textContent=monthName;$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기 · "+holidayCoverage;
  }
+ $("prevPeriod").setAttribute("aria-label",state.viewMode==="week"?"이전 주":"이전 달");$("nextPeriod").setAttribute("aria-label",state.viewMode==="week"?"다음 주":"다음 달");
  document.querySelectorAll("[data-view-mode]").forEach(button=>{const active=button.dataset.viewMode===state.viewMode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
 }
 function renderWeek(range){
@@ -387,6 +388,8 @@ function renderWeek(range){
   const label=document.createElement("div");label.className="week-time-label";label.textContent=pad(hour)+":00";grid.append(label);
   days.forEach(column=>{
    const cell=document.createElement("div");cell.className="week-time-cell"+(column.key===todayKey?" today":"")+(column.key===todayKey&&hour===currentHour?" is-current-hour":"");
+   cell.title=column.key+" "+pad(hour)+":00 · 빈 칸을 눌러 일정 추가";
+   cell.addEventListener("click",event=>{if(event.target===cell)openNewAtHour(column.day,hour);});
    column.hours[hour].forEach(event=>cell.append(makeWeekEvent(event,false,seoulDateKey(event.occurrenceStart)<column.key)));
    grid.append(cell);
   });
