@@ -98,8 +98,8 @@ async function loadRooms(preferredId){
   if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
   ["eventDialog","detailDialog","dayViewDialog","managementDialog","deletionManagerDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
   state.rangeRequestToken++;state.dayCommentRequestToken++;
-  state.room=null;state.events=[];state.members=[];state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
-  state.activeDay=null;$("workspace").hidden=true;$("emptyState").hidden=false;return;
+  state.room=null;state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.members=[];state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
+  state.activeDay=null;state.monthlyMemoMonth=null;state.monthlyMemoContent="";state.monthlyMemoDirty=false;$("topActiveRoom").hidden=true;$("workspace").hidden=true;$("emptyState").hidden=false;return;
  }
  $("emptyState").hidden=true;$("workspace").hidden=false;
  const next=state.rooms.find(r=>r.id===preferredId)||state.rooms.find(r=>r.id===state.room?.id)||state.rooms[0];
@@ -134,7 +134,7 @@ async function recoverUnavailableRoom(roomId){
 async function openRoom(roomId){
  const room=state.rooms.find(r=>r.id===roomId);if(!room)return;
  const changingRoom=state.room?.id!==roomId;
- if(changingRoom&&!await ensureMonthlyMemoSaved())return;
+ if(state.monthlyMemoDirty&&!await ensureMonthlyMemoSaved())return;
  const requestToken=++state.rangeRequestToken;
  if(changingRoom){
   state.dayCommentRequestToken++;
@@ -852,6 +852,7 @@ function buildRecurrencePayload(){
 }
 async function saveEvent(event){
  event.preventDefault();if(!state.room||!canUseCurrentCalendar())return;
+ if(!await ensureMonthlyMemoSaved())return;
  const occurrenceOnly=state.editingOccurrenceOnly,selectedTarget=$("eventTargetField").hidden?(state.editing?.creator_id||state.user.id):$("eventTargetUser").value;
  const delegatedAddition=!occurrenceOnly&&!state.editing&&$("eventTargetField").dataset.mode==="delegated"&&selectedTarget!==state.user.id;
  const reassignedEdit=!occurrenceOnly&&!!state.editing&&selectedTarget!==state.editing.creator_id;
