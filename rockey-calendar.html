@@ -377,6 +377,43 @@ body{
 @media(max-width:480px){.room-actions{gap:6px}.room-actions>.ghost,.room-actions>.gold-button{min-height:35px;padding:7px 9px}.room-permission-control{width:100%;justify-content:space-between}}
 
 </style>
+<style id="korean-holiday-styles">
+/* Korean official holidays and continuous public-holiday breaks */
+.calendar-holiday-guide{display:flex;align-items:center;gap:9px 13px;flex-wrap:wrap;padding:8px 13px;border-bottom:1px solid rgba(145,177,207,.09);color:#8ea6bd;font-size:8px;line-height:1.5}
+.calendar-holiday-guide .legend-item{display:inline-flex;align-items:center;gap:5px}
+.calendar-holiday-guide .legend-dot{width:7px;height:7px;border-radius:50%;background:#e89da4;box-shadow:0 0 8px rgba(232,157,164,.25)}
+.calendar-holiday-guide .legend-dot.substitute{background:#d9bd76;box-shadow:0 0 8px rgba(217,189,118,.2)}
+.calendar-holiday-guide .legend-dot.break{background:#83b9dc;box-shadow:0 0 8px rgba(131,185,220,.2)}
+.calendar-holiday-guide a{color:#a9cce4;text-decoration:underline;text-decoration-color:rgba(169,204,228,.3);text-underline-offset:2px}
+.month-day.is-public-holiday .day-number{color:#ffadb5!important}
+.month-day.is-public-holiday .day-number:after{content:"";position:absolute;width:4px;height:4px;margin:18px 0 0 18px;border-radius:50%;background:#e89da4}
+.month-day.is-substitute-holiday .day-number{color:#efcf87!important}
+.month-day.is-long-break{background-image:linear-gradient(180deg,rgba(111,160,196,.055),transparent 78%)}
+.month-day.is-long-break{box-shadow:inset 0 -2px 0 rgba(131,185,220,.38)}
+.month-day.is-public-holiday.is-long-break{box-shadow:inset 0 -2px 0 rgba(232,157,164,.5)}
+.calendar-holiday-tag,.calendar-break-tag{display:block;max-width:100%;width:max-content;margin:2px 0 2px;padding:3px 5px;border:1px solid rgba(232,157,164,.2);border-radius:5px;color:#ffc6cc;background:rgba(151,61,77,.15);font-size:7px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calendar-holiday-tag.substitute{border-color:rgba(217,189,118,.22);color:#efdaa2;background:rgba(132,101,39,.15)}
+.calendar-holiday-tag.special{border-color:rgba(137,183,221,.25);color:#b9def6;background:rgba(48,104,145,.16)}
+.calendar-break-tag{border-color:rgba(131,185,220,.2);color:#b9d9ed;background:rgba(47,101,137,.14)}
+.calendar-holiday-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:9px 11px;border:1px solid rgba(232,157,164,.2);border-radius:10px;background:linear-gradient(110deg,rgba(127,56,70,.16),rgba(9,25,42,.36));}
+.calendar-holiday-notice.substitute{border-color:rgba(217,189,118,.22);background:linear-gradient(110deg,rgba(117,91,40,.16),rgba(9,25,42,.36))}
+.calendar-holiday-notice .holiday-name{color:#ffd1d5;font-size:10px}
+.calendar-holiday-notice.substitute .holiday-name{color:#efdaa2}
+.calendar-holiday-notice .holiday-meta{color:#95acc1;font-size:8px}
+.week-day.has-holiday .week-day-head{color:#f1bdc2}
+.week-day.has-substitute .week-day-head{color:#efd79c}
+.week-day.has-long-break{background-image:linear-gradient(180deg,rgba(111,160,196,.07),transparent 76%)}
+.week-day-holiday{padding:0 5px 3px;color:#f2bec4;font-size:8px;line-height:1.35;overflow-wrap:anywhere}
+.week-day-holiday.substitute{color:#e8d29b}
+.week-day-break{padding:0 5px 2px;color:#a9cfe6;font-size:7px;line-height:1.35}
+.single-day-holiday-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;color:#e9c0c4;font-size:8px}
+.single-day-holiday-line.substitute{color:#e8d29b}
+@media(max-width:560px){
+ .calendar-holiday-guide{gap:6px 9px;padding:7px 9px;font-size:7px}
+ .calendar-holiday-tag,.calendar-break-tag{font-size:6px;padding:2px 4px;max-width:100%}
+ .calendar-holiday-notice{padding:8px 9px}
+}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -400,6 +437,13 @@ body{
   <label><span class="sr-only">참여자 필터</span><select class="control" id="calendarMemberFilter"><option value="all">전체 참여자</option></select></label>
   <button class="ghost calendar-filter-reset" id="clearCalendarFilters" type="button">초기화</button>
  </div>
+</div>
+<div class="calendar-holiday-guide" aria-label="대한민국 공휴일 표시 안내">
+ <span class="legend-item"><span class="legend-dot"></span>공휴일·명절</span>
+ <span class="legend-item"><span class="legend-dot substitute"></span>대체공휴일</span>
+ <span class="legend-item"><span class="legend-dot break"></span>3일 이상 연휴</span>
+ <a href="https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431" target="_blank" rel="noopener noreferrer">2027 월력요항</a>
+ <a href="https://astro.kasi.re.kr/kor/life/post/calendarData?year=2026" target="_blank" rel="noopener noreferrer">2026 달력자료</a>
 </div>
 <div class="calendar-font-panel" id="calendarFontPanel" hidden aria-label="캘린더 전용 글씨 크기 설정">
  <div class="calendar-font-panel-copy"><strong>캘린더 글씨 크기</strong><span>글자 크기만 바뀌고 글꼴과 굵기는 그대로 유지돼요. 이 설정은 이 캘린더에만 적용됩니다.</span></div>
@@ -502,7 +546,8 @@ body{
 <dialog class="modal" id="detailDialog"><div class="modal-head"><h2>일정 상세</h2><button class="close" type="button" data-close="detailDialog">×</button></div><div class="detail-body"><h3 id="detailTitle" style="margin:0;font-size:17px;font-weight:400"></h3><div class="detail-meta" id="detailMeta"></div><div class="detail-notes" id="detailNotes"></div><div class="form-actions detail-action-row" style="margin-top:16px;flex-wrap:wrap"><button class="ghost" type="button" data-close="detailDialog">닫기</button><button class="ghost" id="skipOccurrenceButton" type="button" hidden>이번 날짜만 취소</button><button class="ghost" id="editOccurrenceButton" type="button" hidden>이번 날짜만 수정</button><button class="primary" id="editEventButton" type="button" hidden>일정 전체 수정</button><button class="danger" id="deleteDetailEventButton" type="button" hidden>일정 삭제</button></div></div></dialog>
 
 <script src="js/supabase.min.js?v=2.117.2"></script>
-<script src="js/rockey-shared-calendar.js?v=20261206-remove-proposals-5"></script>
+<script src="js/dori-korean-holidays.js?v=20261206-official-2026-2027"></script>
+<script src="js/rockey-shared-calendar.js?v=20261206-official-holidays-1"></script>
 <script src="js/rockey-calendar-invites.js?v=20261123-2"></script>
 <script src="js/rockey-calendar-mention-alerts.js?v=20261123-3"></script>
 <script src="js/dori-text-scale.js?v=20261126-font-scale-stability-1"></script>
