@@ -180,6 +180,12 @@ async function openRoom(roomId){
   console.error("[ROCKEY Calendar]",e);notice("캘린더 데이터를 불러오지 못했어요. "+(e.message||"잠시 후 다시 시도해 주세요."),true);
  }
 }
+function placeRoomActions(){
+ const actions=$("roomActions"),slot=$("mobileRoomActionsSlot"),head=$("roomHead");
+ if(!actions||!slot||!head)return;
+ if(window.matchMedia("(max-width: 760px)").matches)slot.append(actions);else head.append(actions);
+ slot.hidden=!Array.from(actions.children).some(child=>!child.hidden);
+}
 function renderRoomHeader(){
  const mini=$("memberMini");mini.replaceChildren();
  state.members.slice(0,8).forEach(m=>{const dot=document.createElement("span");dot.className="member-dot";dot.style.background=safeColor(m.member_color);dot.title=m.display_name;mini.append(dot);});
@@ -532,13 +538,15 @@ function renderMonthlyMemo(){
  const meta=state.monthlyMemoDirty?"저장되지 않은 변경 사항이 있어요.":state.monthlyMemoUpdatedAt
   ?(state.monthlyMemoUpdatedBy?memberName(state.monthlyMemoUpdatedBy)+" · ":"")+"마지막 수정 "+formatDate(new Date(state.monthlyMemoUpdatedAt),{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})
   :"이 캘린더의 모든 참여자가 함께 수정할 수 있어요.";
- $("monthlyMemoMeta").textContent=meta;
- $("saveMonthlyMemo").disabled=state.monthlyMemoSaving||!state.monthlyMemoDirty;
+ $("monthlyMemoMeta").textContent=state.monthlyMemoMonth!==monthKey?"메모를 불러오는 중이에요.":meta;
+ $("monthlyMemoBody").disabled=state.monthlyMemoMonth!==monthKey||state.monthlyMemoSaving;
+ $("saveMonthlyMemo").disabled=state.monthlyMemoMonth!==monthKey||state.monthlyMemoSaving||!state.monthlyMemoDirty;
  $("saveMonthlyMemo").textContent=state.monthlyMemoSaving?"저장 중…":state.monthlyMemoDirty?"메모 저장":"저장 완료";
 }
 async function loadMonthlyMemo(roomId=state.room?.id,monthDate=state.month){
  if(!roomId||!monthDate)return;
  const token=++state.monthlyMemoRequestToken,monthKey=dateKey(monthStart(monthDate));
+ if(state.monthlyMemoDirty&&state.monthlyMemoMonth===monthKey){renderMonthlyMemo();return;}
  try{
   const {data,error}=await state.sb.from(TABLES.monthlyMemos).select("body,updated_by,updated_at").eq("room_id",roomId).eq("memo_month",monthKey).maybeSingle();
   if(error)throw error;
@@ -768,6 +776,11 @@ function fillEventTargetUsers(selectedId){
  });
  if(selectedId&&[...select.options].some(option=>option.value===selectedId))select.value=selectedId;
 }
+function setEventCategoryUI(){
+ const custom=$("eventCategory").value==="__custom__",locked=!!state.editing&&!userCanManage(state.editing);
+ $("eventCategoryCustomField").hidden=!custom;$("eventCategoryCustom").required=custom;
+ $("eventCategory").disabled=locked;$("eventCategoryCustom").disabled=locked||!custom;
+}
 function setEventScheduleTypeUI(){
  const recurring=!state.editingOccurrenceOnly&&$("eventScheduleType").value==="recurring";
  const locked=!!state.editing&&!userCanManage(state.editing);
@@ -778,7 +791,7 @@ function setEventScheduleTypeUI(){
  $("eventStart").required=!recurring;$("eventEnd").required=!recurring;$("recurrenceStart").required=recurring;$("recurrenceEnd").required=recurring;
  $("recurrenceFrequency").disabled=!recurring||locked;$("recurrenceInterval").disabled=!recurring||locked;$("recurrenceUntil").disabled=!recurring||locked;
  $("recurrenceMonthDay").disabled=!recurring||locked;$("recurrenceMonth").disabled=!recurring||locked;$("recurrenceYearDay").disabled=!recurring||locked;
- document.querySelectorAll("#weekdayOptions input").forEach(box=>box.disabled=!recurring||locked);setRecurrenceUI();
+ document.querySelectorAll("#weekdayOptions input").forEach(box=>box.disabled=!recurring||locked);setRecurrenceUI();setEventCategoryUI();
 }
 function setEventTargetSelectionUI(){
  const field=$("eventTargetField"),delegatedPicker=field.dataset.mode==="delegated";
@@ -804,7 +817,10 @@ function openEventEditor(event=null,atDate=null,mode="own",occurrenceOnly=false)
  const end=event?new Date(occurrenceOnly?event.occurrenceEnd:event.ends_at):new Date(start.getTime()+3600000);
  $("eventDialogTitle").textContent=occurrenceOnly?"반복 일정 · 이번 날짜만 수정":(event?"일정 수정":"새 일정 추가");
  $("eventStart").value=localInputValue(start);$("eventEnd").value=localInputValue(end);$("recurrenceStart").value=localInputValue(start);$("recurrenceEnd").value=localInputValue(end);
- $("eventTitle").value=event?.title||"";$("eventNotes").value=event?.notes||"";$("eventCategory").value=event?.category||"general";
+ $("eventTitle").value=event?.title||"";$("eventNotes").value=event?.notes||"";
+ const savedCategory=event?.category||"general",knownCategory=Object.prototype.hasOwnProperty.call(CATEGORY,savedCategory);
+ $("eventCategory").value=knownCategory?savedCategory:"__custom__";
+ $("eventCategoryCustom").value=knownCategory?"":(savedCategory.startsWith("custom:")?savedCategory.slice(7):savedCategory);
  $("singleAllDay").checked=!!event?.all_day;$("recurrenceAllDay").checked=!!event?.all_day;$("eventScheduleType").value=isRecurring?"recurring":"single";
  $("recurrenceFrequency").value=isRecurring?event.recurrence_frequency:"daily";$("recurrenceInterval").value=event?.recurrence_interval||1;$("recurrenceUntil").value=event?.recurrence_until||"";
  const parts=seoulParts(start),day=event?.recurrence_month_day||parts.day;$("recurrenceMonthDay").value=String(day);$("recurrenceYearDay").value=String(day);$("recurrenceMonth").value=String(event?.recurrence_month||parts.month);
@@ -840,7 +856,9 @@ async function saveEvent(event){
  const occurrenceOnly=state.editingOccurrenceOnly,selectedTarget=$("eventTargetField").hidden?(state.editing?.creator_id||state.user.id):$("eventTargetUser").value;
  const delegatedAddition=!occurrenceOnly&&!state.editing&&$("eventTargetField").dataset.mode==="delegated"&&selectedTarget!==state.user.id;
  const reassignedEdit=!occurrenceOnly&&!!state.editing&&selectedTarget!==state.editing.creator_id;
- const title=$("eventTitle").value.trim(),category=$("eventCategory").value,recurring=!occurrenceOnly&&$("eventScheduleType").value==="recurring";
+ const title=$("eventTitle").value.trim(),categoryChoice=$("eventCategory").value,customCategory=$("eventCategoryCustom").value.trim(),recurring=!occurrenceOnly&&$("eventScheduleType").value==="recurring";
+ if(categoryChoice==="__custom__"&&(!customCategory||customCategory.length>25)){notice("직접 입력하는 일정 종류는 1~25자로 입력해 주세요.",true);return;}
+ const category=categoryChoice==="__custom__"?"custom:"+customCategory;
  const start=parseInputDate(recurring?$("recurrenceStart").value:$("eventStart").value),end=parseInputDate(recurring?$("recurrenceEnd").value:$("eventEnd").value);
  const allDay=$(recurring?"recurrenceAllDay":"singleAllDay").checked;
  if(!title||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){notice("제목과 시작·종료 날짜 및 시간을 확인해 주세요.",true);return;}
@@ -1164,7 +1182,7 @@ async function openDetail(occurrence){
  state.detail=occurrence;state.detailOccurrence=occurrence;$("detailTitle").textContent=occurrence.title;$("detailMeta").replaceChildren();
  addDetailTag(formatDate(occurrence.occurrenceStart,{year:"numeric",month:"long",day:"numeric",weekday:"long"}));
  addDetailTag(occurrence.all_day?"종일":formatTime(occurrence.occurrenceStart)+" – "+formatTime(occurrence.occurrenceEnd));
- addDetailTag(CATEGORY[occurrence.category]||"일반");addDetailTag(occurrence.creatorName);
+ addDetailTag(categoryLabel(occurrence.category));addDetailTag(occurrence.creatorName);
  if(occurrence.proposed_by)addDetailTag("등록 요청 · "+memberName(occurrence.proposed_by));
  if(occurrence.recurrence_frequency!=="none")addDetailTag(recurrenceDescription(occurrence));
  if(occurrence.reminder_minutes_before)addDetailTag("알림 "+(occurrence.reminder_minutes_before===1440?"하루 전":occurrence.reminder_minutes_before===60?"1시간 전":occurrence.reminder_minutes_before+"분 전"));
@@ -1198,7 +1216,7 @@ function renderDaySchedules(){
    const time=document.createElement("div");time.className="day-schedule-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+" – "+formatTime(event.occurrenceEnd);
    const copy=document.createElement("div");copy.className="day-schedule-copy";const title=document.createElement("strong");title.textContent=event.title;
    const notes=document.createElement("p");notes.textContent=event.notes||"별도 메모가 없습니다.";const tags=document.createElement("div");tags.className="day-schedule-tags";
-   [CATEGORY[event.category]||"일반",event.recurrence_frequency!=="none"?recurrenceDescription(event):"반복 없음"].forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag);});
+   [categoryLabel(event.category),event.recurrence_frequency!=="none"?recurrenceDescription(event):"반복 없음"].forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag);});
    copy.append(title,notes,tags);card.append(time,copy);
    if(userCanManage(event)){const edit=document.createElement("button");edit.type="button";edit.className="day-schedule-edit";edit.textContent="상세 / 수정";edit.addEventListener("click",()=>openDetail(event));card.append(edit);}
    group.append(card);
@@ -1346,7 +1364,8 @@ async function loadRoomData(){
  state.events=events.data||[];state.management=management.data||[];
  state.overrides=new Map(overrideRows.map(row=>[row.event_id+"::"+row.occurrence_date,row]));
  state.dayColors=new Map((colors.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
- renderRoomHeader();render();
+ renderRoomHeader();renderCalendarCategoryFilter();render();
+ void loadTodayAgenda(roomId);void loadMonthlyMemo(roomId,state.month);
  if($("deletionManagerDialog").open)void loadDeletionManager().catch(error=>notice("삭제·복구 목록을 새로고침하지 못했어요. "+(error.message||""),true));
 }
 function refreshRoomData(roomId=state.room?.id){
@@ -1364,6 +1383,13 @@ function subscribeRoom(roomId){
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.overrides,filter:"room_id=eq."+roomId},()=>{void refreshRoomData(roomId);})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.members,filter:"room_id=eq."+roomId},()=>{void refreshRoomData(roomId);})
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.management,filter:"room_id=eq."+roomId},()=>{void loadManagement();})
+  .on("postgres_changes",{event:"*",schema:"public",table:TABLES.monthlyMemos,filter:"room_id=eq."+roomId},payload=>{
+   if(state.room?.id!==roomId)return;
+   const row=payload.new||payload.old;if(!row||row.memo_month!==state.monthlyMemoMonth)return;
+   if(state.monthlyMemoDirty&&row.updated_by!==state.user.id){$("monthlyMemoMeta").textContent="다른 참여자가 메모를 수정했어요. 현재 입력을 저장하면 최신 내용이 덮어써질 수 있어요.";return;}
+   state.monthlyMemoContent=row.body||"";state.monthlyMemoUpdatedBy=row.updated_by||null;state.monthlyMemoUpdatedAt=row.updated_at||null;state.monthlyMemoDirty=false;
+   $("monthlyMemoBody").value=state.monthlyMemoContent;renderMonthlyMemo();
+  })
   .on("postgres_changes",{event:"*",schema:"public",table:TABLES.dayColors,filter:"room_id=eq."+roomId},payload=>{
    if(state.room?.id!==roomId)return;
    const row=payload.new||payload.old;if(!row?.calendar_date)return;
@@ -1383,7 +1409,7 @@ function fillRecurrenceSelectors(){
  for(let m=1;m<=12;m++){const o=document.createElement("option");o.value=String(m);o.textContent=m+"월";month.append(o);}
 }
 function wire(){
- wireCalendarSwipe();
+ wireCalendarSwipe();placeRoomActions();window.addEventListener("resize",placeRoomActions,{passive:true});
  $("createRoomButton").addEventListener("click",()=>openCreateRoom("shared"));$("createPersonalRoomButton").addEventListener("click",()=>openCreateRoom("personal"));$("createRoomSubmit").addEventListener("click",()=>{});
  $("roomForm").addEventListener("submit",createRoom);$("roomUserSearch").addEventListener("input",()=>scheduleSearch("roomUserSearch","roomSearchResults","create"));
  $("inviteUserSearch").addEventListener("input",()=>scheduleSearch("inviteUserSearch","inviteSearchResults","invite"));
@@ -1396,11 +1422,14 @@ function wire(){
  $("editOccurrenceButton").addEventListener("click",()=>{const event=state.detailOccurrence;$("detailDialog").close();openEventEditor(event,null,"own",true);});
  $("skipOccurrenceButton").addEventListener("click",skipEventOccurrence);
  $("eventScheduleType").addEventListener("change",setEventScheduleTypeUI);$("recurrenceFrequency").addEventListener("change",setRecurrenceUI);
+ $("eventCategory").addEventListener("change",setEventCategoryUI);
+ $("monthlyMemoToggle").addEventListener("click",()=>{state.monthlyMemoOpen=!state.monthlyMemoOpen;renderMonthlyMemo();});
+ $("monthlyMemoBody").addEventListener("input",()=>{state.monthlyMemoDirty=true;renderMonthlyMemo();});
+ $("saveMonthlyMemo").addEventListener("click",()=>void persistMonthlyMemo());
  $("prevPeriod").addEventListener("click",()=>changePeriod(-1));$("nextPeriod").addEventListener("click",()=>changePeriod(1));
  document.querySelectorAll("[data-view-mode]").forEach(button=>button.addEventListener("click",()=>setCalendarView(button.dataset.viewMode)));
  $("calendarSearch").addEventListener("input",applyCalendarFilters);$("calendarCategoryFilter").addEventListener("change",applyCalendarFilters);$("calendarMemberFilter").addEventListener("change",applyCalendarFilters);
- $("clearCalendarFilters").addEventListener("click",()=>{$("calendarSearch").value="";$("calendarCategoryFilter").value="all";$("calendarMemberFilter").value="all";applyCalendarFilters();});
- $("goToday").addEventListener("click",()=>{state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);void refreshRoomData();});
+ $("goToday").addEventListener("click",async()=>{if(!await ensureMonthlyMemoSaved())return;state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);await refreshRoomData();});
  $("openDateColorPanel").addEventListener("click",toggleDateColorPanel);
  $("dateColorSwatches").addEventListener("click",event=>{const button=event.target.closest("[data-date-color]");if(button)chooseDateColor(button.dataset.dateColor);});
  $("startDateColorSelection").addEventListener("click",beginDateColorSelection);
