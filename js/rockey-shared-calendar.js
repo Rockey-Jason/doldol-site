@@ -152,21 +152,21 @@ async function openRoom(roomId){
  $("activeRoomName").textContent=room.name;if($("activeRoomDescription"))$("activeRoomDescription").textContent=room.calendar_type==="personal"?"개인 캘린더":(room.description||"");
  try{
   const range=currentRange(),overrideFrom=civilDateFromKey(dateKey(range.from));overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
-  const [membersResult,eventsResult,colorsResult,managementResult,overridesResult]=await Promise.all([
+  const [membersResult,eventsResult,colorsResult,managementResult,overrideRows]=await Promise.all([
    state.sb.rpc("rockey_calendar_room_members",{p_room_id:room.id}),
    state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:room.id,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
    state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",room.id).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
    state.sb.from(TABLES.management).select("*").eq("room_id",room.id).in("status",["pending","approved"]).order("created_at",{ascending:false}).limit(100),
-   state.sb.from(TABLES.overrides).select("*").eq("room_id",room.id).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
+   loadOccurrenceOverrides(room.id,range,overrideFrom)
   ]);
   if(state.room?.id!==room.id||requestToken!==state.rangeRequestToken)return;
   if(membersResult.error?.code==="42501"){await recoverUnavailableRoom(room.id);return;}
   if(membersResult.error)throw membersResult.error;if(eventsResult.error)throw eventsResult.error;
-  if(colorsResult.error)throw colorsResult.error;if(managementResult.error)throw managementResult.error;if(overridesResult.error)throw overridesResult.error;
+  if(colorsResult.error)throw colorsResult.error;if(managementResult.error)throw managementResult.error;
   state.members=membersResult.data||[];state.members.forEach(m=>state.memberMap.set(m.member_user_id,m));
   state.roomRole=state.members.find(m=>m.member_user_id===state.user.id)?.role||"member";
   state.events=eventsResult.data||[];state.management=managementResult.data||[];
-  state.overrides=new Map((overridesResult.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
+  state.overrides=new Map(overrideRows.map(row=>[row.event_id+"::"+row.occurrence_date,row]));
   state.dayColors=new Map((colorsResult.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
   renderRoomHeader();render();subscribeRoom(room.id);
  }catch(e){
@@ -213,6 +213,23 @@ function currentRange(){
  if(state.viewMode==="week"){const from=new Date(selected);from.setUTCDate(from.getUTCDate()-from.getUTCDay());const to=new Date(from);to.setUTCDate(to.getUTCDate()+7);return {from,to};}
  const first=monthStart(state.month),from=new Date(first);from.setUTCDate(from.getUTCDate()-from.getUTCDay());const to=new Date(from);to.setUTCDate(to.getUTCDate()+42);return {from,to};
 }
+async function loadOccurrenceOverrides(roomId,range,sourceFrom){
+ const fromAt=seoulDateTime(dateKey(range.from),"00:00").toISOString();
+ const toAt=seoulDateTime(dateKey(range.to),"00:00").toISOString();
+ const [sourceResult,movedResult]=await Promise.all([
+  state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId)
+   .gte("occurrence_date",dateKey(sourceFrom)).lt("occurrence_date",dateKey(range.to)),
+  state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId).eq("is_cancelled",false)
+   .not("starts_at","is",null).not("ends_at","is",null)
+   .lt("starts_at",toAt).gt("ends_at",fromAt)
+ ]);
+ if(sourceResult.error)throw sourceResult.error;
+ if(movedResult.error)throw movedResult.error;
+ const merged=new Map();
+ (sourceResult.data||[]).forEach(row=>merged.set(row.event_id+"::"+row.occurrence_date,row));
+ (movedResult.data||[]).forEach(row=>merged.set(row.event_id+"::"+row.occurrence_date,row));
+ return [...merged.values()];
+}
 function occursOn(e,day,baseDay){
  const freq=e.recurrence_frequency||"none",diff=dateDiff(day,baseDay);if(diff<0)return false;
  if(freq==="none")return diff===0;
@@ -238,14 +255,16 @@ function occursOn(e,day,baseDay){
  return false;
 }
 function occurrencesBetween(from,to){
- const items=[],rangeStart=seoulDateTime(dateKey(from),"00:00"),rangeEnd=seoulDateTime(dateKey(to),"00:00");
+ const items=[],rendered=new Set(),rangeStart=seoulDateTime(dateKey(from),"00:00"),rangeEnd=seoulDateTime(dateKey(to),"00:00");
  const push=(event,key,start,end)=>{
-  const override=state.overrides.get(event.id+"::"+key);if(override?.is_cancelled)return;
+  const occurrenceId=event.id+"::"+key,override=state.overrides.get(occurrenceId);
+  if(override?.is_cancelled)return;
   const actualStart=override?.starts_at?new Date(override.starts_at):start,actualEnd=override?.ends_at?new Date(override.ends_at):end;
   if(actualEnd<=rangeStart||actualStart>=rangeEnd)return;
   items.push({...event,title:override?.title??event.title,notes:override?.notes??event.notes,all_day:override?.all_day??event.all_day,category:override?.category??event.category,
    occurrenceDate:key,occurrenceStart:actualStart,occurrenceEnd:actualEnd,creatorName:state.memberMap.has(event.creator_id)?memberName(event.creator_id):"이전 참여자",
    creatorColor:userColor(event.creator_id),isOccurrenceOverride:!!override});
+  rendered.add(occurrenceId);
  };
  state.events.forEach(event=>{
   const baseStart=new Date(event.starts_at),baseEnd=new Date(event.ends_at),baseKey=seoulDateKey(baseStart),baseDay=civilDateFromKey(baseKey);
@@ -256,6 +275,28 @@ function occurrencesBetween(from,to){
    const key=dateKey(cursor);if(key<baseKey||(until&&key>until)||!occursOn(event,cursor,baseDay))continue;
    const start=seoulDateTime(key,seoulTimeString(baseStart));push(event,key,start,new Date(start.getTime()+duration));
   }
+ });
+ // Include one-off exceptions moved away from their original source occurrence date.
+ state.overrides.forEach(override=>{
+  if(!override||override.is_cancelled||!override.starts_at||!override.ends_at)return;
+  const key=String(override.occurrence_date),occurrenceId=override.event_id+"::"+key;
+  if(rendered.has(occurrenceId))return;
+  const event=state.events.find(row=>row.id===override.event_id);if(!event)return;
+  const sourceDay=civilDateFromKey(key),baseStart=new Date(event.starts_at),baseKey=seoulDateKey(baseStart),baseDay=civilDateFromKey(baseKey);
+  if(!Number.isFinite(sourceDay.getTime())||key<baseKey)return;
+  const until=event.recurrence_until?String(event.recurrence_until):null;
+  if(until&&key>until)return;
+  const frequency=event.recurrence_frequency||"none";
+  if(frequency==="none"?key!==baseKey:!occursOn(event,sourceDay,baseDay))return;
+  const actualStart=new Date(override.starts_at),actualEnd=new Date(override.ends_at);
+  if(!Number.isFinite(actualStart.getTime())||!Number.isFinite(actualEnd.getTime())||actualEnd<=actualStart)return;
+  if(actualEnd<=rangeStart||actualStart>=rangeEnd)return;
+  items.push({...event,title:override.title??event.title,notes:override.notes??event.notes,
+   all_day:override.all_day??event.all_day,category:override.category??event.category,
+   occurrenceDate:key,occurrenceStart:actualStart,occurrenceEnd:actualEnd,
+   creatorName:state.memberMap.has(event.creator_id)?memberName(event.creator_id):"이전 참여자",
+   creatorColor:userColor(event.creator_id),isOccurrenceOverride:true});
+  rendered.add(occurrenceId);
  });
  return items.sort((a,b)=>a.occurrenceStart-b.occurrenceStart);
 }
@@ -730,7 +771,8 @@ async function saveEvent(event){
    const {error}=await state.sb.rpc("rockey_calendar_add_event_for_member",{p_room_id:state.room.id,p_target_user_id:selectedTarget,p_title:title,p_notes:notes,p_starts_at:start.toISOString(),p_ends_at:end.toISOString(),p_all_day:allDay,p_category:category,p_recurrence_frequency:recurrence.recurrence_frequency,p_recurrence_interval:recurrence.recurrence_interval,p_recurrence_weekdays:recurrence.recurrence_weekdays,p_recurrence_month_day:recurrence.recurrence_month_day,p_recurrence_month:recurrence.recurrence_month,p_recurrence_until:recurrence.recurrence_until});
    if(error)throw error;persisted=true;successMessage=memberName(selectedTarget)+"님의 일정에 바로 추가했어요.";$("eventDialog").close();state.selected=civilDateFromKey(seoulDateKey(start));state.month=monthStart(state.selected);await loadRoomData();
   }else if(occurrenceOnly){
-   const row={room_id:state.room.id,event_id:eventId,occurrence_date:state.editingOccurrenceDate,is_cancelled:false,title,notes,starts_at:start.toISOString(),ends_at:end.toISOString(),all_day:allDay,category,created_by:state.user.id,updated_by:state.user.id};
+   const existingOverride=state.overrides.get(eventId+"::"+state.editingOccurrenceDate);
+   const row={room_id:state.room.id,event_id:eventId,occurrence_date:state.editingOccurrenceDate,is_cancelled:false,title,notes,starts_at:start.toISOString(),ends_at:end.toISOString(),all_day:allDay,category,created_by:existingOverride?.created_by||state.user.id,updated_by:state.user.id};
    const {error}=await state.sb.from(TABLES.overrides).upsert(row,{onConflict:"event_id,occurrence_date"});if(error)throw error;
    persisted=true;successMessage="선택한 날짜의 일정만 수정했어요.";$("eventDialog").close();state.selected=civilDateFromKey(seoulDateKey(start));state.month=monthStart(state.selected);await loadRoomData();
   }else{
@@ -806,7 +848,8 @@ async function skipEventOccurrence(){
  const event=state.detailOccurrence;if(!event||!state.room||!userCanManage(event)||(event.recurrence_frequency||"none")==="none")return;
  const dateLabel=formatCalendarDate(civilDateFromKey(event.occurrenceDate),{year:"numeric",month:"long",day:"numeric"});
  if(!window.confirm("‘"+event.title+"’의 "+dateLabel+" 일정만 취소할까요? 다른 반복 날짜는 그대로 유지됩니다."))return;
- const payload={room_id:state.room.id,event_id:event.id,occurrence_date:event.occurrenceDate,is_cancelled:true,title:null,notes:null,starts_at:null,ends_at:null,all_day:null,category:null,created_by:state.user.id,updated_by:state.user.id};
+ const existingOverride=state.overrides.get(event.id+"::"+event.occurrenceDate);
+ const payload={room_id:state.room.id,event_id:event.id,occurrence_date:event.occurrenceDate,is_cancelled:true,title:null,notes:null,starts_at:null,ends_at:null,all_day:null,category:null,created_by:existingOverride?.created_by||state.user.id,updated_by:state.user.id};
  const button=$("skipOccurrenceButton");button.disabled=true;
  try{const {error}=await state.sb.from(TABLES.overrides).upsert(payload,{onConflict:"event_id,occurrence_date"});if(error)throw error;$("detailDialog").close();await loadRoomData();notice(dateLabel+" 반복 일정만 취소했어요.");}
  catch(error){console.error("[ROCKEY Calendar] 반복 일정 예외 저장 실패:",error);notice("이번 날짜를 취소하지 못했어요. "+(error.message||"권한과 네트워크를 확인해 주세요."),true);}
@@ -1193,21 +1236,21 @@ async function loadRoomData(){
  if(!state.room)return;
  const roomId=state.room.id,range=currentRange(),token=++state.rangeRequestToken;
  const overrideFrom=civilDateFromKey(dateKey(range.from));overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
- const [members,events,colors,management,overrides]=await Promise.all([
+ const [members,events,colors,management,overrideRows]=await Promise.all([
   state.sb.rpc("rockey_calendar_room_members",{p_room_id:roomId}),
   state.sb.rpc("rockey_calendar_events_for_range",{p_room_id:roomId,p_from:dateKey(range.from),p_to_exclusive:dateKey(range.to)}),
   state.sb.from(TABLES.dayColors).select("calendar_date,color").eq("room_id",roomId).gte("calendar_date",dateKey(range.from)).lt("calendar_date",dateKey(range.to)),
   state.sb.from(TABLES.management).select("*").eq("room_id",roomId).in("status",["pending","approved"]).order("created_at",{ascending:false}).limit(100),
-  state.sb.from(TABLES.overrides).select("*").eq("room_id",roomId).gte("occurrence_date",dateKey(overrideFrom)).lt("occurrence_date",dateKey(range.to))
+  loadOccurrenceOverrides(roomId,range,overrideFrom)
  ]);
  if(state.room?.id!==roomId||token!==state.rangeRequestToken)return;
  if(members.error?.code==="42501"){await recoverUnavailableRoom(roomId);return;}
  if(members.error)throw members.error;if(events.error)throw events.error;
- if(colors.error)throw colors.error;if(management.error)throw management.error;if(overrides.error)throw overrides.error;
+ if(colors.error)throw colors.error;if(management.error)throw management.error;
  state.members=members.data||[];state.memberMap=new Map(state.members.map(member=>[member.member_user_id,member]));
  state.roomRole=state.members.find(member=>member.member_user_id===state.user.id)?.role||"member";
  state.events=events.data||[];state.management=management.data||[];
- state.overrides=new Map((overrides.data||[]).map(row=>[row.event_id+"::"+row.occurrence_date,row]));
+ state.overrides=new Map(overrideRows.map(row=>[row.event_id+"::"+row.occurrence_date,row]));
  state.dayColors=new Map((colors.data||[]).filter(row=>isDateColor(row.color)).map(row=>[row.calendar_date,row.color.toUpperCase()]));
  renderRoomHeader();render();
  if($("deletionManagerDialog").open)void loadDeletionManager().catch(error=>notice("삭제·복구 목록을 새로고침하지 못했어요. "+(error.message||""),true));
