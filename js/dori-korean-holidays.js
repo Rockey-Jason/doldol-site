@@ -72,43 +72,5 @@
     const year = Number(String(dateKey || "").slice(0, 4));
     return supportsYear(year) ? (holidays.get(dateKey) || null) : null;
   }
-  function isRestDay(date) {
-    const key = keyOf(date);
-    return date.getUTCDay() === 0 || date.getUTCDay() === 6 || holidays.has(key);
-  }
-  function getBreak(dateKey) {
-    const date = utcDate(dateKey);
-    if (!Number.isFinite(date.getTime()) || !supportsYear(date.getUTCFullYear())) return null;
-
-    const start = new Date(date);
-    const end = new Date(date);
-    let guard = 0;
-    while (guard++ < 10) {
-      const previous = new Date(start);
-      previous.setUTCDate(previous.getUTCDate() - 1);
-      if (!isRestDay(previous)) break;
-      start.setTime(previous.getTime());
-    }
-    guard = 0;
-    while (guard++ < 10) {
-      const next = new Date(end);
-      next.setUTCDate(next.getUTCDate() + 1);
-      if (!isRestDay(next)) break;
-      end.setTime(next.getTime());
-    }
-
-    const length = Math.round((end - start) / 86400000) + 1;
-    if (length < 3) return null;
-    const position = Math.round((date - start) / 86400000) + 1;
-    return Object.freeze({
-      start: keyOf(start),
-      end: keyOf(end),
-      length,
-      position,
-      isStart: position === 1,
-      label: position === 1 ? length + "일 연휴" : "연휴 " + position + "/" + length
-    });
-  }
-
-  window.doriKoreanHolidayCalendar = Object.freeze({ get, getBreak, supportsYear, years });
+  window.doriKoreanHolidayCalendar = Object.freeze({ get, supportsYear, years });
 })();
