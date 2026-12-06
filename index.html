@@ -184,6 +184,14 @@
       <div class="카드설명">돌이와 함께 게임을 즐겨보세요.</div>
     </article>
 
+    <article class="메뉴카드" id="돌이아레나관리자카드" style="display:none">
+      <div class="이미지틀" style="background:radial-gradient(circle at 50% 45%,rgba(242,198,109,.2),transparent 48%),linear-gradient(145deg,#102844,#061225);border-color:rgba(242,198,109,.35)">
+        <div style="height:100%;min-height:150px;display:grid;place-items:center;color:#f2c66d;font-size:clamp(24px,4vw,38px);font-weight:950;letter-spacing:.12em">DORI ARENA</div>
+      </div>
+      <button id="돌이아레나관리자버튼" class="메인버튼" type="button">돌이 아레나 · 관리자 전용</button>
+      <div class="카드설명">관리자 계정으로만 입장할 수 있는 전투 게임입니다.</div>
+    </article>
+
     <!-- 돌이 랜덤 박스: 이미지는 비워둠 -->
     <article class="메뉴카드">
       <div class="이미지틀" id="랜덤박스이미지">
@@ -733,6 +741,8 @@ function 로그인상태UI(session) {
 const 로그아웃버튼 =
     document.getElementById("로그아웃");
 
+const 돌이아레나관리자카드 = document.getElementById("돌이아레나관리자카드");
+const 돌이아레나관리자버튼 = document.getElementById("돌이아레나관리자버튼");
 const 관리자사이트버튼 =
     document.getElementById("관리자사이트버튼");
 const 관리자체스닷컴버튼 = document.getElementById("관리자체스닷컴버튼");
@@ -758,6 +768,7 @@ async function 관리자외부사이트이동(url) {
         팝업열기("관리자 권한이 확인되지 않아 이동할 수 없습니다.", 3000);
     }
 }
+돌이아레나관리자버튼?.addEventListener("click", () => 관리자외부사이트이동("https://rockey-jason.github.io/dori-arena/"));
 관리자체스닷컴버튼?.addEventListener("click", () => 관리자외부사이트이동("https://www.chess.com/"));
 관리자마플버튼?.addEventListener("click", () => 관리자외부사이트이동("https://www.marpple.com/kr"));
 
@@ -1748,6 +1759,7 @@ function 화면업데이트() {
         현재유저정보.is_admin === true &&
         Number(현재유저정보.user_level ?? 1) >= 10
     );
+    if (돌이아레나관리자카드) 돌이아레나관리자카드.style.display = 관리자권한있음 ? "" : "none";
     if (관리자사이트버튼) {
         관리자사이트버튼.style.display = 관리자권한있음 ? "flex" : "none";
     }
