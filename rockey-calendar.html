@@ -18,7 +18,8 @@ body{margin:0;min-height:100vh;font-family:HancomMalrangmalrang,sans-serif!impor
 button,input,textarea,select{font:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #98cfff;outline-offset:3px}
 .shell{width:min(1500px,100%);margin:auto;padding:20px clamp(11px,2.6vw,34px) 65px}
-.top{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding-bottom:17px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:17px;border-bottom:1px solid var(--line)}
+.top-active-room{display:grid;gap:3px;min-width:0}.top-active-room[hidden]{display:none}.top-active-label{color:#8aa5c0;font-size:8px;letter-spacing:.12em}.top-active-name{max-width:min(48vw,520px);overflow:hidden;color:#f0dfa9;font-size:15px;text-overflow:ellipsis;white-space:nowrap}
 .brand{display:flex;align-items:center;gap:11px;min-width:0}.mark{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:1px solid rgba(229,200,121,.36);border-radius:14px;background:linear-gradient(145deg,#243b5a,#0a1b30);color:var(--gold);font:700 17px Arial}.brand-name{font-size:15px}.brand-sub{margin-top:3px;color:#8da5c0;font:9px Arial;letter-spacing:.18em}
 .top-actions{display:flex;gap:7px;flex-wrap:wrap}.top-link,.ghost,.primary{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;color:#d6e7f8;background:rgba(16,37,61,.72);text-decoration:none;font-size:10px;transition:background .2s,border-color .2s,transform .2s}
 .top-link:hover,.ghost:hover{border-color:rgba(147,196,235,.42);background:rgba(27,61,94,.8);transform:translateY(-1px)}
@@ -54,6 +55,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 
 /* Conditional controls must stay hidden even when component classes set display:flex/grid. */
 [hidden]{display:none!important}
+
+.monthly-memo-panel{padding:13px 14px;border-bottom:1px solid rgba(145,179,211,.12);background:linear-gradient(120deg,rgba(17,41,65,.65),rgba(5,18,33,.78))}
+.monthly-memo-panel[hidden]{display:none!important}
+.monthly-memo-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:9px}
+.monthly-memo-head>div{display:grid;gap:4px;min-width:0}
+.monthly-memo-head strong{color:#f0dda8;font-size:11px;font-weight:400}
+.monthly-memo-head span{color:#839bb4;font-size:8px;line-height:1.5}
+.monthly-memo-shared{flex:0 0 auto;padding:4px 7px;border:1px solid rgba(109,194,154,.2);border-radius:99px;color:#9ddcba!important;background:rgba(58,132,91,.1);font-size:8px}
+.monthly-memo-body{min-height:120px;max-height:320px;resize:vertical;line-height:1.7}
+.monthly-memo-actions{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-top:9px}
+.monthly-memo-actions>span{color:#8199b2;font-size:8px}
+.monthly-memo-actions .primary{min-height:32px;padding:6px 12px;font-size:9px}
+.monthly-memo-toggle{min-height:34px;padding:6px 10px;color:#ebd9a6;border-color:rgba(229,200,121,.27)}
+.mobile-action-slot{display:none}
+@media(max-width:760px){.mobile-action-slot{display:block;padding:10px 11px 12px;border-top:1px solid rgba(145,179,211,.1)}.mobile-action-slot[hidden]{display:none!important}.mobile-action-slot .room-actions{display:flex;align-items:stretch;justify-content:flex-start;gap:7px;flex-wrap:wrap;width:100%;padding:0}.mobile-action-slot .room-actions>.ghost,.mobile-action-slot .room-actions>.gold-button{flex:1 1 calc(50% - 5px);min-height:38px}.mobile-action-slot .room-actions .room-permission-control{flex:1 1 100%}}
+@media(max-width:560px){.monthly-memo-panel{padding:11px 9px}.monthly-memo-body{min-height:105px}.monthly-memo-actions{align-items:flex-end}.monthly-memo-actions>span{max-width:55%;line-height:1.45}.mobile-action-slot{padding:9px 8px 10px}}
 </style>
 <style id="rockey-calendar-font-size-styles">
 .calendar-font-panel{display:grid;grid-template-columns:minmax(160px,1fr) auto;align-items:center;gap:10px 18px;padding:12px 15px;border-bottom:1px solid rgba(145,179,211,.13);background:linear-gradient(110deg,rgba(18,43,67,.78),rgba(7,22,39,.86))}
@@ -329,20 +346,21 @@ body{
 .calendar-filter-controls .control{min-height:34px;padding:7px 9px;font-size:9px}
 .calendar-search-wrap{min-width:0}
 .calendar-filter-reset{min-height:34px;padding:6px 9px;font-size:9px}
-.week-view-host,.single-day-view-host{min-height:440px}
-.week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:430px;border:1px solid rgba(145,177,207,.1);border-radius:11px;overflow:hidden}
-.week-day{min-width:0;border-right:1px solid rgba(145,177,207,.09);background:rgba(4,14,26,.18)}
-.week-day:last-child{border-right:0}
+.week-view-host{min-height:0;overflow:visible}
+.week-grid{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;border:1px solid rgba(145,177,207,.1);border-radius:11px;overflow:hidden}
+.week-day{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:stretch;min-width:0;min-height:68px;border-bottom:1px solid rgba(145,177,207,.1);background:rgba(4,14,26,.18)}
+.week-day:last-child{border-bottom:0}
 .week-day.today{background:rgba(215,189,120,.045)}
 .week-day.selected{box-shadow:inset 0 0 0 1px rgba(139,194,234,.3)}
-.week-day-head{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:9px 6px;border:0;border-bottom:1px solid rgba(145,177,207,.13);color:#a9bfd3;background:rgba(18,41,65,.55);font-size:9px}
-.week-day-head strong{display:grid;place-items:center;width:24px;height:24px;border-radius:8px;color:#e7eff8;font-weight:400}
+.week-day-head{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:68px;padding:7px 4px;border:0;border-right:1px solid rgba(145,177,207,.13);color:#a9bfd3;background:rgba(18,41,65,.55);font-size:10px}
+.week-day-name{color:#c1d1df;font-size:10px}
+.week-day-head strong{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;color:#e7eff8;font-weight:400}
 .week-day.today .week-day-head strong{color:#17263c;background:#d7bd78}
-.week-day-events{display:grid;align-content:start;gap:5px;padding:6px 4px}
-.week-event{display:grid;gap:3px;width:100%;min-width:0;padding:6px 5px;border:0;border-left:2px solid var(--event-color,#76B7E8);border-radius:5px;color:#e4edf6;background:color-mix(in srgb,var(--event-color,#76B7E8) 15%,transparent);text-align:left}
-.week-event small{color:#9eb5ca;font-size:7px}
-.week-event span{font-size:8px;line-height:1.4;overflow-wrap:anywhere}
-.week-day-empty{padding:12px 3px;color:#7189a2;text-align:center;font-size:8px}
+.week-day-events{display:flex;align-content:center;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;padding:7px 9px}
+.week-event{display:inline-flex;align-items:center;gap:7px;width:auto;max-width:100%;min-width:0;min-height:32px;padding:6px 9px;border:0;border-left:3px solid var(--event-color,#76B7E8);border-radius:6px;color:#e4edf6;background:color-mix(in srgb,var(--event-color,#76B7E8) 15%,transparent);text-align:left}
+.week-event small{flex:0 0 auto;color:#9eb5ca;font-size:8px}
+.week-event span{min-width:0;font-size:9px;line-height:1.4;overflow-wrap:anywhere}
+.week-day-empty{padding:9px 3px;color:#7189a2;text-align:center;font-size:8px}
 .single-day-view-host{padding:14px}
 .single-day-view-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 6px 13px;border-bottom:1px solid rgba(145,177,207,.12);color:#e2edf6}
 .single-day-view-head strong{font-size:13px;font-weight:400}
@@ -354,8 +372,8 @@ body{
 .single-day-copy{min-width:0;display:grid;gap:4px}
 .single-day-copy strong{font-size:10px;font-weight:400;overflow-wrap:anywhere}
 .single-day-copy small{color:#829bb5;font-size:8px}
-@media(max-width:780px){.calendar-filter-controls{grid-template-columns:1fr 1fr}.calendar-search-wrap{grid-column:1/-1}.calendar-filter-reset{justify-self:start}.week-grid{min-width:630px}.week-view-host{overflow-x:auto}.week-day{min-height:360px}}
-@media(max-width:560px){.calendar-tools-row{padding:9px}.calendar-filter-controls{grid-template-columns:1fr 1fr}.calendar-filter-controls .control{font-size:8px}.single-day-view-host{padding:10px}.single-day-event{gap:7px;padding:10px}.single-day-time{flex-basis:82px;font-size:8px}}
+@media(max-width:780px){.calendar-filter-controls{grid-template-columns:1fr 1fr}.calendar-search-wrap{grid-column:1/-1}.week-day{grid-template-columns:62px minmax(0,1fr);min-height:60px}.week-day-head{min-height:60px;padding:6px 2px}.week-day-events{gap:5px;padding:6px}.week-event{max-width:100%;padding:6px 7px}.week-event span{font-size:8px}}
+@media(max-width:560px){.calendar-tools-row{padding:9px}.calendar-filter-controls{grid-template-columns:1fr 1fr}.calendar-filter-controls .control{font-size:8px}.single-day-view-host{padding:10px}.single-day-event{gap:7px;padding:10px}.single-day-time{flex-basis:82px;font-size:8px}.top-active-name{font-size:12px}.week-day{grid-template-columns:52px minmax(0,1fr)}.week-day-name{font-size:9px}.week-day-head strong{width:22px;height:22px}.week-event{gap:5px;padding:5px}.week-event small{font-size:7px}}
 @media(prefers-reduced-motion:reduce){
  .hero:before,.live-state:before{animation:none!important}
  .month-day{animation:none!important}
@@ -417,27 +435,31 @@ body{
 </head>
 <body>
 <div class="shell">
-<header class="top"><div class="top-actions"><a class="top-link" href="./index.html">← 돌이사이트</a><a class="top-link" href="./login.html" id="loginLink" hidden>로그인</a></div></header>
+<header class="top"><div class="top-active-room" id="topActiveRoom" hidden><span class="top-active-label">현재 열려 있는 캘린더</span><strong class="top-active-name" id="topActiveRoomName">캘린더</strong></div><div class="top-actions"><a class="top-link" href="./index.html">← 돌이사이트</a><a class="top-link" href="./login.html" id="loginLink" hidden>로그인</a></div></header>
 
 <section class="surface room-section"><div class="section-head"><div><div class="section-title">내 캘린더</div></div><div class="room-section-actions" style="display:flex;gap:7px;flex-wrap:wrap"><button class="ghost" id="createPersonalRoomButton" type="button">＋ 개인 캘린더</button><button class="gold-button" id="createRoomButton" type="button">＋ 공유 캘린더</button></div></div><div class="room-list" id="roomList"><div class="empty-state">내 캘린더를 불러오고 있어요.</div></div></section>
 <div id="emptyState" class="surface empty-state"><strong>함께할 캘린더를 시작해 보세요.</strong>새 캘린더를 만들고 돌이사이트 닉네임으로 친구를 초대하거나,<br>다른 사용자의 초대를 수락하면 이곳에 캘린더가 표시됩니다.</div>
 <section id="workspace" hidden>
-<header class="surface room-head"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription" hidden></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions"><button class="ghost" id="manageCalendarPermissionsButton" hidden>일정 의존하기</button><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
+<header class="surface room-head" id="roomHead"><div class="room-title"><div class="room-card-mark">▦</div><div><h2 id="activeRoomName">캘린더</h2><div class="room-subtitle" id="activeRoomDescription" hidden></div><div class="member-mini" id="memberMini"></div></div></div><div class="room-actions" id="roomActions"><button class="ghost" id="manageCalendarPermissionsButton" hidden>일정 의존하기</button><button class="ghost" id="roomInviteButton" hidden>사용자 초대</button><button class="ghost" id="leaveRoomButton" hidden>방 나가기</button><button class="gold-button" id="addEventButton">＋ 일정 추가</button></div></header>
 <div class="workspace">
 <section class="surface calendar-panel"><div class="calendar-head"><div class="month-label"><strong id="periodTitle">불러오는 중</strong><span id="periodCaption"></span></div><div class="calendar-controls"><button class="today-btn calendar-font-toggle" id="toggleCalendarFontPanel" type="button" aria-expanded="false" aria-controls="calendarFontPanel">글씨 크기</button><button class="today-btn date-color-open" id="openDateColorPanel" type="button" aria-expanded="false">날짜 색상 표시</button><button class="icon-btn" id="prevPeriod" type="button" aria-label="이전 달">‹</button><button class="icon-btn" id="nextPeriod" type="button" aria-label="다음 달">›</button><button class="today-btn" id="goToday" type="button">오늘</button></div></div>
 <div class="calendar-tools-row">
  <div class="view-mode-buttons" role="group" aria-label="캘린더 보기 방식">
   <button class="view-mode-btn active" type="button" data-view-mode="month" aria-pressed="true">월</button>
   <button class="view-mode-btn" type="button" data-view-mode="week" aria-pressed="false">주</button>
-  <button class="view-mode-btn" type="button" data-view-mode="day" aria-pressed="false">일</button>
- </div>
+   </div>
  <div class="calendar-filter-controls">
   <label class="calendar-search-wrap"><span class="sr-only">일정 검색</span><input id="calendarSearch" class="control" type="search" maxlength="80" placeholder="선택 기간의 일정 검색"></label>
   <label><span class="sr-only">계획 종류 필터</span><select class="control" id="calendarCategoryFilter"><option value="all">전체 종류</option><option value="general">일반 일정</option><option value="meeting">회의</option><option value="study">공부</option><option value="game">게임</option><option value="event">행사</option><option value="deadline">마감</option><option value="birthday">생일</option><option value="memo">메모</option></select></label>
   <label><span class="sr-only">참여자 필터</span><select class="control" id="calendarMemberFilter"><option value="all">전체 참여자</option></select></label>
-  <button class="ghost calendar-filter-reset" id="clearCalendarFilters" type="button">초기화</button>
+  <button class="ghost monthly-memo-toggle" id="monthlyMemoToggle" type="button" aria-expanded="false" aria-controls="monthlyMemoPanel">▤ 월간 메모</button>
  </div>
 </div>
+<section class="monthly-memo-panel" id="monthlyMemoPanel" hidden aria-label="월별 공유 메모">
+ <div class="monthly-memo-head"><div><strong id="monthlyMemoTitle">월간 메모</strong><span id="monthlyMemoMeta">이 캘린더의 모든 참여자가 함께 수정할 수 있어요.</span></div><span class="monthly-memo-shared">모두 수정 가능</span></div>
+ <textarea class="control monthly-memo-body" id="monthlyMemoBody" maxlength="12000" placeholder="이번 달의 중요한 내용, 계획, 전달 사항을 자유롭게 적어 보세요.&#10;이 메모는 해당 월에 저장되고 캘린더 참여자 모두에게 공유됩니다."></textarea>
+ <div class="monthly-memo-actions"><span>월마다 메모가 따로 저장됩니다.</span><button class="primary" id="saveMonthlyMemo" type="button" disabled>저장 완료</button></div>
+</section>
 <div class="calendar-holiday-guide" aria-label="대한민국 공휴일 표시 안내">
  <span class="legend-item"><span class="legend-dot"></span>공휴일·명절</span>
  <span class="legend-item"><span class="legend-dot substitute"></span>대체공휴일</span>
@@ -483,9 +505,10 @@ body{
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
 <div class="calendar-body" id="calendarSurface"><div class="empty-state">달력을 준비하고 있어요.</div></div>
 <div class="lock-panel" id="memberLock" hidden><div class="lock-symbol">♧</div><h3>두 명 이상이 참여하면 캘린더가 열려요.</h3><p>초대받은 사람이 참여를 수락하면 이 방의 일정과 메모를 함께 사용할 수 있습니다. 방 소유자는 초대를 더 보낼 수 있어요.</p><button class="gold-button" id="lockedInviteButton">사용자 초대하기</button></div>
+<div class="mobile-action-slot" id="mobileRoomActionsSlot" hidden></div>
 </section>
 <aside class="side-stack">
-<section class="surface side-panel"><div class="side-heading"><div><div class="side-title">그날의 일정</div><div class="side-sub" id="selectedDateLabel">날짜를 누르면 하루 전체를 확인할 수 있어요.</div></div><span class="live-state" id="liveState">실시간 연결</span></div><div id="agendaList"><div class="empty-state">날짜를 선택하면 사용자별로 일정이 나뉘어 보여요.</div></div></section>
+<section class="surface side-panel"><div class="side-heading"><div><div class="side-title">오늘의 일정</div><div class="side-sub" id="selectedDateLabel">날짜를 누르면 하루 전체를 확인할 수 있어요.</div></div><span class="live-state" id="liveState">실시간 연결</span></div><div id="agendaList"><div class="empty-state">날짜를 선택하면 사용자별로 일정이 나뉘어 보여요.</div></div></section>
 <section class="surface side-panel"><div class="side-heading"><div><div class="side-title">캘린더 참여자</div><div class="side-sub">참여자마다 고유한 일정 색상이 있어요.</div></div><span class="member-label" id="memberCount">0명</span></div><div id="memberList"><div class="empty-state">참여자를 불러오고 있어요.</div></div></section>
 </aside>
 </div>
@@ -508,7 +531,7 @@ body{
 <div class="recurrence-options" id="recurrenceMonthOptions" hidden style="margin-top:8px"><label class="field-hint" for="recurrenceMonthDay">매달 반복 날짜</label><select class="control" id="recurrenceMonthDay"></select></div>
 <div class="recurrence-options" id="recurrenceYearOptions" hidden style="margin-top:8px"><label class="field-hint" for="recurrenceMonth">매년 반복 월</label><select class="control" id="recurrenceMonth"></select><label class="field-hint" for="recurrenceYearDay">날짜</label><select class="control" id="recurrenceYearDay"></select></div>
 <div class="recurrence-options" id="recurrenceUntilOptions" hidden style="margin-top:8px"><label class="field-hint" for="recurrenceUntil">반복 종료일 (선택)</label><input class="control" id="recurrenceUntil" type="date" disabled></div></section>
-<div class="field"><label for="eventCategory">계획 종류</label><select class="control" id="eventCategory"><option value="general">일반 일정</option><option value="meeting">회의</option><option value="study">공부</option><option value="game">게임</option><option value="event">행사</option><option value="deadline">마감</option><option value="birthday">생일</option><option value="memo">메모</option></select></div>
+<div class="field"><label for="eventCategory">일정 종류</label><select class="control" id="eventCategory"><option value="general">일반 일정</option><option value="meeting">회의</option><option value="study">공부</option><option value="game">게임</option><option value="event">행사</option><option value="deadline">마감</option><option value="birthday">생일</option><option value="memo">메모</option><option value="appointment">약속</option><option value="exercise">운동</option><option value="meal">식사</option><option value="travel">여행</option><option value="work">업무</option><option value="school">학교</option><option value="family">가족</option><option value="shopping">쇼핑</option><option value="holiday">휴가</option><option value="important">중요</option><option value="other">기타</option><option value="__custom__">직접 입력</option></select></div><div class="field" id="eventCategoryCustomField" hidden><label for="eventCategoryCustom">직접 입력할 일정 종류</label><input class="control" id="eventCategoryCustom" maxlength="25" placeholder="예: 병원 예약, 독서 모임"></div>
 <div class="field" id="eventColorPreviewField"><label for="eventColorPreview">내 일정 색상</label><div class="control" id="eventColorPreview" aria-live="polite">내 계정의 고유 색상으로 표시됩니다.</div></div>
 <div class="field full"><label for="eventNotes">메모 및 설명</label><textarea class="control" id="eventNotes" maxlength="4000" placeholder="일정에 필요한 내용과 메모를 적어 주세요."></textarea></div><div class="field full" id="eventReminderField"><label for="eventReminder">일정 알림</label><select class="control" id="eventReminder"><option value="0">알림 없음</option><option value="5">5분 전</option><option value="10">10분 전</option><option value="15">15분 전</option><option value="30">30분 전</option><option value="60">1시간 전</option><option value="1440">하루 전</option></select><span class="field-hint">설정하면 캘린더 참여자에게 사이트 내부 알림이 전달돼요. 개인 일정 알림은 푸시로 발송되지 않습니다.</span></div><div class="form-actions"><button class="danger" id="deleteEventButton" type="button" hidden>일정 삭제</button><div style="display:flex;gap:7px;margin-left:auto"><button class="ghost" type="button" data-close="eventDialog">취소</button><button class="primary" type="submit" id="saveEventButton">저장하기</button></div></div></form></dialog>
 
@@ -546,7 +569,7 @@ body{
 
 <script src="js/supabase.min.js?v=2.117.2"></script>
 <script src="js/dori-korean-holidays.js?v=20261206-official-2026-2027"></script>
-<script src="js/rockey-shared-calendar.js?v=20261206-calendar-edit-personal-fix-2"></script>
+<script src="js/rockey-shared-calendar.js?v=20261206-calendar-monthly-memo-week-layout-3"></script>
 <script src="js/rockey-calendar-invites.js?v=20261123-2"></script>
 <script src="js/rockey-calendar-mention-alerts.js?v=20261123-3"></script>
 <script src="js/dori-text-scale.js?v=20261126-font-scale-stability-1"></script>
