@@ -4,7 +4,7 @@ const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",management:"rockey_calendar_management_requests",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads"};
 const $=id=>document.getElementById(id);
-const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,dayCommentRequestToken:0};
+const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],createRoomType:"shared",searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,dayCommentRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
 const CATEGORY={general:"일반",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모"};
 
@@ -38,49 +38,31 @@ function hexToRgba(hex,alpha){const value=String(hex||"").replace("#","");if(!/^
 function formatDate(d,options){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",...options}).format(d);}
 function formatCalendarDate(d,options){return new Intl.DateTimeFormat("ko-KR",{timeZone:"UTC",...options}).format(d);}
 function koreanHoliday(dateKey){return window.doriKoreanHolidayCalendar?.get(dateKey)||null;}
-function koreanHolidayBreak(dateKey){return window.doriKoreanHolidayCalendar?.getBreak(dateKey)||null;}
 function holidayClassName(holiday){
  return holiday?.type==="substitute"?"substitute":holiday?.type==="special"?"special":"";
 }
 function appendHolidayNotice(host,dateKey){
- const holiday=koreanHoliday(dateKey),holidayBreak=koreanHolidayBreak(dateKey);
- if(!holiday&&!holidayBreak)return false;
+ const holiday=koreanHoliday(dateKey);
+ if(!holiday)return false;
  const node=document.createElement("div");
- node.className="calendar-holiday-notice"+(holiday?.type==="substitute"?" substitute":"");
- const copy=document.createElement("strong");copy.className="holiday-name";
- copy.textContent=holiday?holiday.name:holidayBreak.length+"일 연휴";
+ node.className="calendar-holiday-notice"+(holiday.type==="substitute"?" substitute":"");
+ const copy=document.createElement("strong");copy.className="holiday-name";copy.textContent=holiday.name;
  const meta=document.createElement("span");meta.className="holiday-meta";
- const breakText=holidayBreak?(holidayBreak.length+"일 연휴 · "+holidayBreak.position+"/"+holidayBreak.length+"일차"):"";
- const typeText=holiday?(holiday.type==="substitute"?"대체공휴일":holiday.type==="special"?"임시·선거 공휴일":"공휴일"):"주말 포함 연속 휴일";
- meta.textContent=[typeText,breakText].filter(Boolean).join(" · ");
+ meta.textContent=holiday.type==="substitute"?"대체공휴일":holiday.type==="special"?"임시·선거 공휴일":"공휴일";
  node.append(copy,meta);host.append(node);return true;
 }
 function appendWeekHolidayMarker(host,dateKey){
- const holiday=koreanHoliday(dateKey),holidayBreak=koreanHolidayBreak(dateKey);
- if(holiday){
-  const line=document.createElement("div");line.className="week-day-holiday"+(holiday.type==="substitute"?" substitute":"");line.textContent=holiday.name;host.append(line);
- }
- if(holidayBreak){
-  const line=document.createElement("div");line.className="week-day-break";line.textContent=holidayBreak.isStart?holidayBreak.length+"일 연휴 시작":holidayBreak.position+"/"+holidayBreak.length+"일차";host.append(line);
- }
+ const holiday=koreanHoliday(dateKey);
+ if(!holiday)return;
+ const line=document.createElement("div");line.className="week-day-holiday"+(holiday.type==="substitute"?" substitute":"");line.textContent=holiday.name;host.append(line);
 }
 function appendMonthHolidayMarkers(host,dateKey,cell){
- const holiday=koreanHoliday(dateKey),holidayBreak=koreanHolidayBreak(dateKey);
- if(holiday){
-  cell.classList.add("is-public-holiday");
-  if(holiday.type==="substitute")cell.classList.add("is-substitute-holiday");
-  const tag=document.createElement("span");tag.className="calendar-holiday-tag "+holidayClassName(holiday);tag.textContent=holiday.name;tag.title=holiday.name;host.append(tag);
- }
- if(holidayBreak){
-  cell.classList.add("is-long-break");
-  if(holidayBreak.isStart){
-   const tag=document.createElement("span");tag.className="calendar-break-tag";tag.textContent=holidayBreak.length+"일 연휴";tag.title=holidayBreak.start+" ~ "+holidayBreak.end;host.append(tag);
-  }
- }
- if(holiday||holidayBreak){
-  const parts=[holiday?.name,holidayBreak?(holidayBreak.length+"일 연휴 "+holidayBreak.position+"/"+holidayBreak.length+"일차"):null].filter(Boolean);
-  cell.setAttribute("aria-label",cell.getAttribute("aria-label")+" · "+parts.join(" · "));
- }
+ const holiday=koreanHoliday(dateKey);
+ if(!holiday)return;
+ cell.classList.add("is-public-holiday");
+ if(holiday.type==="substitute")cell.classList.add("is-substitute-holiday");
+ const tag=document.createElement("span");tag.className="calendar-holiday-tag "+holidayClassName(holiday);tag.textContent=holiday.name;tag.title=holiday.name;host.append(tag);
+ cell.setAttribute("aria-label",cell.getAttribute("aria-label")+" · "+holiday.name);
 }
 
 function formatTime(d){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);}
@@ -103,9 +85,11 @@ function getClient(){
 }
 function userColor(userId){return state.memberMap.get(userId)?.member_color||"#76B7E8";}
 function memberName(userId){return state.memberMap.get(userId)?.display_name||"참여자";}
+function isPersonalCalendar(){return state.room?.calendar_type==="personal";}
+function canUseCurrentCalendar(){return isPersonalCalendar()||state.members.length>=2;}
 function userCanManage(e){if(!state.user||!e)return false;if(e.creator_id===state.user.id)return true;return (state.management||[]).some(row=>row.room_id===state.room?.id&&row.requester_id===state.user.id&&row.owner_id===e.creator_id&&row.status==="approved");}
 async function loadRooms(preferredId){
- const {data,error}=await state.sb.from(TABLES.rooms).select("id,name,description,owner_id,created_at,updated_at").order("created_at",{ascending:false});
+ const {data,error}=await state.sb.from(TABLES.rooms).select("id,name,description,owner_id,calendar_type,created_at,updated_at").order("created_at",{ascending:false});
  if(error)throw error;
  state.rooms=data||[];
  renderRoomList();
@@ -128,10 +112,11 @@ function renderRoomList(){
   const icon=document.createElement("span");icon.className="room-card-mark";icon.textContent="▦";
   const copy=document.createElement("span");copy.className="room-card-copy";
   const title=document.createElement("strong");title.textContent=room.name;
-  const meta=document.createElement("small");meta.textContent=(room.owner_id===state.user.id?"내가 만든 방":"초대받은 방");
+  const meta=document.createElement("small");meta.textContent=room.calendar_type==="personal"?"개인 캘린더":(room.owner_id===state.user.id?"내가 만든 공유 캘린더":"초대받은 공유 캘린더");
   copy.append(title,meta);b.append(icon,copy);b.addEventListener("click",()=>openRoom(room.id));host.append(b);
  });
- const add=document.createElement("button");add.type="button";add.className="room-card room-add";add.textContent="＋ 새 캘린더 만들기";add.addEventListener("click",openCreateRoom);host.append(add);
+ const add=document.createElement("button");add.type="button";add.className="room-card room-add";add.textContent="＋ 공유 캘린더 만들기";add.addEventListener("click",()=>openCreateRoom("shared"));host.append(add);
+ const personal=document.createElement("button");personal.type="button";personal.className="room-card room-add";personal.textContent="＋ 개인 캘린더 만들기";personal.addEventListener("click",()=>openCreateRoom("personal"));host.append(personal);
 }
 async function recoverUnavailableRoom(roomId){
  if(state.room?.id!==roomId)return;
@@ -164,7 +149,7 @@ async function openRoom(roomId){
  $("roomInviteButton").hidden=true;$("lockedInviteButton").hidden=true;$("leaveRoomButton").hidden=true;$("manageCalendarPermissionsButton").hidden=true;
  $("memberCount").textContent="불러오는 중";$("liveState").textContent="연결 중";
  clearNotice();renderRoomList();$("workspace").hidden=false;$("emptyState").hidden=true;
- $("activeRoomName").textContent=room.name;$("activeRoomDescription").textContent=room.description||"초대된 참여자와 일정을 공유합니다.";
+ $("activeRoomName").textContent=room.name;if($("activeRoomDescription"))$("activeRoomDescription").textContent=room.calendar_type==="personal"?"개인 캘린더":(room.description||"");
  try{
   const range=currentRange(),overrideFrom=civilDateFromKey(dateKey(range.from));overrideFrom.setUTCDate(overrideFrom.getUTCDate()-366);
   const [membersResult,eventsResult,colorsResult,managementResult,overridesResult]=await Promise.all([
@@ -192,14 +177,14 @@ async function openRoom(roomId){
 function renderRoomHeader(){
  const mini=$("memberMini");mini.replaceChildren();
  state.members.slice(0,8).forEach(m=>{const dot=document.createElement("span");dot.className="member-dot";dot.style.background=safeColor(m.member_color);dot.title=m.display_name;mini.append(dot);});
- const label=document.createElement("span");label.className="member-label";label.textContent=state.members.length+"명 참여";mini.append(label);
+ const personal=isPersonalCalendar();
+ const label=document.createElement("span");label.className="member-label";label.textContent=personal?"개인 캘린더":state.members.length+"명 참여";mini.append(label);
  $("memberCount").textContent=state.members.length+"명";
- const canManageSomeone=(state.management||[]).some(row=>row.requester_id===state.user.id&&row.status==="approved");
- $("manageCalendarPermissionsButton").hidden=state.members.length<2;
- $("roomInviteButton").hidden=state.roomRole!=="owner";$("lockedInviteButton").hidden=state.roomRole!=="owner";
- $("leaveRoomButton").hidden=false;$("leaveRoomButton").textContent=state.roomRole==="owner"?"방 나가기 · 방장":"방 나가기";
- $("memberLock").hidden=state.members.length>=2;$("calendarSurface").hidden=state.members.length<2;
- $("addEventButton").hidden=state.members.length<2;
+ $("manageCalendarPermissionsButton").hidden=personal||state.members.length<2;
+ $("roomInviteButton").hidden=personal||state.roomRole!=="owner";$("lockedInviteButton").hidden=personal||state.roomRole!=="owner";
+ $("leaveRoomButton").hidden=false;$("leaveRoomButton").textContent=personal?"개인 캘린더 삭제":(state.roomRole==="owner"?"방 나가기 · 방장":"방 나가기");
+ $("memberLock").hidden=personal||state.members.length>=2;$("calendarSurface").hidden=!personal&&state.members.length<2;
+ $("addEventButton").hidden=!personal&&state.members.length<2;
  
  renderMembers();renderMemberFilter();
 }
@@ -316,9 +301,8 @@ function renderWeek(range){
   const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
   const number=document.createElement("strong");number.textContent=day.getUTCDate();head.append(weekday,number);
   head.addEventListener("click",()=>openDayView(day));col.append(head);
-  const holiday=koreanHoliday(key),holidayBreak=koreanHolidayBreak(key);
+  const holiday=koreanHoliday(key);
   if(holiday){col.classList.add("has-holiday");if(holiday.type==="substitute")col.classList.add("has-substitute");}
-  if(holidayBreak)col.classList.add("has-long-break");
   appendWeekHolidayMarker(col,key);
   const list=document.createElement("div");list.className="week-day-events";
   const events=occurrencesForDay(day);
@@ -548,8 +532,14 @@ function applyCalendarFilters(){
  state.filters.member=$("calendarMemberFilter").value;
  render();
 }
-function openCreateRoom(){
- state.selectedRoomUsers=[];$("roomForm").reset();$("roomSearchResults").replaceChildren();renderSelectedRoomUsers();$("roomDialog").showModal();$("roomName").focus();
+function openCreateRoom(type="shared"){
+ state.createRoomType=type==="personal"?"personal":"shared";
+ state.selectedRoomUsers=[];$("roomForm").reset();$("roomSearchResults").replaceChildren();renderSelectedRoomUsers();
+ $("roomDialogTitle").textContent=state.createRoomType==="personal"?"새 개인 캘린더 만들기":"새 공유 캘린더 만들기";
+ $("roomInviteField").hidden=state.createRoomType==="personal";
+ $("createRoomSubmit").textContent=state.createRoomType==="personal"?"개인 캘린더 만들기":"공유 캘린더 만들기";
+ $("roomName").placeholder=state.createRoomType==="personal"?"예: 나의 일정":"예: 우리들의 주간 계획";
+ $("roomDialog").showModal();$("roomName").focus();
 }
 function renderSelectedRoomUsers(){
  const host=$("roomSelectedUsers");host.replaceChildren();
@@ -606,9 +596,9 @@ async function createRoom(ev){
  const btn=$("createRoomSubmit");if(btn.disabled)return;btn.disabled=true;
  let roomId=null,sent=0;const failed=[];
  try{
-  const {data,error}=await state.sb.rpc("rockey_calendar_create_room",{p_name:name,p_description:description});if(error)throw error;
+  const {data,error}=await state.sb.rpc(state.createRoomType==="personal"?"rockey_calendar_create_personal_room":"rockey_calendar_create_room",{p_name:name,p_description:description});if(error)throw error;
   roomId=data;
-  for(const user of [...state.selectedRoomUsers]){
+  if(state.createRoomType==="shared")for(const user of [...state.selectedRoomUsers]){
    try{
     const res=await state.sb.rpc("rockey_calendar_invite_user",{p_room_id:roomId,p_target_user_id:user.found_user_id});
     if(res.error)failed.push(user.display_name);else sent++;
@@ -620,7 +610,7 @@ async function createRoom(ev){
    notice("캘린더는 생성됐지만 화면을 새로 불러오지 못했어요. 새로고침하면 확인할 수 있어요.",true);return;
   }
   if(failed.length)notice("캘린더를 만들었어요. 다만 다음 사용자에게는 초대하지 못했어요: "+failed.join(", "),true);
-  else notice("공유 캘린더를 만들었어요."+(sent?" "+sent+"명에게 초대를 보냈습니다.":" 초대할 사용자를 추가해 주세요."));
+  else notice(state.createRoomType==="personal"?"개인 캘린더를 만들었어요.":"공유 캘린더를 만들었어요."+(sent?" "+sent+"명에게 초대를 보냈습니다.":" 초대할 사용자를 추가해 주세요."));
  }catch(e){
   console.error("[ROCKEY Calendar] 캘린더 생성 실패:",e);
   if(roomId){
@@ -632,7 +622,7 @@ async function createRoom(ev){
 }
 function openInviteDialog(){if(state.roomRole!=="owner")return;$("inviteUserSearch").value="";$("inviteSearchResults").replaceChildren();$("inviteDialog").showModal();$("inviteUserSearch").focus();}
 function openNewAtHour(day,hour){
- if(state.members.length<2)return;state.selected=dayStart(day);openEventEditor(null,seoulDateTime(dateKey(state.selected),pad(hour)+":00"));
+ if(!canUseCurrentCalendar())return;state.selected=dayStart(day);openEventEditor(null,seoulDateTime(dateKey(state.selected),pad(hour)+":00"));
 }
 function fillEventTargetUsers(selectedId){
  const select=$("eventTargetUser");select.replaceChildren();
@@ -659,16 +649,19 @@ function setEventTargetSelectionUI(){
  const field=$("eventTargetField"),delegatedPicker=field.dataset.mode==="delegated";
  const target=$("eventTargetUser").value,isOther=delegatedPicker&&!!target&&target!==state.user.id;
  $("eventColorPreviewField").hidden=isOther;$("eventReminderField").hidden=isOther||state.editingOccurrenceOnly;
- $("eventTargetLabel").textContent="일정을 추가할 사람";
- $("eventTargetHint").textContent=isOther?"선택한 사람의 일정으로 바로 추가됩니다.":"내 일정을 선택했어요. 목록에서 일정 의존하기가 승인된 사람을 선택할 수도 있어요.";
+ $("eventTargetLabel").textContent=state.editing?"일정 소유자":"일정을 등록할 사람";
+ $("eventTargetHint").textContent=state.editing
+  ?(target&&target!==state.editing.creator_id?memberName(target)+"님의 일정으로 소유자를 변경합니다.":"현재 일정 소유자를 유지합니다.")
+  :(isOther?"선택한 사람의 일정으로 바로 추가됩니다.":"내 일정으로 등록합니다.");
  if(delegatedPicker&&!state.editing)$("eventDialogTitle").textContent=isOther?"새 일정 추가 · "+memberName(target)+"님 일정":"새 일정 추가";
 }
 function openEventEditor(event=null,atDate=null,mode="own",occurrenceOnly=false){
- if(state.members.length<2){notice("두 명 이상이 참여해야 일정을 등록할 수 있어요.",true);return;}
+ if(!canUseCurrentCalendar()){notice("공유 캘린더는 참여자가 2명 이상이어야 일정을 등록할 수 있어요.",true);return;}
  state.editing=event||null;state.editingOccurrenceOnly=!!occurrenceOnly;state.editingOccurrenceDate=occurrenceOnly?event?.occurrenceDate||null:null;$("eventForm").reset();
  const isRecurring=!occurrenceOnly&&!!event&&(event.recurrence_frequency||"none")!=="none";
- const hasApprovedDelegates=!event&&!occurrenceOnly&&(state.management||[]).some(row=>row.requester_id===state.user.id&&row.status==="approved");
- const targetMode=hasApprovedDelegates?"delegated":"none";
+ const hasApprovedDelegates=(state.management||[]).some(row=>row.requester_id===state.user.id&&row.status==="approved");
+ const canChooseOwner=!occurrenceOnly&&((!!event&&userCanManage(event))||(!event&&hasApprovedDelegates));
+ const targetMode=canChooseOwner?"delegated":"none";
  const now=new Date(),today=seoulDateKey(now),selectedKey=dateKey(state.selected);let hour=9,minute=0;
  if(selectedKey===today){const parts=seoulParts(now);hour=parts.hour;minute=Math.ceil(parts.minute/15)*15;if(minute>=60){hour++;minute=0;}if(hour>=23){hour=9;minute=0;}}
  const defaultStart=seoulDateTime(selectedKey,pad(hour)+":"+pad(minute));
@@ -681,9 +674,10 @@ function openEventEditor(event=null,atDate=null,mode="own",occurrenceOnly=false)
  $("recurrenceFrequency").value=isRecurring?event.recurrence_frequency:"daily";$("recurrenceInterval").value=event?.recurrence_interval||1;$("recurrenceUntil").value=event?.recurrence_until||"";
  const parts=seoulParts(start),day=event?.recurrence_month_day||parts.day;$("recurrenceMonthDay").value=String(day);$("recurrenceYearDay").value=String(day);$("recurrenceMonth").value=String(event?.recurrence_month||parts.month);
  document.querySelectorAll("#weekdayOptions input").forEach(box=>{const days=event?.recurrence_weekdays?.length?event.recurrence_weekdays:[seoulWeekday(start)];box.checked=days.includes(Number(box.value));});
- fillEventTargetUsers(targetMode==="delegated"?state.user.id:null);
- $("eventTargetField").hidden=!hasApprovedDelegates;$("eventTargetField").dataset.mode=targetMode;
- $("eventTargetUser").disabled=!hasApprovedDelegates;$("eventTargetUser").required=false;
+ fillEventTargetUsers(targetMode==="delegated"?(event?.creator_id||state.user.id):null);
+ const showOwnerPicker=canChooseOwner&&$("eventTargetUser").options.length>1;
+ $("eventTargetField").hidden=!showOwnerPicker;$("eventTargetField").dataset.mode=targetMode;
+ $("eventTargetUser").disabled=!showOwnerPicker;$("eventTargetUser").required=false;
  setEventTargetSelectionUI();$("eventReminderField").hidden=occurrenceOnly;$("eventReminder").value=String(event?.reminder_minutes_before||0);
  $("eventColorPreview").textContent=memberName(state.user.id)+"님의 일정 색상";$("eventColorPreview").style.borderColor=safeColor(userColor(state.user.id));$("eventColorPreview").style.borderLeft="4px solid "+safeColor(userColor(state.user.id));
  $("deleteEventButton").hidden=!event||occurrenceOnly||!userCanManage(event);const locked=!!event&&!userCanManage(event);["eventTitle","eventNotes","eventCategory"].forEach(id=>$(id).disabled=locked);
@@ -707,9 +701,10 @@ function buildRecurrencePayload(){
  return {recurrence_frequency:frequency,recurrence_interval:interval,recurrence_weekdays:weekdays,recurrence_month_day:monthDay,recurrence_month:month,recurrence_until:$("recurrenceUntil").value||null};
 }
 async function saveEvent(event){
- event.preventDefault();if(!state.room||state.members.length<2)return;
- const occurrenceOnly=state.editingOccurrenceOnly,selectedTarget=$("eventTargetField").hidden?state.user.id:$("eventTargetUser").value;
+ event.preventDefault();if(!state.room||!canUseCurrentCalendar())return;
+ const occurrenceOnly=state.editingOccurrenceOnly,selectedTarget=$("eventTargetField").hidden?(state.editing?.creator_id||state.user.id):$("eventTargetUser").value;
  const delegatedAddition=!occurrenceOnly&&!state.editing&&$("eventTargetField").dataset.mode==="delegated"&&selectedTarget!==state.user.id;
+ const reassignedEdit=!occurrenceOnly&&!!state.editing&&selectedTarget!==state.editing.creator_id;
  const title=$("eventTitle").value.trim(),category=$("eventCategory").value,recurring=!occurrenceOnly&&$("eventScheduleType").value==="recurring";
  const start=parseInputDate(recurring?$("recurrenceStart").value:$("eventStart").value),end=parseInputDate(recurring?$("recurrenceEnd").value:$("eventEnd").value);
  const allDay=$(recurring?"recurrenceAllDay":"singleAllDay").checked;
@@ -719,7 +714,19 @@ async function saveEvent(event){
  const notes=$("eventNotes").value.trim(),reminder=Number($("eventReminder").value)||0,eventId=state.editing?.id||null,editing=!!state.editing;
  const button=$("saveEventButton");button.disabled=true;let persisted=false,successMessage="";
  try{
-  if(delegatedAddition){
+  if(reassignedEdit){
+   const {error}=await state.sb.rpc("rockey_calendar_reassign_event",{
+    p_room_id:state.room.id,p_event_id:eventId,p_target_user_id:selectedTarget,
+    p_title:title,p_notes:notes,p_starts_at:start.toISOString(),p_ends_at:end.toISOString(),
+    p_all_day:allDay,p_category:category,p_reminder_minutes_before:reminder,
+    p_recurrence_frequency:recurrence.recurrence_frequency,p_recurrence_interval:recurrence.recurrence_interval,
+    p_recurrence_weekdays:recurrence.recurrence_weekdays,p_recurrence_month_day:recurrence.recurrence_month_day,
+    p_recurrence_month:recurrence.recurrence_month,p_recurrence_until:recurrence.recurrence_until
+   });
+   if(error)throw error;
+   persisted=true;successMessage=memberName(selectedTarget)+"님의 일정으로 소유자를 변경하고 내용을 저장했어요.";
+   $("eventDialog").close();state.selected=civilDateFromKey(seoulDateKey(start));state.month=monthStart(state.selected);await loadRoomData();
+  }else if(delegatedAddition){
    const {error}=await state.sb.rpc("rockey_calendar_add_event_for_member",{p_room_id:state.room.id,p_target_user_id:selectedTarget,p_title:title,p_notes:notes,p_starts_at:start.toISOString(),p_ends_at:end.toISOString(),p_all_day:allDay,p_category:category,p_recurrence_frequency:recurrence.recurrence_frequency,p_recurrence_interval:recurrence.recurrence_interval,p_recurrence_weekdays:recurrence.recurrence_weekdays,p_recurrence_month_day:recurrence.recurrence_month_day,p_recurrence_month:recurrence.recurrence_month,p_recurrence_until:recurrence.recurrence_until});
    if(error)throw error;persisted=true;successMessage=memberName(selectedTarget)+"님의 일정에 바로 추가했어요.";$("eventDialog").close();state.selected=civilDateFromKey(seoulDateKey(start));state.month=monthStart(state.selected);await loadRoomData();
   }else if(occurrenceOnly){
@@ -864,7 +871,7 @@ async function loadDeletionManager(){
  renderDeletionManager();
 }
 async function openDeletionManager(){
- if(!state.room||state.members.length<2)return;
+ if(!state.room||!canUseCurrentCalendar())return;
  $("deletionManagerDialog").showModal();
  try{await loadDeletionManager();}
  catch(error){notice("일정 삭제·복구 목록을 불러오지 못했어요. "+(error.message||""),true);}
@@ -1240,7 +1247,7 @@ function fillRecurrenceSelectors(){
 }
 function wire(){
  wireCalendarSwipe();
- $("createRoomButton").addEventListener("click",openCreateRoom);$("createRoomSubmit").addEventListener("click",()=>{});
+ $("createRoomButton").addEventListener("click",()=>openCreateRoom("shared"));$("createPersonalRoomButton").addEventListener("click",()=>openCreateRoom("personal"));$("createRoomSubmit").addEventListener("click",()=>{});
  $("roomForm").addEventListener("submit",createRoom);$("roomUserSearch").addEventListener("input",()=>scheduleSearch("roomUserSearch","roomSearchResults","create"));
  $("inviteUserSearch").addEventListener("input",()=>scheduleSearch("inviteUserSearch","inviteSearchResults","invite"));
  $("roomInviteButton").addEventListener("click",openInviteDialog);$("lockedInviteButton").addEventListener("click",openInviteDialog);
