@@ -4,9 +4,9 @@ const SUPABASE_URL="https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY="sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const TABLES={rooms:"rockey_calendar_rooms",members:"rockey_calendar_members",events:"rockey_calendar_events",management:"rockey_calendar_management_requests",overrides:"rockey_calendar_event_occurrence_overrides",dayColors:"rockey_calendar_day_colors",dayComments:"rockey_calendar_day_comments",dayMentions:"rockey_calendar_day_comment_mentions",dayReads:"rockey_calendar_day_comment_reads",monthlyMemos:"rockey_calendar_monthly_memos"};
 const $=id=>document.getElementById(id);
-const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],todayEvents:[],todayOccurrences:null,todayRequestToken:0,management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],createRoomType:"shared",searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,dayCommentRequestToken:0,monthlyMemoMonth:null,monthlyMemoContent:"",monthlyMemoUpdatedAt:null,monthlyMemoUpdatedBy:null,monthlyMemoDirty:false,monthlyMemoOpen:false,monthlyMemoSaving:false,monthlyMemoRequestToken:0};
+const state={sb:null,user:null,rooms:[],room:null,members:[],events:[],todayEvents:[],todayOccurrences:null,todayRequestToken:0,todayAgendaDate:null,todayRefreshTimer:null,management:[],deletionActive:[],deletionTrash:[],dayColors:new Map(),overrides:new Map(),memberMap:new Map(),selected:null,month:null,channel:null,editing:null,editingOccurrenceOnly:false,editingOccurrenceDate:null,detail:null,detailOccurrence:null,activeDay:null,dayComments:[],dayReads:[],pendingMentions:[],occurrences:[],selectedRoomUsers:[],createRoomType:"shared",searchTimers:{},searchTokens:{},loading:false,dateColorPanelOpen:false,dateColorSelectionActive:false,dateColorSelection:new Set(),dateColorValue:null,dateColorSaving:false,eventMode:"own",eventFormLastCategory:"general",viewMode:"month",filters:{query:"",category:"all",member:"all"},rangeRequestToken:0,dayCommentRequestToken:0,monthlyMemoMonth:null,monthlyMemoContent:"",monthlyMemoUpdatedAt:null,monthlyMemoUpdatedBy:null,monthlyMemoDirty:false,monthlyMemoOpen:false,monthlyMemoSaving:false,monthlyMemoRequestToken:0};
 const WEEKDAYS=["일","월","화","수","목","금","토"];
-const CATEGORY={general:"일반 일정",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모",appointment:"약속",exercise:"운동",meal:"식사",travel:"여행",work:"업무",school:"학교",family:"가족",shopping:"쇼핑",holiday:"휴가",important:"중요",other:"기타"};
+const CATEGORY={general:"일반 일정",meeting:"회의",study:"공부",game:"게임",event:"행사",deadline:"마감",birthday:"생일",memo:"메모",appointment:"약속",exercise:"운동",meal:"식사",travel:"여행",work:"업무",school:"학교",family:"가족",shopping:"쇼핑",holiday:"휴가",important:"중요",other:"기타",class:"수업",exam:"시험",presentation:"발표",project:"프로젝트",club:"동아리",outing:"외출",volunteer:"봉사",chores:"집안일",hobby:"취미",sports:"스포츠",errand:"심부름"};
 function categoryLabel(category){const value=String(category||"");return CATEGORY[value]||(value.startsWith("custom:")?value.slice(7):value)||"기타";}
 
 const FREQUENCY={none:"일반 일정",daily:"매일",weekly:"매주",monthly:"매달",yearly:"매년",interval_days:"X일마다"};
@@ -97,7 +97,9 @@ async function loadRooms(preferredId){
  if(!state.rooms.length){
   if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
   ["eventDialog","detailDialog","dayViewDialog","managementDialog","deletionManagerDialog","inviteDialog"].forEach(id=>{if($(id).open)$(id).close();});
-  state.rangeRequestToken++;state.dayCommentRequestToken++;
+  state.rangeRequestToken++;state.dayCommentRequestToken++;state.todayRequestToken++;
+  if(state.todayRefreshTimer){clearTimeout(state.todayRefreshTimer);state.todayRefreshTimer=null;}
+  state.todayAgendaDate=null;
   state.room=null;state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.members=[];state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.dayColors.clear();state.memberMap.clear();
   state.activeDay=null;state.monthlyMemoMonth=null;state.monthlyMemoContent="";state.monthlyMemoDirty=false;$("topActiveRoom").hidden=true;$("workspace").hidden=true;$("emptyState").hidden=false;return;
  }
@@ -142,6 +144,8 @@ async function openRoom(roomId){
   state.activeDay=null;state.pendingMentions=[];state.todayEvents=[];state.todayOccurrences=null;
   state.monthlyMemoMonth=null;state.monthlyMemoContent="";state.monthlyMemoUpdatedAt=null;state.monthlyMemoUpdatedBy=null;state.monthlyMemoDirty=false;state.monthlyMemoOpen=false;
  }
+ if(state.todayRefreshTimer){clearTimeout(state.todayRefreshTimer);state.todayRefreshTimer=null;}
+ state.todayAgendaDate=null;state.todayRequestToken++;
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
  state.room=room;state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
@@ -185,6 +189,7 @@ function placeRoomActions(){
  slot.hidden=!Array.from(actions.children).some(child=>!child.hidden);
 }
 function renderRoomHeader(){
+ $("activeRoomName").textContent=state.room?.name||"캘린더";$("topActiveRoomName").textContent=state.room?.name||"캘린더";$("topActiveRoom").hidden=!state.room;
  const mini=$("memberMini");mini.replaceChildren();
  state.members.slice(0,8).forEach(m=>{const dot=document.createElement("span");dot.className="member-dot";dot.style.background=safeColor(m.member_color);dot.title=m.display_name;mini.append(dot);});
  const personal=isPersonalCalendar();
@@ -347,45 +352,52 @@ function renderPeriodTitle(){
 }
 function renderWeek(range){
  const host=$("calendarSurface");host.classList.remove("single-day-view-host");host.classList.add("week-view-host");host.replaceChildren();
- const grid=document.createElement("div");grid.className="week-grid";const today=seoulDateKey(new Date());
+ const grid=document.createElement("div");grid.className="week-grid";
+ const todayKey=seoulDateKey(new Date()),currentHour=seoulParts(new Date()).hour;
+ const days=[];
+ const corner=document.createElement("div");corner.className="week-corner";corner.setAttribute("aria-hidden","true");grid.append(corner);
  for(let i=0;i<7;i++){
   const day=new Date(range.from);day.setUTCDate(day.getUTCDate()+i);const key=dateKey(day);
-  const col=document.createElement("section");col.className="week-day"+(key===today?" today":"")+(key===dateKey(state.selected)?" selected":"");
-  const head=document.createElement("button");head.type="button";head.className="week-day-head";
-  const weekday=document.createElement("span");weekday.className="week-day-name";weekday.textContent=WEEKDAYS[day.getUTCDay()];
-  const number=document.createElement("strong");number.textContent=day.getUTCDate();head.append(weekday,number);
-  head.addEventListener("click",()=>openDayView(day));col.append(head);
-  const holiday=koreanHoliday(key);
-  if(holiday){col.classList.add("has-holiday");if(holiday.type==="substitute")col.classList.add("has-substitute");}
-  const list=document.createElement("div");list.className="week-day-events";appendWeekHolidayMarker(list,key);
-  const events=occurrencesForDay(day);
-  events.forEach(event=>{
-   const button=document.createElement("button");button.type="button";button.className="week-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
-   const time=document.createElement("small");time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart);
-   const title=document.createElement("span");title.textContent=event.title;button.append(time,title);
-   button.addEventListener("click",()=>openDetail(event));list.append(button);
+  const column={day,key,allDay:[],hours:Array.from({length:24},()=>[])};
+  occurrencesForDay(day).forEach(event=>{
+   if(event.all_day){column.allDay.push(event);return;}
+   const startKey=seoulDateKey(event.occurrenceStart);
+   const hour=startKey<key?0:Math.max(0,Math.min(23,seoulParts(event.occurrenceStart).hour));
+   column.hours[hour].push(event);
   });
-  if(!events.length){const empty=document.createElement("span");empty.className="week-day-empty";empty.textContent="일정 없음";list.append(empty);}
-  col.append(list);grid.append(col);
+  days.push(column);
+  const head=document.createElement("button");head.type="button";
+  head.className="week-day-head"+(key===todayKey?" today":"")+(key===dateKey(state.selected)?" selected":"")+(i===5?" saturday":"")+(i===6?" sunday":"");
+  head.setAttribute("aria-label",formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"})+" · 날짜 일정 열기");
+  const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
+  const dateNumber=document.createElement("strong");dateNumber.textContent=String(day.getUTCDate());
+  head.append(weekday,dateNumber);appendWeekHolidayMarker(head,key);
+  head.addEventListener("click",()=>openDayView(day));grid.append(head);
+ }
+ const allDayLabel=document.createElement("div");allDayLabel.className="week-time-label all-day";allDayLabel.textContent="종일";grid.append(allDayLabel);
+ days.forEach(column=>{
+  const cell=document.createElement("div");cell.className="week-all-day-slot";
+  if(column.allDay.length)column.allDay.forEach(event=>cell.append(makeWeekEvent(event,true,false)));
+  else{const empty=document.createElement("span");empty.className="week-day-empty";empty.textContent="—";cell.append(empty);}
+  grid.append(cell);
+ });
+ for(let hour=0;hour<24;hour++){
+  const label=document.createElement("div");label.className="week-time-label";label.textContent=pad(hour)+":00";grid.append(label);
+  days.forEach(column=>{
+   const cell=document.createElement("div");cell.className="week-time-cell"+(column.key===todayKey?" today":"")+(column.key===todayKey&&hour===currentHour?" is-current-hour":"");
+   column.hours[hour].forEach(event=>cell.append(makeWeekEvent(event,false,seoulDateKey(event.occurrenceStart)<column.key)));
+   grid.append(cell);
+  });
  }
  host.append(grid);
 }
-function renderCalendarDay(){
- const host=$("calendarSurface");host.classList.remove("week-view-host");host.classList.add("single-day-view-host");host.replaceChildren();
- const day=state.selected,events=occurrencesForDay(day),head=document.createElement("div");head.className="single-day-view-head";
- const title=document.createElement("strong");title.textContent=formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
- const count=document.createElement("span");count.textContent=events.length+"개 일정";head.append(title,count);host.append(head);
- appendHolidayNotice(host,dateKey(day));
- if(!events.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 등록된 일정이 없어요.";host.append(empty);return;}
- const list=document.createElement("div");list.className="single-day-events";
- events.forEach(event=>{
-  const button=document.createElement("button");button.type="button";button.className="single-day-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
-  const time=document.createElement("span");time.className="single-day-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+" – "+formatTime(event.occurrenceEnd);
-  const copy=document.createElement("span");copy.className="single-day-copy";const name=document.createElement("strong");name.textContent=event.title;
-  const meta=document.createElement("small");meta.textContent=memberName(event.creator_id)+" · "+(categoryLabel(event.category));copy.append(name,meta);button.append(time,copy);
-  button.addEventListener("click",()=>openDetail(event));list.append(button);
- });
- host.append(list);
+function makeWeekEvent(event,isAllDay=false,isContinuing=false){
+ const button=document.createElement("button");button.type="button";button.className="week-event"+(isAllDay?" is-all-day":"");
+ button.style.setProperty("--event-color",safeColor(event.creatorColor));button.title=event.title+" · "+memberName(event.creator_id);
+ const time=document.createElement("small");
+ time.textContent=isAllDay?"종일":(isContinuing?"진행 중 · ":"")+formatTime(event.occurrenceStart)+"–"+formatTime(event.occurrenceEnd);
+ const title=document.createElement("span");title.textContent=event.title;
+ button.append(time,title);button.addEventListener("click",()=>openDetail(event));return button;
 }
 function renderMonth(range){
  const host=$("calendarSurface");host.classList.remove("week-view-host","single-day-view-host");host.replaceChildren();
@@ -504,6 +516,16 @@ async function finishDateColorSelection(){
   state.dateColorSaving=false;renderDateColorToolbar();
  }
 }
+function scheduleTodayAgendaRefresh(roomId){
+ if(state.todayRefreshTimer)clearTimeout(state.todayRefreshTimer);
+ const today=civilDateFromKey(seoulDateKey(new Date())),tomorrow=new Date(today);tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+ const nextMidnight=seoulDateTime(dateKey(tomorrow),"00:00");
+ const delay=Math.max(1000,nextMidnight.getTime()-Date.now()+1000);
+ state.todayRefreshTimer=setTimeout(()=>{
+  state.todayRefreshTimer=null;
+  if(state.room?.id===roomId)void loadTodayAgenda(roomId);
+ },Math.min(delay,2147483647));
+}
 async function loadTodayAgenda(roomId=state.room?.id){
  if(!roomId||!state.user)return;
  const token=++state.todayRequestToken,todayKey=seoulDateKey(new Date()),from=civilDateFromKey(todayKey),to=new Date(from);
@@ -516,14 +538,17 @@ async function loadTodayAgenda(roomId=state.room?.id){
   ]);
   if(eventsResult.error)throw eventsResult.error;
   if(state.room?.id!==roomId||token!==state.todayRequestToken)return;
+  if(seoulDateKey(new Date())!==todayKey){void loadTodayAgenda(roomId);return;}
+  state.todayAgendaDate=todayKey;
   state.todayEvents=eventsResult.data||[];
   const overrideMap=new Map(overrideRows.map(row=>[row.event_id+"::"+row.occurrence_date,row]));
   state.todayOccurrences=occurrencesBetween(from,to,state.todayEvents,overrideMap);
-  renderCalendarCategoryFilter();renderAgenda();
+  renderCalendarCategoryFilter();renderAgenda();scheduleTodayAgendaRefresh(roomId);
  }catch(error){
   if(state.room?.id!==roomId||token!==state.todayRequestToken)return;
   console.error("[ROCKEY Calendar] 오늘 일정 조회 실패:",error);
-  state.todayEvents=[];state.todayOccurrences=[];renderAgenda();
+  if(seoulDateKey(new Date())!==todayKey){void loadTodayAgenda(roomId);return;}
+  state.todayAgendaDate=todayKey;state.todayEvents=[];state.todayOccurrences=[];renderAgenda();scheduleTodayAgendaRefresh(roomId);
  }
 }
 function renderMonthlyMemo(){
@@ -596,6 +621,7 @@ function renderAgenda(){
  const today=civilDateFromKey(seoulDateKey(new Date()));
  $("selectedDateLabel").textContent=formatCalendarDate(today,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
  if(state.todayOccurrences===null){const loading=document.createElement("div");loading.className="empty-state";loading.textContent="오늘 일정을 불러오는 중이에요.";host.append(loading);return;}
+ if(state.todayAgendaDate!==dateKey(today)){const loading=document.createElement("div");loading.className="empty-state";loading.textContent="오늘 일정을 새로 불러오는 중이에요.";host.append(loading);if(state.room)void loadTodayAgenda(state.room.id);return;}
  const rows=filteredOccurrences(state.todayOccurrences);appendHolidayNotice(host,dateKey(today));
  if(!rows.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="오늘 등록된 일정이 없어요.";host.append(empty);return;}
  const groups=new Map();rows.forEach(event=>{if(!groups.has(event.creator_id))groups.set(event.creator_id,[]);groups.get(event.creator_id).push(event);});
