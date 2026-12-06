@@ -858,7 +858,7 @@ async function saveEvent(event){
  const reassignedEdit=!occurrenceOnly&&!!state.editing&&selectedTarget!==state.editing.creator_id;
  const title=$("eventTitle").value.trim(),categoryChoice=$("eventCategory").value,customCategory=$("eventCategoryCustom").value.trim(),recurring=!occurrenceOnly&&$("eventScheduleType").value==="recurring";
  if(categoryChoice==="__custom__"&&(!customCategory||customCategory.length>25)){notice("직접 입력하는 일정 종류는 1~25자로 입력해 주세요.",true);return;}
- const category=categoryChoice==="__custom__"?"custom:"+customCategory;
+ const category=categoryChoice==="__custom__"?"custom:"+customCategory:categoryChoice;
  const start=parseInputDate(recurring?$("recurrenceStart").value:$("eventStart").value),end=parseInputDate(recurring?$("recurrenceEnd").value:$("eventEnd").value);
  const allDay=$(recurring?"recurrenceAllDay":"singleAllDay").checked;
  if(!title||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start){notice("제목과 시작·종료 날짜 및 시간을 확인해 주세요.",true);return;}
