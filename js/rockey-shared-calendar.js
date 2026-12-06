@@ -37,6 +37,52 @@ const isDateColor=v=>DATE_COLOR_VALUES.includes(String(v||"").toUpperCase());
 function hexToRgba(hex,alpha){const value=String(hex||"").replace("#","");if(!/^[0-9a-f]{6}$/i.test(value))return "rgba(255,255,255,.08)";const n=parseInt(value,16);return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+alpha+")";}
 function formatDate(d,options){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",...options}).format(d);}
 function formatCalendarDate(d,options){return new Intl.DateTimeFormat("ko-KR",{timeZone:"UTC",...options}).format(d);}
+function koreanHoliday(dateKey){return window.doriKoreanHolidayCalendar?.get(dateKey)||null;}
+function koreanHolidayBreak(dateKey){return window.doriKoreanHolidayCalendar?.getBreak(dateKey)||null;}
+function holidayClassName(holiday){
+ return holiday?.type==="substitute"?"substitute":holiday?.type==="special"?"special":"";
+}
+function appendHolidayNotice(host,dateKey){
+ const holiday=koreanHoliday(dateKey),holidayBreak=koreanHolidayBreak(dateKey);
+ if(!holiday&&!holidayBreak)return false;
+ const node=document.createElement("div");
+ node.className="calendar-holiday-notice"+(holiday?.type==="substitute"?" substitute":"");
+ const copy=document.createElement("strong");copy.className="holiday-name";
+ copy.textContent=holiday?holiday.name:holidayBreak.length+"일 연휴";
+ const meta=document.createElement("span");meta.className="holiday-meta";
+ const breakText=holidayBreak?(holidayBreak.length+"일 연휴 · "+holidayBreak.position+"/"+holidayBreak.length+"일차"):"";
+ const typeText=holiday?(holiday.type==="substitute"?"대체공휴일":holiday.type==="special"?"임시·선거 공휴일":"공휴일"):"주말 포함 연속 휴일";
+ meta.textContent=[typeText,breakText].filter(Boolean).join(" · ");
+ node.append(copy,meta);host.append(node);return true;
+}
+function appendWeekHolidayMarker(host,dateKey){
+ const holiday=koreanHoliday(dateKey),holidayBreak=koreanHolidayBreak(dateKey);
+ if(holiday){
+  const line=document.createElement("div");line.className="week-day-holiday"+(holiday.type==="substitute"?" substitute":"");line.textContent=holiday.name;host.append(line);
+ }
+ if(holidayBreak){
+  const line=document.createElement("div");line.className="week-day-break";line.textContent=holidayBreak.isStart?holidayBreak.length+"일 연휴 시작":holidayBreak.position+"/"+holidayBreak.length+"일차";host.append(line);
+ }
+}
+function appendMonthHolidayMarkers(host,dateKey,cell){
+ const holiday=koreanHoliday(dateKey),holidayBreak=koreanHolidayBreak(dateKey);
+ if(holiday){
+  cell.classList.add("is-public-holiday");
+  if(holiday.type==="substitute")cell.classList.add("is-substitute-holiday");
+  const tag=document.createElement("span");tag.className="calendar-holiday-tag "+holidayClassName(holiday);tag.textContent=holiday.name;tag.title=holiday.name;host.append(tag);
+ }
+ if(holidayBreak){
+  cell.classList.add("is-long-break");
+  if(holidayBreak.isStart){
+   const tag=document.createElement("span");tag.className="calendar-break-tag";tag.textContent=holidayBreak.length+"일 연휴";tag.title=holidayBreak.start+" ~ "+holidayBreak.end;host.append(tag);
+  }
+ }
+ if(holiday||holidayBreak){
+  const parts=[holiday?.name,holidayBreak?(holidayBreak.length+"일 연휴 "+holidayBreak.position+"/"+holidayBreak.length+"일차"):null].filter(Boolean);
+  cell.setAttribute("aria-label",cell.getAttribute("aria-label")+" · "+parts.join(" · "));
+ }
+}
+
 function formatTime(d){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);}
 function localInputValue(d){return seoulDateKey(d)+"T"+seoulTimeString(d);}
 function parseInputDate(value){
@@ -250,12 +296,14 @@ function render(){
 }
 function renderPeriodTitle(){
  const monthName=new Intl.DateTimeFormat("ko-KR",{month:"long",timeZone:"UTC"}).format(state.month);
- if(state.viewMode==="month"){$("periodTitle").textContent=monthName;$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기";}
+ const holidayYearKnown=window.doriKoreanHolidayCalendar?.supportsYear(state.month.getUTCFullYear())||false;
+ const holidayCoverage=holidayYearKnown?"공휴일 반영":"공휴일 자료 미등록";
+ if(state.viewMode==="month"){$("periodTitle").textContent=monthName;$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 월간 보기 · "+holidayCoverage;}
  else if(state.viewMode==="week"){
   const range=currentRange(),last=new Date(range.to);last.setUTCDate(last.getUTCDate()-1);
   $("periodTitle").textContent=formatCalendarDate(range.from,{month:"short",day:"numeric"})+" – "+formatCalendarDate(last,{month:"short",day:"numeric"});
-  $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 주간 보기";
- }else{$("periodTitle").textContent=formatCalendarDate(state.selected,{month:"long",day:"numeric"});$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 일간 보기";}
+  $("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 주간 보기 · "+holidayCoverage;
+ }else{$("periodTitle").textContent=formatCalendarDate(state.selected,{month:"long",day:"numeric"});$("periodCaption").textContent=state.month.getUTCFullYear()+"년 · 일간 보기 · "+holidayCoverage;}
  document.querySelectorAll("[data-view-mode]").forEach(button=>{const active=button.dataset.viewMode===state.viewMode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active));});
 }
 function renderWeek(range){
@@ -268,6 +316,10 @@ function renderWeek(range){
   const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
   const number=document.createElement("strong");number.textContent=day.getUTCDate();head.append(weekday,number);
   head.addEventListener("click",()=>openDayView(day));col.append(head);
+  const holiday=koreanHoliday(key),holidayBreak=koreanHolidayBreak(key);
+  if(holiday){col.classList.add("has-holiday");if(holiday.type==="substitute")col.classList.add("has-substitute");}
+  if(holidayBreak)col.classList.add("has-long-break");
+  appendWeekHolidayMarker(col,key);
   const list=document.createElement("div");list.className="week-day-events";
   const events=occurrencesForDay(day);
   events.forEach(event=>{
@@ -286,6 +338,7 @@ function renderCalendarDay(){
  const day=state.selected,events=occurrencesForDay(day),head=document.createElement("div");head.className="single-day-view-head";
  const title=document.createElement("strong");title.textContent=formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
  const count=document.createElement("span");count.textContent=events.length+"개 일정";head.append(title,count);host.append(head);
+ appendHolidayNotice(host,dateKey(day));
  if(!events.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 등록된 일정이 없어요.";host.append(empty);return;}
  const list=document.createElement("div");list.className="single-day-events";
  events.forEach(event=>{
@@ -320,7 +373,8 @@ function renderMonth(range){
   const num=document.createElement("span");num.className="day-number";num.textContent=d.getUTCDate();cell.append(num);
   const dayEvents=occurrencesForDay(d);
   const list=document.createElement("div");list.className="day-events";
-  dayEvents.slice(0,3).forEach(o=>{
+  appendMonthHolidayMarkers(list,key,cell);
+  dayEvents.slice(0,2).forEach(o=>{
    const chip=document.createElement("button");chip.type="button";chip.className="event-chip";chip.style.setProperty("--event-color",safeColor(o.creatorColor));
    const title=document.createElement("span");title.className="chip-title";title.textContent=o.title;
    chip.append(title);chip.title=o.title+" · 눌러서 그날의 전체 일정 보기";
@@ -416,7 +470,8 @@ async function finishDateColorSelection(){
 function renderAgenda(){
  const host=$("agendaList");host.replaceChildren();
  $("selectedDateLabel").textContent=formatCalendarDate(state.selected,{year:"numeric",month:"long",day:"numeric",weekday:"long"});
- const rows=occurrencesForDay(state.selected);
+ const selectedKey=dateKey(state.selected),rows=occurrencesForDay(state.selected);
+ appendHolidayNotice(host,selectedKey);
  if(!rows.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(empty);return;}
  const groups=new Map();rows.forEach(event=>{if(!groups.has(event.creator_id))groups.set(event.creator_id,[]);groups.get(event.creator_id).push(event);});
  groups.forEach((items,userId)=>{
@@ -984,7 +1039,8 @@ function openDayView(date){
  renderDaySchedules();$("dayViewDialog").showModal();void loadDayComments();
 }
 function renderDaySchedules(){
- const host=$("dayScheduleGroups");host.replaceChildren();const rows=occurrencesForDay(state.selected);$("dayScheduleCount").textContent=rows.length+"개";
+ const host=$("dayScheduleGroups");host.replaceChildren();const selectedKey=dateKey(state.selected),rows=occurrencesForDay(state.selected);$("dayScheduleCount").textContent=rows.length+"개";
+ appendHolidayNotice(host,selectedKey);
  const groups=new Map();state.members.forEach(member=>groups.set(member.member_user_id,{member,items:[]}));
  rows.forEach(item=>{if(!groups.has(item.creator_id))groups.set(item.creator_id,{member:null,items:[]});groups.get(item.creator_id).items.push(item);});
  if(!groups.size){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="이 날짜에는 아직 등록된 일정이 없어요.";host.append(empty);return;}
