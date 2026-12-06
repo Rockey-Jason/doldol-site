@@ -463,6 +463,8 @@ body{
 .week-all-day-slot{min-height:44px;background:rgba(215,189,120,.035)}
 .week-time-cell.today{background:rgba(215,189,120,.025)}
 .week-time-cell.is-current-hour{box-shadow:inset 0 1px 0 rgba(229,200,121,.24)}
+.week-time-cell{cursor:pointer;transition:background .14s}
+.week-time-cell:hover{background:rgba(73,122,164,.14)}
 .week-event{display:grid;gap:2px;width:100%;max-width:none;min-width:0;min-height:0;padding:5px;border:0;border-left:3px solid var(--event-color,#76B7E8);border-radius:5px;color:#e6eff8;background:color-mix(in srgb,var(--event-color,#76B7E8) 17%,transparent);text-align:left;cursor:pointer}
 .week-event:hover{filter:brightness(1.18)}
 .week-event small{display:block;overflow:hidden;color:#a8bfd3;font-size:7px;text-overflow:ellipsis;white-space:nowrap}
