@@ -116,8 +116,6 @@ function renderRoomList(){
   const meta=document.createElement("small");meta.textContent=room.calendar_type==="personal"?"개인 캘린더":(room.owner_id===state.user.id?"내가 만든 공유 캘린더":"초대받은 공유 캘린더");
   copy.append(title,meta);b.append(icon,copy);b.addEventListener("click",()=>openRoom(room.id));host.append(b);
  });
- const add=document.createElement("button");add.type="button";add.className="room-card room-add";add.textContent="＋ 공유 캘린더 만들기";add.addEventListener("click",()=>openCreateRoom("shared"));host.append(add);
- const personal=document.createElement("button");personal.type="button";personal.className="room-card room-add";personal.textContent="＋ 개인 캘린더 만들기";personal.addEventListener("click",()=>openCreateRoom("personal"));host.append(personal);
 }
 async function recoverUnavailableRoom(roomId){
  if(state.room?.id!==roomId)return;
@@ -384,7 +382,7 @@ function renderCalendarDay(){
   const button=document.createElement("button");button.type="button";button.className="single-day-event";button.style.setProperty("--event-color",safeColor(event.creatorColor));
   const time=document.createElement("span");time.className="single-day-time";time.textContent=event.all_day?"종일":formatTime(event.occurrenceStart)+" – "+formatTime(event.occurrenceEnd);
   const copy=document.createElement("span");copy.className="single-day-copy";const name=document.createElement("strong");name.textContent=event.title;
-  const meta=document.createElement("small");meta.textContent=memberName(event.creator_id)+" · "+(CATEGORY[event.category]||"일반");copy.append(name,meta);button.append(time,copy);
+  const meta=document.createElement("small");meta.textContent=memberName(event.creator_id)+" · "+(categoryLabel(event.category));copy.append(name,meta);button.append(time,copy);
   button.addEventListener("click",()=>openDetail(event));list.append(button);
  });
  host.append(list);
@@ -718,6 +716,7 @@ async function sendRoomInvite(user){
 }
 async function leaveRoom(){
  if(!state.room)return;
+ if(!await ensureMonthlyMemoSaved())return;
  const roomId=state.room.id,roomName=state.room.name,isOwner=state.roomRole==="owner",others=state.members.length-1;
  const promptText=isOwner
   ?(others>0
