@@ -315,7 +315,7 @@ function occurrenceKey(o){return o.id+"::"+o.occurrenceDate;}
 function render(){
  if(!state.room)return;
  const range=currentRange();state.occurrences=occurrencesBetween(range.from,range.to);
- if(state.members.length>=2){
+ if(canUseCurrentCalendar()){
   if(state.viewMode==="week")renderWeek(range);else if(state.viewMode==="day")renderCalendarDay();else renderMonth(range);
  }
  renderAgenda();renderPeriodTitle();renderDateColorToolbar();
