@@ -371,7 +371,9 @@ function renderWeek(range){
   head.setAttribute("aria-label",formatCalendarDate(day,{year:"numeric",month:"long",day:"numeric",weekday:"long"})+" · 날짜 일정 열기");
   const weekday=document.createElement("span");weekday.textContent=WEEKDAYS[day.getUTCDay()];
   const dateNumber=document.createElement("strong");dateNumber.textContent=String(day.getUTCDate());
-  head.append(weekday,dateNumber);appendWeekHolidayMarker(head,key);
+  head.append(weekday,dateNumber);
+  const holiday=koreanHoliday(key);
+  if(holiday){const marker=document.createElement("span");marker.className="week-day-holiday"+(holiday.type==="substitute"?" substitute":"");marker.textContent=holiday.name;marker.title=holiday.name;head.append(marker);}
   head.addEventListener("click",()=>openDayView(day));grid.append(head);
  }
  const allDayLabel=document.createElement("div");allDayLabel.className="week-time-label all-day";allDayLabel.textContent="종일";grid.append(allDayLabel);
