@@ -751,24 +751,106 @@ const 챗지피티바로가기버튼 =
     document.getElementById("챗지피티바로가기버튼");
 
 // 외부 바로가기는 클릭할 때마다 Supabase의 실제 권한을 재확인합니다.
+const DORI_ARENA_ADMIN_URL = "https://dori-arena.jason-yeonwoo-im.workers.dev/";
+
+// 돌이 아레나는 별도 출처에서 실행되므로 새 창 메시지 연결로 사이트 세션을 전달합니다.
 async function 관리자외부사이트이동(url) {
-    try {
+    const isDoriArena = url === DORI_ARENA_ADMIN_URL;
+    const arenaWindow = isDoriArena
+        ? window.open("about:blank", "DoriArenaAdmin", "popup=yes,width=1480,height=980")
+        : null;
+
+    if (isDoriArena && !arenaWindow) {
+        팝업열기("돌이 아레나 새 창이 차단되었습니다. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.", 4500);
+        return;
+    }
+
+    if (isDoriArena) {
+        try {
+            arenaWindow.document.title = "DORI ARENA · 관리자 인증";
+            arenaWindow.document.body.innerHTML = '<main style="min-height:100vh;display:grid;place-items:center;background:#08172b;color:#f4f7fb;font:16px system-ui;text-align:center"><div><h1>DORI ARENA</h1><p>돌이사이트 관리자 권한을 확인하고 있습니다…</p></div></main>';
+        } catch (_) {}
+    }
+
+    const 확인된관리자세션가져오기 = async () => {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session) throw new Error("로그인이 필요합니다.");
+        if (sessionError || !session) throw new Error("돌이사이트에서 관리자 계정으로 먼저 로그인해 주세요.");
+
         const { data, error } = await supabase.from("users")
             .select("is_admin,user_level")
             .eq("user_id", session.user.id)
             .single();
+
         if (error || data?.is_admin !== true || Number(data?.user_level ?? 1) < 10) {
-            throw new Error("관리자 권한이 확인되지 않았습니다.");
+            throw new Error("관리자 권한이 확인되지 않았습니다. 관리자 계정만 입장할 수 있습니다.");
         }
-        window.location.assign(url);
+        return session;
+    };
+
+    try {
+        await 확인된관리자세션가져오기();
+
+        if (!isDoriArena) {
+            window.location.assign(url);
+            return;
+        }
+
+        const arenaOrigin = new URL(DORI_ARENA_ADMIN_URL).origin;
+        let 인증요청처리됨 = false;
+        let bridgeTimeout = null;
+
+        const 인증요청응답 = async (event) => {
+            const message = event.data;
+            if (
+                event.origin !== arenaOrigin ||
+                event.source !== arenaWindow ||
+                message?.type !== "DORI_ARENA_AUTH_REQUEST" ||
+                typeof message.requestId !== "string" ||
+                message.requestId.length > 120 ||
+                인증요청처리됨
+            ) return;
+
+            인증요청처리됨 = true;
+            window.removeEventListener("message", 인증요청응답);
+            if (bridgeTimeout !== null) window.clearTimeout(bridgeTimeout);
+
+            try {
+                // 인증 요청을 받은 시점에도 관리자 권한을 다시 확인합니다.
+                const session = await 확인된관리자세션가져오기();
+                arenaWindow.postMessage({
+                    type: "DORI_ARENA_AUTH_RESPONSE",
+                    requestId: message.requestId,
+                    ok: true,
+                    session: {
+                        access_token: session.access_token,
+                        refresh_token: session.refresh_token
+                    }
+                }, arenaOrigin);
+            } catch (error) {
+                try {
+                    arenaWindow.postMessage({
+                        type: "DORI_ARENA_AUTH_RESPONSE",
+                        requestId: message.requestId,
+                        ok: false,
+                        message: "돌이사이트 관리자 로그인이 만료되었거나 권한을 확인할 수 없습니다. 다시 로그인해 주세요."
+                    }, arenaOrigin);
+                } catch (_) {}
+            }
+        };
+
+        // 팝업이 인증 요청을 보낼 수 있도록 이동 전에 수신기를 등록합니다.
+        window.addEventListener("message", 인증요청응답);
+        bridgeTimeout = window.setTimeout(() => {
+            window.removeEventListener("message", 인증요청응답);
+        }, 90000);
+        arenaWindow.location.replace(DORI_ARENA_ADMIN_URL);
     } catch (error) {
+        if (arenaWindow && !arenaWindow.closed) arenaWindow.close();
         console.warn("관리자 외부 바로가기 접근 거부:", error);
-        팝업열기("관리자 권한이 확인되지 않아 이동할 수 없습니다.", 3000);
+        팝업열기(error?.message || "관리자 권한이 확인되지 않아 이동할 수 없습니다.", 3500);
     }
 }
-돌이아레나관리자버튼?.addEventListener("click", () => 관리자외부사이트이동("https://dori-arena.jason-yeonwoo-im.workers.dev/"));
+돌이아레나관리자버튼?.addEventListener("click", () => 관리자외부사이트이동(DORI_ARENA_ADMIN_URL));
 관리자체스닷컴버튼?.addEventListener("click", () => 관리자외부사이트이동("https://www.chess.com/"));
 관리자마플버튼?.addEventListener("click", () => 관리자외부사이트이동("https://www.marpple.com/kr"));
 
