@@ -17,6 +17,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceResponse;
 import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
@@ -55,6 +56,14 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         WebSettings settings = webView.getSettings();
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            // Android WebView uses the website's Cache Storage for the
+            // versioned Dori Life texture and the rest of the offline app shell.
+            ServiceWorkerController.getInstance()
+                    .getServiceWorkerWebSettings()
+                    .setCacheMode(WebSettings.LOAD_DEFAULT);
+        }
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
