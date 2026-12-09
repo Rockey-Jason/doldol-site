@@ -1,11 +1,14 @@
 # 돌이사이트 Android 앱
 
-이 프로젝트는 GitHub Pages의 돌이사이트 PWA를 Trusted Web Activity(TWA)로 실행하는 Android 앱입니다.
+이 프로젝트는 GitHub Pages의 돌이사이트 웹앱을 Android System WebView 안에서 실행하는 Android 앱입니다. 현재 구현은 Chrome Trusted Web Activity(TWA)가 아니라 네이티브 WebView 래퍼입니다.
 
 - Package: com.rockey.doldolsite
 - Start URL: https://rockey-jason.github.io/doldol-site/
 - targetSdk: 36
 - minSdk: 23
+- Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
+- Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
+- Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
 ## 1. 출시용 서명키 만들기
 
@@ -60,7 +63,19 @@ Play Console에서 앱 서명 인증서의 SHA-256을 확인한 뒤, 실제 Play
 
 현재 자동화는 저장소의 release/upload keystore 지문을 자동 반영합니다. Play Console에서 App Signing certificate SHA-256을 확인한 후에는 그 지문을 두 번째 값으로 추가하는 단계를 진행해야 합니다.
 
-## 5. 최종 출시 흐름
+## 5. Android 테스트 빌드 확인
+
+GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니라 Dori Life HTML, 원본 텍스처, 서비스 워커 캐시가 변경될 때도 debug APK를 다시 만듭니다.
+
+기기에서 확인할 항목:
+1. 인터넷 연결 상태에서 앱을 실행하고 Dori Life에 진입합니다.
+2. 원본 코기 이미지가 표시되고 호흡·눈 깜빡임·걷기 등 캔버스 애니메이션이 재생되는지 확인합니다.
+3. 앱을 완전히 종료한 뒤 비행기 모드를 켭니다.
+4. 앱을 다시 열고 Dori Life에 진입해 원본 텍스처와 애니메이션이 유지되는지 확인합니다.
+
+이 수동 기기 확인은 GitHub Actions의 APK 컴파일 성공과 별개입니다. 에뮬레이터 또는 실제 Android 기기에서 확인하기 전에는 실기기 검증 완료로 표시하지 않습니다.
+
+## 6. 최종 출시 흐름
 
     upload keystore 생성
             ↓
