@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v83-home-app-shell-20261129";
+const CACHE_NAME = "doldol-site-pwa-v84-home-app-shell-dori-life-texture-20261210";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -13,7 +13,7 @@ const APP_SHELL = [
   scopedUrl("rockey-study-periodic.html"),
   scopedUrl("rockeynews.html"),
   scopedUrl("dori-life.html"),
-  scopedUrl("assets/dori-life/dori-official.webp"),
+  scopedUrl("assets/dori-life/dori-official.webp?v=20261113-official-cutout"),
   scopedUrl("assets/dori-mascot.webp"),
   scopedUrl("rockey-time-attack.html"),
   scopedUrl("rockey-study-planner.html"),
@@ -67,7 +67,30 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       const cached = await caches.match(request);
       if (cached) return cached;
-      return fetch(request);
+
+      try {
+        const response = await fetch(request);
+        // Keep successfully downloaded same-origin images available for the
+        // next offline launch. API responses and cross-origin opaque responses
+        // are deliberately excluded.
+        if (request.destination === "image" && response.ok && response.type === "basic") {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, response.clone());
+          } catch (_) {
+            // Rendering the online response must not fail because cache storage
+            // is unavailable or the device is temporarily low on storage.
+          }
+        }
+        return response;
+      } catch (error) {
+        // A versioned image URL may still have a valid older app-shell entry.
+        if (request.destination === "image") {
+          const cachedImage = await caches.match(request, { ignoreSearch: true });
+          if (cachedImage) return cachedImage;
+        }
+        throw error;
+      }
     })());
     return;
   }
