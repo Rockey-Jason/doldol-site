@@ -5,6 +5,11 @@ on:
   push:
     paths:
       - "android/**"
+      - "dori-life.html"
+      - "assets/dori-life/**"
+      - "sw.js"
+      - "index.html"
+      - "scripts/validate-dori-life.mjs"
       - ".github/workflows/build-doldol-android.yml"
 
 permissions:
@@ -77,6 +82,17 @@ jobs:
             git commit -m "chore: update Android Digital Asset Links"
             git push
           fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Dori Life texture and cache contract
+        run: node scripts/validate-dori-life.mjs
+
+      - name: Verify Android Internet permission
+        run: grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
