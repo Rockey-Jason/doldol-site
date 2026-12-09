@@ -6,6 +6,31 @@ const file = "dori-life.html";
 const html = fs.readFileSync(file, "utf8");
 const lines = html.split(/\r?\n/);
 const normalizedHtml = html.replace(/\s+/g, " ");
+const serviceWorker = fs.readFileSync("sw.js", "utf8");
+
+// The official Dori texture URL, its physical file and the service-worker
+// cache key must stay identical, including the cache-busting query string.
+const textureCall = html.match(/showImage\(\s*(['"])([^'"]+)\1\s*\)/);
+assert.ok(textureCall, "Dori Life must initialize the official texture loader.");
+const textureUrl = new URL(textureCall[2], "https://rockey-jason.github.io/doldol-site/dori-life.html");
+const sitePrefix = "/doldol-site/";
+assert.ok(textureUrl.pathname.startsWith(sitePrefix), "The official texture must remain inside the published site scope.");
+const textureAssetPath = textureUrl.pathname.slice(sitePrefix.length);
+assert.ok(fs.existsSync(textureAssetPath), "The official Dori texture file must exist: " + textureAssetPath);
+const textureCacheKey = 'scopedUrl("' + textureAssetPath + textureUrl.search + '")';
+assert.ok(serviceWorker.includes(textureCacheKey),
+  "The service worker must precache the exact Dori texture URL, including its version query.");
+assert.ok(serviceWorker.includes('request.destination === "image"') &&
+  serviceWorker.includes("cache.put(request, response.clone())"),
+  "A successful first online image download must be stored for later offline use.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v84-dori-life-texture-android-20261210";'),
+  "The app-shell cache must be versioned so installed apps download the corrected cache manifest.");
+assert.ok(html.includes("texture.onload=function(){") && html.includes("ready=true;failed=false;"),
+  "The official texture must transition into the mesh-ready state after download.");
+assert.ok(html.includes("texture.onerror=function(){") && html.includes("if(fallback){fallback.src=url;fallback.hidden=false;}"),
+  "A failed texture download must continue to use the existing vector fallback.");
+assert.ok(html.includes("function scheduleLoop(){") && html.includes("function loop(now){"),
+  "The official texture must be driven by the existing animation frame loop.");
 
 // Parse every inline script before the site is published.
 assert.ok(html.includes("css/dori-foundation.css"), "Dori Life must load the shared UI foundation.");
