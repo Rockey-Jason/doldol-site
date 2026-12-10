@@ -20,8 +20,8 @@ const requiredIcons = [
 ];
 for (const required of requiredIcons) {
   const icon = (manifest.icons || []).find((item) =>
-    item.sizes && item.sizes.split(/\\s+/).includes(required.size) &&
-    item.type === "image/png" && (item.purpose || "any").split(/\\s+/).includes("any")
+    item.sizes && item.sizes.split(" ").includes(required.size) &&
+    item.type === "image/png" && (item.purpose || "any").split(" ").includes("any")
   );
   assert.ok(icon, "The manifest must provide an any-purpose PNG icon at " + required.size + ".");
 
