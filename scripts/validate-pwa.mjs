@@ -60,7 +60,7 @@ assert.ok(installScript.includes("홈 화면에 추가"),
 assert.ok(fs.existsSync("offline.html"),
   "The PWA must include its offline fallback page.");
 
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v85-home-free-pwa-launcher-icons-20261210";'),
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v86-fix-html-bootstrap-20261210";'),
   "The service-worker cache name must change when the PWA shell changes.");
 for (const required of [
   'scopedUrl("manifest.json")',
@@ -74,5 +74,9 @@ for (const required of [
 
 new vm.Script(installScript, { filename: "js/pwa-install.js" });
 new vm.Script(serviceWorker, { filename: "sw.js" });
+assert.equal((serviceWorker.match(/<\\\\\\/script>/g) || []).length, 0,
+  "Injected script tags must use valid HTML closing tags, not a literal backslash.");
+assert.equal((serviceWorker.match(/<\\\\/script>/g) || []).length, 3,
+  "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
 console.log("PWA QA passed: manifest, stable app identity, 192/512 PNG icons, install prompt, service-worker registration and offline fallback.");
