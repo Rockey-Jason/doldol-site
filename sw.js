@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v85-free-pwa-launcher-icons-20261210";
+const CACHE_NAME = "doldol-site-pwa-v85-home-free-pwa-launcher-icons-20261210";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
