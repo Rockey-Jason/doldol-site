@@ -23,7 +23,7 @@ assert.ok(serviceWorker.includes(textureCacheKey),
 assert.ok(serviceWorker.includes('request.destination === "image"') &&
   serviceWorker.includes("cache.put(request, response.clone())"),
   "A successful first online image download must be stored for later offline use.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v86-fix-html-bootstrap-20261210";'),
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v86-home-fix-html-bootstrap-20261210";'),
   "The app-shell cache must be versioned so installed apps download the corrected cache manifest.");
 assert.ok(html.includes("texture.onload=function(){") && html.includes("ready=true;failed=false;"),
   "The official texture must transition into the mesh-ready state after download.");
