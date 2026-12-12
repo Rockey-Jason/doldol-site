@@ -298,34 +298,55 @@ function canEditLibrary(){
  return Boolean(profile&&profile.is_admin===true&&Number(profile.user_level||0)>=10);
 }
 function resetBookDefaults(){
- BOOKS.forEach(book=>{
-  const original=BOOK_DEFAULTS.find(item=>item.id===book.id);
-  if(!original)return;
-  book.subtitle=original.subtitle||"";
-  book.tableOfContents=original.tableOfContents||"";
-   book.tableOfContents=original.tableOfContents||"";
-  book.description=original.description||"";
-  book.author=original.author||"";
-  book.chapters=original.chapters.map(chapter=>({...chapter}));
- });
+ BOOKS.splice(0,BOOKS.length,...BOOK_DEFAULTS.map(original=>({
+  ...original,
+  chapters:(original.chapters||[]).map(chapter=>({...chapter})),
+  isPublished:true,
+  isArchived:false,
+  sortOrder:100
+ })));
 }
 async function loadSharedBooks(client){
- const {data,error}=await client.from("dori_library_books").select("book_id,subtitle,chapters,updated_at");
+ const {data,error}=await client.from("dori_library_books")
+  .select("book_id,title,subtitle,author,part,volume,genre,cover,accent,description,is_published,is_archived,sort_order,chapters,updated_at")
+  .order("sort_order",{ascending:true})
+  .order("title",{ascending:true})
+  .limit(1000);
  if(error)throw error;
  resetBookDefaults();
  (data||[]).forEach(row=>{
-  const book=BOOKS.find(item=>item.id===row.book_id);
-  if(!book)return;
+  let book=BOOKS.find(item=>item.id===row.book_id);
+  if(!book){
+   book={
+    id:String(row.book_id),title:String(row.title||row.book_id),subtitle:"",
+    part:"돌이 월드 이야기",volume:"제1권",genre:"직접 집필",
+    author:"",cover:"book",accent:"blue",description:"",chapters:[]
+   };
+   BOOKS.push(book);
+  }
+  book.title=String(row.title||book.title||row.book_id);
   book.subtitle=String(row.subtitle||"");
-   book.tableOfContents=String(row.chapters?.[0]?.tableOfContents||"");
-  book.description="";
+  book.author=String(row.author||"");
+  book.part=String(row.part||book.part||"돌이 월드 이야기");
+  book.volume=String(row.volume||book.volume||"제1권");
+  book.genre=String(row.genre||book.genre||"직접 집필");
+  book.cover=String(row.cover||book.cover||"book");
+  book.accent=String(row.accent||book.accent||"blue");
+  book.description=String(row.description||"");
+  book.isPublished=row.is_published!==false;
+  book.isArchived=row.is_archived===true;
+  book.sortOrder=Number(row.sort_order||100);
+  book.tableOfContents=String(row.chapters?.[0]?.tableOfContents||"");
   if(Array.isArray(row.chapters)&&row.chapters.length){
    book.chapters=row.chapters.slice(0,200).map((chapter,index)=>({
     title:String(chapter&&chapter.title||("제"+(index+1)+"장")).slice(0,100),
     content:String(chapter&&chapter.content||"")
    }));
+  }else{
+   book.chapters=[{title:"제1장",content:""}];
   }
  });
+ BOOKS.sort((a,b)=>(Number(a.sortOrder||100)-Number(b.sortOrder||100))||String(a.title||"").localeCompare(String(b.title||""),"ko"));
  renderBooks();
 }
 function loadBookState(){
@@ -352,6 +373,8 @@ function renderBooks(){
  const activeFilter=document.querySelector("[data-book-filter].active");
  const filter=activeFilter?activeFilter.dataset.bookFilter:"all";
  const visible=BOOKS.filter(book=>{
+  if(book.isArchived===true)return false;
+  if(!canEditLibrary()&&book.isPublished===false)return false;
   const progress=hasBookContent(book)?bookProgress(book):null,marks=bookmarkList(book.id);
   const haystack=[book.title,book.subtitle,book.part,book.genre,book.volume].join(" ").toLocaleLowerCase("ko-KR");
   if(query&&!haystack.includes(query))return false;
