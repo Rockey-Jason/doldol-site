@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v86-home-fix-html-bootstrap-20261210";
+const CACHE_NAME = "doldol-site-pwa-v87-home-public-landing-20261213";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -28,7 +28,8 @@ const APP_SHELL = [
   scopedUrl("js/pwa-install.js?v=20261128-pwa-install-2"),
   scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
   scopedUrl("css/dori-foundation.css?v=20261116-premium-ui-2"),
-  scopedUrl("css/home.css?v=20261128-home-css-2")
+  scopedUrl("css/home.css?v=20261128-home-css-2"),
+  scopedUrl("css/public-landing.css?v=20261213-public-landing-1")
 ];
 
 self.addEventListener("install", (event) => {
