@@ -575,6 +575,7 @@ try {
   assert.equal(slotRoundTrip.slotOneMoney, saveProbe.money, "Switching slots must preserve slot one's independent progress");
   assert.equal(slotRoundTrip.slotTwoMoney, 222222, "Slot two must restore its own saved progress");
   assert.notEqual(slotRoundTrip.slotOneKey, slotRoundTrip.slotTwoKey, "Each manual slot must use a separate local key");
+  await savePage.evaluate(() => { document.querySelector("#main-menu").hidden = true; });
   await openPanel(savePage, "inventory");
   const deliveryBefore = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   await savePage.locator('[data-delivery-contract="coal-relay"]').click();
