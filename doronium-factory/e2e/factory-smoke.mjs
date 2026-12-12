@@ -575,6 +575,28 @@ try {
   assert.equal(slotRoundTrip.slotOneMoney, saveProbe.money, "Switching slots must preserve slot one's independent progress");
   assert.equal(slotRoundTrip.slotTwoMoney, 222222, "Slot two must restore its own saved progress");
   assert.notEqual(slotRoundTrip.slotOneKey, slotRoundTrip.slotTwoKey, "Each manual slot must use a separate local key");
+  await openPanel(savePage, "inventory");
+  const deliveryBefore = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
+  await savePage.locator('[data-delivery-contract="coal-relay"]').click();
+  const dispatched = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
+  assert.equal(dispatched.deliveryLedger[0]?.status, "IN_TRANSIT", "The contract board must create a saved in-transit shipment");
+  assert.equal(dispatched.inventory.coal, deliveryBefore.inventory.coal - 12, "Dispatch must reserve and consume the contract cargo");
+  assert.equal(dispatched.inventory.wood, deliveryBefore.inventory.wood - 2, "Dispatch must consume the crate packaging material");
+  assert.equal(dispatched.money, deliveryBefore.money, "Contract payment must wait until delivery");
+  assert.ok(await savePage.evaluate(() => window.__doroniumFactoryTest.saveNowForTest()), "The in-transit shipment must save immediately");
+  await savePage.reload({ waitUntil: "domcontentloaded" });
+  await savePage.waitForFunction(() => !!window.__doroniumFactoryTest, { timeout: 45000 });
+  const restoredShipment = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
+  assert.equal(restoredShipment.deliveryLedger[0]?.status, "IN_TRANSIT", "An in-transit shipment must survive a page reload");
+  await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(100));
+  const delivered = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
+  assert.equal(delivered.deliveryLedger[0]?.status, "DELIVERED", "The shipment must resolve when its saved arrival tick is reached");
+  assert.equal(delivered.money, deliveryBefore.money + 160, "The contract reward must arrive with the cargo");
+  assert.equal(delivered.stats.delivered, 12, "Delivery progress must update the saved production record");
+  const duplicateDelivery = await savePage.evaluate(() => window.__doroniumFactoryTest.startDeliveryContractForTest("coal-relay"));
+  assert.equal(duplicateDelivery.reason, "ALREADY_DISPATCHED", "A completed claim cannot be dispatched or paid twice");
+  assert.equal((await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot())).money, delivered.money,
+    "Duplicate delivery attempts must not create another payout");
   await saveContext.close();
 
   const mouseContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
