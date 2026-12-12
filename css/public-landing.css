@@ -1,3 +1,13 @@
+
+.dori-public-landing a:focus-visible,
+body.인증확인중 #로그인:focus-visible,
+body.로그아웃상태 #로그인:focus-visible,
+body.인증확인중 #회원가입:focus-visible,
+body.로그아웃상태 #회원가입:focus-visible {
+  outline: 2px solid #f0d28f;
+  outline-offset: 3px;
+}
+
 /* =========================================================
    DORI PUBLIC LANDING — logged-out homepage experience
    Only visible before sign-in; existing member homepage is preserved.
