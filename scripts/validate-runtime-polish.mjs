@@ -197,7 +197,7 @@ assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
 assert.ok(factoryIndex.includes('href="./factory.css?v=18"'),
   "The updated factory stylesheet must use a fresh cache version.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=76"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=77"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factoryIndex.includes('id="main-menu"') && factoryIndex.includes('id="story-scene-art"'),
   "The factory must expose the title menu and illustrated story scene.");
