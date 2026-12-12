@@ -578,6 +578,7 @@ try {
   await savePage.evaluate(() => { document.querySelector("#main-menu").hidden = true; });
   await openPanel(savePage, "inventory");
   const deliveryBefore = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
+  await savePage.locator('[data-delivery-contract-card="coal-relay"] [data-delivery-route]').selectOption("safe");
   await savePage.locator('[data-delivery-contract="coal-relay"]').click();
   const dispatched = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(dispatched.deliveryLedger[0]?.status, "IN_TRANSIT", "The contract board must create a saved in-transit shipment");
@@ -591,7 +592,7 @@ try {
     "The selected save slot must remain active after a browser reload");
   const restoredShipment = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(restoredShipment.deliveryLedger[0]?.status, "IN_TRANSIT", "An in-transit shipment must survive a page reload");
-  await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(100));
+  await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(140));
   const delivered = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(delivered.deliveryLedger[0]?.status, "DELIVERED", "The shipment must resolve when its saved arrival tick is reached");
   assert.equal(delivered.money, deliveryBefore.money + 160, "The contract reward must arrive with the cargo");

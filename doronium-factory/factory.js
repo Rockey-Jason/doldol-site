@@ -9,7 +9,7 @@ import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, read
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=3";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
-import { DELIVERY_CONTRACTS, advanceDeliveryShipments, deliveryContractStatus, startDeliveryShipment } from "./delivery-runtime.js?v=1";
+import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
@@ -477,7 +477,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:72,y:52,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,surfacePosition:null},survival:{health:100,hunger:100,thirst:100},tools:{axe:true,pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false},factoryAutomationPaused:false,mineElevatorBuffers:{},treeGrowthKeys:[],money:1100,inventory:{oldAxe:1,wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,relaySites:[false,false,false],coreInstalled:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -623,36 +623,59 @@ function renderBuildInspector(){
 }
 function renderDeliveryContracts(){
  const root=$("delivery-contract-list");if(!root)return;
+ const prior=new Map([...root.querySelectorAll("[data-delivery-contract-card]")].map(card=>[card.dataset.deliveryContractCard,{
+  routeId:card.querySelector("[data-delivery-route]")?.value||"standard",
+  insured:card.querySelector("[data-delivery-insurance]")?.checked===true
+ }]));
  root.innerHTML=DELIVERY_CONTRACTS.map(contract=>{
-  const state=deliveryContractStatus(S,contract.id,S.tick),inTransit=state.status==="IN_TRANSIT",delivered=state.status==="DELIVERED";
+  const shipmentState=deliveryContractStatus(S,contract.id,S.tick),shipment=shipmentState.shipment;
+  const route=DELIVERY_ROUTES.find(item=>item.id===shipment?.routeId)||DELIVERY_ROUTES.find(item=>item.id==="standard");
+  const inTransit=shipmentState.status==="IN_TRANSIT",arrivalPending=shipmentState.status==="ARRIVAL_PENDING";
+  const done=["DELIVERED","LOST","INSURED_LOSS"].includes(shipmentState.status);
+  const delivered=shipmentState.status==="DELIVERED",insuredLoss=shipmentState.status==="INSURED_LOSS",lost=shipmentState.status==="LOST";
   const enough=Object.entries(contract.requirements).every(([id,quantity])=>availableItemCount(S,id)>=quantity);
   const items=Object.entries(contract.requirements).map(([id,quantity])=>{
    const available=availableItemCount(S,id),label=RESOURCE[id]?.name||id;
    return '<span>'+label+' '+fmt(quantity)+'개 <small>('+fmt(available)+'개 사용 가능)</small></span>';
   }).join("");
-  const label=delivered?"배송 완료":inTransit?"운송 중 · "+Math.ceil(state.remainingTicks*STEP)+"초":"포장 · 출하";
-  const detail=delivered?"수령 보상 "+fmt(contract.reward)+" D":inTransit?"도착까지 약 "+Math.ceil(state.remainingTicks*STEP)+"초":contract.description;
-  const progress=inTransit?'<div class="delivery-progress"><i style="width:'+state.progress+'%"></i></div>':"";
-  const disabled=delivered||inTransit||!enough?"disabled":"";
-  return '<article class="mission-card delivery-contract-card '+(delivered?"completed":"")+'"><div class="mission-head"><strong>'+contract.title+'</strong><span>'+label+'</span></div><p>'+detail+'</p><div class="delivery-contract-items">'+items+'</div><div class="mission-reward">배송 보상 · '+fmt(contract.reward)+' D</div>'+progress+'<button class="action-button '+(delivered||inTransit?"secondary":"gold-button")+'" type="button" data-delivery-contract="'+contract.id+'" '+disabled+'>'+label+'</button></article>';
+  const selected=prior.get(contract.id)||{};
+  const selectedRoute=DELIVERY_ROUTES.some(item=>item.id===selected.routeId)?selected.routeId:"standard";
+  const routeChoice=DELIVERY_ROUTES.find(item=>item.id===selectedRoute)||DELIVERY_ROUTES[1];
+  const insurancePremium=deliveryInsurancePremium(contract.id);
+  const insured=selected.insured===true&&routeChoice.riskChance>0;
+  const sufficientFunds=!insured||S.money>=insurancePremium;
+  const controlsDisabled=done||inTransit||arrivalPending;
+  const routeOptions=DELIVERY_ROUTES.map(item=>{
+   const seconds=Math.ceil(contract.transitTicks*item.transitMultiplier*STEP);
+   const optionLabel=item.title+" · "+seconds+"초 · 사고 "+Math.round(item.riskChance*100)+"%";
+   return '<option value="'+item.id+'" '+(item.id===selectedRoute?"selected":"")+'>'+optionLabel+'</option>';
+  }).join("");
+  const routeControls=controlsDisabled
+   ?'<div class="delivery-shipment-policy">'+(route?.title||"운송")+' · 사고 '+Math.round(Number(shipment?.riskChance??route?.riskChance??0)*100)+'%'+(shipment?.insured?" · 화물 보험 가입":"")+'</div>'
+   :'<div class="delivery-route-controls"><label>운송 경로<select data-delivery-route aria-label="'+contract.title+' 운송 경로">'+routeOptions+'</select></label><label class="delivery-insurance-option"><span><input type="checkbox" data-delivery-insurance '+(insured?"checked ":"")+(routeChoice.riskChance===0?"disabled ":"")+'> 분실 보험</span><small>'+(routeChoice.riskChance===0?"안전 경로는 보험이 필요 없습니다.":"화물 원가 보상 · 보험료 "+fmt(insurancePremium)+" D")+'</small></label><small class="delivery-insurance-note">보험료는 출하 때 차감됩니다. 사고 시 계약 보상 대신 화물 기준액을 한 번 지급합니다.</small></div>';
+  const label=delivered?"배송 완료":insuredLoss?"사고 · 보험 보상":lost?"사고 · 화물 손실":arrivalPending?"도착 처리 중":inTransit?"운송 중 · "+Math.ceil(shipmentState.remainingTicks*STEP)+"초":"포장 · 출하";
+  const detail=delivered?"수령 보상 "+fmt(contract.reward)+" D":insuredLoss?"화물 손실 · 보험금 "+fmt(shipment?.insurancePayout||contract.cargoValue)+" D":lost?"운송 사고로 화물을 잃었습니다.":arrivalPending?"도착을 정산하고 있습니다.":inTransit?(route?.title||"운송")+" · 도착까지 약 "+Math.ceil(shipmentState.remainingTicks*STEP)+"초":contract.description;
+  const progress=inTransit||arrivalPending?'<div class="delivery-progress"><i style="width:'+shipmentState.progress+'%"></i></div>':"";
+  const disabled=done||inTransit||arrivalPending||!enough||!sufficientFunds;
+  const rewardLine=insuredLoss?'<div class="mission-reward">보험 보상 · '+fmt(shipment?.insurancePayout||contract.cargoValue)+' D · 배송 보상 없음</div>':'<div class="mission-reward">배송 보상 · '+fmt(contract.reward)+' D</div>';
+  return '<article class="mission-card delivery-contract-card '+(delivered?"completed":"")+'" data-delivery-contract-card="'+contract.id+'"><div class="mission-head"><strong>'+contract.title+'</strong><span>'+label+'</span></div><p>'+detail+'</p><div class="delivery-contract-items">'+items+'</div>'+routeControls+rewardLine+progress+'<button class="action-button '+(done||inTransit||arrivalPending?"secondary":"gold-button")+'" type="button" data-delivery-contract="'+contract.id+'" '+(disabled?"disabled":"")+'>'+(done?label:inTransit||arrivalPending?label:insured?"출하 · 보험료 "+fmt(insurancePremium)+" D":"포장 · 출하")+'</button>'+(insured&&!sufficientFunds?'<small class="delivery-funds-warning">보험료가 부족합니다.</small>':"")+'</article>';
  }).join("");
 }
-function startDeliveryContract(contractId){
+function startDeliveryContract(contractId,routeId="standard",insured=false){
  const result=startDeliveryShipment(S,contractId,{
   hasItems:requirements=>Object.entries(requirements).every(([id,quantity])=>availableItemCount(S,id)>=quantity),
   takeItems:(requirements,claimId)=>takeItems(requirements,claimId),
-  tick:S.tick
+  tick:S.tick,routeId,insured
  });
  if(!result.ok){
-  const message=result.reason==="INSUFFICIENT_ITEMS"?"포장에 필요한 화물이나 목재가 부족합니다.":result.reason==="ALREADY_DISPATCHED"?"이미 출하했거나 배송을 완료한 계약입니다.":"출하 스택을 예약하지 못했습니다. 물류 예약을 확인해 주세요.";
+  const message=result.reason==="INSUFFICIENT_ITEMS"?"포장에 필요한 화물이나 목재가 부족합니다.":result.reason==="INSUFFICIENT_FUNDS"?"보험료가 부족합니다.":result.reason==="ALREADY_DISPATCHED"?"이미 출하했거나 배송을 완료한 계약입니다.":result.reason==="UNKNOWN_ROUTE"?"운송 경로를 확인해 주세요.":"출하 스택을 예약하지 못했습니다. 물류 예약을 확인해 주세요.";
   toast(message,"warn");return result;
  }
- const contract=DELIVERY_CONTRACTS.find(row=>row.id===contractId);
- log("계약 출하 · "+(contract?.title||contractId)+" · 도착 예정 "+Math.ceil(contract.transitTicks*STEP)+"초");
+ const contract=DELIVERY_CONTRACTS.find(row=>row.id===contractId),route=DELIVERY_ROUTES.find(row=>row.id===result.shipment.routeId);
+ log("계약 출하 · "+(contract?.title||contractId)+" · "+(route?.title||"운송")+(result.shipment.insured?" · 보험료 "+fmt(result.shipment.insurancePremium)+" D":""));
  toast("포장 완료 · 화물이 배송 중입니다.");
  markDirty();renderAll();return result;
 }
-
 function renderInventory(){const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&RESOURCE[id]).sort((a,b)=>(RESOURCE[a[0]]?.kind||"").localeCompare(RESOURCE[b[0]]?.kind||""));const kinds=items.length;$("inventory-slots").textContent=kinds+" 종류";$("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';$("inventory-grid").innerHTML=items.map(([id,n])=>'<div class="inventory-item"><span class="res-icon">'+RESOURCE[id].icon+'</span><div><strong>'+RESOURCE[id].name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(availableItemCount(S,id))+' · 예약 '+fmt(Math.max(0,n-availableItemCount(S,id)))+'</small></div>'+(['treeNutrition','treeGrowthAccelerator','treePermanentGrowthCatalyst'].includes(id)?'<button class="inventory-use-button" type="button" data-use-tree-item="'+id+'">사용</button>':"")+'<b>'+fmt(n)+'</b></div>').join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';$("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+RESOURCE[id].icon+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>'<option value="'+id+'">'+RESOURCE[id].icon+" "+RESOURCE[id].name+" ("+fmt(n)+")</option>").join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts()}
 
 function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
@@ -1621,7 +1644,7 @@ function tick(dt){
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
   CONVEYOR_TRANSFER(){tickBelts(dt)},
-  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast("배송 계약이 도착해 보상을 받았습니다.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
 }
@@ -1718,7 +1741,8 @@ function wireControls(){
  $("build-category").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCategory=b.dataset.cat;document.querySelectorAll(".category-chip").forEach(x=>x.classList.toggle("active",x===b));renderBuildList()});
  $("build-list").addEventListener("click",e=>{const b=e.target.closest("[data-build]");if(!b)return;selectedBuild=selectedBuild===b.dataset.build?null:b.dataset.build;selectedBuilding=null;renderBuildList();drawWorld();if(selectedBuild)toast(buildingDef(selectedBuild).name+" 선택 · 월드에서 위치를 클릭")});
  $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
- $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){startDeliveryContract(delivery.dataset.deliveryContract);return}const use=e.target.closest("[data-use-tree-item]");if(use){useTreeGrowthItem(use.dataset.useTreeItem);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
+ $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const use=e.target.closest("[data-use-tree-item]");if(use){useTreeGrowthItem(use.dataset.useTreeItem);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
+ $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
  $("catalog-search")?.addEventListener("input",renderCatalog);
  $("catalog-mode")?.addEventListener("change",renderCatalog);
  $("catalog-category")?.addEventListener("change",renderCatalog);
@@ -2261,7 +2285,7 @@ if(E2E_MODE){
  saveSlotStatus:()=>({slot:activeSaveSlot,localKey:activeLocalKey,cloudKey:activeCloudKey}),
   activateSaveSlot,
   setMoneyForSaveSlotTest(value){S.money=Math.max(0,Math.floor(Number(value)||0));markDirty();return saveLocal()},
-  startDeliveryContractForTest:id=>startDeliveryContract(String(id)),
+  startDeliveryContractForTest:(id,routeId="standard",insured=false)=>startDeliveryContract(String(id),String(routeId),!!insured),
   advanceTicksForTest(count){const steps=Math.max(0,Math.min(5000,Math.floor(Number(count)||0)));for(let i=0;i<steps;i++)tick(STEP);renderAll();return S.tick},
   saveNowForTest:()=>saveLocal(),
   saveMigrationTest(){
