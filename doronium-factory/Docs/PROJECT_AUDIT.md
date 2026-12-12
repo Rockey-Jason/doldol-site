@@ -19,7 +19,7 @@
 | Production | `production-runtime.js`, 75 installable building definitions, 294 resource definitions, 273 total recipes (256 catalog recipes) | Partial |
 | Failure | `failure-runtime.js`, `factory.js` | Partial; shared validated profile and deterministic RNG are active in the production tick; failures pause/ damage machines and paid repair restores 100%, but per-machine FailureProfile/residue/repair recipes remain incomplete |
 | Skill | `skill-runtime.js` | Partial; 20-node graph/runtime and some live modifiers |
-| Save | `save-store.js`, schema v5 | Checksum/backup/recovery, future-schema protection and browser local save/reload restoration; authenticated cloud session not exercised |
+| Save | `save-store.js`, schema v5 | Three independently selectable local/cloud slots (slot 1 retains the established key), per-slot checksum/backup/recovery and future-schema protection; authenticated cloud session not exercised |
 | Cloud | Supabase `dori_cloud_storage`, existing per-account key | Partial; schema compatibility checked in code, external session not exercised here |
 | Power / logistics | `factory-systems.js`, `custody-runtime.js`, local power networks and one-cell-per-tick conveyor reservations | Partial; bounded custody transfer events cover instrumented machine/inventory/conveyor paths, but full cable-port topology and global storage/elevator/shipping balance reconciliation remain open |
 | Fluids | `fluid-runtime.js`, pipe-connected networks, 12 L/s network bottleneck, powered pump, tank persistence, valve isolation and recipe-buffer delivery | Partial; pressure/temperature/contamination/leaks/branch routing are not yet simulated |
@@ -33,7 +33,7 @@
 - ItemStack split/merge uses a 5000-item stack ceiling. Reservation quantity/allocation invariants are validated. Reservation commits validate the full active ledger and aggregate allocations per physical stack before deduction. Manual machine supply records quality, purity and synthetic state from the exact consumed stacks rather than the aggregate inventory summary.
 - Machine processing includes power ratio gating, temperature/pressure ramp and safety bands, condition wear and one-result completion buffer.
 - Failure hazard uses reference duration and exposure time. A validated shared profile is connected to the production tick with grade outcomes and paid repair; per-machine authoritative profiles, residue/scrap and repair-material recipes remain unimplemented.
-- Main static data defines 15 legacy Doronium variants, 18 research records, 75 installable building definitions (including four fluid-network devices), 10 main campaign quests and seven Infinity stages. The 15 legacy variant IDs do **not** match the exact B9 canonical Infinity manifest; see `SPEC_GAP_MATRIX.md`.
+- Main static data defines 15 legacy Doronium variants, 18 research records, 75 installable building definitions (including four fluid-network devices), 10 main campaign quests and seven Infinity stages. The 15 legacy variant IDs do **not** match the exact B9 canonical Infinity manifest; see `SPEC_GAP_MATRIX.md`. The loader now reports unmapped Doronium-prefixed identifiers while preserving those save values.
 - World generation is version 6: five geological strata create seeded connected mineral veins on existing tunnel cells, with quality/purity metadata; the v5→v6 merge preserves saved mined/depleted deposit amounts. Natural Doronium deposits remain disabled until canonical item-ID migration.
 - Local save key: `doronium_factory_infinite_industry_local_v1`; account suffix remains user-specific.
 - Supabase table/key remain `dori_cloud_storage` / `doronium_factory_infinite_industry_v1`.
@@ -102,4 +102,19 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - Final code commit `d03912f5eaedb399b2aed9c79d346c8389d822e7` passed Doronium validation [#46267464389](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389), systems [#46267464360](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464360), quality [#46267464359](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464359), deploy [#46267464508](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464508) and Pages [#46267463775](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267463775).
 - Browser audit: desktop/mobile-emulation WebGL passed, 294 resources, 273 total recipes, 75 buildings, 18 research rows, zero registry warnings. The 36,000 fixed-tick run approximated 32,400 simulated seconds and produced 296 iron plates while preserving ore/coal-equivalent balances 50,000/30,000. Mobile 390×844 is emulation, not real hardware.
 - Screenshot artifact: [15312905648](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389/artifacts/15312905648).
-- The five-stage development plan is terminal at Phase 5; no Phase 6 is planned. The overall specification remains Partial/Conflict for world-scale migration, B9 canonical Doronium manifest, advanced fluid/power topology, full custody ledger, packaging/contracts, and physical device/performance verification.
+- The roadmap now tracks the blueprint's Phases 0–8. The web product remains Partial/Conflict for world-scale migration, the B9 canonical Doronium manifest, advanced fluid/power topology, the full custody ledger, packaging/contracts, and physical-device/performance verification.
+
+
+## 2026-12-12 — Non-destructive save compatibility diagnostics
+
+- The save migration now returns a sorted list of unknown `doronium_*` identifiers found in inventory/runtime stacks, machine buffers, statistics, and elevator buffers after known aliases are migrated.
+- The loader writes these identifiers to the browser console as a compatibility warning; it does not guess a canonical mapping or modify the unknown values.
+- Synthetic regression coverage confirms that `doronium_crystal`, `doronium_resonant`, `doronium_prismatic`, and `doronium_void` are reported and preserved byte-for-byte in the test fixture. This does not inspect or rewrite any user's live save.
+
+
+## 2026-12-12 — Multi-slot save gameplay feature
+
+- Added three selectable save slots to the main menu and isolated each slot's local and per-user cloud key while retaining the old slot-1 keys.
+- Slot switching saves the current slot first, restores the selected slot, and pauses automatic cloud polling during the switch. Each slot retains its own schema protection and recovery snapshots.
+- Added storage-unit coverage and a browser round-trip test that stores different currency values in slots 1 and 2, switches twice, and verifies separate progress.
+- Code and automation evidence do not replace real multi-device account conflict testing.

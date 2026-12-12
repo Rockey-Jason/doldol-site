@@ -15,6 +15,31 @@ export const DORONIUM_SAVE_ALIASES = Object.freeze({
   doronium_clear:"doronium_translucent", doronium_special:"doronium_special_edition",
   doronium_limited:"doronium_limited_edition"
 });
+const CANONICAL_DORONIUM_ID_SET=new Set(CANONICAL_DORONIUM_IDS);
+const LEGACY_DORONIUM_ALIAS_SET=new Set(Object.keys(DORONIUM_SAVE_ALIASES));
+
+export function findUnmappedDoroniumSaveIDs(state){
+  const ids=new Set();
+  const check=id=>{
+    if(typeof id!=="string"||!/^doronium_[a-z0-9_-]+$/i.test(id))return;
+    if(!CANONICAL_DORONIUM_ID_SET.has(id)&&!LEGACY_DORONIUM_ALIAS_SET.has(id))ids.add(id);
+  };
+  const checkKeys=map=>{if(map&&typeof map==="object"&&!Array.isArray(map))for(const id of Object.keys(map))check(id)};
+  if(!state||typeof state!=="object")return [];
+  for(const stack of state.runtime?.itemStacks||[])check(stack?.itemID);
+  for(const reservation of Object.values(state.runtime?.reservations||{}))check(reservation?.itemID);
+  for(const map of [state.inventory,state.meta,state.stats?.produced,state.stats?.gathered])checkKeys(map);
+  for(const building of state.buildings||[]){
+    if(!building||typeof building!=="object")continue;
+    for(const field of ["variant","copyItemId","filterItemId","lastShipment","fluidType"])check(building[field]);
+    for(const field of ["input","inputMeta","inputStackIDs"])checkKeys(building[field]);
+    check(building.output?.id);
+    for(const output of Array.isArray(building.outputQueue)?building.outputQueue:[])check(output?.id);
+  }
+  for(const buffer of Object.values(state.mineElevatorBuffers||{}))checkKeys(buffer);
+  return [...ids].sort();
+}
+
 export const FUSION_STAGES = Object.freeze([
   {id:"material-analysis",name:"물질·공명 분석",temp:500,pressure:100,power:500,time:20},
   {id:"energy-separation",name:"에너지 분리",temp:1200,pressure:500,power:1000,time:25},
@@ -29,7 +54,7 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Nu
 const distance=(a,b)=>Math.hypot((Number(a.x)||0)-(Number(b.x)||0),(Number(a.y)||0)-(Number(b.y)||0));
 
 export function migrateDoroniumSave(state){
-  if(!state||typeof state!=="object")return {migrated:false};
+  if(!state||typeof state!=="object")return {migrated:false,unmappedIDs:[]};
   const remap=id=>typeof id==="string"?(DORONIUM_SAVE_ALIASES[id]||id):id;
   let migrated=false;
   const remapMap=(map,mode="first")=>{
@@ -79,7 +104,7 @@ export function migrateDoroniumSave(state){
       delete buffer[oldID];migrated=true;
     }
   }
-  return {migrated};
+  return {migrated,unmappedIDs:findUnmappedDoroniumSaveIDs(state)};
 }
 export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]){
   const supply=Math.max(0,Number(generationKW)||0)+Math.max(0,Number(batterySupplyKW)||0);

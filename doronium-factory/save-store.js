@@ -1,6 +1,20 @@
 /* Versioned local/cloud save envelopes with checksum, read-back and three recovery copies. */
 export const SAVE_SCHEMA_VERSION=5;
 export const SAVE_BACKUP_COUNT=3;
+export const SAVE_SLOT_COUNT=3;
+export function saveSlotKey(base,slot){
+ const index=Number(slot);
+ if(typeof base!=="string"||!base.trim())throw new TypeError("INVALID_SAVE_KEY");
+ if(!Number.isInteger(index)||index<1||index>SAVE_SLOT_COUNT)throw new RangeError("INVALID_SAVE_SLOT");
+ return index===1?base:`${base}_slot_${index}`;
+}
+export function inspectSaveSlots(storage,base,count=SAVE_SLOT_COUNT,maxSchemaVersion=SAVE_SCHEMA_VERSION){
+ const limit=Math.max(0,Math.min(SAVE_SLOT_COUNT,Math.floor(Number(count)||0)));
+ return Array.from({length:limit},(_,index)=>{
+  const slot=index+1,key=saveSlotKey(base,slot),candidate=readBestSave(storage,key,maxSchemaVersion);
+  return {slot,key,hasSave:!!candidate&&(!!candidate.valid||!!candidate.blocked),blocked:!!candidate?.blocked,savedAt:candidate?.savedAt||null,source:candidate?.source||null};
+ });
+}
 export function checksumText(value){
  let hash=0x811c9dc5;
  for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,0x01000193)}

@@ -60,3 +60,15 @@ test("machine output routed into an input records the actual output-to-input own
  assert.equal(result.transfers[0].toOwner,"BUILDING_INPUT:assembler-1");
  assert.equal(machine.output,null);
 });
+
+test("unknown Doronium save IDs are reported and preserved without guessed remapping",()=>{
+ const state={
+  inventory:{doronium_crystal:7,doronium_void:2},
+  runtime:{itemStacks:[{runtimeID:"legacy-resonant",itemID:"doronium_resonant"}]},
+  buildings:[{variant:"doronium_prismatic",output:{id:"doronium_void"}}]
+ };
+ const before=JSON.stringify(state);
+ const result=migrateDoroniumSave(state);
+ assert.deepEqual(result.unmappedIDs,["doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"]);
+ assert.equal(JSON.stringify(state),before,"diagnostic must not mutate the save");
+});
