@@ -391,7 +391,7 @@ function renderBooks(){
   const completed=Boolean(progress&&progress.completed),percent=completed?100:progress?Math.max(0,Math.min(99,Math.round(((chapter+scroll)/count)*100))):0;
   const favorite=bookState.favorites.includes(book.id);
   const card=document.createElement("article");card.className="book-card";
-  const cover=document.createElement("div");cover.className="book-cover "+(book.cover||"");
+  const cover=document.createElement("div");cover.className="book-cover "+(book.cover||"");cover.dataset.accent=book.accent||"blue";
   const top=document.createElement("div");top.className="book-cover-top";top.textContent="DORI WORLD LIBRARY";
   const symbol=document.createElement("div");symbol.className="book-cover-symbol";symbol.textContent=book.cover==="virus"?"◎":"✧";
   const coverTitle=document.createElement("div");coverTitle.className="book-cover-title";coverTitle.textContent=book.title;
@@ -400,7 +400,7 @@ function renderBooks(){
   const content=document.createElement("div");content.className="book-card-content";
   const meta=document.createElement("div");meta.className="book-card-meta";
   const genre=document.createElement("span");genre.className="book-tag";genre.textContent=book.genre||"직접 집필";
-  const volume=document.createElement("span");volume.textContent=[book.part,book.volume].filter(Boolean).join(" · ");meta.append(genre,volume);
+  const volume=document.createElement("span");volume.textContent=[book.part,book.volume].filter(Boolean).join(" · ");meta.append(genre,volume);if(book.author){const author=document.createElement("span");author.textContent="✍ "+book.author;meta.append(author)}
   const title=document.createElement("h3");title.textContent=book.title;
   const subtitle=document.createElement("p");subtitle.className="book-card-subtitle"+(book.subtitle?"":" book-empty-copy");subtitle.textContent=book.subtitle||"책 소개를 직접 작성할 수 있습니다.";
   const desc=document.createElement("p");desc.className="book-card-description"+(written?"":" book-empty-copy");desc.textContent=book.description||(written?"본문이 준비되었습니다.":canEditLibrary()?"아직 본문이 비어 있습니다. 편집하기를 눌러 직접 작성해 주세요.":"아직 관리자가 원고를 작성하지 않았습니다.");
