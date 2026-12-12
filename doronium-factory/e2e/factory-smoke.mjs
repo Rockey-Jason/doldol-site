@@ -549,6 +549,32 @@ try {
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
+  const slotRoundTrip = await savePage.evaluate(async () => {
+    const api = window.__doroniumFactoryTest;
+    const select = document.querySelector("#save-slot-select");
+    const menu = document.querySelector("#main-menu");
+    menu.hidden = false;
+    const options = [...select.options].map(option => option.value);
+    const switchTo = async slot => {
+      select.value = String(slot);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      const deadline = Date.now() + 8000;
+      while (api.saveSlotStatus().slot !== slot && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+      if (api.saveSlotStatus().slot !== slot) throw new Error("Save slot selection did not finish: " + slot);
+    };
+    await switchTo(2);
+    const slotTwoSaved = api.setMoneyForSaveSlotTest(222222);
+    await switchTo(1);
+    const slotOneMoney = api.snapshot().money;
+    const slotOneKey = api.saveSlotStatus().localKey;
+    await switchTo(2);
+    return { options, slotTwoSaved, slotOneMoney, slotTwoMoney: api.snapshot().money, slotOneKey, slotTwoKey: api.saveSlotStatus().localKey };
+  });
+  assert.deepEqual(slotRoundTrip.options, ["1", "2", "3"], "The menu must expose three manual save slots");
+  assert.ok(slotRoundTrip.slotTwoSaved, "The selected second slot must accept a validated save");
+  assert.equal(slotRoundTrip.slotOneMoney, saveProbe.money, "Switching slots must preserve slot one's independent progress");
+  assert.equal(slotRoundTrip.slotTwoMoney, 222222, "Slot two must restore its own saved progress");
+  assert.notEqual(slotRoundTrip.slotOneKey, slotRoundTrip.slotTwoKey, "Each manual slot must use a separate local key");
   await saveContext.close();
 
   const mouseContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });

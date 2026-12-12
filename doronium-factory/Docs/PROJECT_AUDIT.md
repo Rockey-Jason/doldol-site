@@ -19,7 +19,7 @@
 | Production | `production-runtime.js`, 75 installable building definitions, 294 resource definitions, 273 total recipes (256 catalog recipes) | Partial |
 | Failure | `failure-runtime.js`, `factory.js` | Partial; shared validated profile and deterministic RNG are active in the production tick; failures pause/ damage machines and paid repair restores 100%, but per-machine FailureProfile/residue/repair recipes remain incomplete |
 | Skill | `skill-runtime.js` | Partial; 20-node graph/runtime and some live modifiers |
-| Save | `save-store.js`, schema v5 | Checksum/backup/recovery, future-schema protection and browser local save/reload restoration; authenticated cloud session not exercised |
+| Save | `save-store.js`, schema v5 | Three independently selectable local/cloud slots (slot 1 retains the established key), per-slot checksum/backup/recovery and future-schema protection; authenticated cloud session not exercised |
 | Cloud | Supabase `dori_cloud_storage`, existing per-account key | Partial; schema compatibility checked in code, external session not exercised here |
 | Power / logistics | `factory-systems.js`, `custody-runtime.js`, local power networks and one-cell-per-tick conveyor reservations | Partial; bounded custody transfer events cover instrumented machine/inventory/conveyor paths, but full cable-port topology and global storage/elevator/shipping balance reconciliation remain open |
 | Fluids | `fluid-runtime.js`, pipe-connected networks, 12 L/s network bottleneck, powered pump, tank persistence, valve isolation and recipe-buffer delivery | Partial; pressure/temperature/contamination/leaks/branch routing are not yet simulated |
@@ -110,3 +110,11 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The save migration now returns a sorted list of unknown `doronium_*` identifiers found in inventory/runtime stacks, machine buffers, statistics, and elevator buffers after known aliases are migrated.
 - The loader writes these identifiers to the browser console as a compatibility warning; it does not guess a canonical mapping or modify the unknown values.
 - Synthetic regression coverage confirms that `doronium_crystal`, `doronium_resonant`, `doronium_prismatic`, and `doronium_void` are reported and preserved byte-for-byte in the test fixture. This does not inspect or rewrite any user's live save.
+
+
+## 2026-12-12 — Multi-slot save gameplay feature
+
+- Added three selectable save slots to the main menu and isolated each slot's local and per-user cloud key while retaining the old slot-1 keys.
+- Slot switching saves the current slot first, restores the selected slot, and pauses automatic cloud polling during the switch. Each slot retains its own schema protection and recovery snapshots.
+- Added storage-unit coverage and a browser round-trip test that stores different currency values in slots 1 and 2, switches twice, and verifies separate progress.
+- Code and automation evidence do not replace real multi-device account conflict testing.

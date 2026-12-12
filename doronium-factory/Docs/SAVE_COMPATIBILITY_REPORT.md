@@ -76,3 +76,12 @@ This report documents code compatibility logic and synthetic/test fixtures. It d
 ## 2026-12-12 — Unmapped ID diagnostic
 
 The load-time migration reports unknown `doronium_*` identifiers remaining after the known alias migration. The four previously unresolved identifiers `doronium_crystal`, `doronium_resonant`, `doronium_prismatic`, and `doronium_void` are preserved and listed for follow-up. A fixture test proves reporting and non-mutation; the canonical mapping still requires the authoritative B9 manifest and fixtures.
+
+
+## 2026-12-12 — Three independent manual save slots
+
+- Added three selectable save slots to the web main menu. Slot 1 keeps the legacy local/account-local key and existing cloud key unchanged; slot 2 and slot 3 append `_slot_2` / `_slot_3` to their respective local and cloud key bases.
+- Each slot uses the existing schema-v5 envelope, checksum, temporary write/read-back validation, and its own three recovery copies. Selecting another slot first saves the current state, then restores the selected local save and checks its matching cloud row when signed in.
+- Slot inspection is read-only. A future-schema slot remains protected and cannot be silently rewritten. Empty slots are not initialized until gameplay is saved.
+- Node tests cover key compatibility and safe slot listing. The browser regression test creates distinct progress in slots 1 and 2, switches between them, and checks that each restores independently.
+- The feature changes the application storage-key set but does not alter the Supabase table schema or existing slot-1 key. Production cross-device use still requires live-account verification.

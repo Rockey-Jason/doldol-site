@@ -146,6 +146,13 @@
       <button type="button" id="new-game-button" class="main-menu-action" disabled>
         <span class="main-menu-action-index">02</span><span class="main-menu-action-copy"><strong>새로 시작하기</strong><small>새로운 행성에서 첫 공장을 세웁니다.</small></span><span class="main-menu-action-arrow">→</span>
       </button>
+      <div class="save-slot-picker" style="display:grid;gap:6px;padding:11px 13px;margin:3px 0;border:1px solid rgba(154,181,207,.28);border-radius:12px;background:rgba(5,15,28,.66)">
+        <label for="save-slot-select" style="font-size:12px;font-weight:800;letter-spacing:.08em;color:#9db4c9">저장 슬롯</label>
+        <select id="save-slot-select" aria-label="저장 슬롯 선택" style="width:100%;min-height:40px;padding:8px 10px;border:1px solid rgba(154,181,207,.34);border-radius:8px;background:#10243a;color:#f2f7fc;font:inherit">
+          <option value="1">슬롯 1</option><option value="2">슬롯 2</option><option value="3">슬롯 3</option>
+        </select>
+        <small id="save-slot-info" aria-live="polite" style="color:#a9bdcf">저장 슬롯을 확인하고 있습니다.</small>
+      </div>
       <button type="button" id="main-menu-story-button" class="main-menu-action main-menu-action-story" hidden>
         <span class="main-menu-action-index">03</span><span class="main-menu-action-copy"><strong>스토리 다시 보기</strong><small>도로늄의 탄생 이야기를 감상합니다.</small></span><span class="main-menu-action-arrow">↺</span>
       </button>
@@ -181,6 +188,6 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=76"></script>
+<script type="module" src="./factory.js?v=77"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>

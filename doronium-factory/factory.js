@@ -5,13 +5,13 @@ import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
-import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=2";
+import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=3";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
-import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=2";
+import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -33,6 +33,7 @@ const SUPABASE_KEY = "sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const CLOUD_KEY = "doronium_factory_infinite_industry_v1";
 const LOCAL_KEY = "doronium_factory_infinite_industry_local_v1";
 let activeLocalKey = LOCAL_KEY;
+let activeSaveSlot = 1, activeCloudKey = CLOUD_KEY, saveSlotSwitchBusy = false;
 let saveBlockedForFutureSchema = false;
 const TILE = 46, STEP = 0.1, BUILDING_LIMIT = 180;
 const MACHINE_FAILURE_PROFILE = Object.freeze({
@@ -240,15 +241,57 @@ function saveHasProgress(){
   Number(S.player?.x??72)!==72||Number(S.player?.y??52)!==52||Number(S.survival?.health??100)!==100||inventoryChanged);
 }
 function markStoryViewed(){S.campaign??={};S.campaign.storySeenEver=true;try{localStorage.setItem(storySeenKey(),"1")}catch{}}
+function localKeyForSlot(slot=activeSaveSlot){
+ const base=authSession?.user?.id?LOCAL_KEY+"_"+authSession.user.id:LOCAL_KEY;
+ return saveSlotKey(base,slot);
+}
+function cloudKeyForSlot(slot=activeSaveSlot){return saveSlotKey(CLOUD_KEY,slot)}
+function updateSaveSlotMenu(){
+ const select=$("save-slot-select"),status=$("save-slot-info");
+ if(!select)return;
+ select.value=String(activeSaveSlot);
+ select.disabled=!cloudBootReady||saveSlotSwitchBusy;
+ try{
+  const slots=inspectSaveSlots(localStorage,authSession?.user?.id?LOCAL_KEY+"_"+authSession.user.id:LOCAL_KEY,SAVE_SLOT_COUNT);
+  for(const option of select.options){
+   const slot=slots[Number(option.value)-1];
+   option.textContent="슬롯 "+option.value+(slot?.blocked?" · 최신 버전 저장":slot?.hasSave?" · 저장 있음":" · 비어 있음");
+  }
+  const active=slots[activeSaveSlot-1];
+  if(status)status.textContent=active?.blocked?"최신 버전 저장 데이터가 있습니다. 읽기 전용으로 보호됩니다.":active?.hasSave?(active.savedAt?"저장 · "+active.savedAt:"저장된 공장이 있습니다."):"빈 슬롯입니다. 새로 시작하면 이 슬롯에 저장됩니다.";
+ }catch(error){if(status)status.textContent="저장 슬롯 목록을 읽을 수 없습니다.";console.warn("Save slot listing failed",error)}
+}
+async function activateSaveSlot(value){
+ const next=Number(value);
+ if(!Number.isInteger(next)||next<1||next>SAVE_SLOT_COUNT){updateMainMenu();return}
+ if(next===activeSaveSlot)return;
+ if(gameSessionStarted&&!E2E_MODE){toast("메인 메뉴에서 저장 슬롯을 바꿀 수 있습니다.","warn");updateMainMenu();return}
+ if(!cloudBootReady&&!E2E_MODE){toast("계정 저장 데이터를 확인한 뒤 슬롯을 바꿀 수 있습니다.","warn");updateMainMenu();return}
+ if(cloudBusy){toast("클라우드 저장이 끝난 뒤 슬롯을 바꿔 주세요.","warn");updateMainMenu();return}
+ saveSlotSwitchBusy=true;updateMainMenu();
+ try{
+  if(!saveBlockedForFutureSchema&&(hasExistingSave||dirty))await saveGame(true,true);
+  activeSaveSlot=next;activeLocalKey=localKeyForSlot(next);activeCloudKey=cloudKeyForSlot(next);
+  cloudUpdatedAt=null;saveBlockedForFutureSchema=false;S=freshState();hasExistingSave=false;dirty=false;savedPauseStateBeforeMenu=false;
+  const localResult=loadLocal();
+  if(localResult!=="future-schema-blocked"&&authSession)await loadCloudForUser(authSession);
+  renderAll();setViewMode(S.player.viewMode);updateMainMenu();
+  toast("저장 슬롯 "+next+"을 선택했습니다.");
+ }catch(error){
+  console.error("Save slot switch failed",error);toast("저장 슬롯을 바꾸지 못했습니다.","warn");
+  updateMainMenu();
+ }finally{saveSlotSwitchBusy=false;updateMainMenu()}
+}
 function updateMainMenu(){
  const continueButton=$("continue-game-button"),newGameButton=$("new-game-button"),storyButton=$("main-menu-story-button");
  if(!continueButton)return;
  continueButton.disabled=!hasExistingSave||saveBlockedForFutureSchema||!cloudBootReady;
  if(newGameButton)newGameButton.disabled=!!saveBlockedForFutureSchema||!cloudBootReady;
  if(storyButton)storyButton.hidden=!hasViewedStory();
+ updateSaveSlotMenu();
  const detail=$("continue-game-detail"),status=$("main-menu-status");
- if(detail)detail.textContent=!cloudBootReady?"계정 저장 데이터를 확인하고 있습니다.":saveBlockedForFutureSchema?"최신 게임 버전에서 저장 데이터를 열어 주세요.":hasExistingSave?(S.lastSavedAt?"저장된 공장으로 돌아갑니다.":"저장된 게임이 있습니다."):"아직 저장된 게임이 없습니다.";
- if(status)status.textContent=!cloudBootReady?"계정 저장 데이터를 확인하고 있습니다.":saveBlockedForFutureSchema?"더 최신 버전의 저장 데이터가 발견되어 덮어쓰기를 잠갔습니다.":hasExistingSave?"기존 공장 저장 데이터를 사용할 수 있습니다.":"새로운 산업 여정을 시작할 준비가 되었습니다.";
+ if(detail)detail.textContent=!cloudBootReady?"계정 저장 데이터를 확인하고 있습니다.":saveBlockedForFutureSchema?"최신 게임 버전에서 저장 데이터를 열어 주세요.":hasExistingSave?(S.lastSavedAt?"슬롯 "+activeSaveSlot+"의 공장으로 돌아갑니다.":"슬롯 "+activeSaveSlot+"에 저장된 게임이 있습니다."):"슬롯 "+activeSaveSlot+"은 비어 있습니다.";
+ if(status)status.textContent=!cloudBootReady?"계정 저장 데이터를 확인하고 있습니다.":saveBlockedForFutureSchema?"더 최신 버전의 저장 데이터가 발견되어 덮어쓰기를 잠갔습니다.":hasExistingSave?"슬롯 "+activeSaveSlot+"의 공장 저장 데이터를 사용할 수 있습니다.":"슬롯 "+activeSaveSlot+"에서 새로운 산업 여정을 시작할 수 있습니다.";
 }
 function showMainMenu(options={}){
  if(gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;
@@ -1656,7 +1699,7 @@ function wireControls(){
  $("overview-toggle").onclick=()=>toggleControlPanel("factory");$("clear-selection").onclick=()=>{selectedBuilding=null;renderMachineDetails();drawWorld()};
  $("pause-sim").onclick=()=>{S.paused=!S.paused;renderHud();markDirty();toast(S.paused?"시뮬레이션 일시정지":"시뮬레이션 재개")};
  $("speed-sim").onclick=()=>{S.simSpeed=S.simSpeed===1?2:S.simSpeed===2?3:1;renderHud();markDirty()};
- $("save-now").onclick=()=>saveGame(true);$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("settings-open").onclick=settingsModal;
+ $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("settings-open").onclick=settingsModal;
  $("help-toggle").onclick=()=>$("world-help").classList.toggle("hidden");$("map-toggle").onclick=()=>showModal("돌돌행성 지도","<p>현재 탐험 구역은 Factory Valley입니다. 숲·수원지·광맥·돌이 고기 숲을 탐험하고, 지도 위에 생산 시설을 직접 배치하세요.</p><p>지도 좌표는 타일당 32m입니다. 이동은 WASD 또는 빈 타일 클릭, 화면 이동은 드래그, 확대는 휠 또는 +/− 버튼입니다.</p>",[{label:"확인",cls:"primary"}]);
  const card=canvas;
  let pointer=null,mapPointer=null;const activePointers=new Map();
@@ -1869,7 +1912,7 @@ function loadLocal(){
 }
 function setSaveMessage(value){$("save-message").textContent=value}
 function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const custody=validateCustodyLedger(S.runtime);if(!custody.valid)throw new Error("저장 전 소유권 원장 검증 실패: "+custody.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
-async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",CLOUD_KEY).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);toast("클라우드 저장 데이터를 불러왔습니다.");setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
+async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);toast("클라우드 저장 데이터를 불러왔습니다.");setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
 async function initCloud(){
  try{
   const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm");
@@ -1878,7 +1921,7 @@ async function initCloud(){
   const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
   authSession=data.session;
   if(authSession){
-   activeLocalKey=LOCAL_KEY+"_"+authSession.user.id;saveBlockedForFutureSchema=false;
+   activeSaveSlot=1;activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
    const accountLocal=loadLocal();
    if(!accountLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
    const found=await loadCloudForUser(authSession);
@@ -1889,14 +1932,14 @@ async function initCloud(){
    queueMicrotask(async()=>{
     const previous=authSession?.user?.id;authSession=session;
     if(session?.user?.id&&session.user.id!==previous){
-     activeLocalKey=LOCAL_KEY+"_"+session.user.id;saveBlockedForFutureSchema=false;
+     activeSaveSlot=1;activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
      const accountLocal=loadLocal();
      if(!accountLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
      dirty=false;const found=await loadCloudForUser(session);
      if(!found){renderAll();await saveGame(true)}
      updateMainMenu();
     }else if(!session){
-     activeLocalKey=LOCAL_KEY;saveBlockedForFutureSchema=false;
+     activeSaveSlot=1;activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
      const guestLocal=loadLocal();
      if(!guestLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
      renderAll();setCloud("","로그인 필요");saveLocal();updateMainMenu();
@@ -1910,8 +1953,8 @@ async function initCloud(){
   cloudBootReady=true;updateMainMenu();return false;
  }
 }
-async function saveGame(force=false){if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:CLOUD_KEY,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");toast("클라우드 저장에 실패했습니다. 이 기기 저장은 보존했습니다.","warn")}finally{cloudBusy=false}}
-async function pollCloud(){if(!cloudClient||!authSession?.user?.id||cloudBusy)return;try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",CLOUD_KEY).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data)return;const remote=data.updated_at||data.storage_value?.savedAt;if(!remote||remote===cloudUpdatedAt)return;if(dirty){setCloud("syncing","다른 기기 변경 감지");toast("다른 기기의 저장 데이터가 있습니다. 저장 후 새로고침하면 최신 진행도를 불러옵니다.","warn");return}const envelope=data.storage_value;if(envelope?.state){const validation=validateSaveEnvelope(envelope);if(validation.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("더 최신 클라우드 저장 데이터가 있어 저장을 잠갔습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return}if(validation.valid){hydrateState(envelope.state);S.lastSavedAt=remote;cloudUpdatedAt=remote;hasExistingSave=saveHasProgress();if(!gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,remote);renderAll();setViewMode(S.player.viewMode);updateMainMenu();setCloud("online","다른 기기와 동기화");toast("다른 기기의 공장 진행도를 동기화했습니다.")}}}catch(e){console.warn("Cloud polling error",e)}}
+async function saveGame(force=false,allowSlotSwitch=false){if(saveSlotSwitchBusy&&!allowSlotSwitch)return;if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:activeCloudKey,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");toast("클라우드 저장에 실패했습니다. 이 기기 저장은 보존했습니다.","warn")}finally{cloudBusy=false}}
+async function pollCloud(){if(!cloudClient||!authSession?.user?.id||cloudBusy||saveSlotSwitchBusy)return;try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data)return;const remote=data.updated_at||data.storage_value?.savedAt;if(!remote||remote===cloudUpdatedAt)return;if(dirty){setCloud("syncing","다른 기기 변경 감지");toast("다른 기기의 저장 데이터가 있습니다. 저장 후 새로고침하면 최신 진행도를 불러옵니다.","warn");return}const envelope=data.storage_value;if(envelope?.state){const validation=validateSaveEnvelope(envelope);if(validation.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("더 최신 클라우드 저장 데이터가 있어 저장을 잠갔습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return}if(validation.valid){hydrateState(envelope.state);S.lastSavedAt=remote;cloudUpdatedAt=remote;hasExistingSave=saveHasProgress();if(!gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,remote);renderAll();setViewMode(S.player.viewMode);updateMainMenu();setCloud("online","다른 기기와 동기화");toast("다른 기기의 공장 진행도를 동기화했습니다.")}}}catch(e){console.warn("Cloud polling error",e)}}
 function scheduleWorldFrame(){
  if(worldFrameHandle||document.hidden)return;
  worldFrameHandle=requestAnimationFrame(animationFrame);
@@ -2175,7 +2218,10 @@ if(E2E_MODE){
    return {found:true,level:deposit.level,type:deposit.type,depleted:beforeAmount-deposit.amount,added:itemCount(deposit.type)-before,quality:stack?.quality??null,purity:stack?.purity??null,runtimeValid:validateRuntimeState(S).valid};
   }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
  },
- saveMigrationTest(){
+ saveSlotStatus:()=>({slot:activeSaveSlot,localKey:activeLocalKey,cloudKey:activeCloudKey}),
+  activateSaveSlot,
+  setMoneyForSaveSlotTest(value){S.money=Math.max(0,Math.floor(Number(value)||0));markDirty();return saveLocal()},
+  saveMigrationTest(){
    const previous=structuredClone(S);
    try{
     S=freshState();

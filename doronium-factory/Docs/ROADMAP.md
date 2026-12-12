@@ -5,7 +5,7 @@ Status means repository evidence only; a code path or screen does not equal a re
 | Phase | Status | Remaining gate |
 |---|---|---|
 | 0 Audit | Partial | Audit, feature, bug, decision, and priority reports exist; real devices, user-save samples, and long-session execution are unverified. |
-| 1 Foundation | Partial | Runtime modules, schema checks, and CI exist. This doc set improves product/architecture knowledge; error telemetry, full ownership ledger, and independent authoritative tick passes remain open. |
+| 1 Foundation | Partial | Runtime modules, schema checks, CI, and three independent local/cloud save slots exist. This doc set improves product/architecture knowledge; error telemetry, full ownership ledger, and independent authoritative tick passes remain open. |
 | 2 Core loop | Partial | Explore, gather, build, produce, power, transport, research, and expand are connected; some logistics and skill effects remain incomplete. |
 | 3 Major systems | Partial | Terrain, mining, construction, research, saves, power, fluids, and production exist with documented conflicts and gaps. |
 | 4 Visual/UX | Partial | Web 3D scene and touch UI exist; final art/audio coverage and physical-device UX are not verified. |

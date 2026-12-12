@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSaveEnvelope,decodeSave,readBestSave,restoreSaveCandidate,writeSaveEnvelope,validateSaveEnvelope} from "./save-store.js";
+import {createSaveEnvelope,decodeSave,inspectSaveSlots,readBestSave,restoreSaveCandidate,SAVE_SLOT_COUNT,saveSlotKey,writeSaveEnvelope,validateSaveEnvelope} from "./save-store.js";
 
 function memoryStorage(){
  const data=new Map();
@@ -85,4 +85,28 @@ test("failed temp write never overwrites the current main save",()=>{
  const failing={getItem:storage.getItem,setItem:(name,value)=>{if(name===key+"_tmp")throw new Error("quota");storage.setItem(name,value)},removeItem:storage.removeItem};
  assert.throws(()=>writeSaveEnvelope(failing,key,{inventory:{wood:99}},"bad"),/quota/);
  assert.equal(storage.getItem(key),original);
+});
+
+
+test("manual save slots preserve the legacy key and isolate additional slots",()=>{
+ assert.equal(SAVE_SLOT_COUNT,3);
+ assert.equal(saveSlotKey("factory",1),"factory");
+ assert.equal(saveSlotKey("factory",2),"factory_slot_2");
+ assert.equal(saveSlotKey("factory",3),"factory_slot_3");
+ assert.throws(()=>saveSlotKey("factory",0),/INVALID_SAVE_SLOT/);
+ assert.throws(()=>saveSlotKey("factory",4),/INVALID_SAVE_SLOT/);
+});
+
+test("save slot inspection reports save and future-schema states without rewriting storage",()=>{
+ const storage=memoryStorage(),base="factory";
+ writeSaveEnvelope(storage,saveSlotKey(base,2),{inventory:{wood:12}},"slot-two");
+ storage.setItem(saveSlotKey(base,3),JSON.stringify({version:3,schemaVersion:99,savedAt:"2026-12-01T00:00:00.000Z",state:{inventory:{wood:99}}}));
+ const before=storage.dump();
+ const slots=inspectSaveSlots(storage,base);
+ assert.deepEqual(slots.map(slot=>({slot:slot.slot,hasSave:slot.hasSave,blocked:slot.blocked,savedAt:slot.savedAt})),[
+  {slot:1,hasSave:false,blocked:false,savedAt:null},
+  {slot:2,hasSave:true,blocked:false,savedAt:"slot-two"},
+  {slot:3,hasSave:true,blocked:true,savedAt:"2026-12-01T00:00:00.000Z"}
+ ]);
+ assert.deepEqual(storage.dump(),before,"slot inspection is read-only");
 });
