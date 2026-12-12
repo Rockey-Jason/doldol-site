@@ -7,7 +7,7 @@ import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commi
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
 import { createSaveEnvelope, decodeSave, readBestSave, restoreSaveCandidate, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=2";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
-import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=2";
+import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=3";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
@@ -1836,6 +1836,7 @@ function hydrateState(input){markSceneDirty();const incoming=input&&typeof input
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);
  const doroniumMigration=migrateDoroniumSave(S);
  if(doroniumMigration.migrated)syncLegacyInventory(S);
+ if(doroniumMigration.unmappedIDs?.length)console.warn("[Doronium save compatibility] Unmapped IDs were preserved:",doroniumMigration.unmappedIDs);
  if(S.fusionJob&&Number(S.fusionJob.manifestVersion||0)<2){
   if(S.fusionJob.inputCustody==="reserved")releaseFusionInputs(S,S.fusionJob.reservationIDs||[]);
   syncLegacyInventory(S);S.fusionJob=null;S.fusionMigrationNotice=true;

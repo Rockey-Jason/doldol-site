@@ -44,6 +44,7 @@
 8. 클라우드 저장 실패 시 로컬 저장을 성공한 것으로 오인하지 않는다. UI에는 로컬/클라우드 상태를 별도로 표시한다.
 9. Doronium alias remapping은 ItemStack/reservation, inventory/meta/stats, machine variant/filter/input/output queue 및 mine elevator buffer에 적용한다. alias와 canonical ID가 함께 있으면 quantity merge를 수행하고 elevator quality/purity는 quantity-weighted로 보존한다.
 10. 이전 runtime 세이브에는 빈 custody journal을 추가한다. 이후 계측된 이동은 event ID를 이어서 저장한다. 기존 실제 사용자 데이터의 일괄 migration 실행을 의미하지 않는다.
+11. 알려진 alias가 아닌 `doronium_*` ID는 canonical ID를 추측하지 않는다. 로더가 해당 ID를 진단 목록과 콘솔 경고에 기록하되, inventory/runtime/machine/elevator 저장 값은 보존한다.
 
 ## 테스트 기대값
 
@@ -54,6 +55,7 @@
 - 3회 backup rotation 순서 보존
 - main corrupt → valid backup 복구
 - temporary write 실패 → 기존 main 보존
+- 미해결 Doronium ID 표시 및 저장 객체 비변경
 - 스킬 point / stack / failure RNG / event ID 저장 후 이어짐
 
 실제 계정 데이터에 대해 자동 migration을 수행했다는 의미는 아니다. 테스트 데이터와 실제 사용자 세이브는 구분한다.
@@ -69,3 +71,8 @@
 - Browser screenshots are in [artifact 15312905648](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389/artifacts/15312905648).
 
 This report documents code compatibility logic and synthetic/test fixtures. It does not claim that an actual user's cloud/local save has been fetched, migrated or rewritten by these tests.
+
+
+## 2026-12-12 — Unmapped ID diagnostic
+
+The load-time migration reports unknown `doronium_*` identifiers remaining after the known alias migration. The four previously unresolved identifiers `doronium_crystal`, `doronium_resonant`, `doronium_prismatic`, and `doronium_void` are preserved and listed for follow-up. A fixture test proves reporting and non-mutation; the canonical mapping still requires the authoritative B9 manifest and fixtures.

@@ -9,7 +9,7 @@ Status means repository evidence only; a code path or screen does not equal a re
 | 2 Core loop | Partial | Explore, gather, build, produce, power, transport, research, and expand are connected; some logistics and skill effects remain incomplete. |
 | 3 Major systems | Partial | Terrain, mining, construction, research, saves, power, fluids, and production exist with documented conflicts and gaps. |
 | 4 Visual/UX | Partial | Web 3D scene and touch UI exist; final art/audio coverage and physical-device UX are not verified. |
-| 5 Advanced systems | Partial | Failure, fluid, custody, fusion, and campaign flows exist; canonical Doronium input compatibility, shipping, and large-scale automation remain open. |
+| 5 Advanced systems | Partial | Failure, fluid, custody, fusion, and campaign flows exist; canonical Doronium input compatibility, shipping, and large-scale automation remain open. Unknown save IDs are now reported and preserved; the canonical mapping is still unresolved. |
 | 6 Platforms | Web only | Current web build is the supported artifact here. Windows/Steam/Deck/Android/iOS builds and tests are not evidenced by this repository's CI. |
 | 7 Release validation | Not ready | Requires canonical data resolution, long-session and large-factory performance, real devices, account sync, and release materials. |
 | 8 Live operations | Not verified | Existing Pages deployment is outside this branch. Monitoring, rollback rehearsal, and support process need release-owner verification. |
