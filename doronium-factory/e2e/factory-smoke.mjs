@@ -587,6 +587,8 @@ try {
   assert.ok(await savePage.evaluate(() => window.__doroniumFactoryTest.saveNowForTest()), "The in-transit shipment must save immediately");
   await savePage.reload({ waitUntil: "domcontentloaded" });
   await savePage.waitForFunction(() => !!window.__doroniumFactoryTest, { timeout: 45000 });
+  assert.equal(await savePage.evaluate(() => window.__doroniumFactoryTest.saveSlotStatus().slot), 2,
+    "The selected save slot must remain active after a browser reload");
   const restoredShipment = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(restoredShipment.deliveryLedger[0]?.status, "IN_TRANSIT", "An in-transit shipment must survive a page reload");
   await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(100));

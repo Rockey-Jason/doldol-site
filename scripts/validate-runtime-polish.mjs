@@ -197,8 +197,10 @@ assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
 assert.ok(factoryIndex.includes('href="./factory.css?v=19"'),
   "The updated factory stylesheet must use a fresh cache version.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=78"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=79"'),
   "The updated factory controller must use the current cache version.");
+assert.ok(factory.includes("function readActiveSaveSlotPreference"),
+  "The selected factory save slot must survive a browser reload.");
 assert.ok(factoryIndex.includes('id="delivery-contract-list"'),
   "The factory inventory must expose the delivery contract board.");
 assert.ok(factoryIndex.includes('id="main-menu"') && factoryIndex.includes('id="story-scene-art"'),

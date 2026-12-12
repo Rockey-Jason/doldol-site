@@ -33,8 +33,14 @@ const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 const CLOUD_KEY = "doronium_factory_infinite_industry_v1";
 const LOCAL_KEY = "doronium_factory_infinite_industry_local_v1";
-let activeLocalKey = LOCAL_KEY;
-let activeSaveSlot = 1, activeCloudKey = CLOUD_KEY, saveSlotSwitchBusy = false;
+const ACTIVE_SAVE_SLOT_KEY = "doronium_factory_active_slot_v1";
+function readActiveSaveSlotPreference(){
+ try{const slot=Number(localStorage.getItem(ACTIVE_SAVE_SLOT_KEY));return Number.isInteger(slot)&&slot>=1&&slot<=SAVE_SLOT_COUNT?slot:1}catch{return 1}
+}
+function persistActiveSaveSlotPreference(slot){try{localStorage.setItem(ACTIVE_SAVE_SLOT_KEY,String(slot))}catch{}}
+let activeSaveSlot = readActiveSaveSlotPreference();
+let activeLocalKey = saveSlotKey(LOCAL_KEY,activeSaveSlot);
+let activeCloudKey = saveSlotKey(CLOUD_KEY,activeSaveSlot), saveSlotSwitchBusy = false;
 let saveBlockedForFutureSchema = false;
 const TILE = 46, STEP = 0.1, BUILDING_LIMIT = 180;
 const MACHINE_FAILURE_PROFILE = Object.freeze({
@@ -273,6 +279,7 @@ async function activateSaveSlot(value){
  try{
   if(!saveBlockedForFutureSchema&&(hasExistingSave||dirty))await saveGame(true,true);
   activeSaveSlot=next;activeLocalKey=localKeyForSlot(next);activeCloudKey=cloudKeyForSlot(next);
+  persistActiveSaveSlotPreference(next);
   cloudUpdatedAt=null;saveBlockedForFutureSchema=false;S=freshState();hasExistingSave=false;dirty=false;savedPauseStateBeforeMenu=false;
   const localResult=loadLocal();
   if(localResult!=="future-schema-blocked"&&authSession)await loadCloudForUser(authSession);
@@ -1954,7 +1961,7 @@ async function initCloud(){
   const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
   authSession=data.session;
   if(authSession){
-   activeSaveSlot=1;activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
+   activeSaveSlot=readActiveSaveSlotPreference();activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
    const accountLocal=loadLocal();
    if(!accountLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
    const found=await loadCloudForUser(authSession);
@@ -1965,14 +1972,14 @@ async function initCloud(){
    queueMicrotask(async()=>{
     const previous=authSession?.user?.id;authSession=session;
     if(session?.user?.id&&session.user.id!==previous){
-     activeSaveSlot=1;activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
+     activeSaveSlot=readActiveSaveSlotPreference();activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
      const accountLocal=loadLocal();
      if(!accountLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
      dirty=false;const found=await loadCloudForUser(session);
      if(!found){renderAll();await saveGame(true)}
      updateMainMenu();
     }else if(!session){
-     activeSaveSlot=1;activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
+     activeSaveSlot=readActiveSaveSlotPreference();activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
      const guestLocal=loadLocal();
      if(!guestLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
      renderAll();setCloud("","로그인 필요");saveLocal();updateMainMenu();
