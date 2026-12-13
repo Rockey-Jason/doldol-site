@@ -11,7 +11,7 @@
 | doldol-site-admin | 정적 HTML/CSS/JS, Supabase, 편집 화면 | c5aae4b5 | 관리자 품질 게이트와 Pages 배포 성공 |
 | dori-arena | Canvas 게임, worker.js, Cloudflare Worker, D1, Durable Objects | dc3f1432 | 품질 게이트 성공; 실계정 2인 PvP/실기기 검증 미완료 |
 | rockey-chess | React 19, Vite, Supabase JS, chess.js, Stockfish | 20ef81ed | CI 및 Pages 배포 성공(2026-11-29) |
-| rockey-chess-rockeywar | 정적 웹, 12×12 규칙 엔진 ES module, AI Worker | 829be9c8 | 배포 전 규칙 테스트 게이트 추가 및 main 병합 |
+| rockey-chess-rockeywar | 정적 웹, 12×12 규칙 엔진 ES module, AI Worker | 829be9c8 | 규칙 테스트 게이트 추가; 2026-12-13 main 품질 게이트 및 Pages 배포 성공 |
 | dori-ai | Python 3.11, NumPy 자체 Transformer, 검색/근거 계층, 학습·평가 스크립트 | c8992d61 | CI/회귀 테스트 성공; 장기 학습 실행은 별도 확인 필요 |
 | rockeywar-card | 정적 HTML/CSS/JS 카드 게임 | 36472cfc | 마지막 확인 배포 2026-10-18; 별도 자동 테스트 워크플로 미확인 |
 
