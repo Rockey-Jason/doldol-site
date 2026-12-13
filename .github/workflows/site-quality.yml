@@ -29,6 +29,9 @@ jobs:
       - name: Check site files, inline scripts, local assets and JSON
         run: node scripts/site-quality-check.mjs
 
+      - name: Validate expanded programming academy content library
+        run: node scripts/validate-academy-library.mjs
+
       - name: Validate homepage navigation, accessibility and cache integrity
         run: node scripts/validate-home-experience.mjs
 

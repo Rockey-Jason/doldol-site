@@ -40,6 +40,8 @@ jobs:
         run: node scripts/validate-home-experience.mjs
       - name: Validate PWA manifest, launcher icons, install prompt and offline cache
         run: node scripts/validate-pwa.mjs
+      - name: Validate expanded programming academy content library
+        run: node scripts/validate-academy-library.mjs
       - name: Validate SEO metadata and sitemap
         run: node scripts/site-seo-build.mjs --check
       - name: Run repository-wide quality checks

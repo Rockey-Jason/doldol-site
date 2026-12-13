@@ -29,7 +29,11 @@ const APP_SHELL = [
   scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
   scopedUrl("css/dori-foundation.css?v=20261116-premium-ui-2"),
   scopedUrl("css/home.css?v=20261128-home-css-2"),
-  scopedUrl("css/public-landing.css?v=20261213-public-landing-1")
+  scopedUrl("css/public-landing.css?v=20261213-public-landing-1"),
+  scopedUrl("admin-programming-academy.html"),
+  scopedUrl("css/admin-programming-academy.css?v=20261213-academy-2"),
+  scopedUrl("js/admin-programming-academy-library.js?v=20261213-academy-library-2"),
+  scopedUrl("js/admin-programming-academy.js?v=20261213-academy-2")
 ];
 
 self.addEventListener("install", (event) => {

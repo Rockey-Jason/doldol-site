@@ -12,7 +12,16 @@ const defaultDrafts = {
  js:"document.querySelector(\"#helloButton\").addEventListener(\"click\", () => {\n  document.querySelector(\"#message\").textContent = \"첫 번째 상호작용을 만들었어요!\";\n});\nconsole.log(\"웹 실습이 시작되었습니다.\");",
  python:"name = \"돌이\"\nlessons_completed = 3\n\nprint(\"안녕하세요, \" + name + \"!\")\nprint(\"완료한 강의:\", lessons_completed)\n\nfor number in range(1, 4):\n    print(\"연습 문제\", number)"
 };
-const DEFAULT_STATE = { theme:"dark", completed:[], scores:[], projects:{}, notes:{}, drafts:defaultDrafts, currentLesson:"computer-files" };
+const DEFAULT_STATE = { theme:"dark", completed:[], completedConcepts:[], scores:[], projects:{}, notes:{}, drafts:defaultDrafts, currentLesson:"computer-files" };
+const BANK_PAGE_SIZE = 30;
+let conceptPage = 1;
+let questionPage = 1;
+let conceptTotal = 0;
+let questionTotal = 0;
+let conceptFilters = { query:"", track:"all", level:"all" };
+let questionFilters = { query:"", track:"all", level:"all", pageSize:30 };
+let currentQuizLabel = "평가";
+let currentQuizMode = "legacy";
 let state = loadState();
 let supabase = null;
 let toastTimer = null;
@@ -29,7 +38,7 @@ let authGeneration = 0;
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-    return { ...DEFAULT_STATE, ...saved, completed:Array.isArray(saved.completed)?saved.completed:[], scores:Array.isArray(saved.scores)?saved.scores:[], projects:saved.projects||{}, notes:saved.notes||{}, drafts:{...defaultDrafts,...(saved.drafts||{})} };
+    return { ...DEFAULT_STATE, ...saved, completed:Array.isArray(saved.completed)?saved.completed:[], completedConcepts:Array.isArray(saved.completedConcepts)?saved.completedConcepts:[], scores:Array.isArray(saved.scores)?saved.scores:[], projects:saved.projects||{}, notes:saved.notes||{}, drafts:{...defaultDrafts,...(saved.drafts||{})} };
   } catch (_) { return structuredCloneSafe(DEFAULT_STATE); }
 }
 function structuredCloneSafe(value) {
@@ -279,19 +288,21 @@ function updateProgress() {
   if ($("statProjects")) $("statProjects").textContent = Object.values(state.projects).filter(p => p && p.started && !p.done).length;
 }
 function setView(view) {
-  const known = ["overview","catalog","lesson","studio","quizzes","projects","languages","library"];
+  const known = ["overview","catalog","concepts","lesson","studio","question-bank","quizzes","projects","languages","library"];
   if (!known.includes(view)) view = "overview";
   currentView = view;
   document.querySelectorAll(".academy-view").forEach(node => node.classList.toggle("active", node.id === "view-" + view));
   document.querySelectorAll(".nav-item").forEach(node => node.classList.toggle("active", node.dataset.view === view || (view === "lesson" && node.dataset.view === "catalog")));
-  const labels = {overview:"OVERVIEW",catalog:"CURRICULUM",lesson:"LESSON",studio:"CODE LAB",quizzes:"ASSESSMENT",projects:"PROJECTS",languages:"LANGUAGE ATLAS",library:"REFERENCE LIBRARY"};
+  const labels = {overview:"OVERVIEW",catalog:"CURRICULUM",concepts:"KNOWLEDGE LIBRARY",lesson:"LESSON",studio:"CODE LAB","question-bank":"QUESTION BANK",quizzes:"ASSESSMENT",projects:"PROJECTS",languages:"LANGUAGE ATLAS",library:"REFERENCE LIBRARY"};
   $("breadcrumbCurrent").textContent = labels[view] || "OVERVIEW";
   $("academySidebar").classList.remove("open");
   $("academyScrim").classList.remove("show");
   window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   if (view === "overview") renderOverview();
   if (view === "catalog") renderCatalog();
-  if (view === "quizzes") { renderQuizHistory(); $("questionCount").textContent = QUIZZES.length; }
+  if (view === "concepts") renderConceptBank();
+  if (view === "question-bank") renderQuestionBank();
+  if (view === "quizzes") { renderQuizHistory(); $("questionCount").textContent = (window.DoriAcademyLibrary?.getStats().questionCount || 0) + QUIZZES.length; }
   if (view === "projects") renderProjects();
   if (view === "languages") renderLanguages();
   if (view === "library") renderResources();
@@ -466,6 +477,8 @@ function renderQuizHistory() {
 }
 function startQuiz(tier, track = "all") {
   currentTier = tier;
+  currentQuizMode = "legacy";
+  currentQuizLabel = ({basic:"기본 평가",advanced:"심화 평가",practical:"실전 평가"})[tier] || "평가";
   const pool = QUIZZES.filter(q => q.tier === tier && (track === "all" || q.track === track));
   const source = pool.length >= 5 ? pool : QUIZZES.filter(q => q.tier === tier);
   currentQuestions = source.slice().sort(()=>Math.random()-.5).slice(0,Math.min(10,source.length));
@@ -473,8 +486,8 @@ function startQuiz(tier, track = "all") {
   renderQuizForm(tier);
 }
 function renderQuizForm(tier) {
-  const labels = {basic:"기본 문제",advanced:"심화 문제",practical:"실전 문제"};
-  const desc = {basic:"핵심 문법과 개념을 정확하게 이해했는지 확인합니다.",advanced:"코드 구조와 기술적 선택의 이유를 판단합니다.",practical:"실제 개발 상황에서 문제를 분석하고 해결 방향을 고릅니다."};
+  const labels = {basic:"기본 문제",intermediate:"중급 문제",advanced:"고급 문제",practical:"실전 문제"};
+  const desc = {basic:"핵심 문법과 개념을 정확하게 이해했는지 확인합니다.",intermediate:"동작 원리·구현·오류 분석과 테스트 판단을 확인합니다.",advanced:"보안·성능·구조 설계와 실전 트레이드오프를 평가합니다.",practical:"실제 개발 상황에서 문제를 분석하고 해결 방향을 고릅니다."};
   $("quizWorkspace").innerHTML = '<div class="quiz-head"><div><span class="eyebrow">LEVEL CHECKPOINT</span><h3>' + labels[tier] + '</h3><p class="muted-empty">' + desc[tier] + '</p></div><span class="panel-count">' + currentQuestions.length + ' QUESTIONS</span></div><form id="quizForm"><div class="quiz-question-list">' + currentQuestions.map((q,i) => '<article class="quiz-question"><small>QUESTION ' + String(i+1).padStart(2,"0") + ' · ' + escapeHTML(getTrack(q.track).name) + '</small><h4>' + escapeHTML(q.q) + '</h4><div class="quiz-options">' + q.o.map((option,j)=>'<label class="quiz-option"><input type="radio" name="q' + i + '" value="' + j + '"><span>' + String.fromCharCode(65+j) + '. ' + escapeHTML(option) + '</span></label>').join("") + '</div></article>').join("") + '</div><div class="quiz-submit-row"><p>70점 이상이면 이번 평가를 통과합니다.</p><button class="academy-button primary" type="submit">답안 제출하고 채점하기 ↗</button></div></form>';
   $("quizForm").addEventListener("submit",submitQuiz);
 }
@@ -487,13 +500,143 @@ function submitQuiz(event) {
   const correct = currentQuestions.filter((q,i)=>answers[i]===q.a).length;
   const score = Math.round(correct / currentQuestions.length * 100);
   const passed = score >= 70;
-  const record = { tier:currentTier, label:({basic:"기본 평가",advanced:"심화 평가",practical:"실전 평가"})[currentTier], score, passed, correct, total:currentQuestions.length, at:new Date().toISOString() };
+  const record = { tier:currentTier, label:currentQuizLabel, score, passed, correct, total:currentQuestions.length, at:new Date().toISOString() };
   state.scores.push(record); state.scores = state.scores.slice(-100); saveState();
   renderQuizHistory();
   let review = currentQuestions.map((q,i) => '<div class="quiz-review"><h4>' + (answers[i]===q.a ? '✓ 정답' : '✕ 정답: ' + String.fromCharCode(65+q.a)) + ' · ' + escapeHTML(q.q) + '</h4><p>' + escapeHTML(q.e) + '</p></div>').join("");
   $("quizWorkspace").innerHTML = '<div class="quiz-result"><span class="eyebrow">ASSESSMENT RESULT</span><strong>' + score + '점 · ' + (passed ? '통과!' : '다시 도전해 보세요') + '</strong><p>' + correct + '개 정답 / ' + currentQuestions.length + '개 문항. ' + (passed ? '좋아요! 해설을 읽고 다음 수준에 도전하세요.' : '틀린 문제의 해설을 읽고 강의로 돌아가 복습해 보세요.') + '</p><div style="margin-top:13px"><button class="academy-button primary" id="retryQuiz" type="button">같은 수준 다시 풀기</button> <button class="academy-button ghost" id="nextTierQuiz" type="button">' + (currentTier==="basic"?"심화 문제":currentTier==="advanced"?"실전 문제":"기본 문제") + '</button></div>' + review + '</div>';
-  $("retryQuiz").onclick = () => startQuiz(currentTier);
-  $("nextTierQuiz").onclick = () => startQuiz(currentTier==="basic"?"advanced":currentTier==="advanced"?"practical":"basic");
+  $("retryQuiz").onclick = () => currentQuizMode === "library" ? startBankQuiz(currentTier, questionFilters.track) : startQuiz(currentTier);
+  $("nextTierQuiz").textContent = currentQuizMode === "library"
+    ? (currentTier === "basic" ? "중급 문제" : currentTier === "intermediate" ? "고급 문제" : "기본 문제")
+    : (currentTier === "basic" ? "심화 문제" : currentTier === "advanced" ? "실전 문제" : "기본 문제");
+  $("nextTierQuiz").onclick = () => {
+    const next = currentTier === "basic" ? (currentQuizMode === "library" ? "intermediate" : "advanced") :
+      currentTier === "intermediate" ? "advanced" : currentTier === "advanced" ? (currentQuizMode === "library" ? "basic" : "practical") : "basic";
+    if (currentQuizMode === "library") startBankQuiz(next, questionFilters.track);
+    else startQuiz(next);
+  };
+}
+
+function getAcademyLibrary() {
+  const library = window.DoriAcademyLibrary;
+  if (!library) throw new Error("학습 자료를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
+  return library;
+}
+function fillBankTrackSelect(id, currentValue) {
+  const select = $(id);
+  if (!select || select.dataset.ready === "true") return;
+  const tracks = getAcademyLibrary().getStats().tracks;
+  select.innerHTML = '<option value="all">모든 분야</option>' + tracks.map(track =>
+    '<option value="' + escapeHTML(track.id) + '">' + escapeHTML(track.name) + '</option>').join("");
+  select.value = currentValue || "all";
+  select.dataset.ready = "true";
+}
+function renderBankStats() {
+  const stats = getAcademyLibrary().getStats();
+  $("conceptStatTotal").textContent = stats.conceptCount.toLocaleString("ko-KR");
+  $("conceptSummaryTotal").textContent = stats.conceptCount.toLocaleString("ko-KR");
+  $("conceptBasicCount").textContent = stats.conceptsByLevel["기본"].toLocaleString("ko-KR");
+  $("conceptMiddleCount").textContent = stats.conceptsByLevel["중급"].toLocaleString("ko-KR");
+  $("conceptAdvancedCount").textContent = stats.conceptsByLevel["고급"].toLocaleString("ko-KR");
+  $("bankStatTotal").textContent = stats.questionCount.toLocaleString("ko-KR");
+  $("bankSummaryTotal").textContent = stats.questionCount.toLocaleString("ko-KR");
+  $("bankBasicCount").textContent = stats.questionsByLevel["기본"].toLocaleString("ko-KR");
+  $("bankMiddleCount").textContent = stats.questionsByLevel["중급"].toLocaleString("ko-KR");
+  $("bankAdvancedCount").textContent = stats.questionsByLevel["고급"].toLocaleString("ko-KR");
+  $("questionCount").textContent = (stats.questionCount + QUIZZES.length).toLocaleString("ko-KR");
+}
+function renderConceptBank() {
+  const library = getAcademyLibrary();
+  fillBankTrackSelect("conceptTrackFilter", conceptFilters.track);
+  renderBankStats();
+  const result = library.getConceptPage({page:conceptPage,pageSize:BANK_PAGE_SIZE,query:conceptFilters.query,track:conceptFilters.track,level:conceptFilters.level});
+  conceptTotal = result.total;
+  conceptPage = result.page;
+  $("conceptResultCount").textContent = result.total.toLocaleString("ko-KR") + "개 자료";
+  $("conceptPageInfo").textContent = result.page.toLocaleString("ko-KR") + " / " + result.pageCount.toLocaleString("ko-KR");
+  $("conceptPageSummary").textContent = result.page.toLocaleString("ko-KR") + "페이지 · 총 " + result.total.toLocaleString("ko-KR") + "개";
+  $("conceptPrev").disabled = $("conceptPrevBottom").disabled = result.page <= 1;
+  $("conceptNext").disabled = $("conceptNextBottom").disabled = result.page >= result.pageCount;
+  $("conceptList").innerHTML = result.items.length ? result.items.map((item,index) => {
+    const done = state.completedConcepts.includes(item.id);
+    return '<details class="knowledge-card"><summary><span class="knowledge-number">' + String((result.page-1)*result.pageSize+index+1).padStart(4,"0") + '</span><span class="knowledge-summary-copy"><strong>' + escapeHTML(item.title) + '</strong><small>' + escapeHTML(item.trackName) + ' · ' + escapeHTML(item.level) + ' · ' + escapeHTML(item.scenario) + '</small></span><span class="knowledge-level">' + (done ? "완료 ✓" : escapeHTML(item.level)) + '</span></summary><div class="knowledge-card-body"><div class="knowledge-block"><strong>핵심 설명</strong><p>' + escapeHTML(item.summary) + '</p><p>' + escapeHTML(item.explanation) + '</p></div><div class="knowledge-block"><strong>어떤 상황에서 사용할까?</strong><p>' + escapeHTML(item.when) + '</p></div><div class="knowledge-block"><strong>코드 예제</strong><pre class="knowledge-code"><code>' + escapeHTML(item.example) + '</code></pre></div><div class="knowledge-block"><strong>주의할 점</strong><p>' + escapeHTML(item.pitfall) + '</p></div><div class="knowledge-block"><strong>검증 방법</strong><p>' + escapeHTML(item.verify) + '</p></div><div class="knowledge-block"><strong>실습 과제</strong><p>' + escapeHTML(item.practice) + '</p></div><div class="knowledge-actions"><span class="knowledge-completed">' + (done ? "내 학습 기록에 완료 표시됨" : "읽고 예제를 확인한 뒤 완료 표시하세요.") + '</span><button class="academy-button ' + (done?"ghost":"primary") + '" data-concept-done="' + item.id + '" type="button">' + (done?"완료 취소":"이 개념 학습 완료 ✓") + '</button></div></div></details>';
+  }).join("") : '<div class="bank-empty">검색 조건에 맞는 개념 자료가 없습니다. 다른 검색어를 사용해 보세요.</div>';
+  $("conceptList").querySelectorAll("[data-concept-done]").forEach(button => button.addEventListener("click", event => {
+    event.preventDefault();
+    const id = button.dataset.conceptDone;
+    if (state.completedConcepts.includes(id)) state.completedConcepts = state.completedConcepts.filter(value=>value!==id);
+    else state.completedConcepts.push(id);
+    saveState();
+    renderConceptBank();
+    toast(state.completedConcepts.includes(id) ? "개념 학습을 완료로 기록했어요." : "완료 표시를 취소했어요.");
+  }));
+}
+function renderQuestionBank() {
+  const library = getAcademyLibrary();
+  fillBankTrackSelect("bankTrackFilter", questionFilters.track);
+  renderBankStats();
+  const result = library.getQuestionPage({page:questionPage,pageSize:questionFilters.pageSize,query:questionFilters.query,track:questionFilters.track,level:questionFilters.level});
+  questionTotal = result.total;
+  questionPage = result.page;
+  $("bankResultCount").textContent = result.total.toLocaleString("ko-KR") + "개 문제";
+  $("bankPageInfo").textContent = result.page.toLocaleString("ko-KR") + " / " + result.pageCount.toLocaleString("ko-KR");
+  $("bankPageSummary").textContent = result.page.toLocaleString("ko-KR") + "페이지 · 총 " + result.total.toLocaleString("ko-KR") + "개";
+  $("bankPrev").disabled = $("bankPrevBottom").disabled = result.page <= 1;
+  $("bankNext").disabled = $("bankNextBottom").disabled = result.page >= result.pageCount;
+  $("bankQuestionList").innerHTML = result.items.length ? result.items.map((item,index) => {
+    const questionId = item.id;
+    return '<article class="question-bank-card" data-question-card="' + questionId + '"><details><summary><span class="knowledge-number">' + String((result.page-1)*result.pageSize+index+1).padStart(4,"0") + '</span><span class="question-summary-copy"><strong>' + escapeHTML(item.q) + '</strong><small>' + escapeHTML(item.trackName) + ' · ' + escapeHTML(item.topic) + ' · ' + escapeHTML(item.scenario) + '</small></span><span class="question-level">' + escapeHTML(item.tier) + '</span></summary><div class="question-card-body"><div class="question-option-list">' + item.o.map((option,optionIndex)=>'<label class="question-option"><input type="radio" name="' + questionId + '" value="' + optionIndex + '"><span>' + String.fromCharCode(65+optionIndex) + '. ' + escapeHTML(option) + '</span></label>').join("") + '</div><div class="question-check-row"><span class="bank-page-chip">' + escapeHTML(item.type) + '</span><button class="academy-button primary" data-grade-question="' + questionId + '" data-answer="' + item.a + '" data-explanation="' + escapeHTML(item.e) + '" type="button">답안 확인하기</button></div><div class="question-feedback" id="feedback-' + questionId + '" aria-live="polite"></div></div></details></article>';
+  }).join("") : '<div class="bank-empty">검색 조건에 맞는 문제가 없습니다. 다른 분야나 난이도를 선택해 보세요.</div>';
+  $("bankQuestionList").querySelectorAll("[data-grade-question]").forEach(button => button.addEventListener("click", () => {
+    const id = button.dataset.gradeQuestion;
+    const card = button.closest("[data-question-card]");
+    const selected = card.querySelector('input[name="' + id + '"]:checked');
+    const feedback = card.querySelector("#feedback-" + id);
+    if (!selected) { toast("먼저 답을 선택해 주세요."); return; }
+    const correct = Number(button.dataset.answer);
+    const passed = Number(selected.value) === correct;
+    const answerLabel = String.fromCharCode(65+correct);
+    feedback.className = "question-feedback show " + (passed ? "correct" : "incorrect");
+    feedback.innerHTML = '<strong>' + (passed ? "정답입니다! 잘 이해했어요." : "다시 확인해 보세요. 정답은 " + answerLabel + "번입니다.") + '</strong><p>정답 해설: ' + escapeHTML(button.dataset.explanation || '정답 해설을 불러오지 못했습니다.') + '</p>';
+    button.textContent = passed ? "정답 확인 완료 ✓" : "해설 확인 완료";
+    button.disabled = true;
+  }));
+}
+function bindPager(previousIds,nextIds,setPage,render) {
+  previousIds.forEach(id=>$(id).addEventListener("click",()=>{setPage(value=>Math.max(1,value-1));render();}));
+  nextIds.forEach(id=>$(id).addEventListener("click",()=>{setPage(value=>value+1);render();}));
+}
+function bindLargeLibraryUI() {
+  bindBankTrackSelect();
+  let conceptSearchTimer = null;
+  let questionSearchTimer = null;
+  $("conceptSearch").addEventListener("input",()=>{clearTimeout(conceptSearchTimer);conceptSearchTimer=setTimeout(()=>{conceptFilters.query=$("conceptSearch").value;conceptPage=1;renderConceptBank();},180);});
+  $("conceptTrackFilter").addEventListener("change",()=>{conceptFilters.track=$("conceptTrackFilter").value;conceptPage=1;renderConceptBank();});
+  $("conceptLevelFilter").addEventListener("change",()=>{conceptFilters.level=$("conceptLevelFilter").value;conceptPage=1;renderConceptBank();});
+  bindPager(["conceptPrev","conceptPrevBottom"],["conceptNext","conceptNextBottom"],fn=>{conceptPage=fn(conceptPage);},renderConceptBank);
+  $("bankSearch").addEventListener("input",()=>{clearTimeout(questionSearchTimer);questionSearchTimer=setTimeout(()=>{questionFilters.query=$("bankSearch").value;questionPage=1;renderQuestionBank();},180);});
+  $("bankTrackFilter").addEventListener("change",()=>{questionFilters.track=$("bankTrackFilter").value;questionPage=1;renderQuestionBank();});
+  $("bankLevelFilter").addEventListener("change",()=>{questionFilters.level=$("bankLevelFilter").value;questionPage=1;renderQuestionBank();});
+  $("bankPageSize").addEventListener("change",()=>{questionFilters.pageSize=Number($("bankPageSize").value);questionPage=1;renderQuestionBank();});
+  bindPager(["bankPrev","bankPrevBottom"],["bankNext","bankNextBottom"],fn=>{questionPage=fn(questionPage);},renderQuestionBank);
+  $("bankExamButton").addEventListener("click",()=>startBankQuiz(questionFilters.level==="all"?"기본":questionFilters.level,questionFilters.track));
+}
+function bindBankTrackSelect() {
+  fillBankTrackSelect("conceptTrackFilter",conceptFilters.track);
+  fillBankTrackSelect("bankTrackFilter",questionFilters.track);
+}
+function startBankQuiz(level, track) {
+  const library = getAcademyLibrary();
+  const koreanLevel = ({basic:"기본",intermediate:"중급",advanced:"고급"})[level] || level;
+  const quizLevel = ({ "기본":"basic", "중급":"intermediate", "고급":"advanced" })[koreanLevel] || "basic";
+  const questions = library.sampleQuestions(20,{level:koreanLevel,track});
+  if (!questions.length) { toast("선택한 범위에 문제가 없습니다."); return; }
+  currentTier = quizLevel;
+  currentQuizMode = "library";
+  currentQuizLabel = "문제은행 · " + koreanLevel + " · " + (track && track!=="all" ? (library.getStats().tracks.find(item=>item.id===track)?.name || track) : "전체 분야");
+  currentQuestions = questions;
+  renderQuizForm(quizLevel);
+  setView("quizzes");
 }
 function renderProjects() {
   $("projectGrid").innerHTML = PROJECTS.filter(p=>projectFilter==="all"||p.level===projectFilter).map(project => {
@@ -548,6 +691,7 @@ function bindUI() {
   $("sidebarClose").addEventListener("click",()=>{$("academySidebar").classList.remove("open");$("academyScrim").classList.remove("show");});
   $("academyScrim").addEventListener("click",()=>{$("academySidebar").classList.remove("open");$("academyScrim").classList.remove("show");});
   document.querySelectorAll("[data-tier]").forEach(button=>button.addEventListener("click",()=>startQuiz(button.dataset.tier)));
+  bindLargeLibraryUI();
   document.querySelectorAll("[data-project-level]").forEach(button=>button.addEventListener("click",()=>{projectFilter=button.dataset.projectLevel;renderProjects();}));
   document.querySelectorAll("[data-editor]").forEach(button=>button.addEventListener("click",()=>{
     state.drafts[currentEditor]=$("codeEditor").value; saveState(); activateEditor(button.dataset.editor);

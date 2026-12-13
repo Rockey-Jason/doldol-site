@@ -11,7 +11,7 @@
   <link rel="icon" href="./rockeysite-icon-3.png" type="image/png">
   <link rel="stylesheet" href="./css/dori-foundation.css?v=20261116-premium-ui-2">
   <link rel="stylesheet" href="./css/doldol-theme.css?v=20261112-site-background-1">
-  <link rel="stylesheet" href="./css/admin-programming-academy.css?v=20261213-academy-1">
+  <link rel="stylesheet" href="./css/admin-programming-academy.css?v=20261213-academy-2">
   <script src="./js/supabase.min.js?v=2.117.2"></script>
   <script src="./js/dori-cloud-sync.js?v=20261101-4"></script>
 </head>
@@ -42,11 +42,13 @@
       <nav class="academy-nav">
         <button class="nav-item active" data-view="overview" type="button"><span class="nav-icon">⌂</span><span>학습 대시보드</span><kbd>01</kbd></button>
         <button class="nav-item" data-view="catalog" type="button"><span class="nav-icon">▤</span><span>전체 강의 과정</span><kbd>02</kbd></button>
-        <button class="nav-item" data-view="studio" type="button"><span class="nav-icon">⌘</span><span>코드 실습실</span><kbd>03</kbd></button>
-        <button class="nav-item" data-view="quizzes" type="button"><span class="nav-icon">✳</span><span>시험 · 문제은행</span><kbd>04</kbd></button>
-        <button class="nav-item" data-view="projects" type="button"><span class="nav-icon">◫</span><span>실전 프로젝트</span><kbd>05</kbd></button>
-        <button class="nav-item" data-view="languages" type="button"><span class="nav-icon">⌘</span><span>언어 백과사전</span><kbd>06</kbd></button>
-        <button class="nav-item" data-view="library" type="button"><span class="nav-icon">▥</span><span>책 · 공식 자료실</span><kbd>07</kbd></button>
+        <button class="nav-item" data-view="concepts" type="button"><span class="nav-icon">◈</span><span>12,800개 개념 도서관</span><kbd>03</kbd></button>
+        <button class="nav-item" data-view="studio" type="button"><span class="nav-icon">⌘</span><span>코드 실습실</span><kbd>04</kbd></button>
+        <button class="nav-item" data-view="question-bank" type="button"><span class="nav-icon">✳</span><span>12,800개 문제 은행</span><kbd>05</kbd></button>
+        <button class="nav-item" data-view="quizzes" type="button"><span class="nav-icon">◇</span><span>시험 · 모의고사</span><kbd>06</kbd></button>
+        <button class="nav-item" data-view="projects" type="button"><span class="nav-icon">◫</span><span>실전 프로젝트</span><kbd>07</kbd></button>
+        <button class="nav-item" data-view="languages" type="button"><span class="nav-icon">⌘</span><span>언어 백과사전</span><kbd>08</kbd></button>
+        <button class="nav-item" data-view="library" type="button"><span class="nav-icon">▥</span><span>책 · 공식 자료실</span><kbd>09</kbd></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-progress-card">
@@ -122,6 +124,25 @@
           <div class="catalog-layout"><aside class="catalog-track-list" id="catalogTrackList"></aside><div class="lesson-grid" id="lessonGrid"></div></div>
         </section>
 
+        <section class="academy-view" id="view-concepts">
+          <div class="page-intro"><div><span class="eyebrow">DEEP KNOWLEDGE LIBRARY</span><h1>개념 도서관</h1><p>128개 세부 주제를 10가지 학습 관점과 10가지 실전 맥락으로 확장한 장기 학습 자료실입니다.</p></div><div class="intro-stat"><strong id="conceptStatTotal">12,800</strong><span>KNOWLEDGE CARDS</span></div></div>
+          <div class="bank-summary-grid">
+            <article class="bank-summary-card"><span>전체 개념 자료</span><strong id="conceptSummaryTotal">12,800</strong><small>10개 관점 × 128개 세부 주제 × 10개 맥락</small></article>
+            <article class="bank-summary-card"><span>기본 개념</span><strong id="conceptBasicCount">3,840</strong><small>정의·목적·기초 이해</small></article>
+            <article class="bank-summary-card"><span>중급 개념</span><strong id="conceptMiddleCount">5,120</strong><small>동작·구현·디버깅·검증</small></article>
+            <article class="bank-summary-card"><span>고급 개념</span><strong id="conceptAdvancedCount">3,840</strong><small>보안·성능·아키텍처</small></article>
+          </div>
+          <div class="catalog-toolbar bank-toolbar">
+            <label class="search-box"><span>⌕</span><input id="conceptSearch" type="search" placeholder="개념, 기술, 상황, 실습 검색..." autocomplete="off"></label>
+            <select id="conceptTrackFilter" aria-label="개념 분야"><option value="all">모든 분야</option></select>
+            <select id="conceptLevelFilter" aria-label="개념 난이도"><option value="all">모든 난이도</option><option value="기본">기본</option><option value="중급">중급</option><option value="고급">고급</option></select>
+          </div>
+          <div class="bank-results-head"><div><strong id="conceptResultCount">12,800개 자료</strong><span>검색 결과는 30개씩 표시됩니다.</span></div><div class="bank-pager"><button class="academy-button ghost" id="conceptPrev" type="button">← 이전</button><span id="conceptPageInfo">1 / 427</span><button class="academy-button ghost" id="conceptNext" type="button">다음 →</button></div></div>
+          <div class="knowledge-list" id="conceptList"></div>
+          <div class="bank-bottom-pager"><button class="academy-button ghost" id="conceptPrevBottom" type="button">← 이전 페이지</button><span id="conceptPageSummary">1페이지</span><button class="academy-button ghost" id="conceptNextBottom" type="button">다음 페이지 →</button></div>
+          <div class="reference-note"><strong>학습 방법</strong><p>하나의 개념을 읽고 예제를 확인한 뒤 실습 과제를 직접 작성하세요. 이해한 자료는 완료 표시해 복습 대상을 관리할 수 있습니다. 같은 주제라도 문제 상황과 학습 관점이 다르면 다른 자료로 분류됩니다.</p></div>
+        </section>
+
         <section class="academy-view" id="view-lesson">
           <div id="lessonWorkspace"></div>
         </section>
@@ -154,6 +175,26 @@
           <div class="panel score-history"><div class="panel-heading"><div><span class="eyebrow">ASSESSMENT HISTORY</span><h3>나의 평가 기록</h3></div></div><div id="quizHistory"><p class="muted-empty">아직 저장된 평가 기록이 없습니다.</p></div></div>
         </section>
 
+        <section class="academy-view" id="view-question-bank">
+          <div class="page-intro"><div><span class="eyebrow">12,800 PRACTICE QUESTIONS</span><h1>대형 문제 은행</h1><p>128개 주제에서 개념 이해, 사용 판단, 디버깅, 테스트, 보안, 성능 설계까지 세 단계로 반복 연습합니다.</p></div><div class="intro-stat"><strong id="bankStatTotal">12,800</strong><span>UNIQUE QUESTION ITEMS</span></div></div>
+          <div class="bank-summary-grid">
+            <article class="bank-summary-card"><span>전체 문제</span><strong id="bankSummaryTotal">12,800</strong><small>문제 유형 10종 × 주제 128개 × 상황 10종</small></article>
+            <article class="bank-summary-card"><span>기본 문제</span><strong id="bankBasicCount">3,840</strong><small>용어·정의·사용 목적</small></article>
+            <article class="bank-summary-card"><span>중급 문제</span><strong id="bankMiddleCount">5,120</strong><small>오류·구현·검증</small></article>
+            <article class="bank-summary-card"><span>고급 문제</span><strong id="bankAdvancedCount">3,840</strong><small>보안·성능·설계 판단</small></article>
+          </div>
+          <div class="bank-exam-strip"><div><span class="eyebrow">PERSONALIZED MOCK TEST</span><strong>선택한 범위에서 무작위 20문제 출제</strong><small>시험이 끝나면 정답과 해설, 점수와 통과 기록이 저장됩니다.</small></div><button class="academy-button primary" id="bankExamButton" type="button">20문제 모의고사 시작 ↗</button></div>
+          <div class="catalog-toolbar bank-toolbar">
+            <label class="search-box"><span>⌕</span><input id="bankSearch" type="search" placeholder="문제, 개념, 기술, 상황 검색..." autocomplete="off"></label>
+            <select id="bankTrackFilter" aria-label="문제 분야"><option value="all">모든 분야</option></select>
+            <select id="bankLevelFilter" aria-label="문제 난이도"><option value="all">모든 난이도</option><option value="기본">기본</option><option value="중급">중급</option><option value="고급">고급</option></select>
+            <select id="bankPageSize" aria-label="페이지당 문제 수"><option value="20">20개씩</option><option value="30" selected>30개씩</option><option value="50">50개씩</option><option value="100">100개씩</option></select>
+          </div>
+          <div class="bank-results-head"><div><strong id="bankResultCount">12,800개 문제</strong><span>각 문제의 보기에서 답을 선택해 개별 채점할 수 있습니다.</span></div><div class="bank-pager"><button class="academy-button ghost" id="bankPrev" type="button">← 이전</button><span id="bankPageInfo">1 / 427</span><button class="academy-button ghost" id="bankNext" type="button">다음 →</button></div></div>
+          <div class="question-list" id="bankQuestionList"></div>
+          <div class="bank-bottom-pager"><button class="academy-button ghost" id="bankPrevBottom" type="button">← 이전 페이지</button><span id="bankPageSummary">1페이지</span><button class="academy-button ghost" id="bankNextBottom" type="button">다음 페이지 →</button></div>
+        </section>
+
         <section class="academy-view" id="view-projects">
           <div class="page-intro"><div><span class="eyebrow">BUILD REAL THINGS</span><h1>실전 프로젝트</h1><p>완성 기준과 체크리스트를 따라 직접 작품을 만들고, 결과물을 성장 기록에 남겨 보세요.</p></div><div class="intro-stat"><strong>12</strong><span>BUILD MISSIONS</span></div></div>
           <div class="project-filter-row"><button class="filter-chip active" data-project-level="all" type="button">전체</button><button class="filter-chip" data-project-level="입문" type="button">입문</button><button class="filter-chip" data-project-level="중급" type="button">중급</button><button class="filter-chip" data-project-level="고급" type="button">고급</button></div>
@@ -178,7 +219,8 @@
     </div>
   </div>
   <div class="academy-toast" id="academyToast" role="status" aria-live="polite"></div>
-  <script src="./js/admin-programming-academy.js?v=20261213-academy-1"></script>
+  <script src="./js/admin-programming-academy-library.js?v=20261213-academy-library-2"></script>
+  <script src="./js/admin-programming-academy.js?v=20261213-academy-2"></script>
   <script src="./js/doldol-theme.js?v=20261112-site-background-4"></script>
   <script src="./js/hancom-weight-normalizer.js?v=20261014-1"></script>
 </body>
