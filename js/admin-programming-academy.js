@@ -12,7 +12,7 @@ const defaultDrafts = {
  js:"document.querySelector(\"#helloButton\").addEventListener(\"click\", () => {\n  document.querySelector(\"#message\").textContent = \"첫 번째 상호작용을 만들었어요!\";\n});\nconsole.log(\"웹 실습이 시작되었습니다.\");",
  python:"name = \"돌이\"\nlessons_completed = 3\n\nprint(\"안녕하세요, \" + name + \"!\")\nprint(\"완료한 강의:\", lessons_completed)\n\nfor number in range(1, 4):\n    print(\"연습 문제\", number)"
 };
-const DEFAULT_STATE = { theme:"dark", completed:[], completedConcepts:[], scores:[], projects:{}, notes:{}, drafts:defaultDrafts, currentLesson:"computer-files" };
+const DEFAULT_STATE = { theme:"dark", completed:[], completedConcepts:[], scores:[], projects:{}, notes:{}, drafts:defaultDrafts, currentLesson:"computer-files", journey:{activeGroupIndex:0,passedGroups:[],attempts:[]} };
 const BANK_PAGE_SIZE = 30;
 let conceptPage = 1;
 let questionPage = 1;
@@ -36,11 +36,29 @@ let projectFilter = "all";
 let authGeneration = 0;
 let authSubscription = null;
 let academyUiBound = false;
+let journeyViewingGroupIndex = null;
+let journeyReviewConceptIndex = null;
+let currentJourneyGroupIndex = 0;
 
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-    return { ...DEFAULT_STATE, ...saved, completed:Array.isArray(saved.completed)?saved.completed:[], completedConcepts:Array.isArray(saved.completedConcepts)?saved.completedConcepts:[], scores:Array.isArray(saved.scores)?saved.scores:[], projects:saved.projects||{}, notes:saved.notes||{}, drafts:{...defaultDrafts,...(saved.drafts||{})} };
+    const parsed = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    const saved = parsed && typeof parsed === "object" ? parsed : {};
+    const journey = saved.journey && typeof saved.journey === "object" ? saved.journey : {};
+    return {
+      ...DEFAULT_STATE, ...saved,
+      completed:Array.isArray(saved.completed)?saved.completed:[],
+      completedConcepts:Array.isArray(saved.completedConcepts)?saved.completedConcepts:[],
+      scores:Array.isArray(saved.scores)?saved.scores:[],
+      projects:saved.projects && typeof saved.projects === "object" ? saved.projects : {},
+      notes:saved.notes && typeof saved.notes === "object" ? saved.notes : {},
+      drafts:{...defaultDrafts,...(saved.drafts||{})},
+      journey:{
+        activeGroupIndex:Number.isInteger(journey.activeGroupIndex) && journey.activeGroupIndex >= 0 ? journey.activeGroupIndex : 0,
+        passedGroups:Array.isArray(journey.passedGroups) ? [...new Set(journey.passedGroups.filter(value=>typeof value==="string"))] : [],
+        attempts:Array.isArray(journey.attempts) ? journey.attempts.slice(-500) : []
+      }
+    };
   } catch (_) { return structuredCloneSafe(DEFAULT_STATE); }
 }
 function structuredCloneSafe(value) {
@@ -276,31 +294,32 @@ function getLesson(id) { return LESSONS.find(item => item.id === id) || LESSONS[
 function getTrack(id) { return TRACKS.find(item => item.id === id) || TRACKS[0]; }
 function getNextLesson() { return LESSONS.find(item => !state.completed.includes(item.id)) || LESSONS[0]; }
 function updateProgress() {
-  const total = LESSONS.length;
-  const done = state.completed.filter(id => LESSONS.some(item => item.id === id)).length;
+  const total = window.DoriAcademyLibrary?.getStats().learningGroupCount || 1280;
+  const done = new Set(state.journey?.passedGroups || []).size;
   const percent = total ? Math.round(done / total * 100) : 0;
   if ($("sideProgressValue")) $("sideProgressValue").textContent = percent + "%";
   if ($("sideProgressBar")) $("sideProgressBar").style.width = percent + "%";
-  if ($("sideProgressCaption")) $("sideProgressCaption").textContent = done ? done + "개 강의를 완료했어요." : "첫 번째 개념부터 시작해 보세요.";
+  if ($("sideProgressCaption")) $("sideProgressCaption").textContent = done ? done.toLocaleString("ko-KR") + "개 학습 단원을 통과했어요." : "첫 번째 학습 단원부터 시작해 보세요.";
   if ($("statProgress")) $("statProgress").innerHTML = percent + "<small>%</small>";
   if ($("mainProgressBar")) $("mainProgressBar").style.width = percent + "%";
-  if ($("statProgressMeta")) $("statProgressMeta").textContent = done + " / " + total + "개 강의 완료";
-  if ($("statLessons")) $("statLessons").textContent = done;
+  if ($("statProgressMeta")) $("statProgressMeta").textContent = done.toLocaleString("ko-KR") + " / " + total.toLocaleString("ko-KR") + "개 학습 단원 통과";
+  if ($("statLessons")) $("statLessons").textContent = done.toLocaleString("ko-KR");
   if ($("statPassed")) $("statPassed").textContent = state.scores.filter(s => s.passed).length;
   if ($("statProjects")) $("statProjects").textContent = Object.values(state.projects).filter(p => p && p.started && !p.done).length;
 }
 function setView(view) {
-  const known = ["overview","catalog","concepts","lesson","studio","question-bank","quizzes","projects","languages","library"];
+  const known = ["overview","journey","catalog","concepts","lesson","studio","question-bank","quizzes","projects","languages","library"];
   if (!known.includes(view)) view = "overview";
   currentView = view;
   document.querySelectorAll(".academy-view").forEach(node => node.classList.toggle("active", node.id === "view-" + view));
   document.querySelectorAll(".nav-item").forEach(node => node.classList.toggle("active", node.dataset.view === view || (view === "lesson" && node.dataset.view === "catalog")));
-  const labels = {overview:"OVERVIEW",catalog:"CURRICULUM",concepts:"KNOWLEDGE LIBRARY",lesson:"LESSON",studio:"CODE LAB","question-bank":"QUESTION BANK",quizzes:"ASSESSMENT",projects:"PROJECTS",languages:"LANGUAGE ATLAS",library:"REFERENCE LIBRARY"};
+  const labels = {overview:"OVERVIEW",journey:"LEARNING JOURNEY",catalog:"CURRICULUM",concepts:"KNOWLEDGE LIBRARY",lesson:"LESSON",studio:"CODE LAB","question-bank":"QUESTION BANK",quizzes:"ASSESSMENT",projects:"PROJECTS",languages:"LANGUAGE ATLAS",library:"REFERENCE LIBRARY"};
   $("breadcrumbCurrent").textContent = labels[view] || "OVERVIEW";
   $("academySidebar").classList.remove("open");
   $("academyScrim").classList.remove("show");
   window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
   if (view === "overview") renderOverview();
+  if (view === "journey") renderJourney();
   if (view === "catalog") renderCatalog();
   if (view === "concepts") renderConceptBank();
   if (view === "question-bank") renderQuestionBank();
@@ -324,12 +343,18 @@ function renderOverview() {
     $("lessonGrid").innerHTML = phase.ids.map(id => lessonCard(getLesson(id))).join("");
     bindLessonCards();
   }));
-  const next = getNextLesson();
-  $("recommendedLesson").innerHTML = '<div class="recommended-card"><span class="rec-tag">CONTINUE YOUR JOURNEY</span><h4>' + escapeHTML(next.title) + '</h4><p>' + escapeHTML(next.summary) + '</p><button type="button" data-open-recommended="' + next.id + '">이 강의 시작하기 ↗</button></div>';
-  $("recommendedLesson").querySelector("[data-open-recommended]").addEventListener("click", () => openLesson(next.id));
+  const nextGroupIndex = getNextJourneyGroupIndex();
+  const nextGroup = getAcademyLibrary().learningGroupAt(nextGroupIndex);
+  if (nextGroup) {
+    $("recommendedLesson").innerHTML = '<div class="recommended-card"><span class="rec-tag">CONTINUE YOUR LEARNING JOURNEY</span><h4>' + escapeHTML(nextGroup.topic.title) + ' · ' + escapeHTML(nextGroup.dimension.title) + '</h4><p>개념 10개를 학습하고 연결된 문제 10개를 통과하면 다음 단원이 열립니다.</p><button type="button" data-open-recommended-journey>이 학습 단원 시작하기 ↗</button></div>';
+    $("recommendedLesson").querySelector("[data-open-recommended-journey]").addEventListener("click", () => { journeyViewingGroupIndex=null; journeyReviewConceptIndex=null; setView("journey"); });
+  } else {
+    $("recommendedLesson").innerHTML = '<div class="recommended-card"><span class="rec-tag">CURRICULUM COMPLETED</span><h4>모든 학습 단원을 통과했어요!</h4><p>이전 개념을 복습하거나 코드 실습실에서 프로젝트를 만들어 보세요.</p><button type="button" data-go="studio">코드 실습실 열기 ↗</button></div>';
+    $("recommendedLesson").querySelector("[data-go]").addEventListener("click", () => setView("studio"));
+  }
   $("trackGrid").innerHTML = TRACKS.slice(0,8).map(trackCard).join("");
   bindTrackCards();
-  $("continueLearning").onclick = () => openLesson(state.currentLesson && !state.completed.includes(state.currentLesson) ? state.currentLesson : next.id);
+  $("continueLearning").onclick = () => { journeyViewingGroupIndex=null; journeyReviewConceptIndex=null; setView("journey"); };
 }
 function trackCard(track) {
   const lessons = LESSONS.filter(item => item.track === track.id);
@@ -640,6 +665,137 @@ function startBankQuiz(level, track) {
   renderQuizForm(quizLevel);
   setView("quizzes");
 }
+function getNextJourneyGroupIndex() {
+  const library = getAcademyLibrary();
+  const total = library.getStats().learningGroupCount;
+  const passed = new Set(state.journey?.passedGroups || []);
+  let index = 0;
+  while (index < total && passed.has(library.learningGroupIdAt(index))) index++;
+  state.journey.activeGroupIndex = index;
+  return index;
+}
+function renderJourney() {
+  const library = getAcademyLibrary();
+  const total = library.getStats().learningGroupCount;
+  const nextIndex = getNextJourneyGroupIndex();
+  const index = Number.isInteger(journeyViewingGroupIndex) ? journeyViewingGroupIndex : nextIndex;
+  const workspace = $("journeyWorkspace");
+  $("journeyGroupCount").textContent = total.toLocaleString("ko-KR");
+  $("journeyProgress").textContent = state.journey.passedGroups.length.toLocaleString("ko-KR") + " / " + total.toLocaleString("ko-KR") + "개 단원";
+  if (index >= total) {
+    workspace.innerHTML = '<div class="journey-complete"><span class="journey-kicker">CURRICULUM COMPLETED</span><div class="journey-complete-mark">✓</div><h2>전체 학습 여정을 완주했어요!</h2><p>1,280개 단원의 개념 학습과 관련 평가를 모두 통과했습니다. 이전에 배운 내용을 다시 복습하거나 코드 실습실에서 직접 프로젝트를 만들어 보세요.</p><button class="academy-button primary" type="button" data-journey-open-studio>코드 실습실 열기 ↗</button></div>';
+    return;
+  }
+  const group = library.learningGroupAt(index);
+  if (!group) {
+    workspace.innerHTML = '<div class="bank-empty">학습 단원을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.</div>';
+    return;
+  }
+  currentJourneyGroupIndex = index;
+  const passed = new Set(state.journey.passedGroups || []).has(group.id);
+  const learned = new Set(state.completedConcepts || []);
+  const learnedCount = group.concepts.filter(item => learned.has(item.id)).length;
+  const canQuiz = learnedCount === group.concepts.length || passed;
+  const pct = Math.round((state.journey.passedGroups.length / total) * 100);
+  workspace.innerHTML =
+    '<div class="journey-heading"><div><span class="eyebrow">LEARNING UNIT ' + String(index + 1).padStart(4,"0") + ' / ' + total.toLocaleString("ko-KR") + '</span><h2>' + escapeHTML(group.topic.title) + '</h2><p>' + escapeHTML(group.dimension.title) + ' · ' + escapeHTML(group.topic.trackName) + ' · ' + escapeHTML(group.dimension.level) + '</p></div><span class="journey-status ' + (passed ? "is-passed" : "is-active") + '">' + (passed ? "평가 통과 ✓" : "현재 학습 단원") + '</span></div>' +
+    '<div class="journey-unit-progress"><div><span>전체 학습 여정</span><strong>' + state.journey.passedGroups.length.toLocaleString("ko-KR") + ' / ' + total.toLocaleString("ko-KR") + '</strong></div><div class="progress-track"><i style="width:' + pct + '%"></i></div></div>' +
+    '<div class="journey-instruction"><strong>이번 단원에서는 관련 개념 10개를 먼저 학습합니다.</strong><span>각 카드를 읽고 예제와 실습을 확인한 뒤 학습 완료를 표시하세요. 10개를 모두 완료하면 바로 아래의 관련 문제 10개가 열립니다.</span></div>' +
+    '<div class="journey-concept-heading"><div><span class="eyebrow">STEP 01 · STUDY CONCEPTS</span><h3>먼저 알아야 할 개념</h3></div><strong>' + learnedCount + ' / ' + group.concepts.length + '</strong></div>' +
+    '<div class="journey-concept-list">' + group.concepts.map((item,scenarioIndex) => {
+      const done = learned.has(item.id);
+      const open = journeyReviewConceptIndex === scenarioIndex;
+      return '<article class="journey-concept-card ' + (done ? "is-learned" : "") + '" data-journey-concept-id="' + escapeHTML(item.id) + '">' +
+        '<details id="journey-concept-' + index + '-' + scenarioIndex + '"' + (open ? " open" : "") + '><summary><span class="journey-concept-number">' + String(scenarioIndex + 1).padStart(2,"0") + '</span><span class="journey-concept-title"><strong>' + escapeHTML(item.title) + '</strong><small>' + escapeHTML(item.scenario) + ' · ' + escapeHTML(item.level) + '</small></span><span class="journey-learned-state">' + (done ? "학습 완료 ✓" : "개념 펼치기") + '</span></summary>' +
+        '<div class="journey-concept-body"><div class="journey-content-block"><strong>핵심 설명</strong><p>' + escapeHTML(item.summary) + '</p><p>' + escapeHTML(item.explanation) + '</p></div>' +
+        '<div class="journey-content-block"><strong>언제 사용할까?</strong><p>' + escapeHTML(item.when) + '</p></div>' +
+        '<div class="journey-content-block"><strong>코드 예제</strong><pre class="knowledge-code"><code>' + escapeHTML(item.example) + '</code></pre></div>' +
+        '<div class="journey-content-grid"><div class="journey-content-block"><strong>자주 하는 실수</strong><p>' + escapeHTML(item.pitfall) + '</p></div><div class="journey-content-block"><strong>검증 방법</strong><p>' + escapeHTML(item.verify) + '</p></div></div>' +
+        '<div class="journey-content-block"><strong>직접 해보는 실습</strong><p>' + escapeHTML(item.practice) + '</p></div>' +
+        '<div class="journey-concept-actions"><span>' + (done ? "이 개념은 학습 기록에 저장되어 있어요." : "예제와 실습 내용을 확인한 뒤 완료 표시하세요.") + '</span><button class="academy-button ' + (done ? "ghost" : "primary") + '" type="button" data-journey-learned="' + escapeHTML(item.id) + '">' + (done ? "완료 표시 취소" : "이 개념 학습 완료 ✓") + '</button></div></div></details></article>';
+    }).join("") + '</div>' +
+    '<section class="journey-quiz-gate ' + (canQuiz ? "is-unlocked" : "is-locked") + '"><div><span class="eyebrow">STEP 02 · RELATED QUIZ</span><h3>개념 연결 평가</h3><p>' + (canQuiz ? "이번 단원에서 배운 개념과 같은 순서로 연결된 문제 10개를 풀어 보세요." : "개념 카드 " + learnedCount + "개를 완료했어요. 남은 개념을 모두 학습하면 관련 평가가 열립니다.") + '</p></div><div class="journey-quiz-action"><span>' + learnedCount + ' / 10개 개념 학습 완료</span><button class="academy-button primary" type="button" data-journey-start-quiz="' + index + '"' + (canQuiz ? "" : " disabled") + '>' + (passed ? "이 단원 다시 평가하기 ↗" : "관련 문제 10개 풀기 ↗") + '</button></div></section>' +
+    (passed && index + 1 < total ? '<div class="journey-next-row"><span>이 단원을 통과했어요. 다음 학습 단원을 진행할 수 있습니다.</span><button class="academy-button primary" type="button" data-journey-next>다음 개념 묶음으로 이동 ↗</button></div>' : "") +
+    (passed && index !== nextIndex ? '<div class="journey-history-note">완료한 단원을 다시 보고 있어요. 현재 진행 중인 단원으로 돌아가려면 <button type="button" data-journey-next>학습 이어가기</button>를 누르세요.</div>' : "");
+}
+function startJourneyQuiz(index) {
+  const group = getAcademyLibrary().learningGroupAt(index);
+  if (!group) return;
+  const learned = new Set(state.completedConcepts || []);
+  const alreadyPassed = (state.journey.passedGroups || []).includes(group.id);
+  if (!alreadyPassed && group.concepts.some(item => !learned.has(item.id))) {
+    toast("관련 평가를 시작하기 전에 개념 10개를 모두 학습해 주세요.");
+    return;
+  }
+  currentJourneyGroupIndex = index;
+  journeyViewingGroupIndex = index;
+  journeyReviewConceptIndex = null;
+  currentQuizMode = "journey";
+  currentQuizLabel = "학습 여정 · " + group.topic.title + " · " + group.dimension.title;
+  currentTier = ({"기본":"basic","중급":"intermediate","고급":"advanced"})[group.dimension.level] || "basic";
+  currentQuestions = group.questions;
+  renderJourneyQuiz(group);
+}
+function renderJourneyQuiz(group) {
+  $("journeyWorkspace").innerHTML =
+    '<div class="journey-quiz-heading"><button class="text-button" type="button" data-journey-return>← 개념 묶음으로 돌아가기</button><span class="eyebrow">RELATED KNOWLEDGE CHECK</span><h2>' + escapeHTML(group.topic.title) + '</h2><p>' + escapeHTML(group.dimension.title) + ' · 배운 개념을 실제 상황에 적용해 보세요.</p><div class="journey-quiz-count">10 QUESTIONS · 70점 이상 통과</div></div>' +
+    '<form id="journeyQuizForm"><div class="journey-question-list">' + group.questions.map((question,index) =>
+      '<article class="journey-question"><div class="journey-question-meta"><span>QUESTION ' + String(index + 1).padStart(2,"0") + ' / 10</span><span>' + escapeHTML(question.type) + ' · ' + escapeHTML(question.tier) + '</span></div><h3>' + escapeHTML(question.q) + '</h3><div class="journey-question-options">' + question.o.map((option,optionIndex) =>
+        '<label><input type="radio" name="journey-q-' + index + '" value="' + optionIndex + '"><span>' + String.fromCharCode(65 + optionIndex) + '. ' + escapeHTML(option) + '</span></label>'
+      ).join("") + '</div></article>'
+    ).join("") + '</div><div class="journey-submit-row"><p>모르는 문제는 비워 두어도 됩니다. 제출 후 정답과 해설, 연결 개념을 확인할 수 있어요.</p><button class="academy-button primary" type="submit">답안 제출하고 채점하기 ↗</button></div></form>';
+  $("journeyQuizForm").addEventListener("submit", submitJourneyQuiz);
+}
+function submitJourneyQuiz(event) {
+  event.preventDefault();
+  const library = getAcademyLibrary();
+  const index = currentJourneyGroupIndex;
+  const group = library.learningGroupAt(index);
+  if (!group) return;
+  const answers = group.questions.map((question,questionIndex) => {
+    const selected = document.querySelector('input[name="journey-q-' + questionIndex + '"]:checked');
+    return selected ? Number(selected.value) : -1;
+  });
+  const correct = group.questions.filter((question,questionIndex) => answers[questionIndex] === question.a).length;
+  const score = Math.round(correct / group.questions.length * 100);
+  const passed = score >= 70;
+  const record = {
+    tier:currentTier, label:currentQuizLabel, score, passed, correct,
+    total:group.questions.length, at:new Date().toISOString(),
+    groupId:group.id, topicId:group.topic.id, dimensionId:group.dimension.id
+  };
+  state.scores.push(record);
+  state.scores = state.scores.slice(-100);
+  const attempt = {
+    groupId:group.id, groupIndex:index, score, passed, answers,
+    wrongQuestionIds:group.questions.filter((question,questionIndex) => answers[questionIndex] !== question.a).map(question => question.id),
+    at:record.at
+  };
+  state.journey.attempts.push(attempt);
+  state.journey.attempts = state.journey.attempts.slice(-500);
+  if (passed && !state.journey.passedGroups.includes(group.id)) state.journey.passedGroups.push(group.id);
+  state.journey.activeGroupIndex = getNextJourneyGroupIndex();
+  saveState();
+  const review = group.questions.map((question,questionIndex) => {
+    const concept = group.concepts[questionIndex];
+    const wasCorrect = answers[questionIndex] === question.a;
+    const selectedText = answers[questionIndex] < 0 ? "답변하지 않음" : question.o[answers[questionIndex]];
+    return '<article class="journey-review-card ' + (wasCorrect ? "is-correct" : "is-wrong") + '"><div class="journey-review-title"><strong>' + (wasCorrect ? "정답" : "복습 필요") + ' · ' + escapeHTML(question.q) + '</strong><span>' + String(questionIndex + 1).padStart(2,"0") + ' / 10</span></div><p><b>내 답:</b> ' + escapeHTML(selectedText) + '</p><p><b>정답:</b> ' + escapeHTML(question.o[question.a]) + '</p><p>' + escapeHTML(question.e) + '</p><button class="academy-button ghost" type="button" data-journey-review="' + questionIndex + '">연결된 개념 다시 보기 ↗</button><small>연결 개념: ' + escapeHTML(concept.title) + '</small></article>';
+  }).join("");
+  const nextIndex = state.journey.activeGroupIndex;
+  const nextGroup = nextIndex < library.getStats().learningGroupCount ? library.learningGroupAt(nextIndex) : null;
+  journeyViewingGroupIndex = index;
+  $("journeyWorkspace").innerHTML =
+    '<div class="journey-result ' + (passed ? "is-passed" : "is-failed") + '"><span class="eyebrow">LEARNING UNIT RESULT</span><div class="journey-result-score">' + score + '<small>점</small></div><h2>' + (passed ? "단원 평가를 통과했어요!" : "조금 더 복습해 볼까요?") + '</h2><p>' + correct + ' / ' + group.questions.length + '개 정답 · ' + (passed ? "이 단원이 완료되었고 다음 단원이 열렸어요." : "틀린 문제의 연결 개념을 다시 확인한 뒤 재도전할 수 있어요.") + '</p><div class="journey-result-progress">' + state.journey.passedGroups.length.toLocaleString("ko-KR") + ' / ' + library.getStats().learningGroupCount.toLocaleString("ko-KR") + '개 단원 통과</div></div>' +
+    '<section class="journey-review-section"><div class="journey-concept-heading"><div><span class="eyebrow">STEP 03 · REVIEW</span><h3>정답과 오답 해설</h3></div><span>' + group.questions.length + '개 문항</span></div><div class="journey-review-list">' + review + '</div></section>' +
+    '<div class="journey-result-actions">' +
+      (passed && nextGroup ? '<button class="academy-button primary" type="button" data-journey-next>다음 개념 묶음: ' + escapeHTML(nextGroup.topic.title) + ' ↗</button>' : "") +
+      (passed && !nextGroup ? '<button class="academy-button primary" type="button" data-journey-next>전체 학습 완료 화면 보기 ↗</button>' : "") +
+      (!passed ? '<button class="academy-button primary" type="button" data-journey-retry="' + index + '">같은 단원 다시 평가하기</button>' : "") +
+      '<button class="academy-button ghost" type="button" data-journey-return>개념 묶음으로 돌아가기</button>' +
+    '</div>';
+}
+
 function renderProjects() {
   $("projectGrid").innerHTML = PROJECTS.filter(p=>projectFilter==="all"||p.level===projectFilter).map(project => {
     const status = state.projects[project.id] || {started:false,done:false,checks:[]};
@@ -696,6 +852,53 @@ function bindUI() {
   $("academyScrim").addEventListener("click",()=>{$("academySidebar").classList.remove("open");$("academyScrim").classList.remove("show");});
   document.querySelectorAll("[data-tier]").forEach(button=>button.addEventListener("click",()=>startQuiz(button.dataset.tier)));
   bindLargeLibraryUI();
+  $("journeyWorkspace").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.journeyLearned) {
+      const id = button.dataset.journeyLearned;
+      const index = state.completedConcepts.indexOf(id);
+      if (index >= 0) state.completedConcepts.splice(index,1);
+      else state.completedConcepts.push(id);
+      saveState();
+      renderJourney();
+      return;
+    }
+    if (button.dataset.journeyStartQuiz !== undefined) {
+      startJourneyQuiz(Number(button.dataset.journeyStartQuiz));
+      return;
+    }
+    if (button.hasAttribute("data-journey-next")) {
+      journeyViewingGroupIndex=null;
+      journeyReviewConceptIndex=null;
+      setView("journey");
+      return;
+    }
+    if (button.dataset.journeyRetry !== undefined) {
+      startJourneyQuiz(Number(button.dataset.journeyRetry));
+      return;
+    }
+    if (button.dataset.journeyReview !== undefined) {
+      journeyViewingGroupIndex=currentJourneyGroupIndex;
+      journeyReviewConceptIndex=Number(button.dataset.journeyReview);
+      setView("journey");
+      const details=$("journey-concept-"+currentJourneyGroupIndex+"-"+journeyReviewConceptIndex);
+      if(details){
+        details.open=true;
+        details.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});
+      }
+      return;
+    }
+    if (button.hasAttribute("data-journey-return")) {
+      journeyViewingGroupIndex=currentJourneyGroupIndex;
+      journeyReviewConceptIndex=null;
+      setView("journey");
+      return;
+    }
+    if (button.hasAttribute("data-journey-open-studio")) {
+      setView("studio");
+    }
+  });
   document.querySelectorAll("[data-project-level]").forEach(button=>button.addEventListener("click",()=>{projectFilter=button.dataset.projectLevel;renderProjects();}));
   document.querySelectorAll("[data-editor]").forEach(button=>button.addEventListener("click",()=>{
     state.drafts[currentEditor]=$("codeEditor").value; saveState(); activateEditor(button.dataset.editor);
