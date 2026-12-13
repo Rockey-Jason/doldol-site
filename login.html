@@ -1172,6 +1172,7 @@
     }
   </style><link rel="stylesheet" href="css/doldol-theme.css?v=20261112-site-background-1">
   <script src="js/supabase.min.js?v=2.117.2"></script>
+<script src="js/dori-admin-auth.js?v=20261213-admin-auth-1"></script>
 <link rel="stylesheet" href="css/dori-convenience.css?v=20261111-3">
 </head><body>  <div class="background-glow" aria-hidden="true">
     <div class="glow glow-one"></div>
@@ -1466,6 +1467,9 @@
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjdHRvd2ZoeWdjcGRpcnJla3FtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxOTg0MjYsImV4cCI6MjA5NTc3NDQyNn0.XwdQhJ4Ku_C61yXz0k65AztMF9Rfe7Qzn3Av7iWRBqY"
       );
     if (!window.doriSupabase) window.doriSupabase = supabase;
+    void window.DoriAdminAuth?.completeEmailVerification(supabase).catch(error => {
+      console.warn("관리자 이메일 인증 링크 처리:", error?.message || error);
+    });
 
 
     /* =========================

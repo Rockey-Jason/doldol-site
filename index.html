@@ -45,6 +45,7 @@
 
   <script src="js/supabase.min.js?v=2.117.2"></script>
 <script src="js/dori-cloud-sync.js?v=20261101-4"></script>
+<script src="js/dori-admin-auth.js?v=20261213-admin-auth-1"></script>
 
 <style id="doriBankHomeCardStyles">
 .돌이은행이미지틀{background:radial-gradient(circle at 50% 35%,rgba(228,200,117,.15),transparent 52%),linear-gradient(145deg,#0b1b2e,#071020 72%);border-color:rgba(228,200,117,.22)}
@@ -672,6 +673,9 @@ const supabase = window.doriSupabase || createClient(
 
 // 업적 모듈과 동일한 인증 세션/클라이언트를 공유
 window.doriSupabase = supabase;
+void window.DoriAdminAuth?.completeEmailVerification(supabase).catch(error => {
+  console.warn("관리자 이메일 인증 링크 처리:", error?.message || error);
+});
 let 현재장착프로필프레임 = null;
 
 // 계정에 저장된 랜덤 박스 꾸미기를 사이트 프로필에도 적용
@@ -876,18 +880,14 @@ async function 관리자외부사이트이동(url) {
     }
 
     const 확인된관리자세션가져오기 = async () => {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session) throw new Error("돌이사이트에서 관리자 계정으로 먼저 로그인해 주세요.");
-
-        const { data, error } = await supabase.from("users")
-            .select("is_admin,user_level")
-            .eq("user_id", session.user.id)
-            .single();
-
-        if (error || data?.is_admin !== true || Number(data?.user_level ?? 1) < 10) {
-            throw new Error("관리자 권한이 확인되지 않았습니다. 관리자 계정만 입장할 수 있습니다.");
+        const access = await window.DoriAdminAuth.inspect(supabase);
+        if (access.status === "authorized") return access.session;
+        if (access.status === "verification_required") {
+            const result = await window.DoriAdminAuth.requestEmailVerification(supabase);
+            throw new Error((result.message || "관리자 인증 이메일을 발송했습니다.") + " 메일의 인증 링크를 연 뒤 다시 시도해 주세요.");
         }
-        return session;
+        if (access.status === "signed_out") throw new Error("돌이사이트에서 관리자 계정으로 먼저 로그인해 주세요.");
+        throw new Error("관리자 권한이 확인되지 않았습니다. is_admin 권한과 레벨 10 이상이 필요합니다.");
     };
 
     try {

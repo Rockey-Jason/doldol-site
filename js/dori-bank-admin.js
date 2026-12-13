@@ -8,7 +8,7 @@
   const numericText=value=>String(value??'').replaceAll(',','').replace(/\s/g,'');
   const fmtDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(date);};
   const typeLabel=row=>({transfer_in:'받은 송금',transfer_out:'계좌이체',deposit_open:'정기예금 가입',deposit_maturity:'예금 만기 수령'}[row.tx_type]||row.tx_type||'거래');
-  let sb,toastTimer=null,products=[];
+  let sb,toastTimer=null,products=[],authSubscription=null,uiBound=false;
   try{
     if(!window.supabase||typeof window.supabase.createClient!=='function')throw new Error('Supabase 라이브러리를 불러오지 못했습니다.');
     sb=window.doriSupabase||window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
@@ -27,19 +27,55 @@
   function friendly(error){const m=String(error?.message||error||'오류가 발생했습니다.');if(/JWT|token|session|auth/i.test(m))return '관리자 인증 세션을 확인할 수 없습니다. 다시 로그인해 주세요.';return m;}
   async function init(){
     try{
-      const {data,error}=await sb.auth.getSession();
-      if(error)throw error;
-      if(!data?.session){setGate('로그인 후 관리자 인증이 필요합니다','돌이사이트에 로그인한 뒤 관리자 전용 인증을 완료한 계정만 이 화면을 이용할 수 있습니다.');return;}
-      const {data:allowed,error:authError}=await sb.rpc('admin_is_authorized');
-      if(authError||allowed!==true){setGate('은행 운영 권한이 없습니다','검증된 관리자 권한이 확인되지 않았습니다. 계좌의 잔액이나 거래 내역은 여기서 임의로 변경할 수 없습니다.');return;}
+      if(typeof window.DoriAdminAuth?.inspect!=='function')throw new Error('공통 관리자 인증 모듈을 불러오지 못했습니다.');
+      if(!authSubscription){
+        const {data:listener}=sb.auth.onAuthStateChange((event)=>{
+          if(['SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED','USER_UPDATED'].includes(event))queueMicrotask(()=>{void init()});
+        });
+        authSubscription=listener?.subscription||null;
+      }
+      try{await window.DoriAdminAuth.completeEmailVerification(sb);}
+      catch(error){setGate('이메일 인증을 완료하지 못했습니다',error?.message||'인증 링크를 다시 요청해 주세요.');$('requestAdminVerification').hidden=false;return;}
+      const access=await window.DoriAdminAuth.inspect(sb);
+      if(access.status==='signed_out'){
+        $('requestAdminVerification').hidden=true;
+        setGate('로그인 후 관리자 인증이 필요합니다','돌이사이트에 로그인한 뒤 관리자 전용 인증을 완료한 계정만 이 화면을 이용할 수 있습니다.');
+        return;
+      }
+      if(access.status==='verification_required'){
+        setGate('추가 관리자 인증이 필요합니다','관리자 계정은 확인됐지만 이메일 인증 세션이 만료되었습니다. 아래 버튼으로 인증 이메일을 다시 받아 주세요.');
+        $('requestAdminVerification').hidden=false;
+        return;
+      }
+      if(access.status!=='authorized'){
+        $('requestAdminVerification').hidden=true;
+        setGate('은행 운영 권한이 없습니다','is_admin 권한과 레벨 10 이상이 확인된 계정만 이 화면을 이용할 수 있습니다.');
+        return;
+      }
+      $('requestAdminVerification').hidden=true;
       $('adminGate').hidden=true;$('adminWorkspace').hidden=false;
-      $('productForm').addEventListener('submit',saveProduct);
-      $('resetProductButton').addEventListener('click',resetForm);
-      $('reloadAdminButton').addEventListener('click',reload);
+      if(!uiBound){
+        $('productForm').addEventListener('submit',saveProduct);
+        $('resetProductButton').addEventListener('click',resetForm);
+        $('reloadAdminButton').addEventListener('click',reload);
+        uiBound=true;
+      }
       resetForm();
       await reload();
     }catch(error){console.error(error);setGate('은행 운영 정보를 확인할 수 없습니다',friendly(error));}
   }
+  $('requestAdminVerification').addEventListener('click',async()=>{
+    const button=$('requestAdminVerification');
+    button.disabled=true;button.textContent='인증 이메일 요청 중…';
+    try{
+      const result=await window.DoriAdminAuth.requestEmailVerification(sb);
+      setGate('인증 이메일을 보냈습니다',result.message||'메일의 인증 링크를 열어 관리자 인증을 완료해 주세요.');
+      button.textContent='인증 이메일 다시 요청';
+    }catch(error){
+      setGate('인증 이메일을 보내지 못했습니다',error?.message||'인증 요청을 다시 시도해 주세요.');
+      button.textContent='관리자 이메일 인증 요청';
+    }finally{button.disabled=false;}
+  });
   async function reload(){
     const button=$('reloadAdminButton');
     if(button)setBusy(button,true,'새로고침 ↻');

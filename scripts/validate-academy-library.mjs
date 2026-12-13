@@ -116,7 +116,12 @@ assert.match(app, /if \(academyUiBound\) return/);
 assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-2/);
 assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-3/);
 assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-3/);
-assert.match(worker, /doldol-site-pwa-v88-home-academy-auth-20261213/);
+assert.match(worker, /doldol-site-pwa-v89-home-admin-auth-20261213/);
+const adminAuth = readFileSync(new URL("../js/dori-admin-auth.js", import.meta.url), "utf8");
+assert.match(adminAuth, /admin_is_authorized/);
+assert.match(adminAuth, /admin-request-verification/);
+assert.match(adminAuth, /admin-verify-email/);
+assert.ok(html.includes("dori-admin-auth.js?v=20261213-admin-auth-1"));
 
 console.log("DORI ACADEMY LIBRARY VALIDATION PASSED");
 console.log("Topics: " + stats.topicCount);

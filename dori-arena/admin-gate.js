@@ -19,14 +19,11 @@ async function verifyAccess(){
   const {data:{session},error:sessionError}=await supabase.auth.getSession();
   if(sessionError)throw sessionError;
   if(!session){deny("로그인이 필요합니다. 돌이사이트에서 관리자 계정으로 로그인해 주세요.");return;}
-  const {data:user,error}=await supabase.from("users")
-   .select("is_admin,user_level")
-   .eq("user_id",session.user.id)
-   .maybeSingle();
+  const {data:allowed,error}=await supabase.rpc("admin_is_authorized");
   if(sequence!==checkSequence)return;
   if(error)throw error;
-  if(user?.is_admin!==true||Number(user?.user_level??1)<10){
-   deny("관리자 권한이 확인되지 않았습니다. 관리자 계정만 입장할 수 있습니다.");
+  if(allowed!==true){
+   deny("관리자 권한 또는 추가 인증 세션이 만료되었습니다. 돌이사이트에서 관리자 인증을 다시 완료해 주세요.");
    return;
   }
   document.documentElement.classList.add("dori-arena-authorized");
