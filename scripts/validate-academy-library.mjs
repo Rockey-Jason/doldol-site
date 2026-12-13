@@ -116,7 +116,7 @@ assert.match(app, /if \(academyUiBound\) return/);
 assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-2/);
 assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-4-no-2fa/);
 assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-4-no-2fa/);
-assert.match(worker, /doldol-site-pwa-v90-admin-no-second-factor-20261213/);
+assert.match(worker, /doldol-site-pwa-v90-home-admin-no-second-factor-20261213/);
 const adminAuth = readFileSync(new URL("../js/dori-admin-auth.js", import.meta.url), "utf8");
 assert.match(adminAuth, /admin_is_authorized/);
 assert.doesNotMatch(adminAuth, /admin-request-verification|admin-verify-email|verification_required/);
