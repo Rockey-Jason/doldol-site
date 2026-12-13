@@ -34,6 +34,8 @@ let currentEditor = "html";
 let pyodidePromise = null;
 let projectFilter = "all";
 let authGeneration = 0;
+let authSubscription = null;
+let academyUiBound = false;
 
 function loadState() {
   try {
@@ -684,6 +686,8 @@ function applyTheme(theme) {
   saveState();
 }
 function bindUI() {
+  if (academyUiBound) return;
+  academyUiBound = true;
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
   document.querySelectorAll("[data-go]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.go)));
   $("themeToggle").addEventListener("click",()=>applyTheme(state.theme==="dark"?"light":"dark"));
@@ -727,7 +731,19 @@ async function verifyAdmin() {
   $("academyGate").hidden=false;$("academyApp").hidden=true;
   try {
     if(!window.supabase||typeof window.supabase.createClient!=="function")throw new Error("인증 라이브러리를 불러오지 못했습니다.");
-    if(!supabase){supabase=window.doriSupabase||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});window.doriSupabase=window.doriSupabase||supabase;}
+    if(!supabase){
+      supabase=window.doriSupabase||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      window.doriSupabase=window.doriSupabase||supabase;
+    }
+    if(typeof supabase.auth?.onAuthStateChange!=="function")throw new Error("로그인 상태 변경을 감시할 수 없습니다.");
+    if(!authSubscription){
+      const {data:listener}=supabase.auth.onAuthStateChange((event)=>{
+        if(event==="SIGNED_IN"||event==="SIGNED_OUT"||event==="TOKEN_REFRESHED"||event==="USER_UPDATED"){
+          queueMicrotask(()=>{void verifyAdmin();});
+        }
+      });
+      authSubscription=listener?.subscription||null;
+    }
     const {data:{session},error:sessionError}=await supabase.auth.getSession();
     if(generation!==authGeneration)return;
     if(sessionError)throw sessionError;
