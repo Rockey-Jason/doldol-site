@@ -728,7 +728,6 @@ async function verifyAdmin() {
   const generation=++authGeneration;
   $("gateTitle").textContent="관리자 권한을 확인하고 있어요.";
   $("gateMessage").textContent="로그인과 관리자 권한을 확인합니다.";
-  $("gateEmailVerify").hidden=true;
   $("academyGate").hidden=false;$("academyApp").hidden=true;
   try {
     if(!window.supabase||typeof window.supabase.createClient!=="function")throw new Error("인증 라이브러리를 불러오지 못했습니다.");
