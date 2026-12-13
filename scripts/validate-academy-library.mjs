@@ -116,7 +116,7 @@ assert.match(app, /if \(academyUiBound\) return/);
 assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-2/);
 assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-3/);
 assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-3/);
-assert.match(worker, /doldol-site-pwa-v88-academy-auth-20261213/);
+assert.match(worker, /doldol-site-pwa-v88-home-academy-auth-20261213/);
 
 console.log("DORI ACADEMY LIBRARY VALIDATION PASSED");
 console.log("Topics: " + stats.topicCount);
