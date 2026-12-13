@@ -16,6 +16,9 @@ assert.equal(stats.questionCount, expectedCount, "The question bank must contain
 assert.ok(stats.conceptCount >= 10000);
 assert.ok(stats.questionCount >= 10000);
 assert.equal(stats.totalLearningItems, 25600);
+assert.equal(stats.learningGroupCount, 1280, "128 topics × 10 paired dimensions must create 1,280 learning groups.");
+assert.equal(typeof library.learningGroupAt, "function");
+assert.equal(typeof library.learningGroupIdAt, "function");
 
 assert.equal(stats.conceptsByLevel["기본"], 3840);
 assert.equal(stats.conceptsByLevel["중급"], 5120);
@@ -29,6 +32,34 @@ assert.equal(new Set(library.TOPICS.map(topic => topic.id)).size, expectedTopics
 assert.equal(library.DIMENSIONS.length, 10);
 assert.equal(library.QUESTION_TYPES.length, 10);
 assert.equal(library.SCENARIOS.length, 10);
+assert.equal(library.learningGroupIdAt(-1), null);
+assert.equal(library.learningGroupAt(-1), null);
+assert.equal(library.learningGroupIdAt(stats.learningGroupCount), null);
+assert.equal(library.learningGroupAt(stats.learningGroupCount), null);
+const groupIds = new Set();
+for (let groupIndex = 0; groupIndex < stats.learningGroupCount; groupIndex++) {
+  const group = library.learningGroupAt(groupIndex);
+  assert.ok(group, "Learning group " + groupIndex + " must exist.");
+  assert.ok(group.id && group.topic.id && group.dimension.id);
+  assert.ok(group.dimension.questionType, "Each learning dimension must declare its matching quiz type.");
+  assert.equal(group.index, groupIndex);
+  assert.equal(group.concepts.length, 10);
+  assert.equal(group.questions.length, 10);
+  assert.ok(!groupIds.has(group.id), "Duplicate learning group ID: " + group.id);
+  groupIds.add(group.id);
+  for (let scenarioIndex = 0; scenarioIndex < 10; scenarioIndex++) {
+    const concept = group.concepts[scenarioIndex];
+    const question = group.questions[scenarioIndex];
+    assert.equal(concept.topic, group.topic.title);
+    assert.equal(concept.dimension, group.dimension.id);
+    assert.equal(question.topic, group.topic.title);
+    assert.equal(question.type, group.dimension.questionType, "Quiz type must match the learning dimension.");
+    assert.equal(question.tier, group.dimension.level, "Quiz difficulty must match the learning dimension.");
+    assert.equal(question.scenario, concept.scenario, "Each quiz question must match its concept scenario.");
+    assert.ok(concept.id.includes(group.dimension.id));
+  }
+}
+assert.equal(groupIds.size, 1280);
 
 const conceptIds = new Set();
 const questionIds = new Set();
@@ -99,10 +130,16 @@ assert.ok(sample.every(item=>item.tier==="고급" && item.track==="game"));
 const html = readFileSync(new URL("../admin-programming-academy.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("../js/admin-programming-academy.js", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+assert.match(html, /id="view-journey"/);
+assert.match(html, /data-view="journey"/);
 assert.match(html, /id="view-concepts"/);
 assert.match(html, /id="view-question-bank"/);
-assert.match(html, /admin-programming-academy-library\.js\?v=20261213-academy-library-2/);
+assert.match(html, /admin-programming-academy-library\.js\?v=20261213-academy-library-3/);
 assert.match(html, /robots" content="noindex,nofollow,noarchive"/);
+assert.match(app, /function renderJourney/);
+assert.match(app, /function startJourneyQuiz/);
+assert.match(app, /function submitJourneyQuiz/);
+assert.match(app, /state\.journey\.passedGroups/);
 assert.match(app, /renderConceptBank/);
 assert.match(app, /renderQuestionBank/);
 assert.match(app, /startBankQuiz/);
@@ -113,10 +150,10 @@ assert.match(app, /queueMicrotask\(\(\)=>\{void verifyAdmin\(\);\}\)/);
 assert.match(app, /let authSubscription = null/);
 assert.match(app, /let academyUiBound = false/);
 assert.match(app, /if \(academyUiBound\) return/);
-assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-2/);
-assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-4-no-2fa/);
-assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-4-no-2fa/);
-assert.match(worker, /doldol-site-pwa-v90-home-admin-no-second-factor-20261213/);
+assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-3/);
+assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-5-learning-journey/);
+assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-5-learning-journey/);
+assert.match(worker, /doldol-site-pwa-v91-home-admin-academy-learning-journey-20261213/);
 const adminAuth = readFileSync(new URL("../js/dori-admin-auth.js", import.meta.url), "utf8");
 assert.match(adminAuth, /admin_is_authorized/);
 assert.doesNotMatch(adminAuth, /admin-request-verification|admin-verify-email|verification_required/);

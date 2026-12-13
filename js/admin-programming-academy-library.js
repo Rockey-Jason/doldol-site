@@ -167,16 +167,16 @@
   ];
 
   const DIMENSIONS = [
-    {id:"foundation", title:"핵심 개념", level:"기본", field:"core", lead:"이 주제를 처음 배울 때 정확히 이해해야 할 핵심은 다음과 같습니다.", guide:"먼저 핵심 용어를 자기 말로 다시 설명하고, 예제의 각 요소가 어떤 역할을 하는지 표시하세요."},
-    {id:"purpose", title:"사용 목적과 선택 기준", level:"기본", field:"when", lead:"기술을 고르는 기준은 이름의 유행이 아니라 해결하려는 문제와 제약 조건입니다.", guide:"무엇을 만들고 있는지, 어떤 환경인지, 누가 사용하는지 적은 뒤 이 기술이 해결하는 부분을 연결하세요."},
-    {id:"mechanics", title:"내부 동작과 실행 흐름", level:"기본", field:"mechanism", lead:"내부 흐름을 이해하면 문법을 외우는 수준을 넘어 오류의 원인을 추론할 수 있습니다.", guide:"입력부터 처리·상태 변화·출력까지 순서를 번호로 나누고 각 단계에서 데이터가 어떻게 바뀌는지 확인하세요."},
-    {id:"implementation", title:"구현 패턴과 코드 읽기", level:"중급", field:"task", lead:"실제 구현에서는 요구사항을 작은 코드 단위로 옮기고 입력과 결과를 분명하게 해야 합니다.", guide:"예제를 그대로 복사하는 데서 멈추지 말고 이름·값·경계 조건을 바꾸어 실행 결과를 비교하세요."},
-    {id:"debugging", title:"오류 분석과 디버깅", level:"중급", field:"pitfall", lead:"오류를 빠르게 고치는 출발점은 문제가 일어나는 조건과 증거를 분리하는 것입니다.", guide:"문제를 재현하고 입력·중간 상태·오류 메시지를 기록한 뒤 한 번에 하나의 가설을 검증하세요."},
-    {id:"testing", title:"검증과 테스트 설계", level:"중급", field:"verify", lead:"정상 동작뿐 아니라 경계값과 실패 조건까지 확인해야 믿을 수 있는 기능이 됩니다.", guide:"정상·빈 값·경계·잘못된 입력·동시 실행 사례를 정리하고 예상 결과를 먼저 적으세요."},
-    {id:"security", title:"보안과 신뢰 경계", level:"고급", field:"secure", lead:"사용자 입력과 클라이언트 상태는 기본적으로 신뢰할 수 없는 값으로 다뤄야 합니다.", guide:"누가 데이터를 보내는지, 누가 변경할 수 있는지, 어느 계층에서 강제하는지를 구분해 검토하세요."},
-    {id:"performance", title:"성능과 확장성", level:"고급", field:"speed", lead:"성능 개선은 추측보다 측정에서 시작하고 실제 병목과 사용 패턴을 기준으로 결정해야 합니다.", guide:"데이터 크기와 요청 빈도를 바꾸어 관찰하고 계산량·메모리·네트워크 비용을 각각 비교하세요."},
-    {id:"architecture", title:"구조 설계와 트레이드오프", level:"중급", field:"mechanism", lead:"좋은 구조는 모든 것을 추상화하는 구조가 아니라 변경 가능성과 책임을 명확히 하는 구조입니다.", guide:"이 기능의 책임·입력·출력·실패 경계와 다른 모듈에 미치는 영향을 그림으로 표현하세요."},
-    {id:"capstone", title:"실전 적용과 설계 리뷰", level:"고급", field:"task", lead:"실전에서는 기능 구현뿐 아니라 접근성·오류·운영·유지보수 조건까지 완료 기준에 포함됩니다.", guide:"작은 기능을 끝까지 만들어 보고, 다른 사람이 재현·검증·수정할 수 있도록 기록을 남기세요."}
+    {id:"foundation", questionType:"definition", title:"핵심 개념", level:"기본", field:"core", lead:"이 주제를 처음 배울 때 정확히 이해해야 할 핵심은 다음과 같습니다.", guide:"먼저 핵심 용어를 자기 말로 다시 설명하고, 예제의 각 요소가 어떤 역할을 하는지 표시하세요."},
+    {id:"purpose", questionType:"purpose", title:"사용 목적과 선택 기준", level:"기본", field:"when", lead:"기술을 고르는 기준은 이름의 유행이 아니라 해결하려는 문제와 제약 조건입니다.", guide:"무엇을 만들고 있는지, 어떤 환경인지, 누가 사용하는지 적은 뒤 이 기술이 해결하는 부분을 연결하세요."},
+    {id:"mechanics", questionType:"mechanism-basic", title:"내부 동작과 실행 흐름", level:"기본", field:"mechanism", lead:"내부 흐름을 이해하면 문법을 외우는 수준을 넘어 오류의 원인을 추론할 수 있습니다.", guide:"입력부터 처리·상태 변화·출력까지 순서를 번호로 나누고 각 단계에서 데이터가 어떻게 바뀌는지 확인하세요."},
+    {id:"implementation", questionType:"implementation", title:"구현 패턴과 코드 읽기", level:"중급", field:"task", lead:"실제 구현에서는 요구사항을 작은 코드 단위로 옮기고 입력과 결과를 분명하게 해야 합니다.", guide:"예제를 그대로 복사하는 데서 멈추지 말고 이름·값·경계 조건을 바꾸어 실행 결과를 비교하세요."},
+    {id:"debugging", questionType:"debug", title:"오류 분석과 디버깅", level:"중급", field:"pitfall", lead:"오류를 빠르게 고치는 출발점은 문제가 일어나는 조건과 증거를 분리하는 것입니다.", guide:"문제를 재현하고 입력·중간 상태·오류 메시지를 기록한 뒤 한 번에 하나의 가설을 검증하세요."},
+    {id:"testing", questionType:"verification", title:"검증과 테스트 설계", level:"중급", field:"verify", lead:"정상 동작뿐 아니라 경계값과 실패 조건까지 확인해야 믿을 수 있는 기능이 됩니다.", guide:"정상·빈 값·경계·잘못된 입력·동시 실행 사례를 정리하고 예상 결과를 먼저 적으세요."},
+    {id:"security", questionType:"security", title:"보안과 신뢰 경계", level:"고급", field:"secure", lead:"사용자 입력과 클라이언트 상태는 기본적으로 신뢰할 수 없는 값으로 다뤄야 합니다.", guide:"누가 데이터를 보내는지, 누가 변경할 수 있는지, 어느 계층에서 강제하는지를 구분해 검토하세요."},
+    {id:"performance", questionType:"performance", title:"성능과 확장성", level:"고급", field:"speed", lead:"성능 개선은 추측보다 측정에서 시작하고 실제 병목과 사용 패턴을 기준으로 결정해야 합니다.", guide:"데이터 크기와 요청 빈도를 바꾸어 관찰하고 계산량·메모리·네트워크 비용을 각각 비교하세요."},
+    {id:"architecture", questionType:"architecture", title:"구조 설계와 트레이드오프", level:"중급", field:"mechanism", lead:"좋은 구조는 모든 것을 추상화하는 구조가 아니라 변경 가능성과 책임을 명확히 하는 구조입니다.", guide:"이 기능의 책임·입력·출력·실패 경계와 다른 모듈에 미치는 영향을 그림으로 표현하세요."},
+    {id:"capstone", questionType:"review", title:"실전 적용과 설계 리뷰", level:"고급", field:"task", lead:"실전에서는 기능 구현뿐 아니라 접근성·오류·운영·유지보수 조건까지 완료 기준에 포함됩니다.", guide:"작은 기능을 끝까지 만들어 보고, 다른 사람이 재현·검증·수정할 수 있도록 기록을 남기세요."}
   ];
 
   const QUESTION_TYPES = [
@@ -290,6 +290,33 @@
     };
   }
 
+  function learningGroupIdAt(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= TOPICS.length * DIMENSIONS.length) return null;
+    const topic = TOPICS[Math.floor(index / DIMENSIONS.length)];
+    const dimension = DIMENSIONS[index % DIMENSIONS.length];
+    return "group-" + topic.id + "-" + dimension.id;
+  }
+
+  function learningGroupAt(index) {
+    const id = learningGroupIdAt(index);
+    if (!id) return null;
+    const topicIndex = Math.floor(index / DIMENSIONS.length);
+    const dimensionIndex = index % DIMENSIONS.length;
+    const topic = TOPICS[topicIndex];
+    const dimension = DIMENSIONS[dimensionIndex];
+    const conceptStart = topicIndex * TOTAL_PER_TOPIC + dimensionIndex * SCENARIOS.length;
+    const questionTypeIndex = QUESTION_TYPES.findIndex(item => item.id === dimension.questionType);
+    if (questionTypeIndex < 0) throw new Error("No quiz type is mapped to learning dimension: " + dimension.id);
+    const questionStart = topicIndex * TOTAL_PER_TOPIC + questionTypeIndex * SCENARIOS.length;
+    return {
+      id, index,
+      topic: { id:topic.id, title:topic.title, track:topic.track, trackName:trackNames[topic.track] || topic.track, level:topic.level },
+      dimension: { id:dimension.id, title:dimension.title, questionType:dimension.questionType, level:dimension.level, guide:dimension.guide },
+      concepts:SCENARIOS.map((_,scenarioIndex) => conceptAt(conceptStart + scenarioIndex)),
+      questions:SCENARIOS.map((_,scenarioIndex) => questionAt(questionStart + scenarioIndex))
+    };
+  }
+
   function makePage(getter, total, filters) {
     const config = filters || {};
     const pageSize = Math.min(100, Math.max(1, Number(config.pageSize) || 30));
@@ -357,6 +384,7 @@
       topicCount:TOPICS.length,
       conceptCount:TOTAL_CONCEPTS,
       questionCount:TOTAL_QUESTIONS,
+      learningGroupCount:TOPICS.length * DIMENSIONS.length,
       totalLearningItems:TOTAL_CONCEPTS + TOTAL_QUESTIONS,
       conceptsByLevel, questionsByLevel,
       tracks:Object.keys(trackNames).map(id => ({ id, name:trackNames[id], topics:TOPICS.filter(topic => topic.track === id).length }))
@@ -365,6 +393,7 @@
 
   return Object.freeze({
     getStats, getConceptPage, getQuestionPage, conceptAt, questionAt, sampleQuestions,
+    learningGroupAt, learningGroupIdAt,
     TOPICS:TOPICS.map(({id,track,title,level})=>({id,track,title,level})),
     DIMENSIONS, QUESTION_TYPES, SCENARIOS
   });
