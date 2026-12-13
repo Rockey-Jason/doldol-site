@@ -290,6 +290,30 @@
     };
   }
 
+  function learningGroupIdAt(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= TOPICS.length * DIMENSIONS.length) return null;
+    const topic = TOPICS[Math.floor(index / DIMENSIONS.length)];
+    const dimension = DIMENSIONS[index % DIMENSIONS.length];
+    return "group-" + topic.id + "-" + dimension.id;
+  }
+
+  function learningGroupAt(index) {
+    const id = learningGroupIdAt(index);
+    if (!id) return null;
+    const topicIndex = Math.floor(index / DIMENSIONS.length);
+    const dimensionIndex = index % DIMENSIONS.length;
+    const topic = TOPICS[topicIndex];
+    const dimension = DIMENSIONS[dimensionIndex];
+    const start = topicIndex * TOTAL_PER_TOPIC + dimensionIndex * SCENARIOS.length;
+    return {
+      id, index,
+      topic: { id:topic.id, title:topic.title, track:topic.track, trackName:trackNames[topic.track] || topic.track, level:topic.level },
+      dimension: { id:dimension.id, title:dimension.title, level:dimension.level, guide:dimension.guide },
+      concepts:SCENARIOS.map((_,scenarioIndex) => conceptAt(start + scenarioIndex)),
+      questions:SCENARIOS.map((_,scenarioIndex) => questionAt(start + scenarioIndex))
+    };
+  }
+
   function makePage(getter, total, filters) {
     const config = filters || {};
     const pageSize = Math.min(100, Math.max(1, Number(config.pageSize) || 30));
@@ -357,6 +381,7 @@
       topicCount:TOPICS.length,
       conceptCount:TOTAL_CONCEPTS,
       questionCount:TOTAL_QUESTIONS,
+      learningGroupCount:TOPICS.length * DIMENSIONS.length,
       totalLearningItems:TOTAL_CONCEPTS + TOTAL_QUESTIONS,
       conceptsByLevel, questionsByLevel,
       tracks:Object.keys(trackNames).map(id => ({ id, name:trackNames[id], topics:TOPICS.filter(topic => topic.track === id).length }))
@@ -365,6 +390,7 @@
 
   return Object.freeze({
     getStats, getConceptPage, getQuestionPage, conceptAt, questionAt, sampleQuestions,
+    learningGroupAt, learningGroupIdAt,
     TOPICS:TOPICS.map(({id,track,title,level})=>({id,track,title,level})),
     DIMENSIONS, QUESTION_TYPES, SCENARIOS
   });
