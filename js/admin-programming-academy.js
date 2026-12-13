@@ -506,9 +506,12 @@ function submitQuiz(event) {
   let review = currentQuestions.map((q,i) => '<div class="quiz-review"><h4>' + (answers[i]===q.a ? '✓ 정답' : '✕ 정답: ' + String.fromCharCode(65+q.a)) + ' · ' + escapeHTML(q.q) + '</h4><p>' + escapeHTML(q.e) + '</p></div>').join("");
   $("quizWorkspace").innerHTML = '<div class="quiz-result"><span class="eyebrow">ASSESSMENT RESULT</span><strong>' + score + '점 · ' + (passed ? '통과!' : '다시 도전해 보세요') + '</strong><p>' + correct + '개 정답 / ' + currentQuestions.length + '개 문항. ' + (passed ? '좋아요! 해설을 읽고 다음 수준에 도전하세요.' : '틀린 문제의 해설을 읽고 강의로 돌아가 복습해 보세요.') + '</p><div style="margin-top:13px"><button class="academy-button primary" id="retryQuiz" type="button">같은 수준 다시 풀기</button> <button class="academy-button ghost" id="nextTierQuiz" type="button">' + (currentTier==="basic"?"심화 문제":currentTier==="advanced"?"실전 문제":"기본 문제") + '</button></div>' + review + '</div>';
   $("retryQuiz").onclick = () => currentQuizMode === "library" ? startBankQuiz(currentTier, questionFilters.track) : startQuiz(currentTier);
+  $("nextTierQuiz").textContent = currentQuizMode === "library"
+    ? (currentTier === "basic" ? "중급 문제" : currentTier === "intermediate" ? "고급 문제" : "기본 문제")
+    : (currentTier === "basic" ? "심화 문제" : currentTier === "advanced" ? "실전 문제" : "기본 문제");
   $("nextTierQuiz").onclick = () => {
-    const next = currentTier === "basic" ? (currentQuizMode === "library" ? "중급" : "advanced") :
-      currentTier === "중급" ? "고급" : currentTier === "advanced" ? "practical" : "basic";
+    const next = currentTier === "basic" ? (currentQuizMode === "library" ? "intermediate" : "advanced") :
+      currentTier === "intermediate" ? "advanced" : currentTier === "advanced" ? (currentQuizMode === "library" ? "basic" : "practical") : "basic";
     if (currentQuizMode === "library") startBankQuiz(next, questionFilters.track);
     else startQuiz(next);
   };
@@ -624,13 +627,15 @@ function bindBankTrackSelect() {
 }
 function startBankQuiz(level, track) {
   const library = getAcademyLibrary();
-  const questions = library.sampleQuestions(20,{level,track});
+  const koreanLevel = ({basic:"기본",intermediate:"중급",advanced:"고급"})[level] || level;
+  const quizLevel = ({ "기본":"basic", "중급":"intermediate", "고급":"advanced" })[koreanLevel] || "basic";
+  const questions = library.sampleQuestions(20,{level:koreanLevel,track});
   if (!questions.length) { toast("선택한 범위에 문제가 없습니다."); return; }
-  currentTier = level;
+  currentTier = quizLevel;
   currentQuizMode = "library";
-  currentQuizLabel = "문제은행 · " + level + " · " + (track && track!=="all" ? (library.getStats().tracks.find(item=>item.id===track)?.name || track) : "전체 분야");
+  currentQuizLabel = "문제은행 · " + koreanLevel + " · " + (track && track!=="all" ? (library.getStats().tracks.find(item=>item.id===track)?.name || track) : "전체 분야");
   currentQuestions = questions;
-  renderQuizForm(level);
+  renderQuizForm(quizLevel);
   setView("quizzes");
 }
 function renderProjects() {
