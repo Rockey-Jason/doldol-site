@@ -205,7 +205,7 @@ const LANGUAGES = [
  {name:"Zig",kind:"programming",family:"시스템",desc:"명시적 제어와 시스템 프로그래밍을 지향합니다.",use:"시스템 도구, 성능 중심 코드",sample:"std.debug.print(\"Hello\", .{});"},
  {name:"Lua",kind:"programming",family:"경량 스크립트",desc:"작은 크기와 임베딩 편의성이 특징입니다.",use:"게임 스크립트, 임베디드 설정",sample:"print(\"Hello\")"},
  {name:"Perl",kind:"programming",family:"텍스트 처리",desc:"문자열과 텍스트 처리 자동화에 쓰입니다.",use:"시스템 스크립트, 텍스트 처리",sample:"print \"Hello\\n\";"},
- {name:"Objective-C",kind:"programming",family:"Apple·객체지향",desc:"기존 Apple 플랫폼 코드베이스에서 볼 수 있습니다.",use:"레거시 macOS·iOS 유지보수",sample:"NSLog(@\\\"Hello\\\");"},
+ {name:"Objective-C",kind:"programming",family:"Apple·객체지향",desc:"기존 Apple 플랫폼 코드베이스에서 볼 수 있습니다.",use:"레거시 macOS·iOS 유지보수",sample:"NSLog(@\"Hello\");"},
  {name:"Visual Basic .NET",kind:"programming",family:".NET",desc:"Visual Basic 문법으로 .NET 애플리케이션을 만듭니다.",use:"기존 업무 도구와 .NET 유지보수",sample:"Console.WriteLine(\"Hello\")"},
  {name:"Groovy",kind:"programming",family:"JVM 스크립트",desc:"JVM에서 간결한 스크립트와 자동화를 지원합니다.",use:"빌드 자동화, Gradle 스크립트",sample:"println 'Hello'"},
  {name:"SQL",kind:"data",family:"질의 언어",desc:"관계형 데이터베이스에서 데이터를 조회·변경합니다.",use:"데이터 저장, 분석, 조회",sample:"SELECT * FROM users;"},
