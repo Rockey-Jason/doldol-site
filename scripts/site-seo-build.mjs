@@ -14,7 +14,8 @@ const PRIVATE_ROUTES = [
   "settings.html",
   "fixingsettings.html",
   "dori-bank-admin.html",
-  "dori-central-bank-admin.html"
+  "dori-central-bank-admin.html",
+  "admin-programming-academy.html"
 ];
 
 const DESCRIPTION_FALLBACKS = {
