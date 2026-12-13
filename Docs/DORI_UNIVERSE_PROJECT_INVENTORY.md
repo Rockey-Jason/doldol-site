@@ -56,12 +56,12 @@
 
 | 프로젝트 | 등록 호스트명 | 읽기 전용 조회 결과 |
 |---|---|---|
-| doldol | doldol-81x.pages.dev | 프로젝트 존재, latest/canonical deployment 비어 있음, 커스텀 도메인 없음 |
-| dori-arena | dori-arena.pages.dev | production 배포 이력 존재 |
+| doldol | doldol-81x.pages.dev | 프로젝트 존재, 조회 시 latest/canonical deployment 비어 있음, 커스텀 도메인 없음 |
+| dori-arena | dori-arena.pages.dev | 2026-12-13 production deployment f976e9ba… 성공, source main commit dc3f143… |
 
 doldol.pages.dev를 메인 사이트의 현재 운영 주소로 간주하지 않는다. 메인 사이트 README가 명시한 운영 기준은 https://rockey-jason.github.io/doldol-site/ 이다.
 
-DORI ARENA Worker dori-arena는 D1 및 두 Durable Object namespace를 바인딩한다. 현재 조회한 Worker binding 목록에는 ARENA_ADMIN_USER_IDS allowlist가 확인되지 않았다. 해당 변수가 필요한 신고/관리자 검토 기능은 운영 완료로 처리하지 않는다.
+DORI ARENA Worker dori-arena는 2026-12-13 version 155(ca77f467-97a1-41c5-ba13-dbd0824b9dbe)가 100% 트래픽에 배정된 것을 확인했다. 기존 D1 ARENA_DB와 ArenaMatchmaker/ArenaPvpRoom Durable Object namespace bindings는 유지된다. report 테이블과 인덱스도 기존 D1에 additive 방식으로 생성·검증했다. 다만 운영 Worker settings에 ARENA_ADMIN_USER_IDS allowlist는 확인되지 않아 moderator review는 아직 잠겨 있다.
 
 ## 5. 실행/검사 기준
 - 메인 사이트: Node.js 22; scripts/site-quality-check.mjs, validate-home-experience.mjs, validate-dori-life.mjs, validate-academy-library.mjs 등.
