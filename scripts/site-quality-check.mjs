@@ -261,6 +261,17 @@ if (fs.existsSync(learningToolsTest)) {
   }
 }
 
+const adminAuthValidation = path.resolve(ROOT, "scripts/validate-admin-auth.mjs");
+if (fs.existsSync(adminAuthValidation)) {
+  const result = spawnSync(process.execPath, [adminAuthValidation], { encoding: "utf8", cwd: ROOT });
+  stats.tests += 1;
+  if (result.status !== 0) {
+    errors.push("Dori administrator authorization validation failed\n" + (result.stdout || "") + (result.stderr || ""));
+  } else {
+    console.log("Dori administrator authorization validation passed.");
+  }
+}
+
 const cloudSyncTest = path.resolve(ROOT, "scripts/dori-cloud-sync.test.mjs");
 if (fs.existsSync(cloudSyncTest)) {
   const result = spawnSync(process.execPath, ["--test", cloudSyncTest], { encoding: "utf8", cwd: ROOT });
