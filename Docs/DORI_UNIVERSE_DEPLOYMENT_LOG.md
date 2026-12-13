@@ -1,0 +1,67 @@
+# DORI UNIVERSE — Deployment Log
+
+**기준일:** 2026-12-13  
+**규칙:** 성공한 배포만 PASS로 기록한다. 큐 또는 진행 중인 작업은 완료로 표시하지 않는다.
+
+## 1. 확인된 최신 배포
+
+| 서비스 | 배포 대상 | 소스/커밋 | 실행/배포 시각 (UTC) | 결과 | 근거 |
+|---|---|---|---|---|---|
+| 메인 돌이사이트 | GitHub Pages: rockey-jason.github.io/doldol-site/ | 30bab587edabb64e971915b4a2a5c055ac8e5d99 | 2026-12-13 11:55 | PASS | https://github.com/Rockey-Jason/doldol-site/actions/runs/49106405291 |
+| 메인 품질 게이트 | GitHub Actions | 동일 | 2026-12-13 11:55 | PASS | https://github.com/Rockey-Jason/doldol-site/actions/runs/49106405342 |
+| ROCKEY 30분 검사 | GitHub Actions | 동일 | 2026-12-13 11:55 | PASS | https://github.com/Rockey-Jason/doldol-site/actions/runs/49106405403 |
+| Android Debug | GitHub Actions artifact | 동일 | 2026-12-13 11:56 | PASS (생성/업로드) | https://github.com/Rockey-Jason/doldol-site/actions/runs/49106405336 |
+| 관리자 사이트 | GitHub Pages: rockey-jason.github.io/doldol-site-admin/ | c5aae4b5de9ab0fbc1f7b1daa8ca24ef1a5d5689 | 2026-12-12 16:03 | PASS | https://github.com/Rockey-Jason/doldol-site-admin/actions/runs/48995106052 |
+| 관리자 품질 게이트 | GitHub Actions | 동일 | 2026-12-12 16:03 | PASS | https://github.com/Rockey-Jason/doldol-site-admin/actions/runs/48995106016 |
+| DORI ARENA Pages | Cloudflare Pages: dori-arena.pages.dev | 59b518980ae39d71c40c6ece97b6eb5e83d015c7 | 2026-12-12 01:28 | PASS | Cloudflare deployment 4596c4f1 |
+| DORI ARENA Worker | Cloudflare Worker: dori-arena | version 154, 100% traffic | 2026-12-12 01:54:54 | PASS (Worker version 배포) | Cloudflare deployment fb8457d3 |
+| 표준 체스 | GitHub Pages | 20ef81ed559670bc3d97d21658fa59cad0b52144 | 2026-11-29 04:18 | PASS | https://github.com/Rockey-Jason/rockey-chess/actions/runs/46224190610 |
+| Dori War | GitHub Pages | 44b09e97afd5d72d39ba04981a3b770f1170870d | 2026-10-09 04:45 | PASS (이전 배포) | https://github.com/Rockey-Jason/rockey-chess-rockeywar/actions/runs/37885345842 |
+| Dori War Card | GitHub Pages | 36472cfcd3375c9d3d9203db1a1548946822ebf7 | 2026-10-18 23:19 | PASS (이전 배포) | https://github.com/Rockey-Jason/rockeywar-card/actions/runs/39175919821 |
+
+## 2. 2026-12-13 변경
+
+### Dori AI
+- PR #1 병합: https://github.com/Rockey-Jason/dori-ai/pull/1
+- main commit: c8992d61765fe10b18569f6060722c1df9235ea8.
+- Dori AI CI: PASS — https://github.com/Rockey-Jason/dori-ai/actions/runs/49111006852
+- Dori AI Regression Tests: PASS — https://github.com/Rockey-Jason/dori-ai/actions/runs/49111006814
+- 수정은 테스트 픽스처다. 장기 학습 workflow 및 Render 운영 배포는 실행/검증하지 않았다.
+
+### Dori War
+- PR #1 병합: https://github.com/Rockey-Jason/rockey-chess-rockeywar/pull/1
+- main commit: 829be9c84aebe4a358494435da5a02e13e9a84e3.
+- 신규 PR 품질 게이트의 엔진 구문 검사와 전체 test-engine.mjs 통과 확인.
+- 병합 후 main 품질 게이트와 Pages 배포가 시작되었다. 최종 상태는 후속 확인이 필요하다.
+
+## 3. Cloudflare 확인 결과
+
+### 메인 Pages 프로젝트
+- 프로젝트 이름: doldol.
+- 등록 호스트명: doldol-81x.pages.dev.
+- production branch: main.
+- 읽기 전용 조회 당시 latest deployment와 canonical deployment는 비어 있었고, 커스텀 도메인도 등록되지 않았다.
+- 따라서 메인 사이트의 확인된 운영 기준은 README와 일치하는 GitHub Pages 주소다. doldol.pages.dev를 현재 라이브 주소로 안내하지 않는다.
+
+### DORI ARENA
+- Pages project: dori-arena.
+- 확인된 production 배포: 4596c4f1-cccb-41ee-b12b-76211815de29, source commit 59b518980ae39d71c40c6ece97b6eb5e83d015c7, 2026-12-12 01:28:21 UTC 성공.
+- Worker dori-arena: version 154가 100% 트래픽에 배정.
+- 최신 Worker deployment 시각: 2026-12-12 01:54:54 UTC.
+- D1 및 ArenaMatchmaker/ArenaPvpRoom Durable Object resource bindings 확인.
+- Worker 설정의 리소스 바인딩 목록에 ARENA_ADMIN_USER_IDS가 없었다. secrets 목록도 비어 있었다. 이 설정은 moderator allowlist이므로 신고/검토 기능은 운영 완료로 간주하지 않는다.
+- dori-arena 저장소에는 확인 시점에 체크인된 Worker 배포 workflow/config가 없었다. 실제 배포 이력과 재현 가능한 소스 기반 릴리스 절차는 구분한다.
+
+## 4. 완료로 기록하지 않는 항목
+- 메인 doldol Cloudflare Pages: 프로젝트는 있으나 조회 시 배포가 비어 있었다.
+- Dori AI: CI는 통과했지만 장기 학습과 Render hook 기반 운영 배포는 검증하지 않았다.
+- DORI ARENA: 현재 main과 Cloudflare Pages/Worker 배포 리비전의 일치 여부, 실계정 2인 대전, moderator 설정을 더 확인해야 한다.
+- Dori War: main 커밋 829be9c8에 대한 새 배포 workflow 결론을 별도 확인한다.
+- Dori War Card: 자동 테스트가 없고 마지막 확인 배포는 2026-10-18이다.
+- Android: Debug 패키지 생성 성공은 Play Store release 또는 서명된 정식 앱 출시를 의미하지 않는다.
+
+## 5. 롤백/안전 원칙
+- GitHub Pages는 마지막 성공 배포 커밋을 기준으로 되돌릴 수 있는 커밋을 보존한다.
+- Cloudflare Worker 변경 전 현재 배포 version ID, 기존 바인딩, Durable Object migration 상태를 확인한다.
+- D1 migration/데이터 변경은 별도 검토와 백업/복구 계획 없이 실행하지 않는다.
+- Worker/Pages와 저장소 main 리비전이 다르면 운영 릴리스 상태는 PARTIAL로 표시한다.
