@@ -3,7 +3,9 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-const library = require("../js/admin-programming-academy-library.js");
+require("../js/admin-programming-academy-library.js");
+const library = globalThis.DoriAcademyLibrary;
+assert.ok(library, "The academy library must register its public API.");
 const stats = library.getStats();
 const expectedTopics = 128;
 const expectedCount = expectedTopics * 100;
