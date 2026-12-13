@@ -36,6 +36,7 @@ let projectFilter = "all";
 let authGeneration = 0;
 let authSubscription = null;
 let academyUiBound = false;
+let verificationButtonBound = false;
 
 function loadState() {
   try {
@@ -727,7 +728,8 @@ function runCurrentCode() {
 async function verifyAdmin() {
   const generation=++authGeneration;
   $("gateTitle").textContent="관리자 권한을 확인하고 있어요.";
-  $("gateMessage").textContent="로그인 세션과 서버에서 확인한 관리자 권한을 검증합니다.";
+  $("gateMessage").textContent="로그인과 추가 관리자 인증 상태를 확인합니다.";
+  $("gateEmailVerify").hidden=true;
   $("academyGate").hidden=false;$("academyApp").hidden=true;
   try {
     if(!window.supabase||typeof window.supabase.createClient!=="function")throw new Error("인증 라이브러리를 불러오지 못했습니다.");
@@ -735,33 +737,63 @@ async function verifyAdmin() {
       supabase=window.doriSupabase||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
       window.doriSupabase=window.doriSupabase||supabase;
     }
+    if(typeof window.DoriAdminAuth?.inspect!=="function")throw new Error("공통 관리자 인증 모듈을 불러오지 못했습니다.");
     if(typeof supabase.auth?.onAuthStateChange!=="function")throw new Error("로그인 상태 변경을 감시할 수 없습니다.");
     if(!authSubscription){
       const {data:listener}=supabase.auth.onAuthStateChange((event)=>{
-        if(event==="SIGNED_IN"||event==="SIGNED_OUT"||event==="TOKEN_REFRESHED"||event==="USER_UPDATED"){
-          queueMicrotask(()=>{void verifyAdmin();});
-        }
+        if(event==="SIGNED_IN"||event==="SIGNED_OUT"||event==="TOKEN_REFRESHED"||event==="USER_UPDATED")queueMicrotask(()=>{void verifyAdmin();});
       });
       authSubscription=listener?.subscription||null;
     }
-    const {data:{session},error:sessionError}=await supabase.auth.getSession();
+    try{await window.DoriAdminAuth.completeEmailVerification(supabase);}
+    catch(error){
+      if(generation!==authGeneration)return;
+      $("gateTitle").textContent="이메일 인증을 완료하지 못했습니다.";
+      $("gateMessage").textContent=error?.message||"이메일 인증 링크를 다시 요청해 주세요.";
+      $("gateEmailVerify").hidden=false;
+      return;
+    }
+    const access=await window.DoriAdminAuth.inspect(supabase);
     if(generation!==authGeneration)return;
-    if(sessionError)throw sessionError;
-    if(!session){$("gateTitle").textContent="로그인이 필요합니다."; $("gateMessage").textContent="돌이사이트에서 관리자 계정으로 로그인한 다음 다시 입장해 주세요.";return;}
-    const {data:allowed,error}=await supabase.rpc("admin_is_authorized");
-    if(generation!==authGeneration)return;
-    if(error)throw error;
-    if(allowed!==true){$("gateTitle").textContent="관리자 권한이 없습니다."; $("gateMessage").textContent="이 학습 공간은 검증된 관리자 계정만 이용할 수 있습니다.";return;}
+    if(access.status==="signed_out"){
+      $("gateTitle").textContent="로그인이 필요합니다.";
+      $("gateMessage").textContent="돌이사이트에서 관리자 계정으로 로그인한 다음 다시 입장해 주세요.";
+      return;
+    }
+    if(access.status==="verification_required"){
+      $("gateTitle").textContent="추가 관리자 인증이 필요합니다.";
+      $("gateMessage").textContent="관리자 계정은 확인됐지만 이메일 인증 세션이 만료되었습니다. 인증 이메일을 다시 받아 링크를 열어 주세요.";
+      $("gateEmailVerify").hidden=false;
+      return;
+    }
+    if(access.status!=="authorized"){
+      $("gateTitle").textContent="관리자 권한이 없습니다.";
+      $("gateMessage").textContent="이 학습 공간은 is_admin 권한과 레벨 10 이상이 확인된 계정만 이용할 수 있습니다.";
+      return;
+    }
     $("academyGate").hidden=true;$("academyApp").hidden=false;
-    applyTheme(state.theme);
-    bindUI();
-    updateProgress();renderOverview();
-    activateEditor("html");
-  } catch(error) {
+    applyTheme(state.theme);bindUI();updateProgress();renderOverview();activateEditor("html");
+  }catch(error){
     console.error("[DORI ACADEMY] Access check failed:",error);
-    if(generation===authGeneration){$("gateTitle").textContent="권한을 확인할 수 없습니다."; $("gateMessage").textContent="연결 또는 인증 확인에 실패했습니다. 다시 시도해 주세요. (" + (error.message||"오류") + ")";}
+    if(generation===authGeneration){$("gateTitle").textContent="권한을 확인할 수 없습니다."; $("gateMessage").textContent="연결 또는 인증 확인에 실패했습니다. 다시 시도해 주세요. ("+(error.message||"오류")+")";}
   }
 }
 $("gateRetry").addEventListener("click",verifyAdmin);
+if(!verificationButtonBound){
+  $("gateEmailVerify").addEventListener("click",async()=>{
+    const button=$("gateEmailVerify"),original=button.textContent;
+    button.disabled=true;button.textContent="인증 이메일 요청 중…";
+    try{
+      const result=await window.DoriAdminAuth.requestEmailVerification(supabase);
+      $("gateMessage").textContent=result.message||"관리자 인증 이메일을 발송했습니다. 메일의 인증 링크를 열어 주세요.";
+      button.textContent="인증 이메일 다시 요청";
+      toast("관리자 인증 이메일을 요청했어요.");
+    }catch(error){
+      $("gateMessage").textContent=error?.message||"인증 이메일을 요청하지 못했습니다.";
+      button.textContent=original;
+    }finally{button.disabled=false;}
+  });
+  verificationButtonBound=true;
+}
 verifyAdmin();
 })();

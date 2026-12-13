@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./css/admin-programming-academy.css?v=20261213-academy-2">
   <script src="./js/supabase.min.js?v=2.117.2"></script>
   <script src="./js/dori-cloud-sync.js?v=20261101-4"></script>
+  <script src="./js/dori-admin-auth.js?v=20261213-admin-auth-1"></script>
 </head>
 <body class="academy-body">
   <div class="academy-gate" id="academyGate" role="status" aria-live="polite">
@@ -25,6 +26,7 @@
       <h1 id="gateTitle">관리자 권한을 확인하고 있어요.</h1>
       <p id="gateMessage">돌이사이트의 로그인 세션과 관리자 권한을 확인하는 중입니다.</p>
       <button class="academy-button primary" id="gateRetry" type="button">권한 다시 확인</button>
+      <button class="academy-button ghost" id="gateEmailVerify" type="button" hidden>관리자 이메일 인증 요청</button>
       <a class="gate-home" href="./index.html">돌이사이트로 돌아가기 <span>↗</span></a>
     </div>
   </div>
