@@ -13,8 +13,8 @@
 | Android Debug | GitHub Actions artifact | 동일 | 2026-12-13 11:56 | PASS (생성/업로드) | https://github.com/Rockey-Jason/doldol-site/actions/runs/49106405336 |
 | 관리자 사이트 | GitHub Pages: rockey-jason.github.io/doldol-site-admin/ | c5aae4b5de9ab0fbc1f7b1daa8ca24ef1a5d5689 | 2026-12-12 16:03 | PASS | https://github.com/Rockey-Jason/doldol-site-admin/actions/runs/48995106052 |
 | 관리자 품질 게이트 | GitHub Actions | 동일 | 2026-12-12 16:03 | PASS | https://github.com/Rockey-Jason/doldol-site-admin/actions/runs/48995106016 |
-| DORI ARENA Pages | Cloudflare Pages: dori-arena.pages.dev | 59b518980ae39d71c40c6ece97b6eb5e83d015c7 | 2026-12-12 01:28 | PASS | Cloudflare deployment 4596c4f1 |
-| DORI ARENA Worker | Cloudflare Worker: dori-arena | version 154, 100% traffic | 2026-12-12 01:54:54 | PASS (Worker version 배포) | Cloudflare deployment fb8457d3 |
+| DORI ARENA Pages | Cloudflare Pages: dori-arena.pages.dev | dc3f1432aae7c0491ce8a1b72d5cad7b53273834 | 2026-12-13 12:56 | PASS | Cloudflare deployment f976e9ba-ec72-4306-b269-f0d99b3aeb5c |
+| DORI ARENA Worker | Cloudflare Worker: dori-arena | version 155 (ca77f467-97a1-41c5-ba13-dbd0824b9dbe), 100% traffic | 2026-12-13 12:54:26 | PASS (Worker version 배포) | Cloudflare deployment b62cc7f6-dedc-48f9-b903-0c88925c3bc5 |
 | 표준 체스 | GitHub Pages | 20ef81ed559670bc3d97d21658fa59cad0b52144 | 2026-11-29 04:18 | PASS | https://github.com/Rockey-Jason/rockey-chess/actions/runs/46224190610 |
 | Dori War | GitHub Pages | 829be9c84aebe4a358494435da5a02e13e9a84e3 | 2026-12-13 | PASS | https://github.com/Rockey-Jason/rockey-chess-rockeywar/actions/runs/49111321195 |
 | Dori War Card | GitHub Pages | 36472cfcd3375c9d3d9203db1a1548946822ebf7 | 2026-10-18 23:19 | PASS (이전 배포) | https://github.com/Rockey-Jason/rockeywar-card/actions/runs/39175919821 |
@@ -46,17 +46,18 @@
 
 ### DORI ARENA
 - Pages project: dori-arena.
-- 확인된 production 배포: 4596c4f1-cccb-41ee-b12b-76211815de29, source commit 59b518980ae39d71c40c6ece97b6eb5e83d015c7, 2026-12-12 01:28:21 UTC 성공.
-- Worker dori-arena: version 154가 100% 트래픽에 배정.
-- 최신 Worker deployment 시각: 2026-12-12 01:54:54 UTC.
-- D1 및 ArenaMatchmaker/ArenaPvpRoom Durable Object resource bindings 확인.
-- Worker 설정의 리소스 바인딩 목록에 ARENA_ADMIN_USER_IDS가 없었다. secrets 목록도 비어 있었다. 이 설정은 moderator allowlist이므로 신고/검토 기능은 운영 완료로 간주하지 않는다.
-- dori-arena 저장소에는 확인 시점에 체크인된 Worker 배포 workflow/config가 없었다. 실제 배포 이력과 재현 가능한 소스 기반 릴리스 절차는 구분한다.
+- 확인된 production Pages 배포: f976e9ba-ec72-4306-b269-f0d99b3aeb5c, source main commit dc3f1432aae7c0491ce8a1b72d5cad7b53273834, 2026-12-13 12:56:29 UTC 성공.
+- Worker dori-arena: version 155 (ca77f467-97a1-41c5-ba13-dbd0824b9dbe)가 100% 트래픽에 배정.
+- Worker deployment id: b62cc7f6-dedc-48f9-b903-0c88925c3bc5.
+- 기존 D1 ARENA_DB 및 ArenaMatchmaker/ArenaPvpRoom Durable Object bindings를 유지했다.
+- D1 arena_pvp_reports 테이블과 arena_pvp_reports_queue_idx 인덱스는 2026-12-13 additive 생성 후 read-only schema query로 존재를 검증했다. 기존 player/match row는 수정하지 않았다.
+- Worker settings에서 ARENA_ADMIN_USER_IDS는 여전히 없으며 secrets 목록에도 등록된 secret은 나타나지 않았다. verified moderator ID가 없어 report review는 fail-closed 상태로 남긴다.
+- dori-arena 저장소에는 체크인된 자동 배포 workflow/config가 아직 없다. 현재 release는 연결된 Cloudflare API를 사용한 직접 production rollout이다. 실제 브라우저 화면 smoke test는 수행하지 못했다.
 
 ## 4. 완료로 기록하지 않는 항목
 - 메인 doldol Cloudflare Pages: 프로젝트는 있으나 조회 시 배포가 비어 있었다.
 - Dori AI: CI는 통과했지만 장기 학습과 Render hook 기반 운영 배포는 검증하지 않았다.
-- DORI ARENA: 현재 main과 Cloudflare Pages/Worker 배포 리비전의 일치 여부, 실계정 2인 대전, moderator 설정을 더 확인해야 한다.
+- DORI ARENA: 최신 main의 Pages/Worker 배포는 완료했으나 실계정 2인 대전, 실기기, moderator allowlist 설정은 미완료다.
 - Dori War: main 커밋 829be9c8에 대한 새 배포 workflow 결론을 별도 확인한다.
 - Dori War Card: 자동 테스트가 없고 마지막 확인 배포는 2026-10-18이다.
 - Android: Debug 패키지 생성 성공은 Play Store release 또는 서명된 정식 앱 출시를 의미하지 않는다.
