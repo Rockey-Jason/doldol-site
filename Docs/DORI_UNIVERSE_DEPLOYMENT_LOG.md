@@ -16,7 +16,7 @@
 | DORI ARENA Pages | Cloudflare Pages: dori-arena.pages.dev | 59b518980ae39d71c40c6ece97b6eb5e83d015c7 | 2026-12-12 01:28 | PASS | Cloudflare deployment 4596c4f1 |
 | DORI ARENA Worker | Cloudflare Worker: dori-arena | version 154, 100% traffic | 2026-12-12 01:54:54 | PASS (Worker version 배포) | Cloudflare deployment fb8457d3 |
 | 표준 체스 | GitHub Pages | 20ef81ed559670bc3d97d21658fa59cad0b52144 | 2026-11-29 04:18 | PASS | https://github.com/Rockey-Jason/rockey-chess/actions/runs/46224190610 |
-| Dori War | GitHub Pages | 44b09e97afd5d72d39ba04981a3b770f1170870d | 2026-10-09 04:45 | PASS (이전 배포) | https://github.com/Rockey-Jason/rockey-chess-rockeywar/actions/runs/37885345842 |
+| Dori War | GitHub Pages | 829be9c84aebe4a358494435da5a02e13e9a84e3 | 2026-12-13 | PASS | https://github.com/Rockey-Jason/rockey-chess-rockeywar/actions/runs/49111321195 |
 | Dori War Card | GitHub Pages | 36472cfcd3375c9d3d9203db1a1548946822ebf7 | 2026-10-18 23:19 | PASS (이전 배포) | https://github.com/Rockey-Jason/rockeywar-card/actions/runs/39175919821 |
 
 ## 2. 2026-12-13 변경
@@ -31,8 +31,9 @@
 ### Dori War
 - PR #1 병합: https://github.com/Rockey-Jason/rockey-chess-rockeywar/pull/1
 - main commit: 829be9c84aebe4a358494435da5a02e13e9a84e3.
-- 신규 PR 품질 게이트의 엔진 구문 검사와 전체 test-engine.mjs 통과 확인.
-- 병합 후 main 품질 게이트와 Pages 배포가 시작되었다. 최종 상태는 후속 확인이 필요하다.
+- main 품질 게이트 PASS: https://github.com/Rockey-Jason/rockey-chess-rockeywar/actions/runs/49111321259
+- Pages 배포 PASS: https://github.com/Rockey-Jason/rockey-chess-rockeywar/actions/runs/49111321195
+- 배포 파이프라인에서 엔진/AI worker 구문 검사와 전체 test-engine.mjs 실행 후 정적 사이트를 다시 게시했다.
 
 ## 3. Cloudflare 확인 결과
 
