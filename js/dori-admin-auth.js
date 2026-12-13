@@ -78,8 +78,8 @@
   function clearCallbackUrl(url) {
     const clean = new URL(url.href);
     clean.searchParams.delete(TOKEN_PARAM);
-    clean.hash = "";
-    window.history.replaceState(window.history.state || null, "", clean.pathname + clean.search);
+    // Preserve the auth fragment until Supabase has exchanged it for a session.
+    window.history.replaceState(window.history.state || null, "", clean.pathname + clean.search + clean.hash);
   }
 
   async function completeEmailVerification(client) {
@@ -96,6 +96,12 @@
       if (sessionError) throw sessionError;
       const session = data?.session;
       if (!session?.user?.id) throw new Error("인증 링크로 돌아왔지만 로그인 세션을 찾지 못했습니다. 이메일 링크를 다시 열어 주세요.");
+
+      // Supabase has now consumed the magic-link fragment; remove the remaining
+      // bearer-token fragment only after getSession() has completed.
+      const clean = new URL(window.location.href);
+      clean.hash = "";
+      window.history.replaceState(window.history.state || null, "", clean.pathname + clean.search);
 
       const { data: result, error } = await client.functions.invoke("admin-verify-email", { body:{ token } });
       if (error) throw new Error(result?.message || error.message || "관리자 이메일 인증을 완료하지 못했습니다.");
