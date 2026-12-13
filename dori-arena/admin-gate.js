@@ -23,7 +23,7 @@ async function verifyAccess(){
   if(sequence!==checkSequence)return;
   if(error)throw error;
   if(allowed!==true){
-   deny("관리자 권한 또는 추가 인증 세션이 만료되었습니다. 돌이사이트에서 관리자 인증을 다시 완료해 주세요.");
+   deny("관리자 권한이 확인되지 않았습니다. is_admin=true 및 user_level 10 이상 계정으로 로그인해 주세요.");
    return;
   }
   document.documentElement.classList.add("dori-arena-authorized");
