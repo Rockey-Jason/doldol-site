@@ -121,7 +121,7 @@ const adminAuth = readFileSync(new URL("../js/dori-admin-auth.js", import.meta.u
 assert.match(adminAuth, /admin_is_authorized/);
 assert.match(adminAuth, /admin-request-verification/);
 assert.match(adminAuth, /admin-verify-email/);
-assert.match(html, /dori-admin-auth\\.js\\?v=20261213-admin-auth-1/);
+assert.ok(html.includes("dori-admin-auth.js?v=20261213-admin-auth-1"));
 
 console.log("DORI ACADEMY LIBRARY VALIDATION PASSED");
 console.log("Topics: " + stats.topicCount);
