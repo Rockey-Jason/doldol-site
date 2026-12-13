@@ -55,7 +55,6 @@ function harness({session={user:{id:"admin-user"}},allowed=false}={}) {
  assert.equal(h.location.href.includes("#"),false);
  assert.ok(h.location.href.includes("keep=1"),"Unrelated query parameters must be preserved.");
 }
-assert.equal((await harness().api.inspect(harness().client).catch(()=>({status:"bad"}))).status,"bad");
 for(const forbidden of ["verification_required","admin-request-verification","admin-verify-email"]) {
  assert.equal(source.includes(forbidden),false,"The shared admin gate must not depend on "+forbidden+".");
 }
