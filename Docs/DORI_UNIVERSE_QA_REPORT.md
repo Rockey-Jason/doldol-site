@@ -20,7 +20,7 @@
 | 도로늄 공장 | PARTIAL | 다수 단위 테스트/검증 스크립트 존재 | 60분 실제 실행, 저장/복구, 광산별 데이터, 저사양 모바일 |
 | 돌이라이프 | PASS (자동 검사) / PARTIAL (실기기) | 메인 품질 게이트의 라이프 검증 성공 | 승인 원본 디자인과 실제 기기 동작/가구 상호작용 |
 | 표준 체스 | PASS (기존 CI) / PARTIAL | 2026-11-29 CI와 React/Vite Pages 배포 성공 | 최신 CI, 실제 온라인 상대 대전 |
-| 12×12 Dori War | PASS (규칙 테스트) | 신규 PR에서 엔진/AI worker 구문 검사와 전체 test-engine.mjs 통과 | 병합 후 Pages 배포 및 브라우저 대국 |
+| 12×12 Dori War | PASS (자동 규칙 검사/배포) | main에서 엔진/AI worker 구문 검사, 전체 test-engine.mjs, Pages 배포 성공 | 브라우저 대국과 온라인 연결 수동 검사 |
 | Dori War Card | PARTIAL | 정적 게임 코드/규칙 문서 존재, 2026-10-18 배포 기록 | 단위/통합/라운드 테스트와 새 배포 |
 | Dori AI | PASS (CI/회귀) / PARTIAL (학습 운영) | 2026-12-13 수정 후 main CI 및 회귀 테스트 성공 | 실제 장기 학습 workflow 완료 확인 |
 | 캘린더/금융/신문/패스/VIP | PARTIAL | 메인 저장소의 기존 기능·공유 모듈·DB migration 존재 | 운영 DB/RLS/권한/저장·복원 사용자 시나리오 |
