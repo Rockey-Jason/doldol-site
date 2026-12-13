@@ -35,7 +35,6 @@
         authSubscription=listener?.subscription||null;
       }
       await window.DoriAdminAuth.completeEmailVerification(sb);
-      await window.DoriAdminAuth.completeEmailVerification(sb);
       const access=await window.DoriAdminAuth.inspect(sb);
       if(access.status==='signed_out'){
         
