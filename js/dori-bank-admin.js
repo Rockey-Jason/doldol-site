@@ -34,25 +34,20 @@
         });
         authSubscription=listener?.subscription||null;
       }
-      try{await window.DoriAdminAuth.completeEmailVerification(sb);}
-      catch(error){setGate('이메일 인증을 완료하지 못했습니다',error?.message||'인증 링크를 다시 요청해 주세요.');$('requestAdminVerification').hidden=false;return;}
+      await window.DoriAdminAuth.completeEmailVerification(sb);
+      await window.DoriAdminAuth.completeEmailVerification(sb);
       const access=await window.DoriAdminAuth.inspect(sb);
       if(access.status==='signed_out'){
-        $('requestAdminVerification').hidden=true;
-        setGate('로그인 후 관리자 인증이 필요합니다','돌이사이트에 로그인한 뒤 관리자 전용 인증을 완료한 계정만 이 화면을 이용할 수 있습니다.');
-        return;
-      }
-      if(access.status==='verification_required'){
-        setGate('추가 관리자 인증이 필요합니다','관리자 계정은 확인됐지만 이메일 인증 세션이 만료되었습니다. 아래 버튼으로 인증 이메일을 다시 받아 주세요.');
-        $('requestAdminVerification').hidden=false;
+        
+        setGate('로그인 후 관리자 인증이 필요합니다','돌이사이트에 로그인한 뒤 관리자 권한이 확인된 계정만 이 화면을 이용할 수 있습니다.');
         return;
       }
       if(access.status!=='authorized'){
-        $('requestAdminVerification').hidden=true;
+        
         setGate('은행 운영 권한이 없습니다','is_admin 권한과 레벨 10 이상이 확인된 계정만 이 화면을 이용할 수 있습니다.');
         return;
       }
-      $('requestAdminVerification').hidden=true;
+      
       $('adminGate').hidden=true;$('adminWorkspace').hidden=false;
       if(!uiBound){
         $('productForm').addEventListener('submit',saveProduct);
@@ -64,18 +59,6 @@
       await reload();
     }catch(error){console.error(error);setGate('은행 운영 정보를 확인할 수 없습니다',friendly(error));}
   }
-  $('requestAdminVerification').addEventListener('click',async()=>{
-    const button=$('requestAdminVerification');
-    button.disabled=true;button.textContent='인증 이메일 요청 중…';
-    try{
-      const result=await window.DoriAdminAuth.requestEmailVerification(sb);
-      setGate('인증 이메일을 보냈습니다',result.message||'메일의 인증 링크를 열어 관리자 인증을 완료해 주세요.');
-      button.textContent='인증 이메일 다시 요청';
-    }catch(error){
-      setGate('인증 이메일을 보내지 못했습니다',error?.message||'인증 요청을 다시 시도해 주세요.');
-      button.textContent='관리자 이메일 인증 요청';
-    }finally{button.disabled=false;}
-  });
   async function reload(){
     const button=$('reloadAdminButton');
     if(button)setBusy(button,true,'새로고침 ↻');
