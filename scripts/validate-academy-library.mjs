@@ -41,6 +41,7 @@ for (let groupIndex = 0; groupIndex < stats.learningGroupCount; groupIndex++) {
   const group = library.learningGroupAt(groupIndex);
   assert.ok(group, "Learning group " + groupIndex + " must exist.");
   assert.ok(group.id && group.topic.id && group.dimension.id);
+  assert.ok(group.dimension.questionType, "Each learning dimension must declare its matching quiz type.");
   assert.equal(group.index, groupIndex);
   assert.equal(group.concepts.length, 10);
   assert.equal(group.questions.length, 10);
@@ -52,6 +53,8 @@ for (let groupIndex = 0; groupIndex < stats.learningGroupCount; groupIndex++) {
     assert.equal(concept.topic, group.topic.title);
     assert.equal(concept.dimension, group.dimension.id);
     assert.equal(question.topic, group.topic.title);
+    assert.equal(question.type, group.dimension.questionType, "Quiz type must match the learning dimension.");
+    assert.equal(question.tier, group.dimension.level, "Quiz difficulty must match the learning dimension.");
     assert.equal(question.scenario, concept.scenario, "Each quiz question must match its concept scenario.");
     assert.ok(concept.id.includes(group.dimension.id));
   }
