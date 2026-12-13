@@ -316,7 +316,11 @@
       count++;
     }
     const pageCount = Math.max(1, Math.ceil(count / pageSize));
-    return { items, total:count, page:Math.min(page,pageCount), pageSize, pageCount };
+    const normalizedPage = Math.min(page, pageCount);
+    if (normalizedPage !== page) {
+      return makePage(getter, total, { ...config, page: normalizedPage });
+    }
+    return { items, total:count, page:normalizedPage, pageSize, pageCount };
   }
 
   function getConceptPage(filters) {

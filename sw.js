@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v87-home-public-landing-20261213";
+const CACHE_NAME = "doldol-site-pwa-v88-academy-auth-20261213";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -33,7 +33,7 @@ const APP_SHELL = [
   scopedUrl("admin-programming-academy.html"),
   scopedUrl("css/admin-programming-academy.css?v=20261213-academy-2"),
   scopedUrl("js/admin-programming-academy-library.js?v=20261213-academy-library-2"),
-  scopedUrl("js/admin-programming-academy.js?v=20261213-academy-2")
+  scopedUrl("js/admin-programming-academy.js?v=20261213-academy-3")
 ];
 
 self.addEventListener("install", (event) => {

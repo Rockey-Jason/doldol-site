@@ -80,6 +80,13 @@ assert.equal(questionPage.items.length, 40);
 assert.ok(questionPage.total > 40);
 assert.ok(questionPage.items.every(item => item.track === "javascript" && item.tier === "고급"));
 
+const clampedQuestionPage = library.getQuestionPage({ page:999, pageSize:40, track:"javascript", level:"고급" });
+assert.equal(clampedQuestionPage.page, clampedQuestionPage.pageCount, "Out-of-range pages must clamp to the final populated page.");
+assert.ok(clampedQuestionPage.items.length > 0, "A clamped question page must not display an empty page.");
+const emptySearchPage = library.getQuestionPage({ page:999, pageSize:40, query:"no-such-academy-topic-6a17" });
+assert.equal(emptySearchPage.page, 1, "An empty search has exactly one navigable page.");
+assert.equal(emptySearchPage.items.length, 0);
+
 const searchPage = library.getConceptPage({ query:"CSS", page:1, pageSize:20 });
 assert.ok(searchPage.total > 0);
 assert.ok(searchPage.items.length > 0, "A matching search page must return visible results.");
@@ -99,8 +106,17 @@ assert.match(html, /robots" content="noindex,nofollow,noarchive"/);
 assert.match(app, /renderConceptBank/);
 assert.match(app, /renderQuestionBank/);
 assert.match(app, /startBankQuiz/);
+assert.match(app, /supabase\.auth\.onAuthStateChange/);
+assert.match(app, /event==="SIGNED_OUT"/);
+assert.match(app, /event==="TOKEN_REFRESHED"/);
+assert.match(app, /queueMicrotask\(\(\)=>\{void verifyAdmin\(\);\}\)/);
+assert.match(app, /let authSubscription = null/);
+assert.match(app, /let academyUiBound = false/);
+assert.match(app, /if \(academyUiBound\) return/);
 assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-2/);
-assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-2/);
+assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-3/);
+assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-3/);
+assert.match(worker, /doldol-site-pwa-v88-academy-auth-20261213/);
 
 console.log("DORI ACADEMY LIBRARY VALIDATION PASSED");
 console.log("Topics: " + stats.topicCount);
