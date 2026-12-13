@@ -16,7 +16,7 @@
 | Android Debug 패키지 | PASS (생성/업로드) | Android workflow 성공, Debug APK/AAB 생성 | 실제 설치·기기 검사; Release signing |
 | 관리자 사이트 | PASS (CI/배포) | 2026-12-12 quality gate 및 Pages deploy 성공 | 실제 Lv10 권한, 편집 저장 후 사용자 화면 반영 |
 | DORI ARENA 자동 검사 | PASS (자동화) | 2026-12-12 Arena Quality Gate 성공 | 실계정 2명 ranked 1v1, 재접속, 부하, 실제 모바일 |
-| DORI ARENA 운영 릴리스 | PARTIAL | Cloudflare Pages와 Worker의 production 이력/리소스 연결 확인 | main과 운영 리비전 대조, moderator allowlist, DB migration, 2계정 검증 |
+| DORI ARENA 운영 릴리스 | PARTIAL (코드 배포 완료) | 2026-12-13 Pages/Worker 최신 main 배포 성공, 기존 D1/DO binding 유지, report table/index 생성·검증 | ARENA_ADMIN_USER_IDS 설정, 실제 2계정 ranked 1v1, 실기기 및 운영 health/smoke test |
 | 도로늄 공장 | PARTIAL | 다수 단위 테스트/검증 스크립트 존재 | 60분 실제 실행, 저장/복구, 광산별 데이터, 저사양 모바일 |
 | 돌이라이프 | PASS (자동 검사) / PARTIAL (실기기) | 메인 품질 게이트의 라이프 검증 성공 | 승인 원본 디자인과 실제 기기 동작/가구 상호작용 |
 | 표준 체스 | PASS (기존 CI) / PARTIAL | 2026-11-29 CI와 React/Vite Pages 배포 성공 | 최신 CI, 실제 온라인 상대 대전 |
@@ -50,14 +50,16 @@
 5. migrations/0001_arena_pvp_reports.sql 운영 D1 적용 상태 확인.
 6. 실제 PC/Android 기기에서 가로 화면, 복귀, 네트워크 전환, 성능과 발열 확인.
 
-읽기 전용 Cloudflare 설정 조회에서 D1 및 두 Durable Object resource bindings는 확인되었으나 ARENA_ADMIN_USER_IDS는 binding에 나타나지 않았다. 비밀 값은 조회하거나 노출하지 않았다. 신고/검토 흐름은 운영 완료로 간주하지 않는다.
+2026-12-13에 Cloudflare Pages production deployment f976e9ba-ec72-4306-b269-f0d99b3aeb5c가 main commit dc3f1432aae7c0491ce8a1b72d5cad7b53273834에서 성공했다. Worker version 155(ca77f467-97a1-41c5-ba13-dbd0824b9dbe)가 100% 트래픽을 받도록 배포되었고 기존 D1/DO bindings를 보존했다. 기존 D1에 arena_pvp_reports 테이블과 arena_pvp_reports_queue_idx 인덱스도 additive 생성 후 읽기 전용으로 확인했다.
+
+실제 공개 URL은 현재 사용 가능한 브라우저 검증 도구에서 열리지 않아 화면 스모크 테스트는 수행하지 못했다. Worker settings에서 ARENA_ADMIN_USER_IDS는 여전히 확인되지 않았다. 비밀 값은 조회하거나 기록하지 않았으며 moderator ID도 추측하지 않았다. 따라서 moderator review, 실계정 2인 대전, 실기기 검증은 완료로 간주하지 않는다.
 
 ## 4. 미완료 항목과 우선순위
 
 ### P1 — 릴리스/운영 신뢰성
-- DORI ARENA: Cloudflare 운영 버전과 main 리비전을 대조하고 재현 가능한 배포 프로세스를 확보한다.
-- DORI ARENA: moderator allowlist와 D1 migration 적용을 확인한다.
-- DORI ARENA: 실계정 2인 ranked 매치와 재접속을 검증한다.
+- DORI ARENA: main commit dc3f143와 Pages/Worker production 배포는 완료했다. 저장소에 재현 가능한 자동 배포 workflow는 아직 없다.
+- DORI ARENA: D1 report table/index는 적용·검증했다. moderator allowlist ARENA_ADMIN_USER_IDS는 신뢰할 수 있는 운영자 ID 확인 후 설정해야 한다.
+- DORI ARENA: 실계정 2인 ranked 매치, 재접속, 신고/검토 workflow를 실제 계정으로 검증한다.
 - Dori War Card: 라운드/구매/승리 조건의 자동 테스트를 추가한다.
 - 표준 체스: 최신 main CI/build 및 PeerJS/WebRTC 실제 대전을 확인한다.
 
