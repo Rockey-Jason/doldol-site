@@ -60,7 +60,7 @@ assert.ok(installScript.includes("홈 화면에 추가"),
 assert.ok(fs.existsSync("offline.html"),
   "The PWA must include its offline fallback page.");
 
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v88-home-academy-auth-20261213";'),
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v89-home-admin-auth-20261213";'),
   "The service-worker cache name must change when the PWA shell changes.");
 for (const required of [
   'scopedUrl("manifest.json")',
