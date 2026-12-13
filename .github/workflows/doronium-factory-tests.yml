@@ -1,6 +1,7 @@
 name: Doronium Factory Systems Tests
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "doronium-factory/**"
