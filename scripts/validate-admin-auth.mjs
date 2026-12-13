@@ -21,7 +21,7 @@ function harness({session={user:{id:"admin-user"}},allowed=false,profile={is_adm
     auth:{async getSession(){calls.push("getSession");hashObservedDuringSession=location.href.includes("#")?new URL(location.href).hash:"";return {data:{session},error:null};}},
     async rpc(name){calls.push("rpc:"+name);return {data:allowed,error:null};},
     from(table){return {select(columns){calls.push("select:"+table+":"+columns);return this;},eq(column,value){calls.push("eq:"+column+":"+value);return this;},async maybeSingle(){calls.push("maybeSingle");return {data:profile,error:null};}};},
-    functions:{async invoke(name){calls.push("invoke:"+name);return {data:invokeData,error:null};}}
+    functions:{async invoke(name){calls.push("invoke:"+name);return {data:name==="admin-verify-email"?{ok:true,verified:true,message:"이메일 인증 완료"}:invokeData,error:null};}}
   };
   vm.runInContext(source,context,{filename:"dori-admin-auth.js"});
   return {api:window.DoriAdminAuth,client,calls,location,get hashObservedDuringSession(){return hashObservedDuringSession;}};
