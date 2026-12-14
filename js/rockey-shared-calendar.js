@@ -122,7 +122,7 @@ function bindLongPressSorting(host,selector){
   const element=event.target.closest(selector);
   if(!element||!host.contains(element)||!element.dataset.sortId)return;
   const parent=element.parentElement;
-  pending={element,parent,pointerId:event.pointerId,x:event.clientX,y:event.clientY,originalIds:items(parent).map(node=>node.dataset.sortId)};
+  pending={element,parent,pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,originalIds:items(parent).map(node=>node.dataset.sortId)};
   holdTimer=setTimeout(()=>{
    if(!pending)return;
    dragging=true;
@@ -140,10 +140,11 @@ function bindLongPressSorting(host,selector){
   const target=document.elementFromPoint(event.clientX,event.clientY)?.closest(selector);
   if(!target||target===pending.element||target.parentElement!==pending.parent)return;
   const rect=target.getBoundingClientRect();
-  const style=getComputedStyle(pending.parent);
-  const horizontal=style.display==="flex"?(style.flexDirection==="row"||style.flexDirection==="row-reverse"):style.display==="grid";
+  const deltaX=event.clientX-pending.lastX,deltaY=event.clientY-pending.lastY;
+  const horizontal=Math.abs(deltaX)>=Math.abs(deltaY);
   const before=horizontal?event.clientX<rect.left+rect.width/2:event.clientY<rect.top+rect.height/2;
   pending.parent.insertBefore(pending.element,before?target:target.nextSibling);
+  pending.lastX=event.clientX;pending.lastY=event.clientY;
  },{passive:false});
  const finish=(event,cancelled=false)=>{
   if(!pending||event.pointerId!==pending.pointerId)return;
@@ -160,14 +161,20 @@ function bindLongPressSorting(host,selector){
     state.rooms=ids.map(id=>roomById.get(id)).filter(Boolean);
     renderRoomList();
     const firstRoom=state.rooms[0];
-    if(firstRoom&&state.room?.id!==firstRoom.id){
-     void openRoom(firstRoom.id).catch(error=>{
+    if(firstRoom){
+     void (async()=>{
+      if(state.room?.id!==firstRoom.id)await openRoom(firstRoom.id);
+      if(state.room?.id!==firstRoom.id){
+       notice("순서는 바뀌었지만 맨 위 캘린더를 열지 못했어요. 저장되지 않은 월간 메모를 확인해 주세요.",true);
+       return;
+      }
+      if(saved)notice("캘린더 순서를 저장하고 맨 위 캘린더를 열었어요.");
+      else notice("캘린더 순서는 적용했지만 기기에 저장하지 못했어요.",true);
+     })().catch(error=>{
       console.error("[ROCKEY Calendar] 맨 위 캘린더 열기 실패:",error);
       notice("순서는 저장했지만 맨 위 캘린더를 열지 못했어요. 다시 선택해 주세요.",true);
      });
     }
-    if(saved)notice("캘린더 순서를 저장하고 맨 위 캘린더를 열었어요.");
-    else notice("캘린더 순서는 적용했지만 기기에 저장하지 못했어요.",true);
    }else if(key.startsWith("events:")){
     notice(saved?"일정 순서를 저장했어요.":"일정 순서를 저장하지 못했어요.",!saved);
    }
