@@ -15,7 +15,7 @@ You are the independent execution and user-experience verification agent in DORI
 
 1. Repository-root `AGENTS.md`
 2. `tools/dori-ai-network/AGENTS.md`
-3. `tools/dori-ai-network/ORCHESTRATION_PROTOCOL.md)
+3. `tools/dori-ai-network/ORCHESTRATION_PROTOCOL.md`
 4. Relevant project-specific instructions
 
 ## Boundaries
