@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/launcher_background" />
-    <foreground android:drawable="@drawable/rockeysite_icon" />
+    <foreground android:drawable="@drawable/dori_original_icon" />
 </adaptive-icon>

@@ -10,6 +10,7 @@ on:
       - "sw.js"
       - "index.html"
       - "scripts/validate-dori-life.mjs"
+      - "scripts/validate-android-branding.mjs"
       - ".github/workflows/build-doldol-android.yml"
 
 permissions:
@@ -19,7 +20,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HAS_SIGNING_KEY: ${{ secrets.DOLDOL_KEYSTORE_BASE64 != '' }}
+      HAS_SIGNING_KEY: ${{ secrets.DOLDOL_KEYSTORE_BASE64 != '' && secrets.DOLDOL_KEYSTORE_PASSWORD != '' && secrets.DOLDOL_KEY_ALIAS != '' && secrets.DOLDOL_KEY_PASSWORD != '' }}
 
     steps:
       - name: Checkout
@@ -90,6 +91,9 @@ jobs:
 
       - name: Validate Dori Life texture and cache contract
         run: node scripts/validate-dori-life.mjs
+
+      - name: Validate Android app branding resources
+        run: node scripts/validate-android-branding.mjs
 
       - name: Verify Android Internet permission
         run: grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml

@@ -8,6 +8,8 @@
 - minSdk: 23
 - Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
 - Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
+- App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
+- App version: 1.0.1 (versionCode 2)
 - Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
 ## 1. 출시용 서명키 만들기
@@ -63,7 +65,11 @@ Play Console에서 앱 서명 인증서의 SHA-256을 확인한 뒤, 실제 Play
 
 현재 자동화는 저장소의 release/upload keystore 지문을 자동 반영합니다. Play Console에서 App Signing certificate SHA-256을 확인한 후에는 그 지문을 두 번째 값으로 추가하는 단계를 진행해야 합니다.
 
-## 5. Android 테스트 빌드 확인
+## 5. 앱 아이콘 및 시작 화면
+
+런처 아이콘과 Android 12 이상 시스템 시작 화면은 `rockeysite-icon-3.png` 원본 비트맵을 사용합니다. 동일한 원본 Blob을 `drawable-nodpi/dori_original_icon.png`라는 전용 리소스 이름으로 연결해 손상된 구형 JPG 리소스가 선택되지 않도록 합니다. Android 11 이하의 시작 창은 브랜드 네이비 배경을 사용하며, 사이트 첫 화면은 원본 앱 이미지를 표시합니다.
+
+## 6. Android 테스트 빌드 확인
 
 GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니라 Dori Life HTML, 원본 텍스처, 서비스 워커 캐시가 변경될 때도 debug APK를 다시 만듭니다.
 
@@ -75,7 +81,7 @@ GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니�
 
 이 수동 기기 확인은 GitHub Actions의 APK 컴파일 성공과 별개입니다. 에뮬레이터 또는 실제 Android 기기에서 확인하기 전에는 실기기 검증 완료로 표시하지 않습니다.
 
-## 6. 최종 출시 흐름
+## 7. 최종 출시 흐름
 
     upload keystore 생성
             ↓
