@@ -301,7 +301,7 @@ function updateTradePreview(){
  if(!$('tradeResource'))return;
  const p=currentPlayer(),k=$('tradeResource').value,side=$('tradeSide').value,amount=Math.max(1,Math.min(20,+$('tradeAmount').value||1));
  const price=Math.round(game.market[k]||RES[k].base),rate=marketRate(p,side),total=Math.ceil(price*rate*amount);
- $('tradePreview').textContent=(side==='buy'?'구매':'판매')+' '+RES[k].name+' '+amount+'개 · '+total+' 금화 '+(side==='buy'?'지불':'획득')+' · 협정 '+Math.round((1-rate)*100)+'% 보정';
+ const partners=tradePartnerCount(p),benefit=Math.min(20,partners*5);$('tradePreview').textContent=(side==='buy'?'구매':'판매')+' '+RES[k].name+' '+amount+'개 · '+total+' 금화 '+(side==='buy'?'지불':'획득')+' · 무역 협정 혜택 '+(partners?benefit+'%':'없음')+'.
 }function executeTrade(){
  const p=currentPlayer(),k=$('tradeResource').value,side=$('tradeSide').value,amount=Math.max(1,Math.min(20,+$('tradeAmount').value||1));
  const price=Math.round(game.market[k]||RES[k].base),rate=marketRate(p,side),total=Math.ceil(price*rate*amount);
