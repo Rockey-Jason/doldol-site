@@ -140,9 +140,15 @@ function bindLongPressSorting(host,selector){
    const key=parent?.dataset.sortKey;
    if(key){
     const ids=[...parent.querySelectorAll(":scope > "+selector)].map(node=>node.dataset.sortId).filter(Boolean);
-    saveSortOrder(key,ids);
-    if(key==="rooms:"+state.user?.id)renderRoomList();
-    else if(key.startsWith("events:")){element.classList.remove("is-sort-dragging");element.style.touchAction="";notice("일정 순서를 저장했어요.");}
+    const saved=saveSortOrder(key,ids);
+    if(key==="rooms:"+state.user?.id){
+     state.rooms=sortBySavedOrder(state.rooms,key,room=>room.id);
+     renderRoomList();
+     const firstRoomId=ids[0];
+     if(firstRoomId&&state.room?.id!==firstRoomId)void openRoom(firstRoomId);
+     if(saved)notice("캘린더 순서를 저장하고 맨 위 캘린더를 열었어요.");
+     else notice("캘린더 순서는 이번 화면에 적용했지만 기기에 저장하지 못했어요.",true);
+    }else if(key.startsWith("events:")){element.classList.remove("is-sort-dragging");element.style.touchAction="";notice("일정 순서를 저장했어요.");}
    }
    element.classList.remove("is-sort-dragging","is-sort-target");element.style.touchAction="";
    window.__rockeyCalendarSortClickBlockUntil=Date.now()+500;
