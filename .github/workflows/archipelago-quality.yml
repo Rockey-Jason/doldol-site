@@ -1,0 +1,27 @@
+name: ARCHIPELAGO Quality Gate
+
+on:
+  push:
+    branches: [archipelago-launch]
+    paths:
+      - 'archipelago/**'
+      - '.github/workflows/archipelago-quality.yml'
+  pull_request:
+    paths:
+      - 'archipelago/**'
+      - '.github/workflows/archipelago-quality.yml'
+
+jobs:
+  core-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate service worker syntax
+        run: node --check archipelago/sw.js
+      - name: Run core gameplay regression suite
+        run: node archipelago/tests/core-smoke.cjs
