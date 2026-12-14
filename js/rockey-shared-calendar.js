@@ -177,7 +177,8 @@ async function loadRooms(preferredId){
   state.activeDay=null;state.monthlyMemoMonth=null;state.monthlyMemoContent="";state.monthlyMemoDirty=false;$("topActiveRoom").hidden=true;$("workspace").hidden=true;$("emptyState").hidden=false;return;
  }
  $("emptyState").hidden=true;$("workspace").hidden=false;
- const next=state.rooms.find(r=>r.id===preferredId)||state.rooms.find(r=>r.id===state.room?.id)||state.rooms[0];
+ const orderedRooms=sortBySavedOrder(state.rooms,"rooms:"+state.user?.id,room=>room.id);
+ const next=(preferredId&&orderedRooms.find(room=>room.id===preferredId))||orderedRooms[0];
  await openRoom(next.id);
 }
 function renderRoomList(){
