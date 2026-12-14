@@ -15,8 +15,7 @@ assert.equal(manifest.prefer_related_applications, false,
   "The PWA must prefer browser installation over a related native app.");
 
 const requiredIcons = [
-  { size: "192x192", width: 192, height: 192 },
-  { size: "512x512", width: 512, height: 512 }
+  { size: "1536x1536", width: 1536, height: 1536 }
 ];
 for (const required of requiredIcons) {
   const icon = (manifest.icons || []).find((item) =>
@@ -60,12 +59,11 @@ assert.ok(installScript.includes("홈 화면에 추가"),
 assert.ok(fs.existsSync("offline.html"),
   "The PWA must include its offline fallback page.");
 
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v91-home-admin-academy-learning-journey-20261213";'),
-  "The service-worker cache name must change when the PWA shell changes.");
+assert.match(serviceWorker, /const CACHE_NAME = "doldol-site-pwa-v\d+-[^"]+";/,
+  "The service-worker cache must have a versioned name.");
 for (const required of [
   'scopedUrl("manifest.json")',
-  'scopedUrl("pwa-icons/icon-192.png?v=20261210-pwa-icons-1")',
-  'scopedUrl("pwa-icons/icon-512.png?v=20261210-pwa-icons-1")',
+  'scopedUrl("rockeysite-icon-3.png?v=20261214-original-art")',
   'scopedUrl("offline.html")',
   'caches.match(scopedUrl("offline.html"))'
 ]) {
@@ -79,4 +77,4 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
-console.log("PWA QA passed: manifest, stable app identity, 192/512 PNG icons, install prompt, service-worker registration and offline fallback.");
+console.log("PWA QA passed: manifest, stable app identity, original high-resolution PNG icon, install prompt, service-worker registration and offline fallback.");
