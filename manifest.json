@@ -24,13 +24,7 @@
   "icons": [
     {
       "src": "./rockeysite-icon-3.png?v=20261214-original-art",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./rockeysite-icon-3.png?v=20261214-original-art",
-      "sizes": "512x512",
+      "sizes": "1536x1536",
       "type": "image/png",
       "purpose": "any"
     }
@@ -45,7 +39,7 @@
       "icons": [
         {
           "src": "./rockeysite-icon-3.png?v=20261214-original-art",
-          "sizes": "512x512",
+          "sizes": "1536x1536",
           "type": "image/png"
         }
       ]
@@ -58,7 +52,7 @@
       "icons": [
         {
           "src": "./rockeysite-icon-3.png?v=20261214-original-art",
-          "sizes": "512x512",
+          "sizes": "1536x1536",
           "type": "image/png"
         }
       ]
@@ -71,7 +65,7 @@
       "icons": [
         {
           "src": "./rockeysite-icon-3.png?v=20261214-original-art",
-          "sizes": "512x512",
+          "sizes": "1536x1536",
           "type": "image/png"
         }
       ]
