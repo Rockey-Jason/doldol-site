@@ -64,7 +64,7 @@ assert.equal(peacePact.expiresRound,6,'peace pact lasts six rounds');
 assert.equal(api.activeTreaty(humanPlayer,enemyPlayer,'trade').type,'trade');
 assert(api.hasNonAggression(humanPlayer,enemyPlayer),'peace treaty blocks conflict');
 assert.equal(api.marketRate(humanPlayer,'buy'),.95,'one trade pact discounts purchases by five percent');
-assert.equal(api.marketRate(humanPlayer,'sell'),.83,'one trade pact improves sell rate by five points');
+assert(Math.abs(api.marketRate(humanPlayer,'sell')-.83)<1e-9,'one trade pact improves sell rate by five points');
 strategyGame.round=7;api.expireTreaties();
 assert.equal(api.activeTreaty(humanPlayer,enemyPlayer,'peace'),null,'peace pact expires after round six');
 assert(api.activeTreaty(humanPlayer,enemyPlayer,'trade'),'longer trade pact remains active');
