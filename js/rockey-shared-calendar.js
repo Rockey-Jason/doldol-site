@@ -127,6 +127,7 @@ function bindLongPressSorting(host,selector){
    if(!pending)return;
    dragging=true;
    pending.element.classList.add("is-sort-dragging");
+   try{pending.element.setPointerCapture(pending.pointerId);}catch(_){}
    if(navigator.vibrate)navigator.vibrate(18);
   },420);
  });
@@ -141,13 +142,22 @@ function bindLongPressSorting(host,selector){
   if(!target||target===pending.element||target.parentElement!==pending.parent)return;
   const rect=target.getBoundingClientRect();
   const style=getComputedStyle(pending.parent);
-  const horizontal=style.display==="flex"?(style.flexDirection==="row"||style.flexDirection==="row-reverse"):style.display==="grid";
+  const siblings=items(pending.parent);
+  const sharesRow=siblings.some(node=>{
+   if(node===target)return false;
+   const other=node.getBoundingClientRect();
+   return other.top<rect.bottom-2&&other.bottom>rect.top+2;
+  });
+  const horizontal=(style.display==="flex"||style.display==="grid")&&
+   (style.flexDirection==="row-reverse"||style.flexDirection==="row"&&
+    (style.flexWrap==="nowrap"||sharesRow)||style.display==="grid"&&sharesRow);
   const before=horizontal?event.clientX<rect.left+rect.width/2:event.clientY<rect.top+rect.height/2;
   pending.parent.insertBefore(pending.element,before?target:target.nextSibling);
  },{passive:false});
  const finish=(event,cancelled=false)=>{
   if(!pending||event.pointerId!==pending.pointerId)return;
   const wasDragging=dragging;
+  try{if(pending.element.hasPointerCapture?.(event.pointerId))pending.element.releasePointerCapture(event.pointerId);}catch(_){}
   const parent=pending.parent;
   const key=parent?.dataset.sortKey;
   if(wasDragging&&cancelled){
