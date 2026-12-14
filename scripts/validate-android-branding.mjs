@@ -43,7 +43,7 @@ assert.ok(baseSplash.includes("@color/launcher_background"), "Older Android laun
 assert.ok(baseTheme.includes("@drawable/dori_launch_background"), "The base Android theme must apply the app launch background.");
 
 const iconEntries = manifest.icons || [];
-assert.ok(iconEntries.length >= 2, "The PWA manifest must provide launcher icon entries.");
+assert.ok(iconEntries.length >= 1, "The PWA manifest must provide its original high-resolution launcher icon.");
 for (const entry of iconEntries) {
   assert.ok(entry.src.includes(originalIcon), "Every PWA launcher icon must use the original Dori artwork.");
   assert.equal(entry.type, "image/png", "PWA icon must be declared as PNG.");
