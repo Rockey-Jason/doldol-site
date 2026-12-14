@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 let source=html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
-source=source.replace(/\}\)\(\);\s*$/, "window.__ARCH_TEST__={generateWorld,createGame,setup,gameRef:()=>game,setGameCount:n=>{setup.count=n;setup.mapId=1;setupWorld()},advanceTurn,doBuild,findTile,selectedRef:()=>selectedTileId,panRef:()=>({...viewPan}),activeTreaty,addTreaty,hasNonAggression,marketRate,expireTreaties,shipRange,getAvailableShip,conflictStats,produceAll,chooseAIAction,hexDist};})();");
+source=source.replace(/\}\)\(\);\s*$/, "window.__ARCH_TEST__={generateWorld,createGame,setup,human,activeHumanTurn,currentPlayer,gameRef:()=>game,setGameCount:n=>{setup.count=n;setup.mapId=1;setupWorld()},advanceTurn,doBuild,findTile,selectedRef:()=>selectedTileId,panRef:()=>({...viewPan}),activeTreaty,addTreaty,hasNonAggression,marketRate,expireTreaties,shipRange,getAvailableShip,conflictStats,produceAll,chooseAIAction,hexDist};})();");
 class ClassList{add(){}remove(){}toggle(){}contains(){return false}}
 class Element{
  constructor(id){this.id=id;this.style={};this.dataset={};this.classList=new ClassList();this.disabled=false;this.value='';this.textContent='';this.innerHTML='';this.clientWidth=900;this.clientHeight=560;this.listeners={};}
@@ -77,7 +77,15 @@ humanPlayer.buildings.push({id:'TEST-FACTORY',type:'factory',level:1,tileId:'TES
 api.produceAll();assert(humanPlayer.power>=1,'power generation is resolved before factory consumption');
 assert(humanPlayer.resources.gold>=4,'factory output is independent of building order and alliance bonus is applied');
 const aiChoice=api.chooseAIAction(enemyPlayer);assert(aiChoice&&typeof aiChoice.run==='function','AI produces a scored strategic action');
-api.setGameCount(2);api.createGame();
+api.setup.mode='hotseat';api.setGameCount(4);api.createGame();
+let shared=api.gameRef();
+assert.equal(shared.players.length,4,'hot-seat mode creates four nations');
+assert(shared.players.every(p=>p.kind==='human'),'all hot-seat nations are human controlled');
+assert.equal(api.human().id,api.currentPlayer().id,'active hot-seat player sees their own nation resources');
+api.advanceTurn();assert.equal(api.currentPlayer().id,'P1','hot-seat turn advances to next human');
+assert.equal(api.human().id,'P1','player panel follows the active hot-seat nation');
+api.setup.mode='ai';api.setGameCount(2);api.createGame();
+assert.equal(api.gameRef().players.filter(p=>p.kind==='human').length,1,'AI mode retains one human player');
 const game=api.gameRef(),canvas=get('worldCanvas'),tile=Object.values(game.world.tiles)[0];
 const size=Math.min((canvas.clientWidth-42)/20,(canvas.clientHeight-34)/17);
 const x=canvas.clientWidth/2+size*Math.sqrt(3)*(tile.q+tile.r/2),y=canvas.clientHeight/2+size*1.5*tile.r;
