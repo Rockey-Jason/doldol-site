@@ -183,7 +183,7 @@ async function loadRooms(preferredId){
 function renderRoomList(){
  const host=$("roomList");host.replaceChildren();host.dataset.sortKey="rooms:"+state.user?.id;bindLongPressSorting(host,".room-card");
  if(!state.rooms.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="아직 참여 중인 캘린더가 없습니다. 새 캘린더를 만들거나 초대를 수락해 보세요.";host.append(empty);}
- state.rooms.forEach(room=>{
+ sortBySavedOrder(state.rooms,"rooms:"+state.user?.id,room=>room.id).forEach(room=>{
   const b=document.createElement("button");b.type="button";b.className="room-card"+(state.room?.id===room.id?" active":"");b.dataset.sortId=room.id;
   const icon=document.createElement("span");icon.className="room-card-mark";icon.textContent="▦";
   const copy=document.createElement("span");copy.className="room-card-copy";
