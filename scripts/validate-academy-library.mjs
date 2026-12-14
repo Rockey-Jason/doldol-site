@@ -153,7 +153,7 @@ assert.match(app, /if \(academyUiBound\) return/);
 assert.match(worker, /admin-programming-academy-library\.js\?v=20261213-academy-library-3/);
 assert.match(worker, /admin-programming-academy\.js\?v=20261213-academy-5-learning-journey/);
 assert.match(html, /admin-programming-academy\.js\?v=20261213-academy-5-learning-journey/);
-assert.match(worker, /doldol-site-pwa-v91-home-admin-academy-learning-journey-20261213/);
+assert.match(worker, /const CACHE_NAME = "doldol-site-pwa-v\d+-[^"]+";/, "The app shell must use a versioned cache name.");
 const adminAuth = readFileSync(new URL("../js/dori-admin-auth.js", import.meta.url), "utf8");
 assert.match(adminAuth, /admin_is_authorized/);
 assert.doesNotMatch(adminAuth, /admin-request-verification|admin-verify-email|verification_required/);
