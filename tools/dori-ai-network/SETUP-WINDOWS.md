@@ -10,7 +10,7 @@ Open PowerShell:
 git clone https://github.com/Rockey-Jason/doldol-site.git
 cd doldol-site
 git fetch origin
-git switch feat/dori-ai-network-bootstrap
+git switch --track -c feat/dori-ai-network-bootstrap origin/feat/dori-ai-network-bootstrap
 git status
 ~~~
 
@@ -32,10 +32,10 @@ Optional Remote Agents: https://antigravity.google/docs/remote-agents/
 
 1. Install Claude Code using the official guide: https://docs.anthropic.com/en/docs/claude-code/overview
 2. Use a separate worktree for implementation so Antigravity can inspect a different checkout.
-3. From the repository root, create Claude's worktree:
+3. From the repository root, create Claude's worktree from the bootstrap branch so it receives the shared instructions:
 
 ~~~powershell
-git worktree add ..\doldol-claude-work -b feat/claude-task origin/main
+git worktree add ..\doldol-claude-work -b feat/claude-task origin/feat/dori-ai-network-bootstrap
 ~~~
 
 4. Open a terminal in `..\doldol-claude-work` and start Claude Code there.
