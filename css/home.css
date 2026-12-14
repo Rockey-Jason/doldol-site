@@ -2144,3 +2144,74 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
   .dori-search-discovery-links a,
   .dori-search-discovery-links a::after{transition:none!important}
 }
+
+
+/* DORI HOMEPAGE — hierarchy, breathing room and touch-first card layout */
+#사이트{width:min(1480px,100%);padding-inline:clamp(16px,3.2vw,48px)}
+.메뉴영역{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:clamp(14px,1.55vw,22px);
+  align-items:stretch;
+}
+.메뉴카드{
+  min-width:0;
+  min-height:100%;
+  padding:12px 12px 17px;
+  border-radius:23px;
+  border-color:rgba(185,205,247,.17);
+  background:linear-gradient(152deg,rgba(25,39,83,.88),rgba(7,13,39,.94) 72%);
+  box-shadow:0 18px 46px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.055);
+}
+.메뉴카드::before{background:radial-gradient(circle,rgba(135,157,255,.19),transparent 70%)}
+.메뉴카드:focus-within{
+  border-color:rgba(240,210,143,.62);
+  box-shadow:0 0 0 1px rgba(240,210,143,.18),0 20px 52px rgba(0,0,0,.3);
+}
+.이미지틀{
+  aspect-ratio:16/10;
+  border-radius:17px;
+  background:linear-gradient(145deg,rgba(125,151,221,.12),rgba(4,10,30,.72));
+  border-color:rgba(205,219,255,.12);
+}
+.메인이미지{object-position:center}
+.메인버튼{
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:13px 9px 4px;
+  font-size:clamp(17px,1.45vw,22px);
+  line-height:1.3;
+  letter-spacing:-.025em;
+}
+.카드설명{
+  margin:5px 9px 2px;
+  color:#aebbd3;
+  font-size:12px;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+.메뉴카드 :where(button,a):focus-visible{outline-offset:4px}
+@media(max-width:1120px){
+  .메뉴영역{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:720px){
+  #사이트{padding-inline:14px}
+  .메뉴영역{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .메뉴카드{padding:9px 9px 13px;border-radius:18px}
+  .이미지틀{border-radius:13px}
+  .메인버튼{min-height:46px;padding:11px 6px 3px;font-size:16px}
+  .카드설명{margin:4px 6px 1px;font-size:11px;line-height:1.55}
+}
+@media(max-width:380px){
+  .메뉴영역{grid-template-columns:minmax(0,1fr)}
+  .메뉴카드{display:grid;grid-template-columns:minmax(108px,.82fr) minmax(0,1.18fr);grid-template-rows:auto 1fr;column-gap:12px;align-items:center}
+  .이미지틀{grid-row:1/3;aspect-ratio:1/1}
+  .메인버튼{align-self:end;padding:6px 0 2px}
+  .카드설명{align-self:start;margin:3px 0 0}
+}
+@media(prefers-reduced-motion:reduce){
+  .메뉴카드{animation:none;opacity:1;transform:none}
+  .메뉴카드,.메인이미지,.메인버튼{transition:none}
+}

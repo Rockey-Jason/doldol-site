@@ -238,3 +238,58 @@ body.dori-site-background-active{
 @media(prefers-reduced-motion:reduce){.dori-site-background-layer::before,.dori-site-background-layer::after{animation:none!important}}
 @media(max-width:600px){.dori-site-background-layer::before{opacity:.38}.dori-site-background-layer::after{background-size:36px 36px}}
 
+
+
+/* DORI UI QUALITY LAYER — 2026-12-14
+   Shared tokens and predictable interaction states. Page layouts remain page-owned. */
+:root{
+  --d-ui-surface:rgba(12,24,49,.78);
+  --d-ui-surface-raised:rgba(20,35,66,.88);
+  --d-ui-border:rgba(190,208,244,.18);
+  --d-ui-border-strong:rgba(213,226,255,.32);
+  --d-ui-text:#f7f9ff;
+  --d-ui-muted:#aebbd2;
+  --d-ui-focus:#f0d28f;
+  --d-ui-radius-sm:10px;
+  --d-ui-radius-md:16px;
+  --d-ui-radius-lg:22px;
+  --d-ui-shadow:0 18px 50px rgba(0,0,0,.24);
+  --d-ui-ease:cubic-bezier(.2,.8,.2,1);
+}
+:where(h1,h2,h3){text-wrap:balance;letter-spacing:-.025em}
+:where(p,li,dd,dt){text-wrap:pretty}
+:where(button,a[href],[role="button"],input,select,textarea){-webkit-tap-highlight-color:transparent}
+:where(button,a[href],[role="button"],input,select,textarea):focus-visible{
+  outline:2px solid var(--d-ui-focus)!important;
+  outline-offset:3px!important;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]),select,textarea){
+  min-width:0;
+  max-width:100%;
+  border-radius:var(--d-ui-radius-sm);
+}
+:where(.dori-glass,.dori-card,.dori-surface,[data-dori-card]){
+  border-color:var(--d-ui-border);
+  box-shadow:var(--d-ui-shadow),inset 0 1px 0 rgba(255,255,255,.045);
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  :where(.dori-glass,.dori-card,.dori-surface,[data-dori-card]){
+    transition:border-color .24s ease,box-shadow .3s var(--d-ui-ease),transform .3s var(--d-ui-ease);
+  }
+  :where(.dori-glass,.dori-card,.dori-surface,[data-dori-card]):hover{
+    border-color:var(--d-ui-border-strong);
+    box-shadow:0 24px 62px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06);
+  }
+}
+:where(.dori-modal,[role="dialog"],dialog){
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+:where(img,video,canvas,svg){max-width:100%}
+@media(max-width:700px){
+  :where(input,select,textarea){font-size:16px}
+  :where(.dori-glass,.dori-card,.dori-surface,[data-dori-card]){border-radius:var(--d-ui-radius-md)}
+}
+@media(prefers-reduced-motion:reduce){
+  :where(button,a,[role="button"],input,select,textarea){scroll-behavior:auto!important}
+}

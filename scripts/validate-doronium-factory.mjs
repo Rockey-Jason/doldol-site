@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { allocatePowerConsumers, resolveFactoryPower, transferConveyorItems, CANONICAL_DORONIUM_IDS, DORONIUM_SAVE_ALIASES, FUSION_STAGES, migrateDoroniumSave, evaluateFusionReadiness } from "../doronium-factory/factory-systems.js";
 import { CATALOG_ITEMS, CATALOG_RECIPES, validateCatalog } from "../doronium-factory/catalog.js";
@@ -182,4 +183,9 @@ assert.equal(isFluidResource("ironOre"),false);
 
 const fluidSyntax=spawnSync(process.execPath,["--check","doronium-factory/fluid-runtime.js"],{encoding:"utf8"});
 assert.equal(fluidSyntax.status,0,"fluid-runtime.js syntax check failed: "+(fluidSyntax.stderr||""));
+const factoryCss = readFileSync(new URL("../doronium-factory/factory.css", import.meta.url), "utf8");
+const factoryHtml = readFileSync(new URL("../doronium-factory/index.html", import.meta.url), "utf8");
+assert.ok(factoryCss.includes("DORONIUM FACTORY — UI QUALITY OVERHAUL 2026-12-14"), "Factory presentation layer must be present.");
+assert.ok(factoryCss.includes(".world-frame") && factoryCss.includes(".control-column") && factoryCss.includes(".adventure-actions"), "Factory world, side panel and touch controls must have dedicated styling.");
+assert.ok(factoryHtml.includes("factory.css?v=21"), "Factory must load the refreshed stylesheet version.");
 console.log("PASS Doronium Factory Phase 3 + Phase 4 regression suite");

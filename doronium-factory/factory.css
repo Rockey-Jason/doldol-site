@@ -602,3 +602,132 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .modal-overlay{z-index:150}
 
 .delivery-route-controls{display:grid;gap:5px;margin:7px 0;padding:7px;border:1px solid #29475b;border-radius:7px;background:#0a1a28}.delivery-route-controls>label:first-child{display:grid;gap:4px;color:#a7bdcc;font-size:8px}.delivery-route-controls select{width:100%;min-width:0;padding:6px;border:1px solid #29465a;border-radius:6px;background:#102638;color:#dceaf4;font-size:8px}.delivery-insurance-option{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#d2dfe7;font-size:8px}.delivery-insurance-option>span{display:flex;align-items:center;gap:4px}.delivery-insurance-option input{accent-color:#70d6bd}.delivery-insurance-option small,.delivery-insurance-note,.delivery-funds-warning{color:#86a1b2;font-size:7px}.delivery-insurance-note{line-height:1.4}.delivery-shipment-policy{margin:6px 0;color:#8fdac3;font-size:8px}.delivery-funds-warning{display:block;margin-top:4px;color:#ffc875}
+
+/* DORONIUM FACTORY — UI QUALITY OVERHAUL 2026-12-14
+   Visual hierarchy and touch ergonomics only; simulation/save contracts are untouched. */
+:root{
+  --factory-surface:rgba(10,27,43,.94);
+  --factory-surface-raised:rgba(18,43,63,.96);
+  --factory-edge:rgba(117,174,197,.25);
+  --factory-edge-hot:rgba(242,198,111,.62);
+  --factory-shadow:0 18px 48px rgba(0,0,0,.24);
+}
+#game-root{max-width:1880px;padding-inline:clamp(10px,2vw,30px)}
+.topbar{min-height:82px;height:auto;padding:10px 0;border-bottom-color:rgba(117,174,197,.22);background:linear-gradient(180deg,rgba(12,31,48,.52),rgba(7,19,31,.16))}
+.brand-emblem{width:46px;height:46px;border-radius:15px;box-shadow:0 0 30px rgba(87,216,232,.13),inset 0 1px rgba(255,255,255,.16)}
+.brand-title{font-size:18px;letter-spacing:.045em}
+.top-resource-strip{gap:clamp(8px,1.1vw,18px)}
+.top-stat{min-height:48px;min-width:94px;padding:7px 10px;border:1px solid rgba(117,174,197,.13);border-radius:13px;background:linear-gradient(145deg,rgba(21,49,69,.76),rgba(9,27,43,.72))}
+.top-stat strong{font-size:14px;font-variant-numeric:tabular-nums}
+.cloud-state{min-height:34px;border-color:var(--factory-edge);background:rgba(10,30,46,.86)}
+.icon-btn{width:40px;height:40px;border-radius:12px;border-color:var(--factory-edge);background:rgba(16,42,60,.9)}
+.exit-link{min-height:40px;display:inline-flex;align-items:center;padding-inline:13px;border-color:var(--factory-edge);border-radius:11px}
+.app-layout{grid-template-columns:minmax(0,1fr) minmax(360px,430px);gap:clamp(12px,1.35vw,20px);padding-top:18px}
+.world-toolbar{min-height:76px;margin-bottom:13px}
+.live-indicator{font-size:9px;letter-spacing:2px}
+.world-title-group h1{font-size:clamp(18px,1.55vw,23px);letter-spacing:.015em}
+.world-title-group p{font-size:11px;line-height:1.55}
+.world-tools{gap:7px}
+.tool-btn{height:38px;min-width:38px;border-radius:10px;border-color:var(--factory-edge);background:rgba(12,33,50,.94)}
+.overview-btn{padding-inline:13px}
+.world-frame{min-height:460px;height:clamp(460px,calc(100dvh - 250px),900px);border-radius:22px;border-color:rgba(117,174,197,.34);box-shadow:0 24px 64px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.08)}
+.world-coordinate,.world-clock{padding:9px 12px;border-radius:11px;border-color:rgba(117,174,197,.28);background:rgba(5,19,31,.84);font-size:10px}
+.world-help{gap:12px;padding:10px 13px;border-radius:11px;background:rgba(5,19,31,.86);font-size:10px}
+.map-control{min-height:40px;padding:9px 13px;border-radius:10px;font-size:10px}
+.world-footer{min-height:44px;font-size:10px}
+.control-column{min-height:680px;max-height:calc(100dvh - 112px);border-radius:21px;border-color:var(--factory-edge);background:linear-gradient(155deg,rgba(13,33,51,.98),rgba(6,20,33,.99));box-shadow:var(--factory-shadow),inset 0 1px rgba(255,255,255,.045)}
+.main-tabs{height:64px;background:rgba(8,26,42,.94);border-bottom-color:var(--factory-edge)}
+.main-tab{min-height:60px;gap:5px;font-size:10px;letter-spacing:.01em}
+.main-tab.active{color:#eafaff}
+.main-tab.active:after{height:2px;background:linear-gradient(90deg,var(--cyan),var(--gold));box-shadow:0 0 12px rgba(87,216,232,.28)}
+.panel-view{padding:19px 17px 22px;scrollbar-color:#3d687e transparent}
+.panel-heading{align-items:center;margin-bottom:17px}
+.panel-heading h2{font-size:19px;letter-spacing:-.035em}
+.panel-heading p{font-size:11px;line-height:1.6}
+.section-kicker{font-size:9px;letter-spacing:1.8px}
+.build-category{gap:7px}
+.category-chip{min-height:34px;padding:7px 12px;border-radius:999px;font-size:10px}
+.build-list{gap:10px}
+.build-card{min-height:116px;padding:12px;border-radius:14px;border-color:rgba(117,174,197,.19);background:linear-gradient(150deg,rgba(20,48,69,.94),rgba(9,27,43,.98));box-shadow:0 8px 22px rgba(0,0,0,.12),inset 0 1px rgba(255,255,255,.035)}
+.build-card.selected{border-color:var(--factory-edge-hot);box-shadow:0 0 0 1px rgba(242,198,111,.18),0 14px 30px rgba(0,0,0,.22)}
+.build-card .build-name{font-size:12px;line-height:1.4}
+.build-card .build-kind,.build-card .build-cost{font-size:10px;line-height:1.45}
+.build-icon{border-radius:12px}
+.build-inspector{border-color:var(--factory-edge);border-radius:15px;background:rgba(8,26,42,.78)}
+.inspector-title strong{font-size:14px}
+.inspector-desc{font-size:11px;line-height:1.7}
+.action-button{min-height:42px;padding:9px 13px;border-radius:11px;font-size:10px;letter-spacing:.01em;box-shadow:0 7px 18px rgba(0,0,0,.14),inset 0 1px rgba(255,255,255,.08)}
+.operation-cards{gap:10px}
+.operation-card{padding:13px;border-radius:13px;border-color:rgba(117,174,197,.18);background:linear-gradient(145deg,rgba(18,44,64,.88),rgba(8,26,42,.94))}
+.operation-card strong{font-size:13px}
+.event-row{padding:9px 10px;border-radius:10px}
+.inventory-item{border-radius:13px;border-color:rgba(117,174,197,.16);background:rgba(15,39,58,.78)}
+.game-toolbar{gap:8px}
+.game-tool-button{min-height:42px;padding-inline:14px;border-radius:12px;border-color:rgba(117,174,197,.38);background:rgba(5,21,35,.9);font-size:13px}
+.active-mission-hud{border-radius:15px;padding:13px 15px;background:rgba(8,28,43,.92)}
+.survival-card{width:min(230px,48%);padding:12px 13px;border-radius:15px;border-color:rgba(117,174,197,.35);background:rgba(5,22,36,.86)}
+.view-switcher{padding:5px;border-radius:13px;border-color:rgba(117,174,197,.32);background:rgba(5,22,36,.88)}
+.view-switcher button{min-height:36px;padding:7px 12px;border-radius:9px}
+.adventure-actions{gap:8px}
+.adventure-actions button{min-width:48px;min-height:48px;padding:8px;border-radius:14px;border-color:rgba(117,174,197,.42);background:rgba(7,27,43,.9);box-shadow:0 8px 20px rgba(0,0,0,.24)}
+.move-pad button{min-width:44px;min-height:44px;border-radius:13px;border-color:rgba(117,174,197,.4);background:rgba(7,27,43,.9)}
+:where(button,a,input,select):focus-visible{outline:2px solid var(--cyan);outline-offset:3px;box-shadow:0 0 0 4px rgba(87,216,232,.13)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .build-card:hover,.operation-card:hover{transform:translateY(-2px);border-color:rgba(117,174,197,.4);box-shadow:0 16px 34px rgba(0,0,0,.22)}
+  .action-button:hover,.game-tool-button:hover,.tool-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+}
+@media(max-width:900px){
+  #game-root{padding-inline:14px}
+  .topbar{flex-wrap:wrap;gap:12px;padding-block:12px}
+  .app-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+  .control-column{min-height:620px;max-height:min(780px,85dvh)}
+  .world-frame{height:clamp(420px,68dvh,740px);min-height:420px}
+}
+@media(max-width:700px){
+  #game-root{padding:0 10px 28px}
+  .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 0}
+  .brand{min-width:0}
+  .brand-kicker{font-size:7px;letter-spacing:1.3px}
+  .brand-title{font-size:15px;white-space:normal}
+  .top-actions{justify-content:flex-end;gap:6px}
+  .top-resource-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .top-stat{min-width:0;min-height:52px;padding:6px;gap:5px;border-radius:11px}
+  .stat-icon{width:27px;height:27px;flex:none}
+  .top-stat small{font-size:8px}
+  .top-stat strong{font-size:11px}
+  .world-toolbar{align-items:flex-start;flex-direction:column;gap:9px;padding:4px 1px}
+  .world-tools{width:100%;flex-wrap:wrap}
+  .world-frame{height:min(72dvh,690px);min-height:420px;border-radius:16px}
+  .world-coordinate,.world-clock{top:8px;padding:7px 8px;font-size:8px}
+  .world-coordinate{left:8px}
+  .world-clock{right:8px;gap:5px}
+  .world-help{display:none}
+  .map-controls{right:8px;bottom:8px}
+  .map-control{min-height:38px;padding:8px 10px}
+  .control-column{min-height:600px;max-height:78dvh;border-radius:17px}
+  .main-tabs{height:62px}
+  .main-tab{min-height:58px;font-size:9px}
+  .panel-view{padding:15px 12px 18px}
+  .build-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .build-card{min-height:108px;padding:10px}
+  .adventure-actions{right:8px;bottom:8px;gap:6px}
+  .adventure-actions button{min-width:44px;min-height:44px;padding:6px;border-radius:12px}
+  .move-pad{left:8px;bottom:8px}
+  .move-pad button{min-width:42px;min-height:42px}
+}
+@media(max-width:420px){
+  .top-resource-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top-stat{min-height:44px}
+  .world-frame{height:64dvh;min-height:390px}
+  .world-tools .overview-btn{margin-left:0}
+  .control-column{min-height:580px}
+  .build-list{grid-template-columns:minmax(0,1fr)}
+  .build-card{min-height:92px}
+  .survival-card{width:min(190px,58%);left:8px;top:50px;padding:8px}
+  .view-switcher{top:8px;gap:2px}
+  .view-switcher button{min-height:32px;padding:6px 8px;font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  .build-card,.operation-card,.action-button,.game-tool-button,.tool-btn{transition:none!important}
+  .build-card:hover,.operation-card:hover{transform:none!important}
+}
