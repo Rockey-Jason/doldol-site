@@ -428,7 +428,7 @@ function renderMonth(range){
   const dayEvents=occurrencesForDay(d);
   const list=document.createElement("div");list.className="day-events";
   appendMonthHolidayMarkers(list,key,cell);
-  dayEvents.slice(0,2).forEach(o=>{
+  dayEvents.forEach(o=>{
    const chip=document.createElement("button");chip.type="button";chip.className="event-chip";chip.style.setProperty("--event-color",safeColor(o.creatorColor));
    const title=document.createElement("span");title.className="chip-title";title.textContent=o.title;
    chip.append(title);chip.title=o.title+" · 눌러서 그날의 전체 일정 보기";
@@ -436,7 +436,6 @@ function renderMonth(range){
    chip.addEventListener("click",event=>{event.stopPropagation();openDayView(d);});
    list.append(chip);
   });
-  if(dayEvents.length>3){const more=document.createElement("span");more.className="more-events";more.textContent="+"+(dayEvents.length-3)+"개 더";list.append(more);}
   cell.append(list);
   cell.addEventListener("click",()=>{
    if(state.dateColorSelectionActive){toggleDateColorDate(key);return;}
