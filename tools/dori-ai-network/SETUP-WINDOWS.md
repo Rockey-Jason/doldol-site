@@ -31,9 +31,16 @@ Optional Remote Agents: https://antigravity.google/docs/remote-agents/
 ## C. Open in Claude Code
 
 1. Install Claude Code using the official guide: https://docs.anthropic.com/en/docs/claude-code/overview
-2. Open a second terminal in the same repository.
-3. For implementation, use a separate Git worktree or a separate clone; do not let Claude and Antigravity edit the same checkout simultaneously.
-4. Ask Claude to read the shared rules and prepare a plan before implementation.
+2. Use a separate worktree for implementation so Antigravity can inspect a different checkout.
+3. From the repository root, create Claude's worktree:
+
+~~~powershell
+git worktree add ..\doldol-claude-work -b feat/claude-task origin/main
+~~~
+
+4. Open a terminal in `..\doldol-claude-work` and start Claude Code there.
+5. Ask Claude to read the root `AGENTS.md`, `tools/dori-ai-network/AGENTS.md`, `tools/dori-ai-network/CLAUDE.md`, and `tools/dori-ai-network/ORCHESTRATION_PROTOCOL.md`.
+6. Ask for a plan before implementation.
 
 ## D. ChatGPT as director
 
@@ -41,16 +48,16 @@ Use ChatGPT to create the task packet and acceptance criteria. For a future auto
 
 OpenAI API docs: https://developers.openai.com/api/docs/
 
-## E. Separate worktrees (recommended)
+## E. Independent Antigravity review worktree (optional)
 
-From the repository root:
+After Claude has pushed its implementation branch, fetch it:
 
 ~~~powershell
-git worktree add ..\doldol-claude-work -b feat/claude-task origin/main
-git worktree add ..\doldol-antigravity-review feat/dori-ai-network-bootstrap
+git fetch origin
+git worktree add ..\doldol-antigravity-review -b review/antigravity-task origin/feat/claude-task
 ~~~
 
-Use the Claude worktree for implementation and the Antigravity worktree for read-only review. If the branch already exists locally, omit `-b` when adding its worktree.
+Open `..\doldol-antigravity-review` in Antigravity and ask for a read-only diff review and local verification. Do not let Antigravity edit this review checkout while it is being used as independent evidence.
 
 ## F. Credentials and cost
 
