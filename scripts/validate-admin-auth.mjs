@@ -66,5 +66,5 @@ assert.equal(read("js/admin-programming-academy.js").includes("verification_requ
 assert.equal(read("js/dori-bank-admin.js").includes("verification_required"),false);
 assert.ok(read("dori-arena/admin-gate.js").includes('supabase.rpc("admin_is_authorized")'));
 assert.equal(read("dori-arena/admin-gate.js").includes("추가 인증 세션"),false);
-assert.ok(read("sw.js").includes('const CACHE_NAME = "doldol-site-pwa-v92-ui-quality-20261214";'));
+assert.ok(read("sw.js").includes('const CACHE_NAME = "doldol-site-pwa-v92-home-ui-quality-20261214";'));
 console.log("DORI ADMIN AUTH VALIDATION PASSED: admin access no longer depends on a second-factor session.");
