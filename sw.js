@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v91-home-admin-academy-learning-journey-20261213";
+const CACHE_NAME = "doldol-site-pwa-v92-original-app-icon-20261214";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -21,8 +21,8 @@ const APP_SHELL = [
   scopedUrl("rockey-study-exam-room.html"),
   scopedUrl("rockey-study-rewards.html"),
   scopedUrl("rockeysite-icon-3.png"),
-  scopedUrl("pwa-icons/icon-192.png?v=20261210-pwa-icons-1"),
-  scopedUrl("pwa-icons/icon-512.png?v=20261210-pwa-icons-1"),
+  scopedUrl("rockeysite-icon-3.png?v=20261214-original-art"),
+  
   scopedUrl("manifest.json"),
   scopedUrl("offline.html"),
   scopedUrl("js/pwa-install.js?v=20261128-pwa-install-2"),
