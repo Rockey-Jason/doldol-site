@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 let source=html.match(/<script[^>]*>([\s\S]*?)<\/script>/)[1];
-source=source.replace(/\}\)\(\);\s*$/, "window.__ARCH_TEST__={generateWorld,createGame,setup,gameRef:()=>game,setGameCount:n=>{setup.count=n;setup.mapId=1;setupWorld()},advanceTurn,doBuild,findTile,selectedRef:()=>selectedTileId,panRef:()=>({...viewPan})};})();");
+source=source.replace(/\}\)\(\);\s*$/, "window.__ARCH_TEST__={generateWorld,createGame,setup,gameRef:()=>game,setGameCount:n=>{setup.count=n;setup.mapId=1;setupWorld()},advanceTurn,doBuild,findTile,selectedRef:()=>selectedTileId,panRef:()=>({...viewPan}),activeTreaty,hasNonAggression,marketRate,expireTreaties,shipRange,getAvailableShip,conflictStats,produceAll,chooseAIAction,hexDist};})();");
 class ClassList{add(){}remove(){}toggle(){}contains(){return false}}
 class Element{
  constructor(id){this.id=id;this.style={};this.dataset={};this.classList=new ClassList();this.disabled=false;this.value='';this.textContent='';this.innerHTML='';this.clientWidth=900;this.clientHeight=560;this.listeners={};}
@@ -49,6 +49,24 @@ for(let count=2;count<=4;count++){
  assert(free);const wood=human.resources.wood;api.doBuild('farm',free);game=api.gameRef();
  assert(game.players[0].buildings.some(b=>b.type==='farm'&&b.tileId===free.id));assert.equal(human.resources.wood,wood-3);assert.equal(game.awaitingNext,true);
 }
+api.setGameCount(2);api.createGame();
+let strategyGame=api.gameRef(),humanPlayer=strategyGame.players[0],enemyPlayer=strategyGame.players[1];
+const origin=strategyGame.world.islands.find(i=>i.id===humanPlayer.mainIslandId);
+const testShip={id:'TEST-SHIP',ownerId:humanPlayer.id,level:2,islandId:origin.id,moves:0};humanPlayer.ships.push(testShip);
+assert.equal(api.shipRange(testShip),7,'level 2 ship range includes its upgrade bonus');
+const nearbyMinor=strategyGame.world.islands.filter(i=>i.type!=='main').sort((a,b)=>api.hexDist(origin.center,a.center)-api.hexDist(origin.center,b.center))[0];
+assert(api.getAvailableShip(humanPlayer,nearbyMinor),'ship can reach a nearby minor island');
+strategyGame.treaties=[{a:humanPlayer.id,b:enemyPlayer.id,type:'trade',createdRound:1,expiresRound:2},{a:humanPlayer.id,b:enemyPlayer.id,type:'peace',createdRound:1,expiresRound:2}];
+assert.equal(api.activeTreaty(humanPlayer,enemyPlayer,'trade').type,'trade');
+assert(api.hasNonAggression(humanPlayer,enemyPlayer),'peace treaty blocks conflict');
+assert(api.marketRate(humanPlayer,'buy')<1,'trade treaty discounts purchases');
+assert(api.marketRate(humanPlayer,'sell')>.78,'trade treaty improves sell rate');
+strategyGame.round=3;api.expireTreaties();assert.equal(strategyGame.treaties.length,0,'treaties expire after their final round');
+humanPlayer.resources.iron=10;humanPlayer.resources.gold=0;
+humanPlayer.buildings.push({id:'TEST-FACTORY',type:'factory',level:1,tileId:'TEST-FACTORY',islandId:origin.id},{id:'TEST-HYDRO',type:'hydro',level:1,tileId:'TEST-HYDRO',islandId:origin.id});
+api.produceAll();assert(humanPlayer.power>=1,'power generation is resolved before factory consumption');
+assert(humanPlayer.resources.gold>=3,'factory output is independent of building order');
+const aiChoice=api.chooseAIAction(enemyPlayer);assert(aiChoice&&typeof aiChoice.run==='function','AI produces a scored strategic action');
 api.setGameCount(2);api.createGame();
 const game=api.gameRef(),canvas=get('worldCanvas'),tile=Object.values(game.world.tiles)[0];
 const size=Math.min((canvas.clientWidth-42)/20,(canvas.clientHeight-34)/17);
