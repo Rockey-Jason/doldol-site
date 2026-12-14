@@ -105,66 +105,88 @@ function bindLongPressSorting(host,selector){
  if(!host||host.dataset.sortableBound==="1")return;
  host.dataset.sortableBound="1";
  let pending=null,holdTimer=null,dragging=false;
- const clear=()=>{if(holdTimer)clearTimeout(holdTimer);holdTimer=null;if(pending?.element)pending.element.classList.remove("is-sort-target");pending=null;};
+ const items=parent=>[...parent.querySelectorAll(":scope > "+selector)];
+ const clear=()=>{
+  if(holdTimer)clearTimeout(holdTimer);
+  holdTimer=null;
+  if(pending?.element)pending.element.classList.remove("is-sort-target");
+  pending=null;
+ };
+ const restoreOriginalOrder=()=>{
+  if(!pending?.parent||!pending.originalIds)return;
+  const byId=new Map(items(pending.parent).map(node=>[node.dataset.sortId,node]));
+  pending.originalIds.forEach(id=>{const node=byId.get(id);if(node)pending.parent.appendChild(node);});
+ };
  host.addEventListener("pointerdown",event=>{
-  if(event.button!==undefined&&event.button!==0)return;
+  if((event.button!==undefined&&event.button!==0)||event.isPrimary===false)return;
   const element=event.target.closest(selector);
   if(!element||!host.contains(element)||!element.dataset.sortId)return;
-  pending={element,pointerId:event.pointerId,x:event.clientX,y:event.clientY};
+  const parent=element.parentElement;
+  pending={element,parent,pointerId:event.pointerId,x:event.clientX,y:event.clientY,originalIds:items(parent).map(node=>node.dataset.sortId)};
   holdTimer=setTimeout(()=>{
    if(!pending)return;
-   dragging=true;pending.element.classList.add("is-sort-dragging");
-   pending.element.style.touchAction="none";
+   dragging=true;
+   pending.element.classList.add("is-sort-dragging");
    if(navigator.vibrate)navigator.vibrate(18);
-  },380);
+  },420);
  });
  window.addEventListener("pointermove",event=>{
   if(!pending||pending.pointerId!==event.pointerId)return;
   if(!dragging){
-   if(Math.hypot(event.clientX-pending.x,event.clientY-pending.y)>9)clear();
+   if(Math.hypot(event.clientX-pending.x,event.clientY-pending.y)>12)clear();
    return;
   }
-  event.preventDefault();
+  if(event.cancelable)event.preventDefault();
   const target=document.elementFromPoint(event.clientX,event.clientY)?.closest(selector);
-  if(!target||target===pending.element||target.parentElement!==pending.element.parentElement)return;
+  if(!target||target===pending.element||target.parentElement!==pending.parent)return;
   const rect=target.getBoundingClientRect();
-  const horizontal=getComputedStyle(target.parentElement).flexDirection.startsWith("row")||getComputedStyle(target.parentElement).display==="grid"&&target.parentElement.classList.contains("room-list");
+  const style=getComputedStyle(pending.parent);
+  const horizontal=style.display==="flex"?(style.flexDirection==="row"||style.flexDirection==="row-reverse"):style.display==="grid";
   const before=horizontal?event.clientX<rect.left+rect.width/2:event.clientY<rect.top+rect.height/2;
-  target.parentElement.insertBefore(pending.element,before?target:target.nextSibling);
- });
- const finish=event=>{
+  pending.parent.insertBefore(pending.element,before?target:target.nextSibling);
+ },{passive:false});
+ const finish=(event,cancelled=false)=>{
   if(!pending||event.pointerId!==pending.pointerId)return;
-  const wasDragging=dragging,element=pending.element;
-  if(wasDragging){
-   const parent=element.parentElement;
-   const key=parent?.dataset.sortKey;
-   if(key){
-    const ids=[...parent.querySelectorAll(":scope > "+selector)].map(node=>node.dataset.sortId).filter(Boolean);
-    const saved=saveSortOrder(key,ids);
-    if(key==="rooms:"+state.user?.id){
-     state.rooms=sortBySavedOrder(state.rooms,key,room=>room.id);
-     renderRoomList();
-     const firstRoomId=ids[0];
-     if(firstRoomId&&state.room?.id!==firstRoomId)void openRoom(firstRoomId);
-     if(saved)notice("캘린더 순서를 저장하고 맨 위 캘린더를 열었어요.");
-     else notice("캘린더 순서는 이번 화면에 적용했지만 기기에 저장하지 못했어요.",true);
-    }else if(key.startsWith("events:")){element.classList.remove("is-sort-dragging");element.style.touchAction="";notice("일정 순서를 저장했어요.");}
+  const wasDragging=dragging;
+  const parent=pending.parent;
+  const key=parent?.dataset.sortKey;
+  if(wasDragging&&cancelled){
+   restoreOriginalOrder();
+  }else if(wasDragging&&key){
+   const ids=items(parent).map(node=>node.dataset.sortId).filter(Boolean);
+   const saved=saveSortOrder(key,ids);
+   if(key==="rooms:"+state.user?.id){
+    const roomById=new Map(state.rooms.map(room=>[room.id,room]));
+    state.rooms=ids.map(id=>roomById.get(id)).filter(Boolean);
+    renderRoomList();
+    const firstRoom=state.rooms[0];
+    if(firstRoom&&state.room?.id!==firstRoom.id){
+     void openRoom(firstRoom.id).catch(error=>{
+      console.error("[ROCKEY Calendar] 맨 위 캘린더 열기 실패:",error);
+      notice("순서는 저장했지만 맨 위 캘린더를 열지 못했어요. 다시 선택해 주세요.",true);
+     });
+    }
+    if(saved)notice("캘린더 순서를 저장하고 맨 위 캘린더를 열었어요.");
+    else notice("캘린더 순서는 적용했지만 기기에 저장하지 못했어요.",true);
+   }else if(key.startsWith("events:")){
+    notice(saved?"일정 순서를 저장했어요.":"일정 순서를 저장하지 못했어요.",!saved);
    }
-   element.classList.remove("is-sort-dragging","is-sort-target");element.style.touchAction="";
-   window.__rockeyCalendarSortClickBlockUntil=Date.now()+500;
   }
-  dragging=false;clear();
+  if(wasDragging){
+   pending?.element.classList.remove("is-sort-dragging","is-sort-target");
+   window.__rockeyCalendarSortClickBlockUntil=Date.now()+550;
+  }
+  dragging=false;
+  clear();
  };
- window.addEventListener("pointerup",finish);
- window.addEventListener("pointercancel",finish);
+ window.addEventListener("pointerup",event=>finish(event,false));
+ window.addEventListener("pointercancel",event=>finish(event,true));
  host.addEventListener("click",event=>{
   if(Date.now()<(window.__rockeyCalendarSortClickBlockUntil||0)){
    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
   }
  },true);
- host.addEventListener("contextmenu",event=>{
-  if(dragging)event.preventDefault();
- });
+ host.addEventListener("contextmenu",event=>{if(dragging)event.preventDefault();});
 }
 function eventSortKey(dateKeyValue){return "events:"+state.user?.id+":"+state.room?.id+":"+dateKeyValue;}
 
