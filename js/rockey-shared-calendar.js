@@ -104,13 +104,16 @@ function saveSortOrder(key,ids){
 function bindLongPressSorting(host,selector){
  if(!host||host.dataset.sortableBound==="1")return;
  host.dataset.sortableBound="1";
- let pending=null,holdTimer=null,dragging=false;
+ let pending=null,holdTimer=null,dragging=false,scrolling=false;
  const items=parent=>[...parent.querySelectorAll(":scope > "+selector)];
  const clear=()=>{
   if(holdTimer)clearTimeout(holdTimer);
   holdTimer=null;
-  if(pending?.element)pending.element.classList.remove("is-sort-target");
-  pending=null;
+  if(pending?.element){
+   pending.element.classList.remove("is-sort-target","is-sort-dragging");
+   try{if(pending.element.hasPointerCapture?.(pending.pointerId))pending.element.releasePointerCapture(pending.pointerId);}catch(_){}
+  }
+  pending=null;dragging=false;scrolling=false;
  };
  const restoreOriginalOrder=()=>{
   if(!pending?.parent||!pending.originalIds)return;
@@ -122,10 +125,10 @@ function bindLongPressSorting(host,selector){
   const element=event.target.closest(selector);
   if(!element||!host.contains(element)||!element.dataset.sortId)return;
   const parent=element.parentElement;
-  pending={element,parent,pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,lastY:event.clientY,originalIds:items(parent).map(node=>node.dataset.sortId)};
+  pending={element,parent,pointerId:event.pointerId,x:event.clientX,y:event.clientY,lastX:event.clientX,startScrollLeft:parent.scrollLeft,originalIds:items(parent).map(node=>node.dataset.sortId)};
   holdTimer=setTimeout(()=>{
    if(!pending)return;
-   dragging=true;
+   dragging=true;scrolling=false;
    pending.element.classList.add("is-sort-dragging");
    try{pending.element.setPointerCapture(pending.pointerId);}catch(_){}
    if(navigator.vibrate)navigator.vibrate(18);
@@ -133,26 +136,37 @@ function bindLongPressSorting(host,selector){
  });
  window.addEventListener("pointermove",event=>{
   if(!pending||pending.pointerId!==event.pointerId)return;
-  if(!dragging){
-   if(Math.hypot(event.clientX-pending.x,event.clientY-pending.y)>12)clear();
+  const dx=event.clientX-pending.x,dy=event.clientY-pending.y;
+  if(!dragging&&!scrolling){
+   if(Math.hypot(dx,dy)>10){
+    if(Math.abs(dx)>Math.abs(dy)*1.15){
+     scrolling=true;
+     if(holdTimer)clearTimeout(holdTimer);
+     holdTimer=null;
+    }else if(Math.abs(dy)>Math.abs(dx)*1.15){
+     clear();
+     return;
+    }
+   }
+  }
+  if(scrolling){
+   if(event.cancelable)event.preventDefault();
+   pending.parent.scrollLeft=pending.startScrollLeft-dx;
    return;
   }
+  if(!dragging)return;
   if(event.cancelable)event.preventDefault();
   const target=document.elementFromPoint(event.clientX,event.clientY)?.closest(selector);
   if(!target||target===pending.element||target.parentElement!==pending.parent)return;
   const rect=target.getBoundingClientRect();
-  const deltaX=event.clientX-pending.lastX,deltaY=event.clientY-pending.lastY;
-  const horizontal=Math.abs(deltaX)>=Math.abs(deltaY);
-  const before=horizontal?event.clientX<rect.left+rect.width/2:event.clientY<rect.top+rect.height/2;
+  const before=event.clientX<rect.left+rect.width/2;
   pending.parent.insertBefore(pending.element,before?target:target.nextSibling);
-  pending.lastX=event.clientX;pending.lastY=event.clientY;
  },{passive:false});
  const finish=(event,cancelled=false)=>{
   if(!pending||event.pointerId!==pending.pointerId)return;
   const wasDragging=dragging;
+  const parent=pending.parent,key=parent?.dataset.sortKey;
   try{if(pending.element.hasPointerCapture?.(event.pointerId))pending.element.releasePointerCapture(event.pointerId);}catch(_){}
-  const parent=pending.parent;
-  const key=parent?.dataset.sortKey;
   if(wasDragging&&cancelled){
    restoreOriginalOrder();
   }else if(wasDragging&&key){
@@ -181,11 +195,7 @@ function bindLongPressSorting(host,selector){
     notice(saved?"일정 순서를 저장했어요.":"일정 순서를 저장하지 못했어요.",!saved);
    }
   }
-  if(wasDragging){
-   pending?.element.classList.remove("is-sort-dragging","is-sort-target");
-   window.__rockeyCalendarSortClickBlockUntil=Date.now()+550;
-  }
-  dragging=false;
+  if(wasDragging)window.__rockeyCalendarSortClickBlockUntil=Date.now()+550;
   clear();
  };
  window.addEventListener("pointerup",event=>finish(event,false));
