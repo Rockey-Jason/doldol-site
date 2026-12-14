@@ -522,6 +522,23 @@ body{
  .calendar-head{padding:8px 7px}
  .calendar-body{padding:5px 3px}
 }
+
+/* Calendar strip: keep horizontal swipe scrolling; long-press drag is handled by Pointer Events. */
+.room-list{
+ display:flex!important;
+ flex-wrap:nowrap!important;
+ align-items:stretch;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+ -webkit-overflow-scrolling:touch;
+ overscroll-behavior-x:contain;
+ touch-action:pan-y;
+ scrollbar-width:thin;
+}
+.room-card{
+ flex:0 0 auto!important;
+ touch-action:pan-y!important;
+}
 </style>
 </head>
 <body>
