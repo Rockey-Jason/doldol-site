@@ -8,11 +8,44 @@ async function client(){if(window.doriSupabase?.auth)return window.doriSupabase;
 function login(){if(user)return true;location.href="./login.html?next="+encodeURIComponent("./dori-platform.html");return false}
 function tier(){let i=0;tiers.forEach((t,n)=>{if(xp>=t[2])i=n});return i}
 function renderMembership(){const i=tier(),t=tiers[i],next=tiers[i+1];$("heroTier").textContent=t[0];$("heroXp").textContent=xp+" XP";$("membershipTier").textContent=t[0];$("tierEmblem").textContent=t[1];$("membershipTotal").textContent=xp+" XP";$("membershipDescription").textContent="돌이사이트 활동으로 성장하는 무료 멤버십이에요.";const p=next?Math.min(100,Math.max(0,(xp-t[2])/(next[2]-t[2])*100)):100;$("membershipProgress").style.width=p+"%";$("membershipProgressLabel").textContent=next?"다음 등급까지 "+(next[2]-xp)+" XP":"최고 등급 달성!";$("membershipXpLabel").textContent=next?xp+" / "+next[2]+" XP":xp+" XP · MAX";const g=$("tierGrid");g.replaceChildren();tiers.forEach((a,n)=>{const c=el("div","dp-tier"+(i===n?" current":""));c.append(el("div","dp-tier-icon",a[1]),el("b","",a[0]),el("small","",a[2]+" XP"));g.append(c)})}
-async function loadMembership(){const r=await sb.from("dori_membership_accounts").select("membership_xp").eq("user_id",user.id).maybeSingle();if(r.error)throw r.error;xp=Number(r.data?.membership_xp)||0;renderMembership()}
+async function loadMembership(){
+ const [account,events]=await Promise.all([
+  sb.from("dori_membership_accounts").select("membership_xp").eq("user_id",user.id).maybeSingle(),
+  sb.from("dori_membership_events").select("source_type,xp_awarded,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(8)
+ ]);
+ if(account.error)throw account.error;if(events.error)throw events.error;
+ xp=Number(account.data?.membership_xp)||0;renderMembership();
+ const host=$("membershipEvents");host.replaceChildren();
+ if(!events.data?.length){host.append(el("div","dp-empty","아직 기록된 활동이 없어요. 커뮤니티에서 첫 활동을 시작해 보세요."));return;}
+ events.data.forEach(row=>{const item=el("div","dp-history-row"),label=row.source_type==="community_post"?"커뮤니티 게시글":"커뮤니티 댓글";item.append(el("span","",label+" · "+date(row.created_at)),el("b","","+"+row.xp_awarded+" XP"));host.append(item);});
+}
 function owned(v){const s=new Set();function walk(x){if(Array.isArray(x)){x.forEach(walk);return}if(typeof x==="string"){s.add(x);try{walk(JSON.parse(x))}catch(_){}return}if(x&&typeof x==="object")Object.entries(x).forEach(([k,z])=>{if(z===true||z===1||z==="true"||z?.unlocked===true||z?.completed===true)s.add(k);if(z&&typeof z==="object")walk(z)})}walk(v);return s}
-async function loadCodex(){const r=await Promise.all([sb.from("achievements").select("id,name,description,rarity,icon").eq("enabled",true),sb.from("titles").select("id,name,description,rarity,icon").eq("enabled",true),sb.from("user_titles").select("title_id").eq("user_id",user.id),sb.from("users").select("user_achievement,equipped_title").eq("user_id",user.id).maybeSingle()]);r.forEach(x=>{if(x.error)throw x.error});const a=owned(r[3].data?.user_achievement),t=new Set((r[2].data||[]).map(x=>x.title_id));codex=[...(r[0].data||[]).map(x=>({...x,type:"achievement",got:a.has(x.id)})),...(r[1].data||[]).map(x=>({...x,type:"title",got:t.has(x.id)||r[3].data?.equipped_title===x.id||r[3].data?.equipped_title===x.name}))];$("heroCollection").textContent=codex.filter(x=>x.got).length+"개";$("codexOwned").textContent=codex.filter(x=>x.got).length;$("codexTotal").textContent=codex.length;renderCodex()}
-function renderCodex(){const q=$("codexSearch").value.toLowerCase().trim(),k=$("codexFilter").value,s=$("codexState").value,rows=codex.filter(x=>(k==="all"||x.type===k)&&(s==="all"||(s==="owned"?x.got:!x.got))&&(!q||(x.name+" "+(x.description||"")).toLowerCase().includes(q))),g=$("codexGrid");g.replaceChildren();if(!rows.length){g.append(el("div","dp-empty","조건에 맞는 도감 기록이 없어요."));return}rows.forEach(x=>{const c=el("article","dp-codex-item"+(x.got?"":" locked")),i=el("div","dp-codex-icon",x.got?(x.icon||"🏆"):"🔒"),v=el("div","dp-codex-copy");v.append(el("b","",x.name),el("p","",x.description||"설명이 등록되지 않았어요."),el("div","dp-codex-meta",(x.type==="title"?"칭호":"업적")+" · "+(x.rarity||"기록")+" · "+(x.got?"수집 완료":"미수집")));c.append(i,v);g.append(c)})}
-function preview(){ $("previewAvatar").textContent=profile.avatar_emoji;$("previewName").textContent=$("profileName").value.trim()||"돌이 회원";$("previewBio").textContent=$("profileBio").value.trim()||"나만의 돌이사이트 프로필을 만들어 보세요.";$("previewTier").textContent=tiers[tier()][0];$("profilePreview").className="dp-profile-preview theme-"+profile.theme_key}
+let equippedTitle="칭호 없음";
+async function loadCodex(){
+ const r=await Promise.all([
+  sb.from("achievements").select("id,name,description,rarity,icon").eq("enabled",true),
+  sb.from("titles").select("id,name,description,rarity,icon").eq("enabled",true),
+  sb.from("user_titles").select("title_id").eq("user_id",user.id),
+  sb.from("users").select("user_achievement,equipped_title").eq("user_id",user.id).maybeSingle(),
+  sb.from("dori_box_inventory").select("id,item_code,item_name,item_type,rarity,quantity,created_at").eq("user_id",user.id).gt("quantity",0).order("created_at",{ascending:false}).limit(250),
+  sb.from("dori_pass_cosmetics").select("cosmetic_key,kind,display_name,rarity,icon,is_equipped,claimed_at").eq("user_id",user.id).order("claimed_at",{ascending:false}).limit(200)
+ ]);
+ r.forEach(x=>{if(x.error)throw x.error;});
+ const a=owned(r[3].data?.user_achievement),t=new Set((r[2].data||[]).map(x=>x.title_id));
+ equippedTitle=r[3].data?.equipped_title||"칭호 없음";
+ codex=[
+  ...(r[0].data||[]).map(x=>({...x,type:"achievement",got:a.has(x.id)})),
+  ...(r[1].data||[]).map(x=>({...x,type:"title",got:t.has(x.id)||equippedTitle===x.id||equippedTitle===x.name})),
+  ...(r[4].data||[]).map(x=>({id:"box-"+x.id,name:x.item_name,description:(x.item_type||"아이템")+" · "+(x.item_code||"")+" · 보유 "+x.quantity+"개",rarity:x.rarity,icon:"🎁",type:"item",got:true})),
+  ...(r[5].data||[]).map(x=>({id:"pass-"+x.cosmetic_key,name:x.display_name,description:(x.kind==="profile_frame"?"프로필 프레임":x.kind==="special_icon"?"특별 아이콘":"칭호")+" · 돌이 패스 보상"+(x.is_equipped?" · 장착 중":""),rarity:x.rarity,icon:x.icon||"✦",type:"item",got:true}))
+ ];
+ $("heroCollection").textContent=codex.filter(x=>x.got).length+"개";
+ $("codexOwned").textContent=codex.filter(x=>x.got).length;
+ $("codexTotal").textContent=codex.length;
+ renderCodex();preview();
+}
+function renderCodex(){const q=$("codexSearch").value.toLowerCase().trim(),k=$("codexFilter").value,s=$("codexState").value,rows=codex.filter(x=>(k==="all"||x.type===k)&&(s==="all"||(s==="owned"?x.got:!x.got))&&(!q||(x.name+" "+(x.description||"")).toLowerCase().includes(q))),g=$("codexGrid");g.replaceChildren();if(!rows.length){g.append(el("div","dp-empty","조건에 맞는 도감 기록이 없어요."));return}rows.forEach(x=>{const c=el("article","dp-codex-item"+(x.got?"":" locked")),i=el("div","dp-codex-icon",x.got?(x.icon||"🏆"):"🔒"),v=el("div","dp-codex-copy");v.append(el("b","",x.name),el("p","",x.description||"설명이 등록되지 않았어요."),el("div","dp-codex-meta",(x.type==="title"?"칭호":x.type==="item"?"아이템":"업적")+" · "+(x.rarity||"기록")+" · "+(x.got?"수집 완료":"미수집")));c.append(i,v);g.append(c)})}
+function preview(){ $("previewAvatar").textContent=profile.avatar_emoji;$("previewName").textContent=$("profileName").value.trim()||"돌이 회원";$("previewBio").textContent=$("profileBio").value.trim()||"나만의 돌이사이트 프로필을 만들어 보세요.";$("previewTier").textContent=tiers[tier()][0];$("previewTitle").textContent=equippedTitle;$("profilePreview").className="dp-profile-preview theme-"+profile.theme_key}
 function choices(){const a=$("avatarChoices");a.replaceChildren();avatars.forEach(v=>{const b=el("button","dp-choice"+(profile.avatar_emoji===v?" selected":""),v);b.type="button";b.onclick=()=>{profile.avatar_emoji=v;choices();preview()};a.append(b)});const t=$("themeChoices");t.replaceChildren();themes.forEach(v=>{const b=el("button","dp-theme"+(profile.theme_key===v[0]?" selected":""),v[1]);b.type="button";const i=el("i");i.style.setProperty("--a",v[2]);i.style.setProperty("--b",v[3]);b.prepend(i);b.onclick=()=>{profile.theme_key=v[0];choices();preview()};t.append(b)})}
 async function loadProfile(){const r=await sb.from("dori_platform_profiles").select("display_name,avatar_emoji,theme_key,bio,is_public").eq("user_id",user.id).maybeSingle();if(r.error)throw r.error;if(r.data)profile={...profile,...r.data};$("profileName").value=profile.display_name;$("profileBio").value=profile.bio;$("profilePublic").checked=profile.is_public;choices();preview()}
 async function saveProfile(e){e.preventDefault();if(!login())return;const name=$("profileName").value.trim();if(name.length<2||name.length>24){msg("profileMessage","이름은 2~24자로 입력해 주세요.",true);return}const b=$("saveProfile");busy(b,true,"저장 중...");try{const d={user_id:user.id,display_name:name,avatar_emoji:profile.avatar_emoji,theme_key:profile.theme_key,bio:$("profileBio").value.trim(),is_public:$("profilePublic").checked},r=await sb.from("dori_platform_profiles").upsert(d,{onConflict:"user_id"});if(r.error)throw r.error;profile=d;msg("profileMessage","프로필이 저장됐어요.");preview()}catch(e){msg("profileMessage",e.message,true)}finally{busy(b,false)}}
