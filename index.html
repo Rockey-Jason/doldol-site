@@ -104,7 +104,15 @@
 .rockey-calendar-home>a{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:38px;margin-left:auto;flex:0 0 auto;padding:8px 13px;border:1px solid rgba(229,200,121,.35);border-radius:11px;color:#f0dfa9;background:rgba(124,96,42,.17);text-decoration:none;font-size:11px}.rockey-calendar-home>a:hover{border-color:rgba(242,217,155,.7);background:rgba(124,96,42,.27)}.rockey-calendar-home>a b{font-size:15px;font-weight:400}
 @media(max-width:650px){.rockey-calendar-home{margin:-4px 0 19px;padding:12px;gap:10px}.rockey-calendar-home-icon{width:37px;height:37px;flex-basis:37px}.rockey-calendar-home-copy strong{font-size:12px}.rockey-calendar-home-copy small{font-size:9px}.rockey-calendar-home>a{min-height:35px;padding:7px 9px;font-size:10px;gap:5px}}
 </style>
-\n</head>
+\n<style id="dori-platform-shortcut-portal-colors">
+.portal-membership .포털비주얼{--portal-glow:rgba(232,190,105,.32);--portal-border:rgba(232,190,105,.38);--portal-dot:#e8c77a;--portal-icon:#fff0c5;--portal-label:#e8c77a}
+.portal-codex .포털비주얼{--portal-glow:rgba(111,177,255,.32);--portal-border:rgba(135,190,255,.38);--portal-dot:#8cc5ff;--portal-icon:#e6f3ff;--portal-label:#9dccff}
+.portal-profile .포털비주얼{--portal-glow:rgba(174,145,255,.32);--portal-border:rgba(184,163,255,.38);--portal-dot:#b9a5ff;--portal-icon:#f0eaff;--portal-label:#c6b5ff}
+.portal-community .포털비주얼{--portal-glow:rgba(92,220,190,.30);--portal-border:rgba(104,230,200,.36);--portal-dot:#70e6ca;--portal-icon:#e4fff7;--portal-label:#8debd6}
+.portal-support .포털비주얼{--portal-glow:rgba(255,164,112,.30);--portal-border:rgba(255,181,137,.36);--portal-dot:#ffb887;--portal-icon:#fff0e5;--portal-label:#ffc39b}
+</style>
+
+</head>
 
 
 <body class="인증확인중">
@@ -247,107 +255,31 @@
 
     <!-- 플랫폼 서비스: 다른 돌이 메인 메뉴 카드와 같은 그리드·배경·이미지 틀 사용 -->
     <article class="메뉴카드 dori-platform-home-card">
-      <div class="이미지틀">
-        <svg class="메인이미지" viewBox="0 0 360 270" role="img" aria-label="돌이 멤버십 메달 일러스트" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="dpMembershipGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b8"/><stop offset=".48" stop-color="#dfb65f"/><stop offset="1" stop-color="#95652c"/></linearGradient>
-            <radialGradient id="dpMembershipGlow"><stop stop-color="#e8bd69" stop-opacity=".25"/><stop offset="1" stop-color="#e8bd69" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="180" cy="125" r="116" fill="url(#dpMembershipGlow)"/>
-          <path d="M143 151 111 235l69-28 69 28-32-84" fill="#a87836" opacity=".95"/>
-          <path d="m180 35 18 23 29-4 6 29 26 14-13 27 13 27-26 14-6 29-29-4-18 23-18-23-29 4-6-29-26-14 13-27-13-27 26-14 6-29 29 4z" fill="url(#dpMembershipGold)" stroke="#fff0c9" stroke-width="3"/>
-          <circle cx="180" cy="126" r="55" fill="#14233b" stroke="#f8e2a6" stroke-width="3"/>
-          <path d="m145 148 8-43 27 21 27-21 8 43z" fill="url(#dpMembershipGold)"/>
-          <path d="M148 159h64" stroke="#fff0c9" stroke-width="4" stroke-linecap="round"/>
-          <path d="m180 74 7 15 17 2-12 11 3 17-15-8-15 8 3-17-12-11 17-2z" fill="#fff3cf"/>
-        </svg>
-      </div>
+      <div class="이미지틀"><div id="doriMembershipImage" class="메인이미지" aria-hidden="true"></div></div>
       <a class="메인버튼 dori-platform-card-link" href="./dori-membership.html" style="display:block;text-decoration:none">돌이 멤버십 가기 ↗</a>
       <div class="카드설명">활동 경험치를 모으고 나의 멤버십 등급을 성장시켜 보세요.</div>
     </article>
 
     <article class="메뉴카드 dori-platform-home-card">
-      <div class="이미지틀">
-        <svg class="메인이미지" viewBox="0 0 360 270" role="img" aria-label="돌이 도감과 수집 기록 일러스트" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="dpCodexCover" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b9ddff"/><stop offset="1" stop-color="#5479b5"/></linearGradient>
-            <linearGradient id="dpCodexPage" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffbed"/><stop offset="1" stop-color="#c8d8eb"/></linearGradient>
-            <radialGradient id="dpCodexGlow"><stop stop-color="#81b8fa" stop-opacity=".24"/><stop offset="1" stop-color="#81b8fa" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="180" cy="130" r="118" fill="url(#dpCodexGlow)"/>
-          <path d="M55 65q62-17 125 9v129q-63-26-125-9z" fill="url(#dpCodexCover)" stroke="#c5e4ff" stroke-width="3"/>
-          <path d="M180 74q63-26 125-9v129q-62-17-125 9z" fill="#547bb5" stroke="#c5e4ff" stroke-width="3"/>
-          <path d="M68 78q49-12 100 9v94q-51-18-100-7z" fill="url(#dpCodexPage)"/>
-          <path d="M192 87q51-21 100-9v96q-49-11-100 7z" fill="url(#dpCodexPage)"/>
-          <g stroke="#7b97b9" stroke-width="4" stroke-linecap="round" opacity=".75"><path d="M87 105h54m-54 18h65m-65 18h48m64-36h52m-52 18h65m-65 18h48"/></g>
-          <path d="m180 18 13 17 21-3 4 21 19 10-10 19 10 19-19 10-4 21-21-3-13 17-13-17-21 3-4-21-19-10 10-19-10-19 19-10 4-21 21 3z" fill="#e6c980" stroke="#fff2c3" stroke-width="2"/>
-          <path d="m166 75 11 11 23-27 9 8-32 37-20-20z" fill="#243d5f"/>
-        </svg>
-      </div>
+      <div class="이미지틀"><div id="doriCodexImage" class="메인이미지" aria-hidden="true"></div></div>
       <a class="메인버튼 dori-platform-card-link" href="./dori-codex.html" style="display:block;text-decoration:none">돌이 도감 가기 ↗</a>
       <div class="카드설명">모은 업적과 칭호, 아이템과 수집 기록을 살펴보세요.</div>
     </article>
 
     <article class="메뉴카드 dori-platform-home-card">
-      <div class="이미지틀">
-        <svg class="메인이미지" viewBox="0 0 360 270" role="img" aria-label="프로필 꾸미기 카드 일러스트" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="dpProfileFrame" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c0b5ff"/><stop offset="1" stop-color="#6859b6"/></linearGradient>
-            <radialGradient id="dpProfileGlow"><stop stop-color="#a99aff" stop-opacity=".28"/><stop offset="1" stop-color="#a99aff" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="180" cy="130" r="118" fill="url(#dpProfileGlow)"/>
-          <rect x="83" y="35" width="194" height="200" rx="24" fill="#17203d" stroke="#b9aaff" stroke-width="3"/>
-          <rect x="97" y="49" width="166" height="172" rx="16" fill="url(#dpProfileFrame)" opacity=".28"/>
-          <circle cx="180" cy="112" r="42" fill="#edc69c"/>
-          <path d="m145 94 17-21 18 15 18-15 18 21" fill="#7b65bf" stroke="#ddceff" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M122 209q5-67 58-67t58 67" fill="#8078c7"/>
-          <path d="M163 117h2m30 0h2" stroke="#493d4a" stroke-width="5" stroke-linecap="round"/>
-          <path d="M171 135q9 8 18 0" fill="none" stroke="#a65f68" stroke-width="3" stroke-linecap="round"/>
-          <rect x="224" y="22" width="48" height="48" rx="14" fill="#f0d38c" stroke="#fff0c1" stroke-width="2"/>
-          <path d="m248 31 5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#7b592d"/>
-        </svg>
-      </div>
+      <div class="이미지틀"><div id="doriProfileImage" class="메인이미지" aria-hidden="true"></div></div>
       <a class="메인버튼 dori-platform-card-link" href="./dori-profile.html" style="display:block;text-decoration:none">프로필 꾸미기 가기 ↗</a>
       <div class="카드설명">아이콘과 테마, 소개 문구로 나만의 프로필을 꾸며보세요.</div>
     </article>
 
     <article class="메뉴카드 dori-platform-home-card">
-      <div class="이미지틀">
-        <svg class="메인이미지" viewBox="0 0 360 270" role="img" aria-label="돌이 커뮤니티 대화 말풍선 일러스트" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="dpCommunityA"><stop stop-color="#8ce4d3"/><stop offset="1" stop-color="#309a95"/></linearGradient>
-            <linearGradient id="dpCommunityB"><stop stop-color="#a9c8ff"/><stop offset="1" stop-color="#657fd0"/></linearGradient>
-            <radialGradient id="dpCommunityGlow"><stop stop-color="#61d5c8" stop-opacity=".23"/><stop offset="1" stop-color="#61d5c8" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="180" cy="130" r="120" fill="url(#dpCommunityGlow)"/>
-          <path d="M48 73q0-19 20-19h127q20 0 20 19v70q0 20-20 20h-70l-37 29 9-29H68q-20 0-20-20z" fill="url(#dpCommunityA)" stroke="#c7fff5" stroke-width="3"/>
-          <path d="M145 111q0-18 19-18h129q19 0 19 18v59q0 19-19 19h-53l-34 28 7-28h-49q-19 0-19-19z" fill="url(#dpCommunityB)" stroke="#dfebff" stroke-width="3"/>
-          <g fill="#fff"><circle cx="91" cy="108" r="7"/><circle cx="131" cy="108" r="7"/><circle cx="171" cy="108" r="7"/><circle cx="197" cy="143" r="6"/><circle cx="229" cy="143" r="6"/><circle cx="261" cy="143" r="6"/></g>
-          <path d="M71 135h111m10 30h88" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
-        </svg>
-      </div>
+      <div class="이미지틀"><div id="doriCommunityImage" class="메인이미지" aria-hidden="true"></div></div>
       <a class="메인버튼 dori-platform-card-link" href="./dori-community.html" style="display:block;text-decoration:none">돌이 커뮤니티 가기 ↗</a>
       <div class="카드설명">질문과 정보, 게임과 창작 이야기를 다른 회원들과 나눠요.</div>
     </article>
 
     <article class="메뉴카드 dori-platform-home-card">
-      <div class="이미지틀">
-        <svg class="메인이미지" viewBox="0 0 360 270" role="img" aria-label="고객센터 헤드셋과 도움말 일러스트" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="dpSupportHeadset" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd0a1"/><stop offset="1" stop-color="#d47a49"/></linearGradient>
-            <radialGradient id="dpSupportGlow"><stop stop-color="#ffc08b" stop-opacity=".25"/><stop offset="1" stop-color="#ffc08b" stop-opacity="0"/></radialGradient>
-          </defs>
-          <circle cx="180" cy="130" r="118" fill="url(#dpSupportGlow)"/>
-          <path d="M106 143v-22a74 74 0 0 1 148 0v22" fill="none" stroke="url(#dpSupportHeadset)" stroke-width="17" stroke-linecap="round"/>
-          <rect x="89" y="127" width="39" height="70" rx="15" fill="url(#dpSupportHeadset)" stroke="#ffe5ca" stroke-width="3"/>
-          <rect x="232" y="127" width="39" height="70" rx="15" fill="url(#dpSupportHeadset)" stroke="#ffe5ca" stroke-width="3"/>
-          <path d="M232 183q-7 39-48 39h-12" fill="none" stroke="#ffd1a5" stroke-width="7" stroke-linecap="round"/>
-          <circle cx="166" cy="222" r="12" fill="#ffd1a5"/>
-          <circle cx="180" cy="109" r="27" fill="#172847" stroke="#ffe0b9" stroke-width="3"/>
-          <path d="M171 102q2-13 13-13 13 0 13 12 0 9-14 15v7" fill="none" stroke="#ffd9a6" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="183" cy="133" r="3" fill="#ffd9a6"/>
-        </svg>
-      </div>
+      <div class="이미지틀"><div id="doriSupportImage" class="메인이미지" aria-hidden="true"></div></div>
       <a class="메인버튼 dori-platform-card-link" href="./dori-support.html" style="display:block;text-decoration:none">돌이 고객센터 가기 ↗</a>
       <div class="카드설명">버그와 사용 문의를 접수하고 답변과 처리 상태를 확인하세요.</div>
     </article>
@@ -3660,6 +3592,11 @@ if ("serviceWorker" in navigator) {
 /* Premium animated portals replace static destination thumbnails while preserving existing navigation IDs. */
 (function(){
   const portals = [
+    {id:"doriMembershipImage",card:"portal-membership",icon:"✦",label:"DORI MEMBERSHIP",status:"등급과 성장 기록",spark:"✧"},
+    {id:"doriCodexImage",card:"portal-codex",icon:"▤",label:"DORI CODEX",status:"업적과 수집 기록",spark:"✦"},
+    {id:"doriProfileImage",card:"portal-profile",icon:"◉",label:"PROFILE STUDIO",status:"나만의 프로필 꾸미기",spark:"✧"},
+    {id:"doriCommunityImage",card:"portal-community",icon:"☷",label:"DORI COMMUNITY",status:"회원들과 이야기 나누기",spark:"✦"},
+    {id:"doriSupportImage",card:"portal-support",icon:"✚",label:"DORI SUPPORT",status:"문의와 답변 확인",spark:"✧"},
     {id:"신문이미지",card:"portal-news",icon:"▤",label:"DORI JOURNAL",status:"새 소식 확인",spark:"✦"},
     {id:"상점이미지",card:"portal-shop",icon:"◈",label:"DOLDOL MARKET",status:"아이템 상점",spark:"✧"},
     {id:"정보이미지",card:"portal-info",icon:"✧",label:"DORI ENCYCLOPEDIA",status:"정보 탐색",spark:"⌘"},
