@@ -1,9 +1,12 @@
-const CACHE_NAME = "doldol-site-pwa-v92-home-original-app-icon-20261214";
+const CACHE_NAME = "doldol-site-pwa-v93-dori-platform-20261215";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
   scopedUrl("./"),
   scopedUrl("index.html"),
+  scopedUrl("dori-platform.html?v=20261215-1"),
+  scopedUrl("css/dori-platform.css?v=20261215-1"),
+  scopedUrl("js/dori-platform.js?v=20261215-1"),
   scopedUrl("rockey-study.html"),
   scopedUrl("rockey-study-formula.html"),
   scopedUrl("js/rockey-study-formula.js?v=20261122-1"),
