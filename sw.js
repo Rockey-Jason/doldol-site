@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v97-home-native-service-cards-20261216";
+const CACHE_NAME = "doldol-site-pwa-v98-home-shortcut-portals-20261216";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
