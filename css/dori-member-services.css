@@ -13,3 +13,23 @@
 #communityReports .dp-admin-controls{flex-wrap:wrap}
 #communityReports .dp-admin-controls button{flex:1;min-width:82px}
 .dp-tab:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* Standalone Dori service pages */
+.dp-single-page .dp-tabs{display:none!important}
+.dp-single-page .dp-panel{display:none!important}
+.dp-single-page[data-dp-page="membership"] #panel-membership,
+.dp-single-page[data-dp-page="codex"] #panel-codex,
+.dp-single-page[data-dp-page="profile"] #panel-profile,
+.dp-single-page[data-dp-page="community"] #panel-community,
+.dp-single-page[data-dp-page="support"] #panel-support{display:block!important}
+.dp-single-page .dp-hero-stats{display:none!important}
+.dp-single-page[data-dp-page="membership"] .dp-hero-stats{display:grid!important}
+.dp-single-page .dp-hero{margin-bottom:22px}
+.dp-service-nav{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 auto 22px;padding:10px;border:1px solid rgba(148,181,226,.13);border-radius:16px;background:rgba(7,20,39,.58)}
+.dp-service-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 13px;border-radius:10px;color:#9fb3ce;text-decoration:none;font-size:12px;transition:background .2s ease,color .2s ease,transform .2s ease}
+.dp-service-nav a:hover{background:rgba(118,159,225,.12);color:#edf5ff;transform:translateY(-1px)}
+.dp-service-nav a[aria-current="page"]{background:linear-gradient(135deg,rgba(106,151,224,.22),rgba(83,117,188,.12));border:1px solid rgba(151,188,244,.22);color:#eef5ff}
+.dp-single-page .dp-footer{margin-top:28px}
+@media(max-width:680px){.dp-service-nav{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.dp-service-nav::-webkit-scrollbar{display:none}.dp-service-nav a{flex:0 0 auto;padding:8px 11px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.dp-service-nav a{transition:none}}

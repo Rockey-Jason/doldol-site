@@ -1,0 +1,32 @@
+
+.dori-services-directory{position:relative;margin:10px 0 34px;padding:clamp(18px,2.2vw,30px);overflow:hidden;border:1px solid rgba(132,165,225,.17);border-radius:28px;background:radial-gradient(circle at 6% 0%,rgba(78,124,207,.13),transparent 34%),linear-gradient(145deg,rgba(12,27,53,.92),rgba(4,12,29,.94));box-shadow:0 22px 60px rgba(0,0,0,.2)}
+.dori-services-directory:before{content:"";position:absolute;right:-90px;top:-160px;width:360px;height:360px;border:1px solid rgba(132,165,225,.08);border-radius:50%;box-shadow:0 0 0 24px rgba(132,165,225,.018),0 0 0 54px rgba(132,165,225,.014);pointer-events:none}
+.dori-services-heading{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px}
+.dori-services-heading>div>span{display:block;margin-bottom:7px;color:#8daee7;font:700 9px/1.2 Arial,sans-serif;letter-spacing:.2em}
+.dori-services-heading h2{margin:0;color:#f2f6ff;font-size:clamp(21px,2.3vw,30px);font-weight:500;letter-spacing:-.04em}
+.dori-services-heading p{margin:7px 0 0;color:#91a3bf;font-size:12px;line-height:1.6}
+.dori-services-heading-mark{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border:1px solid rgba(220,196,130,.26);border-radius:15px;color:#e8d18e;background:linear-gradient(145deg,rgba(229,205,139,.12),rgba(255,255,255,.02));font-size:21px;box-shadow:0 0 28px rgba(229,205,139,.08)}
+.dori-services-grid{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+.dori-service-card{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid rgba(156,182,226,.15);border-radius:20px;background:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,.018));text-decoration:none!important;box-shadow:0 12px 32px rgba(0,0,0,.16);transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s}
+.dori-service-card:hover{transform:translateY(-6px);border-color:rgba(176,205,255,.4);box-shadow:0 20px 42px rgba(0,0,0,.28)}
+.dori-service-art{position:relative;display:grid;place-items:center;min-height:135px;aspect-ratio:1.65/1;overflow:hidden;border-bottom:1px solid rgba(255,255,255,.07);isolation:isolate}
+.dori-service-art:before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.08),transparent 52%),linear-gradient(145deg,#142744,#081326)}
+.dori-service-art:after{content:"";position:absolute;inset:0;z-index:-1;opacity:.22;background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(transparent,#000 22%,#000 82%,transparent)}
+.dori-service-art svg{display:block;width:min(90%,270px);height:auto;max-height:148px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.25));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.dori-service-card:hover .dori-service-art svg{transform:translateY(-4px) scale(1.035)}
+.dori-service-art>span{position:absolute;left:13px;bottom:10px;color:rgba(224,236,255,.55);font:700 7px/1 Arial,sans-serif;letter-spacing:.18em}
+.dori-service-membership .dori-service-art:before{background:radial-gradient(circle at 50% 50%,rgba(223,178,83,.18),transparent 57%),linear-gradient(145deg,#302a22,#101a2e)}
+.dori-service-codex .dori-service-art:before{background:radial-gradient(circle at 50% 50%,rgba(107,170,231,.2),transparent 57%),linear-gradient(145deg,#132e49,#0b1830)}
+.dori-service-profile .dori-service-art:before{background:radial-gradient(circle at 50% 50%,rgba(159,130,245,.2),transparent 57%),linear-gradient(145deg,#272344,#11162e)}
+.dori-service-community .dori-service-art:before{background:radial-gradient(circle at 50% 50%,rgba(76,204,186,.17),transparent 57%),linear-gradient(145deg,#12383e,#0a1b32)}
+.dori-service-support .dori-service-art:before{background:radial-gradient(circle at 50% 50%,rgba(239,155,104,.18),transparent 57%),linear-gradient(145deg,#3a2c2c,#161a30)}
+.dori-service-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start;padding:15px 15px 16px}
+.dori-service-kicker{margin-bottom:8px;color:#8ea8d3;font:700 8px/1.2 Arial,sans-serif;letter-spacing:.13em}
+.dori-service-copy strong{color:#f0f4ff;font-size:clamp(14px,1.2vw,17px);font-weight:500;letter-spacing:-.035em}
+.dori-service-copy p{min-height:48px;margin:7px 0 14px;color:#98a9c2;font-size:10px;line-height:1.65;word-break:keep-all}
+.dori-service-copy>b{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:auto;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);color:#dbe8ff;font-size:10px;font-weight:500}
+.dori-service-copy>b i{display:grid;place-items:center;width:23px;height:23px;border:1px solid rgba(155,188,241,.25);border-radius:8px;color:#b9d1ff;background:rgba(124,162,225,.1);font-size:13px;font-style:normal;transition:transform .25s}
+.dori-service-card:hover .dori-service-copy>b i{transform:translate(2px,-2px)}
+@media(max-width:1100px){.dori-services-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.dori-services-directory{margin:4px 0 26px;padding:15px;border-radius:21px}.dori-services-heading{margin-bottom:13px}.dori-services-heading h2{font-size:21px}.dori-services-heading p{font-size:10px}.dori-services-heading-mark{width:37px;height:37px;flex-basis:37px;border-radius:12px}.dori-services-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.dori-service-card{border-radius:16px}.dori-service-art{min-height:102px}.dori-service-art svg{width:95%;max-height:108px}.dori-service-art>span{left:9px;bottom:8px;font-size:6px}.dori-service-copy{padding:11px 10px 12px}.dori-service-kicker{font-size:7px;margin-bottom:6px}.dori-service-copy strong{font-size:13px}.dori-service-copy p{min-height:48px;margin:5px 0 10px;font-size:9px}.dori-service-copy>b{padding-top:8px;font-size:9px}}
+@media(prefers-reduced-motion:reduce){.dori-service-card,.dori-service-art svg,.dori-service-copy>b i{transition:none}.dori-service-card:hover{transform:none}}
