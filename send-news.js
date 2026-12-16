@@ -188,27 +188,31 @@ async function run() {
 
   console.log(`👥 ${users.length}명의 사용자를 확인했습니다.`);
 
+  const { data: latestNews, error: latestNewsError } = await supabase
+    .from("rockey_news")
+    .select("news_number")
+    .order("news_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (latestNewsError) {
+    throw new Error("최신 신문 조회 실패: " + latestNewsError.message);
+  }
+
+  const latestPublishedNewsNumber = Number(latestNews?.news_number || 0);
+  if (!Number.isSafeInteger(latestPublishedNewsNumber) || latestPublishedNewsNumber < 1) {
+    console.log("📰 발행된 돌이신문이 없어 이메일을 발송하지 않습니다.");
+    return;
+  }
+
+  console.log(`📰 현재 발행된 최신 돌이신문: ${latestPublishedNewsNumber}호`);
+
   const testEmail = process.env.TEST_EMAIL?.trim();
 
   if (testEmail) {
-    const { data: latestNews, error: latestNewsError } = await supabase
-      .from("rockey_news")
-      .select("news_number")
-      .order("news_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    console.log(`🧪 테스트 발송: ${testEmail} → ${latestPublishedNewsNumber}호`);
 
-    if (latestNewsError) {
-      throw new Error("최신 신문 조회 실패: " + latestNewsError.message);
-    }
-
-    if (!latestNews?.news_number) {
-      throw new Error("발송할 돌이신문이 없습니다.");
-    }
-
-    console.log(`🧪 테스트 발송: ${testEmail} → ${latestNews.news_number}호`);
-
-    await sendEmail(testEmail, 10, latestNews.news_number);
+    await sendEmail(testEmail, 10, latestPublishedNewsNumber);
     console.log("✅ 테스트 이메일 발송 완료");
     return;
   }
@@ -243,10 +247,19 @@ async function run() {
     }
 
     const newsNumber = Number(user.read_dori_news);
+    if (!Number.isSafeInteger(newsNumber) || newsNumber < 0) {
+      console.warn("⚠️ 읽을 수 있는 신문 번호가 올바르지 않아 건너뜁니다:", user.user_id);
+      continue;
+    }
 
-    // 이메일에 표시하고, 발송 성공 후 users.read_dori_news에 저장할 번호.
-    // 중요: 이 값은 try 블록 안에서 다시 선언하지 않습니다.
+    // 실제 발행된 다음 호가 있을 때만 접근 권한을 한 단계 올리고 알림을 보냅니다.
     const nextReadableNews = newsNumber + 1;
+    if (nextReadableNews > latestPublishedNewsNumber) {
+      console.log(
+        `⏭️ 새로 발송할 신문이 없습니다: ${user.email} (최신 발행호: ${latestPublishedNewsNumber}호)`
+      );
+      continue;
+    }
 
     try {
       await sendEmail(user.email, level, nextReadableNews);
