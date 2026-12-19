@@ -117,9 +117,10 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
   }
 
   function pushFrame(frameMs) {
-    if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 250) return null;
-    frameWindow.push(frameMs);
-    windowDuration += frameMs;
+    if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 1000) return null;
+    const measuredFrameMs = Math.min(250, frameMs);
+    frameWindow.push(measuredFrameMs);
+    windowDuration += measuredFrameMs;
     if (frameWindow.length > 240) frameWindow.shift();
     if (windowDuration < windowDurationMs || frameWindow.length < 12) return null;
 
