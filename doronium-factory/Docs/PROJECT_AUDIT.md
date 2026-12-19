@@ -123,12 +123,12 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 
 ## 2026-12-19 — Whole-game re-audit and delivery plan
 
-- Baseline main commit: \`36bf82c80629ee5ca7464e3c26750022c37b7ec4\`.
+- Baseline main commit: `36bf82c80629ee5ca7464e3c26750022c37b7ec4`.
 - Re-audited the full 63-path game directory, current runtime modules, data registries, save contract, Academy integration and latest GitHub Actions evidence.
 - Latest successful baseline checks: Doronium validation #2238, Systems Tests #190, Site Quality Gate #1112, ROCKEY deployment #1294, and Pages build/deployment #4021. All ran on the baseline main commit above.
-- Added \`Docs/MASTER_PLAN.md\` with the ordered whole-game delivery plan, phase dependencies, acceptance criteria, test gates and definition of done.
-- Added \`Docs/PRODUCT_DECISIONS.md\` to record the blocking decisions for the missing authoritative v4.5.0 source, world coordinate scale, Doronium identity, power/Fusion units and campaign/reward mapping.
+- Added `Docs/MASTER_PLAN.md` with the ordered whole-game delivery plan, phase dependencies, acceptance criteria, test gates and definition of done.
+- Added `Docs/PRODUCT_DECISIONS.md` to record the blocking decisions for the missing authoritative v4.5.0 source, world coordinate scale, Doronium identity, power/Fusion units and campaign/reward mapping.
 - Integrated the Academy as a separate learning layer: 18 lessons across six phases, six-step learning flow, BOM/Takt/capacity/layout exercises and browser-local learning progress. Its local learning state does not mutate game inventory or production saves.
 - The 2026-12-19 re-audit does not promote existing Partial/Conflict items to Implemented. The world-scale, canonical-ID, global custody, full network topology, per-machine failure, skill-effect, story/audio, real-device, live cloud and wall-clock soak gates remain open.
-- The referenced source file \`도로늄 공장을 만드는 법.md\` v4.5.0 was not found in the current main tree. The plan therefore uses repository code and existing audit documents as provisional evidence, not as proof of line-by-line compliance with that absent source.
+- The referenced source file `도로늄 공장을 만드는 법.md` v4.5.0 was not found in the current main tree. The plan therefore uses repository code and existing audit documents as provisional evidence, not as proof of line-by-line compliance with that absent source.
 - No game save key, save schema, Supabase schema, world generation, item ID, production value or live user data was modified during this audit/plan pass.
