@@ -15,6 +15,12 @@ test("sorter rules combine item identity, category and quality/purity thresholds
   assert.equal(matchesSorterRule(payload,{minimumPurity:98},definition),false);
 });
 
+test("sorter rules support an exact material grade", () => {
+  const payload={id:"ironPlate",qty:1,meta:{quality:92,purity:95,materialGrade:"A"}};
+  assert.equal(matchesSorterRule(payload,{materialGrade:"A"},{}),true);
+  assert.equal(matchesSorterRule(payload,{materialGrade:"B"},{}),false);
+});
+
 test("sorter rules distinguish natural/synthetic and packaged/unpackaged payloads", () => {
   const natural={id:"doronium_normal",qty:1,meta:{quality:95,purity:96,synthetic:false,packaging:null}};
   const synthetic={id:"doronium_normal",qty:1,meta:{quality:95,purity:96,synthetic:true,packaging:"BOX"}};
