@@ -162,6 +162,8 @@ try {
   await desktop.locator('#factory-machine-list [data-focus-factory-building="E2E-MERGER"]').click();
   assert.ok((await desktop.locator("#machine-details").innerText()).includes("합류 입력 큐"),
     "Selecting the merger in the overview must open its live queue inspector");
+  assert.equal(await desktop.evaluate(() => window.__doroniumFactoryTest.restoreMergerBackpressureTest()), true,
+    "Factory logistics regression must restore the exact original world, resources and save state");
   await openPanel(desktop, "academy");
   // Industrial Academy: curriculum, quiz persistence, BOM, capacity and layout tools.
   await openPanel(desktop, "academy");
