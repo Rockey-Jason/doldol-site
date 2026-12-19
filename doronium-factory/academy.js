@@ -246,16 +246,44 @@ function bootAcademy() {
         '" data-station-cycle="' + index + '" aria-label="' + escapeHtml(station.name) + ' 사이클 시간">' +
         '<input type="number" min="1" max="100" step="1" value="' + station.parallel +
         '" data-station-parallel="' + index + '" aria-label="' + escapeHtml(station.name) + ' 병렬 설비 수">' +
-        '<b>' + station.capacityPerShift.toLocaleString("ko-KR") + '</b></div>').join("") +
-      '</div><div class="academy-metric-grid"><div><small>요구 Takt</small><strong>' +
-      result.taktMinutes.toFixed(2) + '분/개</strong></div><div><small>라인 생산능력</small><strong>' +
-      result.lineCapacity.toLocaleString("ko-KR") + '개/일</strong></div><div><small>병목 공정</small><strong>' +
+        '<b data-station-capacity="' + index + '">' + station.capacityPerShift.toLocaleString("ko-KR") + '</b></div>').join("") +
+      '</div><div class="academy-metric-grid"><div><small>요구 Takt</small><strong data-capacity-takt>' +
+      result.taktMinutes.toFixed(2) + '분/개</strong></div><div><small>라인 생산능력</small><strong data-capacity-line-capacity>' +
+      result.lineCapacity.toLocaleString("ko-KR") + '개/일</strong></div><div><small>병목 공정</small><strong data-capacity-bottleneck>' +
       escapeHtml(result.bottleneck.name) + '</strong></div></div>' +
-      '<div class="academy-capacity-result ' + (result.meetsDemand ? "meets" : "short") + '"><strong>' +
+      '<div class="academy-capacity-result ' + (result.meetsDemand ? "meets" : "short") + '" data-capacity-result><strong>' +
       (result.meetsDemand ? "목표 수요를 충족할 수 있어요." : "현재 설정으로는 목표 수요에 미달해요.") +
       '</strong><span>하루 주문량 ' + state.dailyDemand.toLocaleString("ko-KR") + '개 · 계산 생산능력 ' +
       result.lineCapacity.toLocaleString("ko-KR") + '개</span></div>' +
       '<p class="academy-footnote">단순 용량 모델이다. 셋업·휴식·고장·품질 손실·교대와 실제 작업자 수를 반영한 확정 생산계획은 아니다.</p>';
+  }
+
+  function updateCapacitySummary() {
+    const panel = document.getElementById("academy-workshop-content");
+    if (!panel) return;
+    const result = calculateProductionCapacity(state.availableMinutes, state.dailyDemand, state.stations);
+    const takt = panel.querySelector("[data-capacity-takt]");
+    const lineCapacity = panel.querySelector("[data-capacity-line-capacity]");
+    const bottleneck = panel.querySelector("[data-capacity-bottleneck]");
+    const status = panel.querySelector("[data-capacity-result]");
+    if (!takt || !lineCapacity || !bottleneck || !status) return;
+    takt.textContent = result.taktMinutes.toFixed(2) + "분/개";
+    lineCapacity.textContent = result.lineCapacity.toLocaleString("ko-KR") + "개/일";
+    bottleneck.textContent = result.bottleneck.name;
+    const statusTitle = status.querySelector("strong");
+    const statusDetail = status.querySelector("span");
+    if (statusTitle) statusTitle.textContent = result.meetsDemand
+      ? "목표 수요를 충족할 수 있어요."
+      : "현재 설정으로는 목표 수요에 미달해요.";
+    if (statusDetail) statusDetail.textContent =
+      "하루 주문량 " + state.dailyDemand.toLocaleString("ko-KR") +
+      "개 · 계산 생산능력 " + result.lineCapacity.toLocaleString("ko-KR") + "개";
+    status.classList.toggle("meets", result.meetsDemand);
+    status.classList.toggle("short", !result.meetsDemand);
+    result.stations.forEach((station, index) => {
+      const capacityCell = panel.querySelector('[data-station-capacity="' + index + '"]');
+      if (capacityCell) capacityCell.textContent = station.capacityPerShift.toLocaleString("ko-KR");
+    });
   }
 
   function renderLayoutTool() {
@@ -462,13 +490,7 @@ function bootAcademy() {
       if (state.stations[index]) state.stations[index].parallel = Math.round(clampNumber(input.value, 1, 100, 1));
     } else return;
     saveState();
-    const panel = document.getElementById("academy-workshop-content");
-    if (panel) {
-      const result = calculateProductionCapacity(state.availableMinutes, state.dailyDemand, state.stations);
-      const replacement = document.createElement("div");
-      replacement.innerHTML = renderCapacityTool();
-      panel.replaceChildren(...Array.from(replacement.childNodes));
-    }
+    updateCapacitySummary();
   });
 
   render();
