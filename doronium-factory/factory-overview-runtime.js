@@ -90,7 +90,7 @@ const STARVED = new Set(["WAITING_INPUT", "NO_INPUT", "DEPLETED", "CONFIG_REQUIR
 
 function statusGroup(status) {
   if (FAULTED.has(status)) return "fault";
-  if (status === "PAUSED_OUTPUT") return "blocked";
+  if (status === "PAUSED_OUTPUT" || status === "PAUSED_INPUT") return "blocked";
   if (status === "PAUSED_POWER") return "power";
   if (STARVED.has(status)) return "starved";
   if (RUNNING.has(status)) return "running";
@@ -101,7 +101,7 @@ function statusGroup(status) {
 function statusLabel(status) {
   const labels = {
     RUNNING: "가동 중", BROWNOUT_RUNNING: "저전력 가동", IDLE: "대기",
-    PAUSED_POWER: "전력 부족", PAUSED_OUTPUT: "출력 정체",
+    PAUSED_POWER: "전력 부족", PAUSED_OUTPUT: "출력 정체", PAUSED_INPUT: "입력 큐 가득 참",
     PAUSED_FAILURE: "고장 · 정비 필요", BROKEN: "고장", ERROR: "공정 오류",
     WAITING_INPUT: "원료 대기", NO_INPUT: "원료 부족", DEPLETED: "자원 고갈",
     COOLING: "온도·압력 조정", CONFIG_REQUIRED: "설정 필요",
