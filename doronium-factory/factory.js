@@ -482,7 +482,7 @@ function freshState(seed=827142){
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
-let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null;
+let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null;
 let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={networks:[],deliveries:[],sourceDraws:[],connectorNetworks:{},consumerNetworks:{},totals:{producedLiters:0,deliveredLiters:0,storedLiters:0,overflowLiters:0}};
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
@@ -2217,6 +2217,9 @@ boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
   setupMergerBackpressureTest(){
+    if(mergerTestPreviousState)throw new Error("Merger regression fixture is already active");
+    mergerTestPreviousState=S;
+    mergerTestPreviousUi={selectedBuilding,selectedBuild,selectedLandTool,activePanel,camera:{...camera},playerMotion:{...playerMotion}};
     S=freshState();S.paused=false;S.victory=false;
     const merger={uid:"E2E-MERGER",type:"catalog_merger",x:70,y:50,dir:1,output:null,outputDir:1,mergeQueue:[],status:"IDLE",condition:100,input:{}};
     const belts=[0,1,2].map(index=>({uid:"E2E-MERGER-BELT-"+index,type:"belt",x:71+index,y:50,dir:1,item:null,moveTimer:0,condition:100}));
@@ -2239,6 +2242,17 @@ if(E2E_MODE){
     const total=payloads.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item?.qty)||0)),0);
     const lineage=payloads.flatMap(item=>item?.meta?.sourceStackIDs||[]);
     return {ticks,total,queue:queued.length,output:merger?.output?.qty||0,beltItems:belts.filter(row=>row.item).length,uniqueLineage:new Set(lineage).size,valid:total===MERGER_QUEUE_CAPACITY&&new Set(lineage).size===MERGER_QUEUE_CAPACITY};
+  },
+  restoreMergerBackpressureTest(){
+    if(!mergerTestPreviousState)return false;
+    S=mergerTestPreviousState;mergerTestPreviousState=null;
+    if(mergerTestPreviousUi){
+      selectedBuilding=mergerTestPreviousUi.selectedBuilding;selectedBuild=mergerTestPreviousUi.selectedBuild;
+      selectedLandTool=mergerTestPreviousUi.selectedLandTool;activePanel=mergerTestPreviousUi.activePanel;
+      camera={...mergerTestPreviousUi.camera};playerMotion={...mergerTestPreviousUi.playerMotion};
+      mergerTestPreviousUi=null;
+    }
+    markSceneDirty();renderAll();return true;
   },
   sorterRuleMatches:(payload,rule)=>matchesSorterRule(payload,rule,RESOURCE[payload?.id]),
   snapshot:()=>structuredClone(S),
