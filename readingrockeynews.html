@@ -2426,6 +2426,17 @@ textarea {
   #내용.신문페이지등장{animation:none!important}
 }
 
+
+/* Desktop reading: allow selecting/copying article text without changing
+   the touch-first swipe behavior used on phones and tablets. */
+@media (hover:hover) and (pointer:fine) {
+  #내용,
+  #내용 * {
+    user-select:text!important;
+    -webkit-user-select:text!important;
+    -webkit-user-drag:auto!important;
+  }
+}
 </style>
 
 <link rel="stylesheet" href="css/doldol-theme.css?v=20261112-site-background-1">
@@ -3521,6 +3532,10 @@ function 신문스와이프설정() {
 
         const 대상 = event.target instanceof Element ? event.target : event.target?.parentElement;
         if (대상?.closest(무시할대상)) return;
+
+        // Text selection on desktop must not be mistaken for a page-turn drag.
+        // Touch swipes remain enabled so mobile page navigation is unchanged.
+        if (event.pointerType === "mouse" && 대상?.closest("#내용")) return;
 
         시작위치 = {
             pointerId: event.pointerId,
