@@ -221,6 +221,7 @@ export function analyzeFactoryOverview({
 
   for (const node of nodes) {
     if (node.group === "fault") addIssue(node, 100, "MACHINE_FAULT", node.statusLabel + " · 설비 상태를 확인하세요.");
+    else if (node.status === "PAUSED_INPUT") addIssue(node, 94, "INPUT_QUEUE_FULL", "합류기 입력 큐가 가득 찼습니다. 하류를 비우면 자동으로 이송을 재개합니다.");
     else if (node.group === "blocked") addIssue(node, 92, "OUTPUT_BLOCKED", "완성품 출력 버퍼가 가득 찼습니다.");
     else if (node.group === "power") addIssue(node, 82, "POWER_SHORTAGE", "필요 전력 " + node.loadKW.toFixed(1) + " kW · 공급률 " + Math.round(node.powerRatio * 100) + "%.");
     else if (node.group === "starved") addIssue(node, 65, "INPUT_STARVED", "투입 원료 또는 연결 자원이 부족합니다.");
