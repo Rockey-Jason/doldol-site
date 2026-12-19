@@ -219,11 +219,11 @@ export function createWorld3D(canvas, getState) {
   const gpuMaxTextureSize=Number(renderer.capabilities?.maxTextureSize)||null;
   deviceProfile=analyzeDeviceProfile({...deviceFacts,maxTextureSize:gpuMaxTextureSize});
   compactDevice=deviceProfile.compactDevice;lowEndDevice=deviceProfile.lowEndDevice;highEndDevice=deviceProfile.highEndDevice;
-  if(deviceProfile.initialTier!==performanceGovernor.snapshot().initialTier){
-    performanceGovernor=createAdaptivePerformanceGovernor(deviceProfile);
-    currentTierConfig=performanceGovernor.currentTier();
-    currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
-  }
+  // The WebGL capability probe completes the hardware profile. Recreate the
+  // governor now so its snapshot and recovery ceiling retain the measured GPU cap.
+  performanceGovernor=createAdaptivePerformanceGovernor(deviceProfile);
+  currentTierConfig=performanceGovernor.currentTier();
+  currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
   renderer.setPixelRatio(currentPixelRatio);
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
