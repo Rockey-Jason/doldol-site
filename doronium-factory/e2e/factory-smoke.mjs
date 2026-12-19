@@ -147,7 +147,16 @@ try {
 
   await desktop.locator('[data-academy-phase="2"]').click();
   await desktop.locator('[data-academy-tool="capacity"]').click();
-  await desktop.locator('[data-station-parallel="1"]').fill("2");
+  const availableTimeInput = desktop.locator("[data-capacity-available]");
+  await availableTimeInput.fill("430");
+  assert.equal(await availableTimeInput.inputValue(), "430", "Capacity inputs must retain multi-digit edits");
+  assert.equal(await availableTimeInput.evaluate(element => element === document.activeElement), true,
+    "Live calculation updates must not replace the active capacity input");
+  await availableTimeInput.fill("420");
+  const assemblyParallelInput = desktop.locator('[data-station-parallel="1"]');
+  await assemblyParallelInput.fill("2");
+  assert.equal(await assemblyParallelInput.evaluate(element => element === document.activeElement), true,
+    "Changing parallel stations must preserve input focus while metrics update");
   const academyImproved = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
   assert.equal(academyImproved.capacity.lineCapacity, 210, "A second assembly station must raise line capacity to 210 units");
   assert.equal(academyImproved.capacity.meetsDemand, true, "Parallel assembly must meet the 140-unit demand");
