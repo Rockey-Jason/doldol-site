@@ -123,6 +123,53 @@ try {
   capture(desktop, "desktop");
   const backend = await boot(desktop);
   assert.equal(backend, "webgl", "Desktop must create the real WebGL renderer (not the fallback)");
+  // Industrial Academy: curriculum, quiz persistence, BOM, capacity and layout tools.
+  await openPanel(desktop, "academy");
+  await desktop.locator("#academy-root").waitFor({ state: "visible" });
+  const academyLessons = await desktop.evaluate(() => window.__doroniumAcademyTest.lessons());
+  assert.equal(academyLessons.length, 18, "Academy must provide all eighteen industrial learning stages");
+  assert.deepEqual([...new Set(academyLessons.map(lesson => lesson.phase))], [1, 2, 3, 4, 5, 6],
+    "Academy lessons must be organized into all six learning phases");
+  const academyInitial = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
+  assert.equal(academyInitial.total, 18, "Academy progress must track eighteen unique lessons");
+  assert.equal(academyInitial.capacity.taktMinutes, 3, "The 420-minute / 140-unit example must produce a 3-minute Takt time");
+  assert.equal(academyInitial.capacity.lineCapacity, 105, "The single assembly station must expose its real 105-unit bottleneck");
+  assert.equal(academyInitial.capacity.bottleneck.name, "조립", "Assembly must be diagnosed as the initial bottleneck");
+
+  await desktop.locator('[data-academy-step="5"]').click();
+  await desktop.locator('input[name="academy-answer"][value="1"]').check();
+  await desktop.locator("[data-academy-check]").click();
+  const academyCompleted = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
+  assert.equal(academyCompleted.completed, 1, "A correct lesson answer must update completion progress");
+  assert.equal(await desktop.evaluate(() =>
+    JSON.parse(localStorage.getItem("doronium_factory_academy_v1")).completed["stage-01"]), true,
+  "Academy progress must persist independently in its own versioned browser key");
+
+  await desktop.locator('[data-academy-phase="2"]').click();
+  await desktop.locator('[data-academy-tool="capacity"]').click();
+  await desktop.locator('[data-station-parallel="1"]').fill("2");
+  const academyImproved = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
+  assert.equal(academyImproved.capacity.lineCapacity, 210, "A second assembly station must raise line capacity to 210 units");
+  assert.equal(academyImproved.capacity.meetsDemand, true, "Parallel assembly must meet the 140-unit demand");
+
+  await desktop.locator('[data-academy-tool="bom"]').click();
+  await desktop.locator("[data-bom-batch]").fill("12");
+  const academyBom = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot().bom);
+  assert.equal(academyBom.lines.find(row => row.id === "side").total, 24,
+    "BOM quantities must recalculate from the edited batch size");
+  assert.equal(academyBom.totalParts, 84, "BOM total quantity must reflect all six component lines");
+
+  await desktop.locator('[data-academy-tool="layout"]').click();
+  const academyLayout = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot().layout);
+  assert.equal(academyLayout.valid, true, "The default floor plan must pass the educational layout gate");
+  assert.equal(academyLayout.score, 100, "The default floor plan must receive its expected baseline score");
+  const academySave = await desktop.evaluate(() => ({
+    key: window.__doroniumAcademyTest.snapshot().storageKey,
+    saved: !!localStorage.getItem("doronium_factory_academy_v1")
+  }));
+  assert.equal(academySave.key, "doronium_factory_academy_v1", "Academy storage must not overwrite the main game save key");
+  assert.equal(academySave.saved, true, "Academy progress and workshop state must be saved");
+
   const perfBefore = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.equal(perfBefore.terrainChunkCount, 30, "The optimized 192×160 world must use 30 larger independently cullable terrain chunks");
   await desktop.waitForTimeout(600);
