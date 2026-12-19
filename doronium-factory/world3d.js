@@ -211,7 +211,7 @@ export function createWorld3D(canvas, getState) {
   let currentTierConfig=performanceGovernor.currentTier();
   let currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
   let basePixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,1.2));
-  let renderCount=0,rebuildCount=0,measuredRenderFps=0;
+  let renderCount=0,rebuildCount=0,measuredRenderFps=0,lastRenderTimestamp=0;
   let renderWindowStart=performance.now(),renderWindowCount=0;
   let renderer;
   try { renderer = new THREE.WebGLRenderer({canvas, antialias:deviceProfile.initialTier==="high", alpha:false, powerPreference:"high-performance"}); }
@@ -962,7 +962,10 @@ export function createWorld3D(canvas, getState) {
   function resizeIfNeeded(){const r=canvas.getBoundingClientRect();if(Math.abs(r.width-width)>1||Math.abs(r.height-height)>1)resize();}
   function recordRenderedFrame(){
     renderWindowCount++;
-    const now=performance.now(),duration=now-renderWindowStart;
+    const now=performance.now();
+    if(lastRenderTimestamp>0)performanceGovernor.recordRenderFrame(now-lastRenderTimestamp);
+    lastRenderTimestamp=now;
+    const duration=now-renderWindowStart;
     if(duration>=1000){
       measuredRenderFps=Math.round(renderWindowCount*1000/duration);
       renderWindowCount=0;renderWindowStart=now;
