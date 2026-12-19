@@ -643,6 +643,15 @@ a:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Information content should be selectable and copyable, even though the
+   surrounding navigation uses a no-selection interaction style. */
+#정보창,
+#정보창 * {
+  user-select:text!important;
+  -webkit-user-select:text!important;
+  -webkit-user-drag:auto!important;
+}
 </style>
 <link rel="stylesheet" href="css/doldol-theme.css?v=20261112-site-background-1">
 <link rel="stylesheet" href="css/dori-convenience.css?v=20261111-3">
