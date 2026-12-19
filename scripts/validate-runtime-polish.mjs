@@ -236,7 +236,7 @@ assert.ok(hotelCss.includes(".hotel-room-card:hover:not(:disabled)") &&
   "Royal Hotel hover controls must not jump when reduced motion is enabled.");
 assert.ok(serviceWorker.includes('const hasFoundation = html.includes("dori-foundation.css") || html.includes("doldol-theme.css");'),
   "Pages that import the foundation through the shared theme must not receive it twice from the service worker.");
-assert.match(serviceWorker, /doldol-site-pwa-v99-unified-ui-accessibility-20261219/,
+assert.match(serviceWorker, /doldol-site-pwa-v99-home-ui-accessibility-20261219/,
   "The service-worker cache must be refreshed with the UI runtime correction.");
 
 for (const page of [
