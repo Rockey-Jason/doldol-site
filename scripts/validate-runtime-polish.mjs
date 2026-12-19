@@ -218,5 +218,38 @@ assert.ok(factory.includes("function applyMotionPreference()"), "The saved motio
 assert.ok(factory.includes('classList.toggle("reduce-motion",!!S.settings?.reducedMotion)'), "The in-game reduce-motion preference must affect UI animation.");
 assert.ok(factory.includes('$("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();'), "Changing reduce motion must apply immediately.");
 
+
+/* Shared UI quality: stable focus, restrained card motion and no duplicate foundation injection. */
+const foundationCss = fs.readFileSync("css/dori-foundation.css", "utf8");
+const hotelCss = fs.readFileSync("dori-world/vip-hotel.css", "utf8");
+assert.ok(!foundationCss.includes("doriFocusHalo"),
+  "Keyboard focus must not pulse continuously.");
+assert.ok(foundationCss.includes("animation:none!important;"),
+  "Focused controls must keep a steady focus indicator.");
+assert.ok(foundationCss.includes("@media(hover:hover) and (prefers-reduced-motion:no-preference)"),
+  "Shared surface lift must be limited to hover-capable users who allow motion.");
+assert.ok(foundationCss.includes("transform:none!important;"),
+  "Shared interactive controls must suppress hover/press movement in reduced-motion mode.");
+assert.ok(hotelCss.includes(".hotel-room-card:hover:not(:disabled)") &&
+  hotelCss.includes(".hotel-experience-option:hover") &&
+  hotelCss.includes("transform:none!important;"),
+  "Royal Hotel hover controls must not jump when reduced motion is enabled.");
+assert.ok(serviceWorker.includes('const hasFoundation = html.includes("dori-foundation.css") || html.includes("doldol-theme.css");'),
+  "Pages that import the foundation through the shared theme must not receive it twice from the service worker.");
+assert.match(serviceWorker, /doldol-site-pwa-v99-unified-ui-accessibility-20261219/,
+  "The service-worker cache must be refreshed with the UI runtime correction.");
+
+for (const page of [
+  "doldolcoinmart.html",
+  "readingrockeynews.html",
+  "rockeynews.html",
+  "knowledgeofrockey.html",
+  "Randombox.html"
+]) {
+  const html = fs.readFileSync(page, "utf8");
+  assert.ok(!/fonts\.(?:googleapis|gstatic)\.com/i.test(html),
+    page + " must not download unused Google Fonts alongside the shared Hancom type system.");
+}
+
 console.log("Factory hidden-tab lifecycle + shared typography checks passed.");
 
