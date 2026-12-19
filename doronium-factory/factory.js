@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=29";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=30";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
@@ -482,7 +482,7 @@ function freshState(seed=827142){
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
-let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null;
+let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0;
 let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={networks:[],deliveries:[],sourceDraws:[],connectorNetworks:{},consumerNetworks:{},totals:{producedLiters:0,deliveredLiters:0,storedLiters:0,overflowLiters:0}};
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
@@ -1835,7 +1835,42 @@ function closeModal(){
  activeModalActions=[];
 }
 function applyMotionPreference(){const root=$("game-root");if(root)root.classList.toggle("reduce-motion",!!S.settings?.reducedMotion)}
-function settingsModal(){const body='<div class="setting-row"><div><strong>효과음</strong><small>건설·채집·연구 알림 소리</small></div><button class="toggle '+(S.settings.sound?"on":"")+'" id="setting-sound"><i></i></button></div><div class="setting-row"><div><strong>모션 감소</strong><small>UI 전환과 장식 애니메이션을 줄입니다.</small></div><button class="toggle '+(S.settings.reducedMotion?"on":"")+'" id="setting-motion"><i></i></button></div><p>저장 방식: 로그인 상태에서는 돌이사이트 계정의 개인 클라우드에 저장됩니다. 로그아웃 상태에서는 이 브라우저에만 저장됩니다. 오프라인 생산은 진행되지 않습니다.</p><p id="account-line">계정 연결 상태 확인 중…</p>';showModal("게임 설정",body,[{label:"닫기",cls:"primary"}]);applyMotionPreference();$("setting-sound").onclick=()=>{S.settings.sound=!S.settings.sound;settingsModal();markDirty()};$("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};$("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요."}
+function updatePerformanceSettingsUI(){
+ const stats=world3d.getPerformanceStatus?.();if(!stats)return;
+ const profile=stats.deviceProfile||{};
+ const deviceLabel=profile.compactDevice?"모바일 기기":profile.highEndDevice?"고성능 PC":"일반 PC";
+ const cpuLabel=profile.cpuCores?String(profile.cpuCores)+"코어":"미확인";
+ const memoryLabel=profile.memoryGB?Number(profile.memoryGB).toFixed(0)+" GB":"미확인";
+ const gpuLabel=profile.maxTextureSize?String(profile.maxTextureSize)+"px GPU":"GPU 정보 미확인";
+ const set=(id,value)=>{const element=$(id);if(element)element.textContent=String(value)};
+ set("performance-device",deviceLabel);
+ set("performance-hardware",cpuLabel+" CPU · "+memoryLabel+" RAM · "+gpuLabel);
+ set("performance-target-fps",String(stats.targetFps||60)+" FPS");
+ set("performance-fps",stats.fps>0?stats.fps+" FPS":"측정 중");
+ set("performance-tier",stats.tierLabel||"자동 분석 중");
+ set("performance-render-scale",Number(stats.pixelRatio||0).toFixed(2)+"×");
+ const worstP95=Math.max(Number(stats.frameP95Ms)||0,Number(stats.renderFrameP95Ms)||0);
+ set("performance-frame-latency",worstP95>0?worstP95.toFixed(1)+" ms":"측정 중");
+ set("performance-simulation-cost",Number(stats.lastSimulationCostMs||0).toFixed(1)+" ms");
+ set("performance-draw-calls",Number(stats.drawCalls||0).toLocaleString("ko-KR"));
+ const stateLabel=stats.state==="부하 감지"?"부하 감지 · 품질 자동 조절":stats.state==="안정"?"안정":"성능 상태 관찰 중";
+ set("performance-state",stateLabel);
+ const status=$("performance-state");if(status)status.className="performance-state "+(stats.state==="부하 감지"?"warning":stats.state==="안정"?"stable":"");
+}
+function settingsModal(){
+ const body='<div class="setting-row"><div><strong>효과음</strong><small>건설·채집·연구 알림 소리</small></div><button class="toggle '+(S.settings.sound?"on":"")+'" id="setting-sound"><i></i></button></div>'+
+ '<div class="setting-row"><div><strong>모션 감소</strong><small>UI 전환과 장식 애니메이션을 줄입니다.</small></div><button class="toggle '+(S.settings.reducedMotion?"on":"")+'" id="setting-motion"><i></i></button></div>'+
+ '<section class="performance-monitor" id="performance-monitor"><header><div><strong>기기 자동 분석 · 그래픽 자동 조절</strong><small>실시간 프레임 지연에 따라 해상도·그림자·렌더 속도·장식 효과를 조절합니다.</small></div><span class="performance-auto-badge">AUTO</span></header>'+
+ '<div class="performance-metrics"><div><small>기기</small><b id="performance-device">분석 중</b></div><div><small>장치 사양</small><b id="performance-hardware">분석 중</b></div><div><small>현재 FPS</small><b id="performance-fps">측정 중</b></div><div><small>목표 FPS</small><b id="performance-target-fps">60 FPS</b></div><div><small>그래픽 품질</small><b id="performance-tier">자동</b></div><div><small>렌더 배율</small><b id="performance-render-scale">—</b></div><div><small>프레임 지연 P95</small><b id="performance-frame-latency">측정 중</b></div><div><small>시뮬레이션 비용</small><b id="performance-simulation-cost">—</b></div><div><small>Draw calls</small><b id="performance-draw-calls">—</b></div></div>'+
+ '<div id="performance-state" class="performance-state">성능 상태 관찰 중</div>'+
+ '<p>화질은 자동으로 낮아졌다가 프레임 여유가 충분히 유지되면 다시 복구됩니다. 생산·물류 시뮬레이션 틱은 건너뛰지 않습니다.</p></section>'+
+ '<p>저장 방식: 로그인 상태에서는 돌이사이트 계정의 개인 클라우드에 저장됩니다. 로그아웃 상태에서는 이 브라우저에만 저장됩니다. 오프라인 생산은 진행되지 않습니다.</p><p id="account-line">계정 연결 상태 확인 중…</p>';
+ showModal("게임 설정",body,[{label:"닫기",cls:"primary"}]);
+ applyMotionPreference();updatePerformanceSettingsUI();
+ $("setting-sound").onclick=()=>{S.settings.sound=!S.settings.sound;settingsModal();markDirty()};
+ $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
+ $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
+}
 function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
@@ -1908,7 +1943,7 @@ function wireControls(){
  $("overview-toggle").onclick=()=>toggleControlPanel("factory");$("clear-selection").onclick=()=>{selectedBuilding=null;renderMachineDetails();drawWorld()};
  $("pause-sim").onclick=()=>{S.paused=!S.paused;renderHud();markDirty();toast(S.paused?"시뮬레이션 일시정지":"시뮬레이션 재개")};
  $("speed-sim").onclick=()=>{S.simSpeed=S.simSpeed===1?2:S.simSpeed===2?3:1;renderHud();markDirty()};
- $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("settings-open").onclick=settingsModal;
+ $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("settings-open").onclick=settingsModal;$("game-settings-open").onclick=settingsModal;
  $("help-toggle").onclick=()=>$("world-help").classList.toggle("hidden");$("map-toggle").onclick=()=>showModal("돌돌행성 지도","<p>현재 탐험 구역은 Factory Valley입니다. 숲·수원지·광맥·돌이 고기 숲을 탐험하고, 지도 위에 생산 시설을 직접 배치하세요.</p><p>지도 좌표는 타일당 32m입니다. 이동은 WASD 또는 빈 타일 클릭, 화면 이동은 드래그, 확대는 휠 또는 +/− 버튼입니다.</p>",[{label:"확인",cls:"primary"}]);
  const card=canvas;
  let pointer=null,mapPointer=null;const activePointers=new Map();
@@ -2186,13 +2221,17 @@ document.addEventListener("visibilitychange",onFactoryVisibilityChange);
 function animationFrame(time){
  worldFrameHandle=0;
  if(document.hidden)return;
- const frameMs=Math.min(80,Math.max(0,time-lastFrame));lastFrame=time;drawTime=time;
- world3d.adaptPerformanceFrame?.(frameMs);
- const elapsed=frameMs/1000;
+ const rawFrameMs=Math.max(0,time-lastFrame);lastFrame=time;drawTime=time;
+ world3d.adaptPerformanceFrame?.(rawFrameMs);
+ const frameMs=Math.min(80,rawFrameMs),elapsed=frameMs/1000;
  if(gameSessionStarted)updatePlayerMotion(elapsed);
+ const simulationStart=performance.now();
  if(gameSessionStarted&&!S.paused&&!S.victory){accumulator+=elapsed*S.simSpeed;while(accumulator>=STEP){tick(STEP);accumulator-=STEP}}
- frameRenderAccumulator=Math.min(50,frameRenderAccumulator+frameMs);
- if(frameRenderAccumulator>=1000/60){frameRenderAccumulator-=1000/60;drawWorld()}
+ world3d.recordSimulationCost?.(performance.now()-simulationStart);
+ const renderInterval=Math.max(1000/60,Number(world3d.getRenderIntervalMs?.())||1000/60);
+ frameRenderAccumulator=Math.min(renderInterval*3,frameRenderAccumulator+frameMs);
+ if(frameRenderAccumulator>=renderInterval){frameRenderAccumulator=Math.min(renderInterval*2,frameRenderAccumulator-renderInterval);drawWorld()}
+ if(time-lastPerformanceUiUpdate>=500&&$("performance-monitor")&&$("modal-overlay")?.classList.contains("show")){lastPerformanceUiUpdate=time;updatePerformanceSettingsUI()}
  scheduleWorldFrame();
 }
 function boot(){

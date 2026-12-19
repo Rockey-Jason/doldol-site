@@ -116,6 +116,17 @@ try {
   await menuPage.locator('[data-modal-action="1"]').press("Enter");
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
+  // Settings belong to the live game shell, so verify them after the title flow
+  // has actually started a game rather than on the hidden E2E title shell.
+  await menuPage.locator("#game-settings-open").focus();
+  await menuPage.locator("#game-settings-open").press("Enter");
+  await menuPage.locator("#performance-monitor").waitFor({ state: "visible" });
+  assert.ok(await menuPage.locator("#performance-fps").textContent(),
+    "The live settings panel must expose rendered FPS after starting the game");
+  assert.ok(await menuPage.locator("#performance-hardware").textContent(),
+    "The live settings panel must expose detected device hardware");
+  await menuPage.locator("#modal-x").focus();
+  await menuPage.locator("#modal-x").press("Enter");
   await menuContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
@@ -123,7 +134,11 @@ try {
   capture(desktop, "desktop");
   const backend = await boot(desktop);
   assert.equal(backend, "webgl", "Desktop must create the real WebGL renderer (not the fallback)");
-
+  const initialPerformance = await desktop.evaluate(() => window.__doroniumFactoryTest.inspectPerformance());
+  assert.ok(["high", "balanced", "performance", "emergency"].includes(initialPerformance.tier),
+    "Device profiling must choose a supported automatic quality tier");
+  assert.ok(initialPerformance.deviceProfile && initialPerformance.pixelRatio > 0,
+    "The renderer must expose device analysis and the active render resolution");
   // Factory gameplay: real finite merger queue, upstream backpressure, FIFO release and control-room topology.
   const mergerSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMergerBackpressureTest());
   assert.equal(mergerSetup.accepted.length, 8, "Merger must accept eight finite input payloads");
@@ -739,6 +754,11 @@ try {
   capture(mobile, "mobile-emulation");
   const mobileBackend = await boot(mobile);
   assert.equal(mobileBackend, "webgl", "Mobile-emulation browser must initialize WebGL");
+  const mobileProfile = await mobile.evaluate(() => window.__doroniumFactoryTest.inspectPerformance());
+  assert.equal(mobileProfile.deviceProfile.compactDevice, true,
+    "The mobile viewport and coarse touch input must be recognized by device profiling");
+  assert.equal(mobileProfile.deviceProfile.initialTier, "performance",
+    "A phone must start with a performance-first graphics tier");
   assert.equal(await mobile.locator(".move-pad").isVisible(), true, "Touch movement pad must be visible on a phone-sized viewport");
   const mobileFrame = await mobile.locator("#world-frame").evaluate(el => {
     const rect = el.getBoundingClientRect();

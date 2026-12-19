@@ -2,7 +2,7 @@
 
 ## Current safeguards
 
-The game uses a 0.1-second fixed simulation step with a separate rendering loop. Existing safeguards include adaptive render quality, reduced shadow cost, indexed building lookups, bounded visual cargo models, terrain chunk culling/instancing and Playwright browser scenarios.
+The game uses a 0.1-second fixed simulation step with a separate rendering loop. The adaptive device governor profiles viewport class, CPU core count, reported memory, device pixel ratio, save-data preference and available WebGL capability hints. It then monitors raw requestAnimationFrame frame intervals and render FPS, and adjusts pixel ratio, render cadence, shadow maps, camera distance and decorative animation frequency. Simulation ticks remain deterministic and are never dropped. Existing safeguards also include indexed building lookups, bounded visual cargo models, terrain chunk culling/instancing and Playwright browser scenarios.
 
 ## Targets are not measurements
 
@@ -21,7 +21,7 @@ Before release, identify actual devices by model, CPU/GPU, RAM, OS/browser and s
 5. Reload of a large multi-slot save, then extended play with repeated open/close of panels and network overlays.
 
 Capture:
-- Frame-time p50/p95/p99 and sustained frame rate.
+- Frame-time p50/p95/p99 and sustained frame rate. The in-game governor currently uses rolling RAF p50/p95 and actual rendered FPS to make reversible tier changes.
 - Main-thread long tasks, simulation tick duration and catch-up backlog.
 - Heap/RSS trend, GPU memory where available, object/geometry/material counts and cleanup after scene transitions.
 - Page load/first interactive time and save/load latency.

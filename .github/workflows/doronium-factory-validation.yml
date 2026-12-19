@@ -27,6 +27,8 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          node --check doronium-factory/performance-runtime.js
+          node --check doronium-factory/performance-runtime.test.mjs
           grep -q "analyzeFactoryOverview" doronium-factory/factory.js
           grep -q "tickMergerBuffers" doronium-factory/factory.js
           grep -q "matchesSorterRule" doronium-factory/factory.js
@@ -59,6 +61,7 @@ jobs:
           node --check doronium-factory/delivery-runtime.js
           node --check doronium-factory/delivery-runtime.test.mjs
           node --check doronium-factory/terrain-system.test.mjs
+          node --test doronium-factory/performance-runtime.test.mjs
           node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
@@ -87,6 +90,8 @@ jobs:
           grep -q 'function continueSavedGame' doronium-factory/factory.js
           test -s doronium-factory/factory.css
           test -s doronium-factory/factory.js
+          test -s doronium-factory/performance-runtime.js
+          test -s doronium-factory/performance-runtime.test.mjs
           test -s doronium-factory/factory-overview-runtime.js
           test -s doronium-factory/factory-overview-runtime.test.mjs
           test -s doronium-factory/catalog.js
@@ -130,7 +135,9 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=81' doronium-factory/index.html
+          grep -q 'factory.js?v=83' doronium-factory/index.html
+          grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
+          grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'function renderDeliveryContracts' doronium-factory/factory.js
           grep -q 'delivery-contract-list' doronium-factory/index.html
@@ -167,7 +174,8 @@ jobs:
           grep -q 'function startFusion' doronium-factory/factory.js
           grep -q 'function recipeHasSyntheticInput' doronium-factory/factory.js
           grep -q 'function updatePlayerMotion' doronium-factory/factory.js
-          grep -q 'frameRenderAccumulator-=1000/60' doronium-factory/factory.js
+          grep -q 'const renderInterval=Math.max(1000/60' doronium-factory/factory.js
+          grep -q 'frameRenderAccumulator>=renderInterval' doronium-factory/factory.js
           grep -q 'function createNodeBatches' doronium-factory/world3d.js
           grep -q 'nodeBatchDrawCalls' doronium-factory/world3d.js
           grep -q 'function adaptPerformanceFrame' doronium-factory/world3d.js
