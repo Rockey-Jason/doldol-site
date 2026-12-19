@@ -202,20 +202,28 @@ export function createWorld3D(canvas, getState) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x071522);
   scene.fog = new THREE.FogExp2(0x071522, 0.00092);
-  const deviceProfile = analyzeDeviceProfile(readDeviceFacts(canvas));
-  const compactDevice = deviceProfile.compactDevice;
-  const lowEndDevice = deviceProfile.lowEndDevice;
-  const highEndDevice = deviceProfile.highEndDevice;
-  const performanceGovernor = createAdaptivePerformanceGovernor(deviceProfile);
-  let currentTierConfig = performanceGovernor.currentTier();
-  let currentPixelRatio = Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
-  const basePixelRatio = currentPixelRatio;
-  const minPixelRatio = .45;
-  let renderCount = 0, rebuildCount = 0, measuredRenderFps = 0;
-  let renderWindowStart = performance.now(), renderWindowCount = 0;
+  const deviceFacts=readDeviceFacts(canvas);
+  let deviceProfile=analyzeDeviceProfile(deviceFacts);
+  let compactDevice=deviceProfile.compactDevice;
+  let lowEndDevice=deviceProfile.lowEndDevice;
+  let highEndDevice=deviceProfile.highEndDevice;
+  let performanceGovernor=createAdaptivePerformanceGovernor(deviceProfile);
+  let currentTierConfig=performanceGovernor.currentTier();
+  let currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
+  let basePixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,1.2));
+  let renderCount=0,rebuildCount=0,measuredRenderFps=0;
+  let renderWindowStart=performance.now(),renderWindowCount=0;
   let renderer;
   try { renderer = new THREE.WebGLRenderer({canvas, antialias:deviceProfile.initialTier==="high", alpha:false, powerPreference:"high-performance"}); }
   catch (error) { console.warn("WebGL unavailable; using the compatibility renderer.", error); return createFallbackWorld(canvas); }
+  const gpuMaxTextureSize=Number(renderer.capabilities?.maxTextureSize)||null;
+  deviceProfile=analyzeDeviceProfile({...deviceFacts,maxTextureSize:gpuMaxTextureSize});
+  compactDevice=deviceProfile.compactDevice;lowEndDevice=deviceProfile.lowEndDevice;highEndDevice=deviceProfile.highEndDevice;
+  if(deviceProfile.initialTier!==performanceGovernor.snapshot().initialTier){
+    performanceGovernor=createAdaptivePerformanceGovernor(deviceProfile);
+    currentTierConfig=performanceGovernor.currentTier();
+    currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
+  }
   renderer.setPixelRatio(currentPixelRatio);
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
