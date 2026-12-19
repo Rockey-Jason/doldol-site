@@ -751,6 +751,11 @@ try {
   capture(mobile, "mobile-emulation");
   const mobileBackend = await boot(mobile);
   assert.equal(mobileBackend, "webgl", "Mobile-emulation browser must initialize WebGL");
+  const mobileProfile = await mobile.evaluate(() => window.__doroniumFactoryTest.inspectPerformance());
+  assert.equal(mobileProfile.deviceProfile.compactDevice, true,
+    "The mobile viewport and coarse touch input must be recognized by device profiling");
+  assert.equal(mobileProfile.deviceProfile.initialTier, "performance",
+    "A phone must start with a performance-first graphics tier");
   assert.equal(await mobile.locator(".move-pad").isVisible(), true, "Touch movement pad must be visible on a phone-sized viewport");
   const mobileFrame = await mobile.locator("#world-frame").evaluate(el => {
     const rect = el.getBoundingClientRect();
