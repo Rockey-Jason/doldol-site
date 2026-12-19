@@ -27,6 +27,9 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          grep -q "analyzeFactoryOverview" doronium-factory/factory.js
+          grep -q "tickMergerBuffers" doronium-factory/factory.js
+          grep -q "matchesSorterRule" doronium-factory/factory.js
           grep -q "FAILURE_CHECK()" doronium-factory/factory.js
           grep -q "FAILURE_RESOLUTION()" doronium-factory/factory.js
           grep -q "machine-repair" doronium-factory/factory.js
@@ -46,6 +49,8 @@ jobs:
           node --check doronium-factory/custody-runtime.js
           node --check doronium-factory/custody-runtime.test.mjs
           node --check doronium-factory/factory-systems.js
+          node --check doronium-factory/factory-overview-runtime.js
+          node --check doronium-factory/factory-overview-runtime.test.mjs
           node --check doronium-factory/factory-systems.test.mjs
           node --check doronium-factory/skill-runtime.js
           node --check doronium-factory/skill-runtime.test.mjs
@@ -54,7 +59,7 @@ jobs:
           node --check doronium-factory/delivery-runtime.js
           node --check doronium-factory/delivery-runtime.test.mjs
           node --check doronium-factory/terrain-system.test.mjs
-          node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
+          node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/fluid-runtime.test.mjs
@@ -82,6 +87,8 @@ jobs:
           grep -q 'function continueSavedGame' doronium-factory/factory.js
           test -s doronium-factory/factory.css
           test -s doronium-factory/factory.js
+          test -s doronium-factory/factory-overview-runtime.js
+          test -s doronium-factory/factory-overview-runtime.test.mjs
           test -s doronium-factory/catalog.js
           test -s doronium-factory/catalog.test.mjs
           test -s doronium-factory/simulation-core.js
@@ -121,6 +128,10 @@ jobs:
           grep -q 'function notifyNewMission' doronium-factory/factory.js
           grep -q 'function renderCatalog' doronium-factory/factory.js
           grep -q 'function renderFactory' doronium-factory/factory.js
+          grep -q 'id="factory-overview"' doronium-factory/index.html
+          grep -q 'id="factory-topology-map"' doronium-factory/index.html
+          grep -q 'factory.js?v=81' doronium-factory/index.html
+          grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'function renderDeliveryContracts' doronium-factory/factory.js
           grep -q 'delivery-contract-list' doronium-factory/index.html
           grep -q 'function renderMachineDetails' doronium-factory/factory.js
