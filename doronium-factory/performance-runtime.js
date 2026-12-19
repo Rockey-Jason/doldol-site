@@ -1,25 +1,25 @@
 export const PERFORMANCE_TIERS = Object.freeze([
   Object.freeze({
     id: "high", label: "높음", targetFps: 60, maxPixelRatio: 1.2,
-    renderIntervalMs: 1000 / 60, animationStride: 1, shadows: true,
+    renderIntervalMs: 1000 / 60, animationStride: 1, animationRange: 2400, shadows: true,
     fogDensity: 0.00092, cameraFar: 1320,
     degradeFps: 46, degradeP95: 24, recoverFps: 56, recoverP95: 14
   }),
   Object.freeze({
     id: "balanced", label: "균형", targetFps: 60, maxPixelRatio: 1.02,
-    renderIntervalMs: 1000 / 60, animationStride: 1, shadows: false,
+    renderIntervalMs: 1000 / 60, animationStride: 1, animationRange: 1900, shadows: false,
     fogDensity: 0.00102, cameraFar: 1120,
     degradeFps: 42, degradeP95: 27, recoverFps: 57, recoverP95: 13.5
   }),
   Object.freeze({
     id: "performance", label: "성능", targetFps: 50, maxPixelRatio: 0.86,
-    renderIntervalMs: 20, animationStride: 2, shadows: false,
+    renderIntervalMs: 20, animationStride: 2, animationRange: 1350, shadows: false,
     fogDensity: 0.00118, cameraFar: 920,
     degradeFps: 30, degradeP95: 36, recoverFps: 56, recoverP95: 13
   }),
   Object.freeze({
     id: "emergency", label: "최저 부하", targetFps: 30, maxPixelRatio: 0.68,
-    renderIntervalMs: 1000 / 30, animationStride: 3, shadows: false,
+    renderIntervalMs: 1000 / 30, animationStride: 3, animationRange: 900, shadows: false,
     fogDensity: 0.00142, cameraFar: 760,
     degradeFps: 0, degradeP95: Infinity, recoverFps: 54, recoverP95: 12.5
   })
