@@ -367,7 +367,8 @@ export function createWorld3D(canvas, getState) {
     const px=motion.x*32,pz=motion.z*32,py=(state.player?.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,Math.floor(motion.x+.5),Math.floor(motion.z+.5)) )+(Number(motion.y)||0),yaw=Number(motion.yaw)||0,pitch=Number(motion.pitch??-.12);
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),underground=state.player?.layer==="mine";
     camera=gameCamera;
-    const targetFar=underground?520:activeViewMode==="first"?980:1320;
+    const tierFar=Number(currentTierConfig.cameraFar)||1120;
+    const targetFar=underground?Math.min(520,tierFar):activeViewMode==="first"?Math.min(980,tierFar):tierFar;
     if(gameCamera.far!==targetFar){gameCamera.far=targetFar;gameCamera.updateProjectionMatrix();}
     if(activeViewMode==="first"){
       gameCamera.position.set(px,22+py,pz);
@@ -440,7 +441,7 @@ export function createWorld3D(canvas, getState) {
   let cameraCollisionState={blocked:false,desiredDistance:0,actualDistance:0,hitDistance:null,source:"none"};
   function surfaceY(state,x,z){const key=Math.floor(x+.5)+","+Math.floor(z+.5),v=state.flattened?.[key];return v&&typeof v==="object"&&Number.isFinite(v.height)?v.height:terrainHeightAt(x,z);}
   function buildTerrainChunk(state,x0,z0,chunkWidth,chunkHeight){
-    const subdivisions=compactDevice?2:lowEndDevice?3:4,segmentsX=chunkWidth*subdivisions,segmentsZ=chunkHeight*subdivisions;
+    const subdivisions=currentTierConfig.id==="high"?4:currentTierConfig.id==="balanced"?3:2,segmentsX=chunkWidth*subdivisions,segmentsZ=chunkHeight*subdivisions;
     const row=segmentsX+1,count=row*(segmentsZ+1);
     const positions=new Float32Array(count*3),colors=new Float32Array(count*3),indices=[];
     const color=new THREE.Color(),rockColor=new THREE.Color(0x788079),waterColor=new THREE.Color(0x315e67);
@@ -471,7 +472,7 @@ export function createWorld3D(canvas, getState) {
     geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
     geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
     geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
-    geometry.userData={surfaceModel:"smoothed-heightfield",subdivisionsPerTile:subdivisions,terrainQuality:compactDevice?"mobile-balanced":lowEndDevice?"balanced":"high-detail"};
+    geometry.userData={surfaceModel:"smoothed-heightfield",subdivisionsPerTile:subdivisions,terrainQuality:currentTierConfig.id};
     const mesh=new THREE.Mesh(geometry,terrainTileMaterial);
     mesh.userData={chunkX:x0,chunkZ:z0,chunkWidth,chunkHeight,surfaceModel:"smoothed-heightfield"};
     mesh.receiveShadow=true;mesh.castShadow=false;
@@ -882,10 +883,15 @@ export function createWorld3D(canvas, getState) {
     g.userData={legs,arms};
   }
   let trackedNodes=null,trackedMineDeposits=null,trackedFlattened=null,trackedFoundation=null,stateIdentityRevision=0,lastVisibilityRevision=null;
+  let trackedBuildings=null,trackedSceneRevision=-1,cachedMachineLayoutSignature="";
   function signature(s){
     if(s.nodes!==trackedNodes||s.mineDeposits!==trackedMineDeposits||s.flattened!==trackedFlattened||s.foundation!==trackedFoundation){trackedNodes=s.nodes;trackedMineDeposits=s.mineDeposits;trackedFlattened=s.flattened;trackedFoundation=s.foundation;stateIdentityRevision++;}
-    const machines=(s.buildings||[]).map(b=>[b.uid,b.type,b.x,b.y,b.dir,b.variant].join(":")).join("|");
-    return [s.sceneRevision||0,stateIdentityRevision,s.worldVersion,s.player?.layer,s.player?.mineLevel,machines].join(";");
+    const sceneVersion=Number(s.sceneRevision)||0,buildings=s.buildings||[];
+    if(trackedBuildings!==buildings||trackedSceneRevision!==sceneVersion){
+      trackedBuildings=buildings;trackedSceneRevision=sceneVersion;
+      cachedMachineLayoutSignature=buildings.map(b=>[b.uid,b.type,b.x,b.y,b.dir,b.variant].join(":")).join("|");
+    }
+    return [sceneVersion,stateIdentityRevision,s.worldVersion,s.player?.layer,s.player?.mineLevel,cachedMachineLayoutSignature].join(";");
   }
   function render(state){
     if(!state)return;resizeIfNeeded();const sig=signature(state);if(sig!==lastSignature){rebuild(state);lastSignature=sig;rebuildCount++;}
@@ -901,8 +907,14 @@ export function createWorld3D(canvas, getState) {
     if(showHover){const h=surfaceY(state,hover.x,hover.y);hoverRoot.position.set(hover.x*32,h+2.2,hover.y*32);const color=state.canBuildPreview?0x6de4bb:0xf2a46e;hoverFillMaterial.color.setHex(color);hoverEdgeMaterial.color.setHex(color);}
     if(inMine){activeViewMode=state.player?.viewMode==="third"?"third":"first";updateGameCamera(state);if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";}
     else if(activeViewMode==="map"){if(playerModel)playerModel.visible=true;firstPersonRig.visible=false;}else updateGameCamera(state);
-    const t=performance.now()*.001;if(shadowsEnabled&&renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
-    if(!inMine&&!state.paused)machineRoot.children.forEach(g=>{
+    const t=performance.now()*.001;if(renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
+    const animateDecorations=renderCount%currentTierConfig.animationStride===0;
+    const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
+    const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
+    const animationRangeSquared=animationRange*animationRange;
+    if(animateDecorations&&!inMine&&!state.paused)machineRoot.children.forEach(g=>{
+      const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
+      if(dx*dx+dz*dz>animationRangeSquared)return;
       const a=g.userData||{},b=a.stateRef;if(!b)return;syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);const running=b.status==="RUNNING";
       if(a.fan&&running){if(a.type==="wind")a.fan.rotation.z=t*2.8;else a.fan.rotation.y=t*2.5;}
       if(a.spin&&running)a.spin.rotation.y=t*1.7;
@@ -918,8 +930,10 @@ export function createWorld3D(canvas, getState) {
       if(a.glow)a.glow.material.opacity=running ? .66+Math.sin(t*4)*.18 : .18;
       if(a.itemGroup&&b.item){const p=clamp((b.moveTimer||0)/.75,0,1),n=a.itemGroup.children.length,cols=Math.min(6,n),rows=Math.ceil(n/cols);for(let i=0;i<n;i++){const m=a.itemGroup.children[i];m.position.x=((i%cols)-(cols-1)/2)*3.0;m.position.z=-((Math.floor(i/cols)-(rows-1)/2)*3.0)-(p-.5)*18;m.position.y=8.6+Math.sin(t*5+i)*.18;m.rotation.y=t*1.5+i*.45;m.rotation.x=Math.sin(t*2+i)*.1;}}
     });
-    if(!inMine&&!state.paused)nodeGroupsByKey.forEach(g=>{
+    if(animateDecorations&&!inMine&&!state.paused)nodeGroupsByKey.forEach(g=>{
       const d=g.userData?.wildDori;if(!d)return;
+      const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
+      if(dx*dx+dz*dz>animationRangeSquared)return;
       const t=performance.now()*.001,angle=t*.52+d.phase;
       const distance=d.hostile?11:34;
       g.position.x=d.baseX+Math.sin(angle)*distance;
@@ -929,38 +943,45 @@ export function createWorld3D(canvas, getState) {
       g.position.y=d.baseY+Math.sin(t*2.8+d.phase)*.08;
     });
     if(playerModel){const m=state.playerMotion||{x:state.player.x,z:state.player.y,moving:false};const base=state.player?.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,Math.floor(m.x+.5),Math.floor(m.z+.5));playerModel.position.set(m.x*32,base+1+(Number(m.y)||0)+Math.sin(t*3)*(m.moving ? .13 : .025),m.z*32);if(playerRing){playerRing.position.set(m.x*32,base+2+(Number(m.y)||0),m.z*32);playerRing.visible=state.player?.layer!=="mine";}playerModel.rotation.y=m.yaw??m.facing??0;const swing=m.moving ? Math.sin(t*9)*.48 : Math.sin(t*1.5)*.035;(playerModel.userData.legs||[]).forEach((leg,i)=>leg.rotation.x=swing*(i%2?-1:1));(playerModel.userData.arms||[]).forEach((arm,i)=>arm.rotation.x=m.moving?Math.sin(t*9+i*Math.PI)*.38:0);}
-    renderer.render(scene,camera);
+    renderer.render(scene,camera);recordRenderedFrame();
   }
   function resizeIfNeeded(){const r=canvas.getBoundingClientRect();if(Math.abs(r.width-width)>1||Math.abs(r.height-height)>1)resize();}
+  function recordRenderedFrame(){
+    renderWindowCount++;
+    const now=performance.now(),duration=now-renderWindowStart;
+    if(duration>=1000){
+      measuredRenderFps=Math.round(renderWindowCount*1000/duration);
+      renderWindowCount=0;renderWindowStart=now;
+    }
+  }
   function adaptPerformanceFrame(frameMs){
-    if(!Number.isFinite(frameMs)||frameMs<=0||frameMs>250)return;
-    perfFrameTotal+=frameMs;perfFrameCount++;
-    if(perfFrameTotal>=1000){
-      measuredFps=perfFrameCount*1000/perfFrameTotal;
-      measuredFrameMs=perfFrameTotal/perfFrameCount;
-      perfFrameTotal=0;perfFrameCount=0;
+    const changed=performanceGovernor.pushFrame(frameMs);
+    if(changed){
+      const nextTier=PERFORMANCE_TIERS.find(tier=>tier.id===changed.tier);
+      if(nextTier)applyPerformanceTier(nextTier);
     }
-    if(frameMs>21){slowFrames++;fastFrames=0;}
-    else if(frameMs<15.5){fastFrames++;slowFrames=0;}
-    else{slowFrames=Math.max(0,slowFrames-1);fastFrames=0;}
-    if(slowFrames>=24){
-      if(currentPixelRatio>minPixelRatio+.005){
-        currentPixelRatio=Math.max(minPixelRatio,Math.round(currentPixelRatio*.86*100)/100);
-        renderer.setPixelRatio(currentPixelRatio);resize();
-      }else if(renderer.shadowMap.enabled){
-        renderer.shadowMap.enabled=false;sun.castShadow=false;
-      }
-      slowFrames=0;fastFrames=0;
-    }else if(fastFrames>=240&&currentPixelRatio<basePixelRatio){
-      currentPixelRatio=Math.min(basePixelRatio,Math.round((currentPixelRatio+.035)*100)/100);
-      renderer.setPixelRatio(currentPixelRatio);resize();fastFrames=0;slowFrames=0;
-    }
+    return getPerformanceStatus();
+  }
+  function recordSimulationCost(costMs){performanceGovernor.recordSimulationCost(costMs);}
+  function getPerformanceStatus(){
+    const snapshot=performanceGovernor.snapshot();
+    return {
+      ...snapshot,backend:"webgl",fps:measuredRenderFps,renderFps:measuredRenderFps,
+      rafFps:snapshot.fps,frameP50Ms:snapshot.frameP50Ms,frameP95Ms:snapshot.frameP95Ms,
+      pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),
+      shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,
+      triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,
+      textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,
+      nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,
+      nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount
+    };
   }
   function pickTile(clientX,clientY){if(stateLayerForPicking==="mine")return null;const r=canvas.getBoundingClientRect();pointer.x=((clientX-r.left)/r.width)*2-1;pointer.y=-((clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=terrainChunks.length?raycaster.intersectObjects(terrainChunks,false)[0]:null;if(!hit?.point)return null;const x=Math.floor(hit.point.x/32+.5),z=Math.floor(hit.point.z/32+.5);return x>=0&&z>=0&&x<WORLD_W&&z<WORLD_H?{x,y:z,z}:null;}
   function pan(dx,dy){const scale=1/zoom;target.x=clamp(target.x-dx*1.6*scale,0,(WORLD_W-1)*32);target.z=clamp(target.z-dy*1.6*scale,0,(WORLD_H-1)*32);cameraUpdate();}
   function setZoom(value){zoom=clamp(value,.55,1.8);if(activeViewMode==="map"){cameraUpdate()}else{gameCamera.fov=clamp(74-(zoom-1)*38,52,88);gameCamera.updateProjectionMatrix();}}
   function center(x,y){target.set(x*32,terrainHeightAt(x,y),y*32);cameraUpdate();}
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
+  applyPerformanceTier(currentTierConfig);
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:compactDevice?"mobile":lowEndDevice?"low":shadowsEnabled?"high":"balanced",undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return {fps:Math.round(measuredFps),averageFrameMs:Number(measuredFrameMs.toFixed(2)),pixelRatio:Number(currentPixelRatio.toFixed(2)),basePixelRatio:Number(basePixelRatio.toFixed(2)),shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount};},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,setViewMode(mode){activeViewMode=mode==="map"||mode==="third"?"third":"first";gameCamera.fov=74;gameCamera.updateProjectionMatrix();},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.woodCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
 }
