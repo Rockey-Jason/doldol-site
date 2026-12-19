@@ -116,6 +116,15 @@ try {
   await menuPage.locator('[data-modal-action="1"]').press("Enter");
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
+  // Settings belong to the live game shell, so verify them after the title flow
+  // has actually started a game rather than on the hidden E2E title shell.
+  await menuPage.locator("#settings-open").click();
+  await menuPage.locator("#performance-monitor").waitFor({ state: "visible" });
+  assert.ok(await menuPage.locator("#performance-fps").textContent(),
+    "The live settings panel must expose rendered FPS after starting the game");
+  assert.ok(await menuPage.locator("#performance-hardware").textContent(),
+    "The live settings panel must expose detected device hardware");
+  await menuPage.locator("#modal-x").click();
   await menuContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
@@ -128,14 +137,6 @@ try {
     "Device profiling must choose a supported automatic quality tier");
   assert.ok(initialPerformance.deviceProfile && initialPerformance.pixelRatio > 0,
     "The renderer must expose device analysis and the active render resolution");
-  await desktop.locator("#settings-open").click();
-  await desktop.locator("#performance-monitor").waitFor({ state: "visible" });
-  assert.ok(await desktop.locator("#performance-fps").textContent(),
-    "The settings panel must expose the current rendered FPS");
-  assert.ok(await desktop.locator("#performance-hardware").textContent(),
-    "The settings panel must expose the analysed device hardware profile");
-  await desktop.locator("#modal-x").click();
-
   // Factory gameplay: real finite merger queue, upstream backpressure, FIFO release and control-room topology.
   const mergerSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMergerBackpressureTest());
   assert.equal(mergerSetup.accepted.length, 8, "Merger must accept eight finite input payloads");
