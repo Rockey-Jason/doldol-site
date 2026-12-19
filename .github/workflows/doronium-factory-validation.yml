@@ -135,7 +135,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=82' doronium-factory/index.html
+          grep -q 'factory.js?v=83' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
