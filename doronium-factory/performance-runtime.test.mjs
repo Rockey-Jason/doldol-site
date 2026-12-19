@@ -6,10 +6,13 @@ import {
   createAdaptivePerformanceGovernor
 } from "./performance-runtime.js";
 
-function feedWindow(governor, frameMs) {
+function feedWindow(governor, frameMs, renderFrameMs = frameMs) {
   let change = null;
   const count = Math.ceil(1800 / frameMs) + 1;
-  for (let i = 0; i < count; i++) change = governor.pushFrame(frameMs) || change;
+  for (let i = 0; i < count; i++) {
+    governor.recordRenderFrame(renderFrameMs);
+    change = governor.pushFrame(frameMs) || change;
+  }
   return change;
 }
 
@@ -61,6 +64,17 @@ test("sustained poor frame time downgrades quality in controlled steps", () => {
   feedWindow(governor, 33);
   assert.equal(governor.snapshot().tier, "performance");
   assert.equal(governor.snapshot().totalDowngrades, 2);
+});
+
+test("GPU-limited rendered FPS is detected even when the browser animation loop stays smooth", () => {
+  const profile = analyzeDeviceProfile({viewportWidth: 1920, cpuCores: 12, memoryGB: 16});
+  const governor = createAdaptivePerformanceGovernor(profile);
+  feedWindow(governor, 1000 / 60, 32);
+  assert.equal(governor.snapshot().tier, "high",
+    "One slow-render window should not cause a quality change");
+  feedWindow(governor, 1000 / 60, 32);
+  assert.equal(governor.snapshot().tier, "balanced",
+    "Sustained low rendered FPS must lower quality even when RAF timing remains smooth");
 });
 
 test("the performance tier steps down again when it cannot hold a usable frame rate", () => {
