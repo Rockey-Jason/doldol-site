@@ -125,7 +125,8 @@ try {
     "The live settings panel must expose rendered FPS after starting the game");
   assert.ok(await menuPage.locator("#performance-hardware").textContent(),
     "The live settings panel must expose detected device hardware");
-  await menuPage.locator("#modal-x").click();
+  await menuPage.locator("#modal-x").focus();
+  await menuPage.locator("#modal-x").press("Enter");
   await menuContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
