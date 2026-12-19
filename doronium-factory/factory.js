@@ -762,7 +762,11 @@ function renderFactoryOverview(){
   return (rank[a.group]??7)-(rank[b.group]??7)||a.name.localeCompare(b.name);
  });
  $("factory-alert-count").textContent=summary.bottleneckCount+"건";$("factory-list-count").textContent=listNodes.length+"개";
- $("factory-machine-list").innerHTML=listNodes.length?listNodes.map(node=>'<button type="button" class="factory-machine-row '+node.group+(String(selectedBuilding)===node.uid?" selected":"")+'" data-focus-factory-building="'+factoryOverviewText(node.uid)+'"><span class="factory-machine-icon">'+factoryOverviewText(node.icon)+'</span><span class="factory-machine-copy"><strong>'+factoryOverviewText(node.name)+'</strong><small>X '+node.x+' · Z '+node.y+' · '+factoryOverviewText(node.recipeName||"산업 설비")+'</small></span><span class="factory-machine-state"><b>'+factoryOverviewText(node.statusLabel)+'</b><small>'+(node.isMachine?fmt(node.producedLastMinute)+"개/분":"출력 "+fmt(node.outputQty)+"개")+" · 전력 "+Math.round(node.powerRatio*100)+"%</small></span></button>').join(""):'<div class="factory-clear-state">표시할 설비가 없습니다.</div>';
+ $("factory-machine-list").innerHTML=listNodes.length?listNodes.map(node=>{
+  const throughput=node.isMachine?fmt(node.producedLastMinute)+"개/분":"출력 "+fmt(node.outputQty)+"개";
+  const powerLabel="전력 "+Math.round(node.powerRatio*100)+"%";
+  return '<button type="button" class="factory-machine-row '+node.group+(String(selectedBuilding)===node.uid?" selected":"")+'" data-focus-factory-building="'+factoryOverviewText(node.uid)+'"><span class="factory-machine-icon">'+factoryOverviewText(node.icon)+'</span><span class="factory-machine-copy"><strong>'+factoryOverviewText(node.name)+'</strong><small>X '+node.x+' · Z '+node.y+' · '+factoryOverviewText(node.recipeName||"산업 설비")+'</small></span><span class="factory-machine-state"><b>'+factoryOverviewText(node.statusLabel)+'</b><small>'+throughput+' · '+powerLabel+'</small></span></button>';
+ }).join(""):'<div class="factory-clear-state">표시할 설비가 없습니다.</div>'
 }
 
 function renderMachineDetails(){
