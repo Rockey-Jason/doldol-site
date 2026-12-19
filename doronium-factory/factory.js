@@ -731,7 +731,7 @@ function renderFactoryOverview(){
  $("factory-system-strip").innerHTML=[
   ["설비",summary.buildingCount+"개"],["연결 포트",summary.connectedFactoryLinks+"개"],["막힘",summary.blockedLinks+"개"],
   ["전력망",summary.connectedPowerNetworks+"개"],["유체망",summary.fluidNetworkCount+"개"],
-  ["유체 이송",Number(summary.fluidDeliveredLiters||0).toFixed(1)+" L"],["창고 자원",summary.warehouseItemTypes+"종 · "+fmt(summary.warehouseItemCount)+"개"],
+  ["유체 이송",Number(summary.fluidDeliveredLiters||0).toFixed(1)+" L"],["보유 자원",summary.warehouseItemTypes+"종 · "+fmt(summary.warehouseItemCount)+"개"],
   ["오염 페널티",Number(summary.pollutionPenalty||0).toFixed(1)]
  ].map(item=>'<span class="factory-system-chip"><small>'+item[0]+'</small><b>'+item[1]+'</b></span>').join("");
  const filterLabels=[["all","전체"],["production","생산"],["logistics","물류"],["power","전력"]];
@@ -751,7 +751,7 @@ function renderFactoryOverview(){
   }).join("");
   const nodeMarkup=visibleNodes.map(node=>{
    const p=pos.get(node.uid),w=48,h=42;
-   return '<g class="factory-map-node '+node.group+'" transform="translate('+(p.x-w/2)+','+(p.y-h/2)+')"><title>'+factoryOverviewText(node.name)+' · '+factoryOverviewText(node.statusLabel)+' · '+node.x+','+node.y+'</title><rect width="'+w+'" height="'+h+'" rx="9"></rect><text class="factory-map-icon" x="'+(w/2)+'" y="17">'+factoryOverviewText(node.icon)+'</text><text class="factory-map-label" x="'+(w/2)+'" y="34">'+factoryOverviewText(node.name.length>7?node.name.slice(0,6)+"…":node.name)+'</text><circle class="factory-map-state-dot" cx="'+(w-5)+'" cy="5" r="4"></circle></g>';
+   return '<g class="factory-map-node '+node.group+'" data-focus-factory-building="'+factoryOverviewText(node.uid)+'" role="button" tabindex="0" aria-label="기계 선택: '+factoryOverviewText(node.name)+'" transform="translate('+(p.x-w/2)+','+(p.y-h/2)+')"><title>'+factoryOverviewText(node.name)+' · '+factoryOverviewText(node.statusLabel)+' · '+node.x+','+node.y+'</title><rect width="'+w+'" height="'+h+'" rx="9"></rect><text class="factory-map-icon" x="'+(w/2)+'" y="17">'+factoryOverviewText(node.icon)+'</text><text class="factory-map-label" x="'+(w/2)+'" y="34">'+factoryOverviewText(node.name.length>7?node.name.slice(0,6)+"…":node.name)+'</text><circle class="factory-map-state-dot" cx="'+(w-5)+'" cy="5" r="4"></circle></g>';
   }).join("");
   $("factory-topology-map").innerHTML='<div class="factory-map-scroll"><svg class="factory-map-svg" role="img" aria-label="실제 설치 시설과 인접 물류 연결 지도" viewBox="0 0 '+width+' '+height+'" style="min-width:'+width+'px"><defs><pattern id="factory-map-grid" width="'+cell+'" height="'+cell+'" patternUnits="userSpaceOnUse"><path d="M '+cell+' 0 L 0 0 0 '+cell+'" fill="none" stroke="#9fb6c8" stroke-opacity=".10" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#factory-map-grid)"></rect>'+edgeMarkup+nodeMarkup+'</svg></div>';
  }
