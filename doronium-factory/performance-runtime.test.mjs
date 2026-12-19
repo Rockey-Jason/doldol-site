@@ -86,9 +86,11 @@ test("background resume gaps are ignored while severe foreground stalls are coun
   const governor = createAdaptivePerformanceGovernor(profile);
   assert.equal(governor.pushFrame(1500), null);
   assert.equal(governor.snapshot().samples, 0);
+  assert.equal(governor.snapshot().tier, "high");
+  for (let i = 0; i < 12; i++) governor.pushFrame(250);
   assert.equal(governor.snapshot().tier, "balanced");
-  for (let i = 0; i < 8; i++) governor.pushFrame(250);
-  assert.equal(governor.snapshot().tier, "performance", "Repeated long foreground frames must trigger a quality reduction");
+  assert.equal(governor.snapshot().totalDowngrades, 1,
+    "Repeated long foreground frames must lower quality by one controlled tier");
 });
 
 test("simulation cost telemetry is bounded and reported separately from render frame time", () => {
