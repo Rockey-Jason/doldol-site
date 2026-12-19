@@ -52,11 +52,11 @@ The source audit covers the complete `doronium-factory/` tree (63 tracked paths)
 
 All workflows below completed successfully on main commit `36bf82c80629ee5ca7464e3c26750022c37b7ec4`:
 
-- [Doronium Factory validation #2237](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185545) — static/runtime contracts and desktop/mobile-emulation browser regression.
-- [Doronium Factory Systems Tests #189](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185519) — system/persistence regression.
-- [Dori Site Quality Gate #1109](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185601) — repository quality checks.
+- [Doronium Factory validation #2238](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185545) — static/runtime contracts and desktop/mobile-emulation browser regression.
+- [Doronium Factory Systems Tests #190](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185519) — system/persistence regression.
+- [Dori Site Quality Gate #1112](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185601) — repository quality checks.
 - [ROCKEY Pages deployment #1294](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185495) — build and deploy pipeline.
-- [GitHub Pages build/deployment #3833](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460184318) — Pages deployment.
+- [GitHub Pages build/deployment #4021](https://github.com/Rockey-Jason/doldol-site/actions/runs/50460184318) — Pages deployment.
 
 Passing CI proves the checked browser and Node scenarios, not the untested physical/account/long-session gates below.
 
