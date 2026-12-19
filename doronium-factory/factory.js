@@ -1841,9 +1841,11 @@ function updatePerformanceSettingsUI(){
  const deviceLabel=profile.compactDevice?"모바일 기기":profile.highEndDevice?"고성능 PC":"일반 PC";
  const cpuLabel=profile.cpuCores?String(profile.cpuCores)+"코어":"미확인";
  const memoryLabel=profile.memoryGB?Number(profile.memoryGB).toFixed(0)+" GB":"미확인";
+ const gpuLabel=profile.maxTextureSize?String(profile.maxTextureSize)+"px GPU":"GPU 정보 미확인";
  const set=(id,value)=>{const element=$(id);if(element)element.textContent=String(value)};
  set("performance-device",deviceLabel);
- set("performance-hardware",cpuLabel+" CPU · "+memoryLabel+" RAM");
+ set("performance-hardware",cpuLabel+" CPU · "+memoryLabel+" RAM · "+gpuLabel);
+ set("performance-target-fps",String(stats.targetFps||60)+" FPS");
  set("performance-fps",stats.fps>0?stats.fps+" FPS":"측정 중");
  set("performance-tier",stats.tierLabel||"자동 분석 중");
  set("performance-render-scale",Number(stats.pixelRatio||0).toFixed(2)+"×");
@@ -1858,7 +1860,7 @@ function settingsModal(){
  const body='<div class="setting-row"><div><strong>효과음</strong><small>건설·채집·연구 알림 소리</small></div><button class="toggle '+(S.settings.sound?"on":"")+'" id="setting-sound"><i></i></button></div>'+
  '<div class="setting-row"><div><strong>모션 감소</strong><small>UI 전환과 장식 애니메이션을 줄입니다.</small></div><button class="toggle '+(S.settings.reducedMotion?"on":"")+'" id="setting-motion"><i></i></button></div>'+
  '<section class="performance-monitor" id="performance-monitor"><header><div><strong>기기 자동 분석 · 그래픽 자동 조절</strong><small>실시간 프레임 지연에 따라 해상도·그림자·렌더 속도·장식 효과를 조절합니다.</small></div><span class="performance-auto-badge">AUTO</span></header>'+
- '<div class="performance-metrics"><div><small>기기</small><b id="performance-device">분석 중</b></div><div><small>장치 사양</small><b id="performance-hardware">분석 중</b></div><div><small>현재 FPS</small><b id="performance-fps">측정 중</b></div><div><small>그래픽 품질</small><b id="performance-tier">자동</b></div><div><small>렌더 배율</small><b id="performance-render-scale">—</b></div><div><small>프레임 지연 P95</small><b id="performance-frame-latency">측정 중</b></div><div><small>시뮬레이션 비용</small><b id="performance-simulation-cost">—</b></div><div><small>Draw calls</small><b id="performance-draw-calls">—</b></div></div>'+
+ '<div class="performance-metrics"><div><small>기기</small><b id="performance-device">분석 중</b></div><div><small>장치 사양</small><b id="performance-hardware">분석 중</b></div><div><small>현재 FPS</small><b id="performance-fps">측정 중</b></div><div><small>목표 FPS</small><b id="performance-target-fps">60 FPS</b></div><div><small>그래픽 품질</small><b id="performance-tier">자동</b></div><div><small>렌더 배율</small><b id="performance-render-scale">—</b></div><div><small>프레임 지연 P95</small><b id="performance-frame-latency">측정 중</b></div><div><small>시뮬레이션 비용</small><b id="performance-simulation-cost">—</b></div><div><small>Draw calls</small><b id="performance-draw-calls">—</b></div></div>'+
  '<div id="performance-state" class="performance-state">성능 상태 관찰 중</div>'+
  '<p>화질은 자동으로 낮아졌다가 프레임 여유가 충분히 유지되면 다시 복구됩니다. 생산·물류 시뮬레이션 틱은 건너뛰지 않습니다.</p></section>'+
  '<p>저장 방식: 로그인 상태에서는 돌이사이트 계정의 개인 클라우드에 저장됩니다. 로그아웃 상태에서는 이 브라우저에만 저장됩니다. 오프라인 생산은 진행되지 않습니다.</p><p id="account-line">계정 연결 상태 확인 중…</p>';
@@ -2228,7 +2230,7 @@ function animationFrame(time){
  const renderInterval=Math.max(1000/60,Number(world3d.getRenderIntervalMs?.())||1000/60);
  frameRenderAccumulator=Math.min(renderInterval*3,frameRenderAccumulator+frameMs);
  if(frameRenderAccumulator>=renderInterval){frameRenderAccumulator=Math.min(renderInterval*2,frameRenderAccumulator-renderInterval);drawWorld()}
- if(time-lastPerformanceUiUpdate>=500&&$("performance-monitor")){lastPerformanceUiUpdate=time;updatePerformanceSettingsUI()}
+ if(time-lastPerformanceUiUpdate>=500&&$("performance-monitor")&&$("modal-overlay")?.classList.contains("show")){lastPerformanceUiUpdate=time;updatePerformanceSettingsUI()}
  scheduleWorldFrame();
 }
 function boot(){
