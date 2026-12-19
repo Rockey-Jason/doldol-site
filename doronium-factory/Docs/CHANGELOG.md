@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19
+- Added a separate in-game Academy with 18 industrial lessons across six phases and six-step learning flow.
+- Added practical BOM, Takt Time/line-capacity, bottleneck, and conceptual factory layout tools, including validation warnings and project JSON export.
+- Stored Academy learning progress in its own versioned browser key; existing game save slots, inventory, account/cloud storage, and production data remain untouched.
+- Added Node calculation/curriculum tests and Playwright browser assertions for Academy navigation, lesson completion persistence, and interactive workshop calculations.
+
 ## 2026-12-12
 - Added the required project guidance and product, architecture, design, data, controls, asset, performance, testing, deployment, security, roadmap, and known-issues documents.
 - Recorded the web build as canonical and made unverified platform/device gates explicit.

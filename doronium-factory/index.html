@@ -8,6 +8,7 @@
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="./factory.css?v=20">
+<link rel="stylesheet" href="./academy.css?v=1">
 
 <!-- Search engine metadata -->
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -100,7 +101,7 @@
     </section>
     <aside class="control-column" id="control-column">
       <div class="panel-popover-head"><div><small>ROCKEY INDUSTRIES</small><strong>게임 시스템</strong></div><button type="button" id="panel-close" aria-label="메뉴 닫기">×</button></div>
-      <nav class="main-tabs" id="main-tabs"><button class="main-tab active" data-panel="build"><span>▦</span>건설</button><button class="main-tab" data-panel="factory"><span>◫</span>운영</button><button class="main-tab" data-panel="inventory"><span>▤</span>창고</button><button class="main-tab" data-panel="catalog"><span>⌘</span>도감·제작</button><button class="main-tab" data-panel="research"><span>⌬</span>연구</button><button class="main-tab" data-panel="mission"><span>✧</span>임무</button></nav>
+      <nav class="main-tabs" id="main-tabs"><button class="main-tab active" data-panel="build"><span>▦</span>건설</button><button class="main-tab" data-panel="factory"><span>◫</span>운영</button><button class="main-tab" data-panel="inventory"><span>▤</span>창고</button><button class="main-tab" data-panel="catalog"><span>⌘</span>도감·제작</button><button class="main-tab" data-panel="research"><span>⌬</span>연구</button><button class="main-tab" data-panel="mission"><span>✧</span>임무</button><button class="main-tab" data-panel="academy"><span>⌂</span>아카데미</button></nav>
       <section class="panel-view active" id="panel-build"><div class="panel-heading"><div><div class="section-kicker">CONSTRUCTION NETWORK</div><h2>시설 건설</h2><p>공장 부지에 생산 설비를 배치하세요.</p></div><span class="panel-count" id="build-count">0 / 40</span></div><div class="land-tools">
         <div class="land-tools-title">지형 준비</div>
         <button type="button" data-land-tool="flatten">▱ 땅 평탄화</button>
@@ -119,6 +120,35 @@
       </section>
       <section class="panel-view" id="panel-research"><div class="panel-heading"><div><div class="section-kicker">TECHNOLOGY & DEVELOPMENT</div><h2>연구 센터</h2><p>기술을 연구해 새로운 산업 시대를 여세요.</p></div><span class="panel-count" id="research-progress-label">0 / 18</span></div><div class="research-progress"><div class="progress-label"><span>기술 완성도</span><b id="research-percent">0%</b></div><div class="progress-track"><i id="research-progress-bar"></i></div></div><div class="research-tree" id="research-tree"></div><section class="skill-tree-panel"><div class="skill-tree-heading"><div><div class="section-kicker">ENGINEER SPECIALIZATION</div><h3>엔지니어 스킬 트리</h3><p>스토리·연구·탐험 마일스톤으로 최대 15포인트를 획득합니다.</p></div><div class="skill-tree-count"><strong id="skill-point-count">1 / 15 포인트</strong><small id="skill-tree-progress">0 / 20 습득</small></div></div><div id="skill-tree" class="skill-tree"></div></section></section>
       <section class="panel-view" id="panel-mission"><div class="panel-heading"><div><div class="section-kicker">ORBIT MISSION CONTROL</div><h2>임무 · 스토리</h2><p>행성의 비밀을 밝히고 산업을 복구하세요.</p></div><span class="orbit-status">ORBIT <b id="orbit-level">01</b></span></div><div class="orbit-message"><div class="orbit-avatar">O</div><div><strong>ORBIT / 공장 관리 AI</strong><p id="orbit-dialogue">“Factory status: UNKNOWN. 복구 엔지니어, 시스템을 초기화합니다.”</p></div></div><div class="story-chapters" id="story-chapters"></div><div class="mission-list" id="mission-list"></div></section>
+      <section class="panel-view academy-panel" id="panel-academy">
+        <div class="academy-shell" id="academy-root">
+          <header class="academy-hero">
+            <div class="academy-hero-kicker">ROCKEY INDUSTRIES · FACTORY EDUCATION</div>
+            <h2>DORONIUM FACTORY ACADEMY</h2>
+            <p>공장을 설계하는 원리부터 자동화·품질·안전·경영까지 배우고, 직접 설계안을 만들어 보세요.</p>
+          </header>
+          <div class="academy-progress" id="academy-progress" aria-live="polite"></div>
+          <nav class="academy-phase-nav" id="academy-phase-nav" aria-label="아카데미 교육 단계"></nav>
+          <div class="academy-course-layout">
+            <section class="academy-lesson-list" id="academy-lesson-list" aria-label="교육 과정 목록"></section>
+            <article class="academy-lesson-detail" id="academy-lesson-detail" aria-live="polite"></article>
+          </div>
+          <section class="academy-workshop" id="academy-workshop">
+            <header class="academy-workshop-heading">
+              <div>
+                <small>ACADEMY PROJECT 01 · PRACTICAL ENGINEERING</small>
+                <h3>실제 공장 설계 워크숍</h3>
+                <p>문구 정리 키트 공장을 예제로 BOM, 생산능력, 병목, 공장 배치도를 직접 설계합니다.</p>
+              </div>
+            </header>
+            <div class="academy-workshop-tabs" id="academy-workshop-tabs" aria-label="설계 실습 도구"></div>
+            <div id="academy-workshop-content"></div>
+          </section>
+          <aside class="academy-disclaimer">
+            이 아카데미는 산업 개념을 익히는 교육용 시뮬레이션입니다. 실제 공장 건설·건축·전기·소방·환경·산업안전 설계와 인허가를 대신하지 않으며, 실제 사업에는 현장 조사와 자격 있는 전문가의 검토가 필요합니다.
+          </aside>
+        </div>
+      </section>
     </aside>
   </main>
   <div class="bottom-dock"><div class="dock-left"><span class="dock-led"></span><b id="system-state">시스템 정상</b><span class="dock-separator"></span><span id="sim-speed">시뮬레이션 1×</span><button id="pause-sim" class="dock-control">Ⅱ 일시정지</button><button id="speed-sim" class="dock-control">속도 1×</button></div><div class="dock-right"><span id="save-message">자동 저장 대기</span><button class="dock-control" id="save-now">지금 저장</button></div></div>
@@ -189,5 +219,6 @@
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
 <script type="module" src="./factory.js?v=80"></script>
+<script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
