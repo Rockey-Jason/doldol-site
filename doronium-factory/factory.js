@@ -12,6 +12,7 @@ import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fl
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
+import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 let createClient = null;
 
@@ -481,6 +482,7 @@ function freshState(seed=827142){
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, selectedLandTool=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
+let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null;
 let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={networks:[],deliveries:[],sourceDraws:[],connectorNetworks:{},consumerNetworks:{},totals:{producedLiters:0,deliveredLiters:0,storedLiters:0,overflowLiters:0}};
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
@@ -683,24 +685,109 @@ function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,M
 function renderFactory(){
  const p=currentPower(),built=S.buildings.length;
  const activeFluidNetworks=fluidNetworkSnapshot.networks.filter(network=>["RUNNING","STORED","FLOWING"].includes(network.status)).length;
-  const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["💧","유체 네트워크",activeFluidNetworks+"개 · "+Number(fluidNetworkSnapshot.totals.deliveredLiters||0).toFixed(1)+" L 이송"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
+ const lines=[["⚡","전력 생산",fmt(p.gen)+" kW"],["ϟ","전력 요구",fmt(p.totalUsed||p.used)+" kW"],["💧","유체 네트워크",activeFluidNetworks+"개 · "+Number(fluidNetworkSnapshot.totals.deliveredLiters||0).toFixed(1)+" L 이송"],["🏭","설비 수",built+" 개"],["💎","도로늄 생산",fmt(S.stats.produced.doronium_normal||0)+" 개"]];
  $("operation-cards").innerHTML=lines.map(x=>'<div class="operation-card"><small>'+x[0]+" "+x[1]+'</small><strong>'+x[2]+'</strong><em>실시간 운영 지표</em></div>').join("");
- renderMachineDetails();renderEvents();
+ renderMachineDetails();renderEvents();renderFactoryOverview();
 }
+
+function factoryOverviewText(value){
+ return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+function focusFactoryBuilding(uid){
+ const building=S.buildings.find(row=>String(row.uid)===String(uid));
+ if(!building)return false;
+ selectedBuilding=building.uid;selectedBuild=null;selectedLandTool=null;
+ renderMachineDetails();world3d.center(building.x,building.y);drawWorld();
+ toast((buildingDef(building.type)?.name||building.type)+" 위치로 이동했습니다.");
+ return true;
+}
+function renderFactoryOverview(){
+ const root=$("factory-overview");if(!root)return;
+ const power=currentPower(),report=analyzeFactoryOverview({
+  buildings:S.buildings,getDefinition:buildingDef,getRecipe:recipeFor,isBeltType,
+  directions:DIRS,powerSnapshot:power,fluidSnapshot:fluidNetworkSnapshot,
+  seconds:S.seconds,inventory:S.inventory||{},mergerQueueCapacity:MERGER_QUEUE_CAPACITY
+ });
+ lastFactoryOverview=report;
+ const summary=report.summary,issueUIDs=new Set(report.bottlenecks.map(issue=>issue.uid));
+ const categoryFilter=node=>factoryOverviewFilter==="all"||
+  (factoryOverviewFilter==="production"&&node.isMachine)||
+  (factoryOverviewFilter==="logistics"&&(node.isBelt||node.category==="logistics"))||
+  (factoryOverviewFilter==="power"&&node.category==="power");
+ const visibleNodes=report.nodes.filter(node=>categoryFilter(node)&&(!factoryOverviewIssuesOnly||issueUIDs.has(node.uid)));
+ const visibleUIDs=new Set(visibleNodes.map(node=>node.uid));
+ const visibleEdges=report.edges.filter(edge=>visibleUIDs.has(edge.from)&&visibleUIDs.has(edge.to));
+ const quality=summary.averageQuality===null?"기록 대기":summary.averageQuality.toFixed(1);
+ const purity=summary.averagePurity===null?"기록 대기":summary.averagePurity.toFixed(1);
+ const kpis=[
+  ["⚡","총 발전량",fmt(summary.totalGenerationKW)+" kW","발전기 합산"],
+  ["ϟ","총 소비량",fmt(summary.totalConsumptionKW)+" kW","설비 요구량"],
+  ["↗","예비 전력",(summary.reservePowerKW>=0?"+":"")+fmt(summary.reservePowerKW)+" kW",summary.reservePowerKW>=0?"사용 가능 여유":"전력 부하 초과"],
+  ["◉","가동 설비",summary.runningMachineCount+" / "+summary.machineCount,Math.round(summary.activeMachinePercent)+"% 가동률"],
+  ["▰","최근 60초 생산",fmt(summary.producedLastMinute)+" 개","완료 출력 기준"],
+  ["◇","평균 품질 / 순도",quality+" / "+purity,"완료 생산 이력 기준"]
+ ];
+ $("factory-live-kpis").innerHTML=kpis.map(item=>'<article class="factory-kpi"><div class="factory-kpi-label"><span>'+item[0]+'</span>'+item[1]+'</div><strong>'+item[2]+'</strong><small>'+item[3]+'</small></article>').join("");
+ $("factory-system-strip").innerHTML=[
+  ["설비",summary.buildingCount+"개"],["연결 포트",summary.connectedFactoryLinks+"개"],["막힘",summary.blockedLinks+"개"],
+  ["전력망",summary.connectedPowerNetworks+"개"],["유체망",summary.fluidNetworkCount+"개"],
+  ["유체 이송",Number(summary.fluidDeliveredLiters||0).toFixed(1)+" L"],["보유 자원",summary.warehouseItemTypes+"종 · "+fmt(summary.warehouseItemCount)+"개"],
+  ["오염 페널티",Number(summary.pollutionPenalty||0).toFixed(1)]
+ ].map(item=>'<span class="factory-system-chip"><small>'+item[0]+'</small><b>'+item[1]+'</b></span>').join("");
+ const filterLabels=[["all","전체"],["production","생산"],["logistics","물류"],["power","전력"]];
+ $("factory-overview-filters").innerHTML=filterLabels.map(([id,label])=>'<button type="button" class="factory-filter-chip '+(factoryOverviewFilter===id?"active":"")+'" data-factory-filter="'+id+'">'+label+'</button>').join("")+
+  '<button type="button" class="factory-filter-chip factory-issues-filter '+(factoryOverviewIssuesOnly?"active":"")+'" data-factory-issues-only="true">⚠ 문제만 보기</button>';
+ if(!visibleNodes.length){
+  $("factory-topology-map").innerHTML='<div class="factory-map-empty"><span>⌖</span><strong>'+(S.buildings.length?"현재 필터에 해당하는 설비가 없습니다.":"아직 설치된 공장이 없습니다.")+'</strong><p>건설 메뉴에서 채굴·가공·전력·컨베이어·창고를 설치하면 실제 연결 구조가 여기에 표시됩니다.</p></div>';
+ }else{
+  const minX=Math.min(...visibleNodes.map(node=>node.x)),maxX=Math.max(...visibleNodes.map(node=>node.x));
+  const minY=Math.min(...visibleNodes.map(node=>node.y)),maxY=Math.max(...visibleNodes.map(node=>node.y));
+  const spanX=maxX-minX+1,spanY=maxY-minY+1,cell=58,pad=44;
+  const width=Math.max(520,spanX*cell+pad*2),height=Math.max(270,spanY*cell+pad*2);
+  const pos=new Map(visibleNodes.map(node=>[node.uid,{x:pad+(node.x-minX)*cell+cell/2,y:pad+(node.y-minY)*cell+cell/2}]));
+  const edgeMarkup=visibleEdges.map(edge=>{
+   const a=pos.get(edge.from),b=pos.get(edge.to);if(!a||!b)return "";
+   return '<line class="factory-map-edge '+edge.state+'" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'"><title>'+factoryOverviewText(edge.itemID||"연결")+" · "+edge.quantity+"개"+(edge.blocked?" · 하류 정체":"")+'</title></line>';
+  }).join("");
+  const nodeMarkup=visibleNodes.map(node=>{
+   const p=pos.get(node.uid),w=48,h=42;
+   return '<g class="factory-map-node '+node.group+'" data-focus-factory-building="'+factoryOverviewText(node.uid)+'" role="button" tabindex="0" aria-label="기계 선택: '+factoryOverviewText(node.name)+'" transform="translate('+(p.x-w/2)+','+(p.y-h/2)+')"><title>'+factoryOverviewText(node.name)+' · '+factoryOverviewText(node.statusLabel)+' · '+node.x+','+node.y+'</title><rect width="'+w+'" height="'+h+'" rx="9"></rect><text class="factory-map-icon" x="'+(w/2)+'" y="17">'+factoryOverviewText(node.icon)+'</text><text class="factory-map-label" x="'+(w/2)+'" y="34">'+factoryOverviewText(node.name.length>7?node.name.slice(0,6)+"…":node.name)+'</text><circle class="factory-map-state-dot" cx="'+(w-5)+'" cy="5" r="4"></circle></g>';
+  }).join("");
+  $("factory-topology-map").innerHTML='<div class="factory-map-scroll"><svg class="factory-map-svg" role="img" aria-label="실제 설치 시설과 인접 물류 연결 지도" viewBox="0 0 '+width+' '+height+'" style="min-width:'+width+'px"><defs><pattern id="factory-map-grid" width="'+cell+'" height="'+cell+'" patternUnits="userSpaceOnUse"><path d="M '+cell+' 0 L 0 0 0 '+cell+'" fill="none" stroke="#9fb6c8" stroke-opacity=".10" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#factory-map-grid)"></rect>'+edgeMarkup+nodeMarkup+'</svg></div>';
+ }
+ const issues=report.bottlenecks.slice(0,3);
+ $("factory-bottlenecks").innerHTML=issues.length?issues.map((issue,index)=>'<button type="button" class="factory-bottleneck '+(issue.severity>=90?"critical":"warning")+'" data-focus-factory-building="'+factoryOverviewText(issue.uid)+'"><span class="factory-bottleneck-rank">'+(index+1)+'</span><span class="factory-bottleneck-copy"><strong>'+factoryOverviewText(issue.name)+' · '+factoryOverviewText(issue.code)+'</strong><small>'+factoryOverviewText(issue.reason)+'</small></span><span class="factory-bottleneck-arrow">↗</span></button>').join(""):'<div class="factory-clear-state"><span>✓</span><strong>현재 감지된 주요 병목이 없습니다.</strong><small>실제 생산 이력과 설비 상태를 기준으로 갱신됩니다.</small></div>';
+ const listNodes=visibleNodes.slice().sort((a,b)=>{
+  const rank={fault:0,blocked:1,power:2,starved:3,warning:4,running:5,idle:6};
+  return (rank[a.group]??7)-(rank[b.group]??7)||a.name.localeCompare(b.name);
+ });
+ $("factory-alert-count").textContent=summary.bottleneckCount+"건";$("factory-list-count").textContent=listNodes.length+"개";
+ $("factory-machine-list").innerHTML=listNodes.length?listNodes.map(node=>{
+  const throughput=node.isMachine?fmt(node.producedLastMinute)+"개/분":"출력 "+fmt(node.outputQty)+"개";
+  const powerLabel="전력 "+Math.round(node.powerRatio*100)+"%";
+  return '<button type="button" class="factory-machine-row '+node.group+(String(selectedBuilding)===node.uid?" selected":"")+'" data-focus-factory-building="'+factoryOverviewText(node.uid)+'"><span class="factory-machine-icon">'+factoryOverviewText(node.icon)+'</span><span class="factory-machine-copy"><strong>'+factoryOverviewText(node.name)+'</strong><small>X '+node.x+' · Z '+node.y+' · '+factoryOverviewText(node.recipeName||"산업 설비")+'</small></span><span class="factory-machine-state"><b>'+factoryOverviewText(node.statusLabel)+'</b><small>'+throughput+' · '+powerLabel+'</small></span></button>';
+ }).join(""):'<div class="factory-clear-state">표시할 설비가 없습니다.</div>'
+}
+
 function renderMachineDetails(){
  const el=$("machine-details"),b=S.buildings.find(x=>x.uid===selectedBuilding);
  if(!b){el.innerHTML='<div class="inspector-empty"><span>⌖</span><strong>월드에서 기계를 선택하세요</strong><p>기계를 선택하면 레시피, 온도·압력 조건, 입출력 버퍼와 상태를 확인할 수 있습니다.</p></div>';return}
  const d=buildingDef(b.type),recipe=recipeFor(b);
  const input=Object.entries(b.input||{}).map(([id,n])=>(RESOURCE[id]?.icon||"◆")+" "+fmt(n)+" "+(RESOURCE[id]?.name||id)).join(" · ")||"없음";
  const output=b.output?(RESOURCE[b.output.id]?.icon||"◆")+" "+fmt(b.output.qty)+" "+(RESOURCE[b.output.id]?.name||b.output.id):"없음";
- const status=({RUNNING:"가동 중",BROWNOUT_RUNNING:"저전력 가동",PAUSED_POWER:"전력 부족",PAUSED_OUTPUT:"출력 대기",PAUSED_CONTROL:"통제 컴퓨터 일시정지",PAUSED_FAILURE:"고장 · 정비 필요",WAITING_INPUT:"원료 부족",NO_INPUT:"원료 부족",BROKEN:"고장",COOLING:"온도·압력 조정 중",ERROR:"공정 오류",DEPLETED:"매장량 고갈",GROWING:"자원 성장 중",CONFIG_REQUIRED:"복제 대상을 선택하세요",INVALID_COPY_TARGET:"복제 불가 품목",QUALITY_PASS:"품질 검사 통과",QUALITY_REJECTED:"품질 검사 반려",SHIPPED:"출하 완료",SORTING:"분류 중",DISTRIBUTING:"분배 중",MERGING:"합류 중",ELEVATING:"이송 중",INSERTING:"자동 삽입 중"})[b.status]||"대기";
+ const status=({RUNNING:"가동 중",BROWNOUT_RUNNING:"저전력 가동",PAUSED_POWER:"전력 부족",PAUSED_OUTPUT:"출력 대기",PAUSED_INPUT:"입력 큐 가득 참",PAUSED_CONTROL:"통제 컴퓨터 일시정지",PAUSED_FAILURE:"고장 · 정비 필요",WAITING_INPUT:"원료 부족",NO_INPUT:"원료 부족",BROKEN:"고장",COOLING:"온도·압력 조정 중",ERROR:"공정 오류",DEPLETED:"매장량 고갈",GROWING:"자원 성장 중",CONFIG_REQUIRED:"복제 대상을 선택하세요",INVALID_COPY_TARGET:"복제 불가 품목",QUALITY_PASS:"품질 검사 통과",QUALITY_REJECTED:"품질 검사 반려",SHIPPED:"출하 완료",SORTING:"분류 중",DISTRIBUTING:"분배 중",MERGING:"합류 중",ELEVATING:"이송 중",INSERTING:"자동 삽입 중"})[b.status]||"대기";
  const compatible=d?.catalogStation?Object.values(CATALOG_RECIPES).filter(r=>recipeSupportsStation(r,d.catalogStation)):[];
  const recipeSelect=compatible.length?'<div class="catalog-machine-recipe"><label for="machine-recipe-select">설비 레시피 선택</label><select id="machine-recipe-select">'+compatible.map(r=>'<option value="'+r.id+'" '+((b.recipeId||d.defaultRecipe||"")===r.id?"selected":"")+'>'+r.name+'</option>').join("")+'</select><small>'+compatible.length+'개 공정 지원 · 생산 중이거나 출력이 남아 있으면 변경할 수 없습니다.</small></div>':"";
  const isCopier=b.type==="catalog_resource_copier"||b.type==="catalog_item_copier";
  const copyable=Object.entries(RESOURCE).filter(([id,item])=>b.type!=="catalog_resource_copier"||["raw","material","rare","special","doronium","final"].includes(item.kind));
  const copyControl=isCopier?'<div class="catalog-machine-recipe"><label for="machine-copy-item-select">복제할 '+(b.type==="catalog_resource_copier"?"자원":"아이템")+' 선택</label><select id="machine-copy-item-select"><option value="">복제 대상 선택</option>'+copyable.map(([id,item])=>'<option value="'+id+'" '+(b.copyItemId===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><small>선택한 원본을 창고에 1개 이상 보유해야 합니다. 복제품은 합성 아이템으로 표시되어 비합성 도로늄 제조에는 사용할 수 없습니다.</small><b>누적 복제 '+fmt(b.copyCount||0)+'개 · 기준 원본 보유 '+(b.copyItemId?fmt(availableItemCount(S,b.copyItemId)):"—")+'</b></div>':"";
- const filterControl=b.type==="catalog_sorter"?'<div class="catalog-machine-recipe"><label for="machine-filter-select">분류 기준</label><select id="machine-filter-select"><option value="">전체 아이템은 정면으로</option>'+Object.entries(RESOURCE).map(([id,item])=>'<option value="'+id+'" '+(b.filterItemId===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><small>선택한 아이템은 정면, 나머지는 오른쪽 출구로 보냅니다.</small></div>':"";
- const logisticsInfo=b.type==="catalog_shipping_center"?'<div class="machine-buffer"><span>누적 출하</span><b>'+fmt(b.shipped||0)+'개 · 최근 '+(RESOURCE[b.lastShipment]?.name||"없음")+'</b></div>':b.type==="catalog_quality_checker"||b.type==="catalog_auto_quality_checker"?'<div class="machine-buffer"><span>검사 결과</span><b>통과 '+fmt(b.passed||0)+'개 · 반려 '+fmt(b.rejected||0)+'개</b></div>':"";
+ const sorterRule=normalizeSorterRule(b.sorterRule||{itemID:b.filterItemId||""});
+ const sorterDirectionOptions=selected=>DIRS.map((direction,index)=>'<option value="'+index+'" '+(Number(selected)===index?"selected":"")+'>'+direction.name+'</option>').join("");
+ const sorterCategoryOptions=[["all","전체 종류"],...([...new Set(Object.values(RESOURCE).map(item=>item.kind).filter(Boolean))].sort().map(kind=>[kind,({raw:"원자재",material:"재료",part:"부품",rare:"희귀 자원",fluid:"유체",doronium:"도로늄",final:"최종 결정",machine:"설비",packaged:"포장품",special:"특수"}[kind]||kind)]))];
+ const filterControl=b.type==="catalog_sorter"?'<div class="catalog-machine-recipe factory-sorter-settings"><strong>분류 규칙 · 1개 규칙</strong><label for="machine-filter-select">아이템 ID</label><select id="machine-filter-select"><option value="">모든 아이템</option>'+Object.entries(RESOURCE).map(([id,item])=>'<option value="'+id+'" '+(sorterRule.itemID===id?"selected":"")+'>'+item.name+'</option>').join("")+'</select><label for="machine-sort-category">아이템 종류</label><select id="machine-sort-category">'+sorterCategoryOptions.map(([id,label])=>'<option value="'+id+'" '+(sorterRule.category===id?"selected":"")+'>'+label+'</option>').join("")+'</select><div class="factory-sorter-thresholds"><label>최소 품질<input id="machine-sort-min-quality" type="number" min="0" max="100" step="1" value="'+sorterRule.minimumQuality+'"></label><label>최소 순도<input id="machine-sort-min-purity" type="number" min="0" max="100" step="1" value="'+sorterRule.minimumPurity+'"></label></div><label for="machine-sort-synthetic">합성 여부</label><select id="machine-sort-synthetic"><option value="any" '+(sorterRule.syntheticMode==="any"?"selected":"")+'>전체</option><option value="natural" '+(sorterRule.syntheticMode==="natural"?"selected":"")+'>비합성만</option><option value="synthetic" '+(sorterRule.syntheticMode==="synthetic"?"selected":"")+'>합성만</option></select><label for="machine-sort-material-grade">소재 등급</label><input id="machine-sort-material-grade" type="text" maxlength="24" placeholder="전체 등급" value="'+(sorterRule.materialGrade||"")+'"><label for="machine-sort-packaging">포장 상태</label><select id="machine-sort-packaging"><option value="any" '+(sorterRule.packagingMode==="any"?"selected":"")+'>전체</option><option value="packaged" '+(sorterRule.packagingMode==="packaged"?"selected":"")+'>포장된 아이템</option><option value="unpackaged" '+(sorterRule.packagingMode==="unpackaged"?"selected":"")+'>미포장 아이템</option></select><div class="factory-sorter-directions"><label>통과 방향<select id="machine-sort-pass-dir">'+sorterDirectionOptions(b.sorterPassDir??b.dir??1)+'</select></label><label>반려 방향<select id="machine-sort-reject-dir">'+sorterDirectionOptions(b.sorterRejectDir??(((Number(b.dir)||1)+1)%4))+'</select></label></div><small>규칙에 모두 일치하면 통과 방향, 하나라도 다르면 반려 방향으로 보냅니다. 하류가 막히면 출력 버퍼에서 대기합니다.</small></div>':"";
+ 
+ const logisticsInfo=b.type==="catalog_merger"?'<div class="machine-buffer"><span>합류 입력 큐</span><b>'+(Array.isArray(b.mergeQueue)?b.mergeQueue.length:0)+' / '+MERGER_QUEUE_CAPACITY+'개 · FIFO 순서</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+(b.output?((RESOURCE[b.output.id]?.name||b.output.id)+" × "+fmt(b.output.qty)):"비어 있음")+'</b></div>':b.type==="catalog_shipping_center"?'<div class="machine-buffer"><span>누적 출하</span><b>'+fmt(b.shipped||0)+'개 · 최근 '+(RESOURCE[b.lastShipment]?.name||"없음")+'</b></div>':b.type==="catalog_quality_checker"||b.type==="catalog_auto_quality_checker"?'<div class="machine-buffer"><span>검사 결과</span><b>통과 '+fmt(b.passed||0)+'개 · 반려 '+fmt(b.rejected||0)+'개</b></div>':"";
+ 
  const automationControl=b.type==="catalog_control_computer"?'<div class="machine-buffer"><span>공장 전체 자동화</span><b>'+(S.factoryAutomationPaused?"일시 정지 중":"가동 중")+'</b></div><button class="action-button '+(S.factoryAutomationPaused?"gold-button":"secondary")+'" id="machine-automation">'+(S.factoryAutomationPaused?"전체 생산 재개":"전체 생산 일시정지")+'</button>':"";
  const climateMarkup=["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)?'<div class="machine-buffer"><span>환경 보호 범위</span><b>반경 7타일 · 전력 80% 이상에서 작동</b></div>':"";
  const isElevator=["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(b.type);
@@ -749,7 +836,21 @@ function renderMachineDetails(){
  const copySelect=$("machine-copy-item-select");
  if(copySelect)copySelect.onchange=()=>{b.copyItemId=copySelect.value||null;b.progress=0;b.status="IDLE";markDirty();renderMachineDetails();toast("복제 대상 설정 완료")};
  const filterSelect=$("machine-filter-select");
- if(filterSelect)filterSelect.onchange=()=>{b.filterItemId=filterSelect.value||null;markDirty();renderMachineDetails();toast("아이템 분류 기준 설정 완료")};
+ const saveSorterRule=patch=>{
+  b.sorterRule=normalizeSorterRule({...sorterRule,...patch});
+  b.filterItemId=b.sorterRule.itemID||null;
+  markDirty();renderMachineDetails();renderFactoryOverview();
+ };
+ if(filterSelect)filterSelect.onchange=()=>saveSorterRule({itemID:filterSelect.value||""});
+ const sortCategory=$("machine-sort-category");if(sortCategory)sortCategory.onchange=()=>saveSorterRule({category:sortCategory.value});
+ const sortQuality=$("machine-sort-min-quality");if(sortQuality)sortQuality.onchange=()=>saveSorterRule({minimumQuality:clamp(Number(sortQuality.value)||0,0,100)});
+ const sortPurity=$("machine-sort-min-purity");if(sortPurity)sortPurity.onchange=()=>saveSorterRule({minimumPurity:clamp(Number(sortPurity.value)||0,0,100)});
+ const sortSynthetic=$("machine-sort-synthetic");if(sortSynthetic)sortSynthetic.onchange=()=>saveSorterRule({syntheticMode:sortSynthetic.value});
+ const sortPackaging=$("machine-sort-packaging");if(sortPackaging)sortPackaging.onchange=()=>saveSorterRule({packagingMode:sortPackaging.value});
+ const sortMaterialGrade=$("machine-sort-material-grade");if(sortMaterialGrade)sortMaterialGrade.onchange=()=>saveSorterRule({materialGrade:sortMaterialGrade.value.trim()});
+ const sortPassDir=$("machine-sort-pass-dir");if(sortPassDir)sortPassDir.onchange=()=>{b.sorterPassDir=clamp(Number(sortPassDir.value)||0,0,3);markDirty();renderMachineDetails();renderFactoryOverview()};
+ const sortRejectDir=$("machine-sort-reject-dir");if(sortRejectDir)sortRejectDir.onchange=()=>{b.sorterRejectDir=clamp(Number(sortRejectDir.value)||0,0,3);markDirty();renderMachineDetails();renderFactoryOverview()};
+ 
  const recipeControl=$("machine-recipe-select");
  if(recipeControl)recipeControl.onchange=()=>{
   const next=CATALOG_RECIPES[recipeControl.value];
@@ -929,6 +1030,9 @@ function createOutput(b,id,qty,meta){
  const payload={id,qty,meta:outputMeta,stackID:"CS-"+String(b.uid||b.type)+"-"+S.tick+"-"+id};
  if(!commitCompletionBuffer(b,payload)){b.status="PAUSED_OUTPUT";return false}
  recordCustody(id,qty,"MACHINE_PROCESS:"+String(b.uid||b.type),"BUILDING_OUTPUT:"+String(b.uid||b.type),"PRODUCTION_OUTPUT",outputMeta,lineage);
+ b.productionHistory=Array.isArray(b.productionHistory)?b.productionHistory:[];
+ b.productionHistory.push({tick:S.tick,seconds:S.seconds,itemID:String(id),quantity:Math.max(0,Math.floor(Number(qty)||0)),quality:Number(outputMeta.quality??90),purity:Number(outputMeta.purity??90)});
+ if(b.productionHistory.length>120)b.productionHistory.splice(0,b.productionHistory.length-120);
  b.status="PAUSED_OUTPUT";S.stats.produced[id]=(S.stats.produced[id]||0)+qty;log(RESOURCE[id].name+" 생산 · "+fmt(qty)+"개");markDirty();return true;
 }function isBridgeType(type){return ["catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)}
 function isBridgeBuilding(building){return !!building&&isBridgeType(building.type)}
@@ -1464,7 +1568,13 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  if(createOutput(b,id,r.qty||1,meta)){b.progress=0;b.activeMeta=null;b.activeRecipe=null}
 }
 function logisticsDirection(b,item){
- if(b.type==="catalog_sorter"&&b.filterItemId&&item.id!==b.filterItemId)return ((b.dir||1)+1)%4;
+ if(b.type==="catalog_sorter"){
+  const rule=b.sorterRule||{itemID:b.filterItemId||""};
+  const passed=matchesSorterRule(item,rule,RESOURCE[item?.id]);
+  const passDirection=Number.isInteger(b.sorterPassDir)?b.sorterPassDir:((Number(b.dir)||1)%4);
+  const rejectDirection=Number.isInteger(b.sorterRejectDir)?b.sorterRejectDir:((passDirection+1)%4);
+  return passed?passDirection:rejectDirection;
+ }
  if(b.type==="catalog_distributor"){
   const choices=[0,1,2,3].map(offset=>((b.dir||1)+((b.distributionCursor||0)+offset))%4);
   const route=choices.find(dir=>{
@@ -1475,6 +1585,7 @@ function logisticsDirection(b,item){
  }
  return Number.isInteger(b.outputDir)?b.outputDir:(b.dir||1);
 }
+
 function ensureMineElevatorBuffer(level){
  S.mineElevatorBuffers??={};
  const key=String(clamp(Number(level)||1,1,MINE_LEVELS));
@@ -1514,8 +1625,15 @@ function transferElevatorBuffer(building,action){
  }
  building.liftLevel=level;markDirty();renderMachineDetails();renderInventory();
 }
-function acceptFactoryLogisticsItem(target,item){
+function acceptFactoryLogisticsItem(target,item,source=null){
  const type=target.type,copy={id:item.id,qty:item.qty,meta:{...(item.meta||{})},stackID:item.stackID||null};
+ if(type==="catalog_merger"){
+  const sourceOwner=source?(isBeltType(source.type)?"BELT:":"BUILDING_OUTPUT:")+String(source.uid||source.type):"UNKNOWN";
+  const queued=enqueueMergerPayload(sanitizeMergerQueue(target.mergeQueue,MERGER_QUEUE_CAPACITY),copy,sourceOwner,MERGER_QUEUE_CAPACITY);
+  if(!queued.accepted){target.status="PAUSED_INPUT";return false}
+  target.mergeQueue=queued.queue;target.status="MERGING";return true;
+ }
+
  if(type==="storage"||type==="warehouse"){
   addItem(copy.id,copy.qty,copy.meta,false);log("물류 센터 회수 · "+(RESOURCE[copy.id]?.name||copy.id));return true;
  }
@@ -1620,6 +1738,24 @@ function tickFluids(dt,power){
  if(result.deliveries.length||result.sourceDraws.length)markDirty();
  return result;
 }
+function tickMergerBuffers(){
+ for(const building of S.buildings){
+  if(building.type!=="catalog_merger")continue;
+  const before=Array.isArray(building.mergeQueue)?building.mergeQueue:[];
+  const safe=sanitizeMergerQueue(before,MERGER_QUEUE_CAPACITY);
+  if(!Array.isArray(building.mergeQueue)||safe.length!==before.length){building.mergeQueue=safe;markDirty()}
+  if(building.output||!building.mergeQueue.length)continue;
+  const next=dequeueMergerPayload(building.mergeQueue);
+  if(!next.entry)continue;
+  building.mergeQueue=next.queue;
+  const item=next.entry.payload;
+  building.output={...item,meta:{...(item.meta||{})},stackID:item.stackID||("MERGE-"+String(building.uid)+"-"+String(S.tick))};
+  building.outputDir=Number.isInteger(building.mergerOutputDir)?building.mergerOutputDir:((Number(building.dir)||1)%4);
+  building.status="MERGING";
+  recordCustody(item.id,item.qty,"BUILDING_INPUT:"+String(building.uid),"BUILDING_OUTPUT:"+String(building.uid),"MERGER_RELEASE",item.meta||{},item.meta?.sourceStackIDs||[]);
+  markDirty();
+ }
+}
 function tickBelts(dt){
  const moved=transferConveyorItems({
   buildings:S.buildings,
@@ -1627,11 +1763,12 @@ function tickBelts(dt){
   isBelt:isBeltType,
   directions:DIRS,
   deltaSeconds:dt,
-  acceptItem:(target,item)=>acceptFactoryLogisticsItem(target,item)
+  acceptItem:(target,item,source)=>acceptFactoryLogisticsItem(target,item,source)
  });
  for(const transfer of moved.transfers||[])recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,{},transfer.sourceStackIDs||[]);
  if(moved.beltMoves||moved.outputMoves)markDirty();
 }
+
 function tick(dt){
  if(S.paused||S.victory)return;
  const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[]};
@@ -1643,7 +1780,7 @@ function tick(dt){
   FAILURE_CHECK(){for(const candidate of context.failureCandidates){const machine=S.buildings.find(row=>String(row.uid||row.type)===candidate.machineID);if(!machine)continue;machine.tick=S.tick;const hazard=calculateFailureHazard(candidate.profile,candidate.risks,candidate.deltaSeconds);const event=rollMachineFailure(S.runtime,machine,candidate.profile,hazard);if(event)context.pendingFailures.push(event)}},
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
-  CONVEYOR_TRANSFER(){tickBelts(dt)},
+  CONVEYOR_TRANSFER(){tickMergerBuffers();tickBelts(dt)},
   METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
@@ -1740,6 +1877,14 @@ function wireControls(){
  $("skill-tree").addEventListener("click",e=>{const b=e.target.closest("[data-skill]");if(b)activateSkill(b.dataset.skill)});
  $("build-category").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCategory=b.dataset.cat;document.querySelectorAll(".category-chip").forEach(x=>x.classList.toggle("active",x===b));renderBuildList()});
  $("build-list").addEventListener("click",e=>{const b=e.target.closest("[data-build]");if(!b)return;selectedBuild=selectedBuild===b.dataset.build?null:b.dataset.build;selectedBuilding=null;renderBuildList();drawWorld();if(selectedBuild)toast(buildingDef(selectedBuild).name+" 선택 · 월드에서 위치를 클릭")});
+ $("factory-overview")?.addEventListener("click",event=>{
+  const filter=event.target.closest("[data-factory-filter]");
+  if(filter){factoryOverviewFilter=filter.dataset.factoryFilter||"all";renderFactoryOverview();return}
+  const onlyIssues=event.target.closest("[data-factory-issues-only]");
+  if(onlyIssues){factoryOverviewIssuesOnly=!factoryOverviewIssuesOnly;renderFactoryOverview();return}
+  const focus=event.target.closest("[data-focus-factory-building]");
+  if(focus)focusFactoryBuilding(focus.dataset.focusFactoryBuilding);
+ });
  $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
  $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const use=e.target.closest("[data-use-tree-item]");if(use){useTreeGrowthItem(use.dataset.useTreeItem);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
  $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
@@ -2071,6 +2216,45 @@ function boot(){
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  setupMergerBackpressureTest(){
+    if(mergerTestPreviousState)throw new Error("Merger regression fixture is already active");
+    mergerTestPreviousState=S;
+    mergerTestPreviousUi={selectedBuilding,selectedBuild,selectedLandTool,activePanel,camera:{...camera},playerMotion:{...playerMotion}};
+    S=freshState();S.paused=false;S.victory=false;
+    const merger={uid:"E2E-MERGER",type:"catalog_merger",x:70,y:50,dir:1,output:null,outputDir:1,mergeQueue:[],status:"IDLE",condition:100,input:{}};
+    const belts=[0,1,2].map(index=>({uid:"E2E-MERGER-BELT-"+index,type:"belt",x:71+index,y:50,dir:1,item:null,moveTimer:0,condition:100}));
+    S.buildings=[merger,...belts];markSceneDirty();markDirty();
+    const accepted=[];
+    for(let index=0;index<MERGER_QUEUE_CAPACITY;index++){
+      accepted.push(acceptFactoryLogisticsItem(merger,{id:"ironPlate",qty:1,meta:{quality:90+index,purity:92,synthetic:false,sourceStackIDs:["E2E-MERGER-STACK-"+index]}},{uid:"E2E-FEEDER-"+index,type:"belt"}));
+    }
+    const overflowAccepted=acceptFactoryLogisticsItem(merger,{id:"ironPlate",qty:1,meta:{quality:90,purity:90,synthetic:false}},{uid:"E2E-OVERFLOW",type:"belt"});
+    renderAll();
+    return {accepted,overflowAccepted,queue:merger.mergeQueue.length};
+  },
+  runMergerBackpressureTest(seconds=12){
+    const ticks=Math.ceil(Math.max(0,Number(seconds)||0)/STEP);
+    for(let index=0;index<ticks;index++)tick(STEP);
+    const merger=S.buildings.find(row=>row.type==="catalog_merger");
+    const belts=S.buildings.filter(row=>isBeltType(row.type));
+    const queued=merger?.mergeQueue||[];
+    const payloads=[...(merger?.output?[merger.output]:[]),...queued.map(row=>row.payload),...belts.filter(row=>row.item).map(row=>row.item)];
+    const total=payloads.reduce((sum,item)=>sum+Math.max(0,Math.floor(Number(item?.qty)||0)),0);
+    const lineage=payloads.flatMap(item=>item?.meta?.sourceStackIDs||[]);
+    return {ticks,total,queue:queued.length,output:merger?.output?.qty||0,beltItems:belts.filter(row=>row.item).length,uniqueLineage:new Set(lineage).size,valid:total===MERGER_QUEUE_CAPACITY&&new Set(lineage).size===MERGER_QUEUE_CAPACITY};
+  },
+  restoreMergerBackpressureTest(){
+    if(!mergerTestPreviousState)return false;
+    S=mergerTestPreviousState;mergerTestPreviousState=null;
+    if(mergerTestPreviousUi){
+      selectedBuilding=mergerTestPreviousUi.selectedBuilding;selectedBuild=mergerTestPreviousUi.selectedBuild;
+      selectedLandTool=mergerTestPreviousUi.selectedLandTool;activePanel=mergerTestPreviousUi.activePanel;
+      camera={...mergerTestPreviousUi.camera};playerMotion={...mergerTestPreviousUi.playerMotion};
+      mergerTestPreviousUi=null;
+    }
+    markSceneDirty();renderAll();return true;
+  },
+  sorterRuleMatches:(payload,rule)=>matchesSorterRule(payload,rule,RESOURCE[payload?.id]),
   snapshot:()=>structuredClone(S),
   backend:world3d.backend,
   motion:()=>({x:playerMotion.x,z:playerMotion.z,y:playerMotion.y,velocityY:playerMotion.velocityY,grounded:playerMotion.grounded,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),

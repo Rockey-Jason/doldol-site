@@ -217,7 +217,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
       const id=String(target.uid);if(occupied.has(id)||reserved.has(id)){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
       reserved.add(id);moves.push({from:belt,to:target,item:belt.item,belt:true});continue;
     }
-    if(typeof acceptItem==="function"&&acceptItem(target,belt.item))moves.push({from:belt,to:target,item:belt.item,belt:false});
+    if(typeof acceptItem==="function"&&acceptItem(target,belt.item,belt))moves.push({from:belt,to:target,item:belt.item,belt:false});
     else belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);
   }
   const completedMoves=[];
@@ -231,7 +231,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     if(isBelt(target.type)){
       const id=String(target.uid);if(target.item||reserved.has(id))continue;
       reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
-    }else if(typeof acceptItem==="function"&&acceptItem(target,source.output))outputs.push({source,target,item:source.output,belt:false});
+    }else if(typeof acceptItem==="function"&&acceptItem(target,source.output,source))outputs.push({source,target,item:source.output,belt:false});
   }
   const completedOutputs=[];
   for(const move of outputs){

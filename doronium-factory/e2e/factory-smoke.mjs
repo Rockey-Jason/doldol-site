@@ -123,6 +123,48 @@ try {
   capture(desktop, "desktop");
   const backend = await boot(desktop);
   assert.equal(backend, "webgl", "Desktop must create the real WebGL renderer (not the fallback)");
+
+  // Factory gameplay: real finite merger queue, upstream backpressure, FIFO release and control-room topology.
+  const mergerSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMergerBackpressureTest());
+  assert.equal(mergerSetup.accepted.length, 8, "Merger must accept eight finite input payloads");
+  assert.ok(mergerSetup.accepted.every(Boolean), "Every payload inside merger capacity must be accepted");
+  assert.equal(mergerSetup.queue, 8, "Accepted payloads must be held in the merger input queue");
+  assert.equal(mergerSetup.overflowAccepted, false, "A full merger must reject the ninth payload and hold its upstream belt");
+  const mergerRun = await desktop.evaluate(() => window.__doroniumFactoryTest.runMergerBackpressureTest(12));
+  assert.equal(mergerRun.ticks, 120, "Merger routing must advance through the fixed 0.1-second tick");
+  assert.equal(mergerRun.total, 8, "Merger, output buffer and belts must conserve every input item");
+  assert.equal(mergerRun.uniqueLineage, 8, "The eight source Stack IDs must remain unique through merger and conveyor transfers");
+  assert.equal(mergerRun.valid, true, "Merger flow must not duplicate or lose payload quantities");
+  const sorterRuleChecks = await desktop.evaluate(() => ({
+    accepted: window.__doroniumFactoryTest.sorterRuleMatches(
+      { id: "ironPlate", qty: 1, meta: { quality: 95, purity: 97, synthetic: false } },
+      { itemID: "ironPlate", category: "part", minimumQuality: 90, minimumPurity: 95 }
+    ),
+    rejected: window.__doroniumFactoryTest.sorterRuleMatches(
+      { id: "ironPlate", qty: 1, meta: { quality: 95, purity: 97, synthetic: false } },
+      { itemID: "ironPlate", category: "part", minimumQuality: 99, minimumPurity: 95 }
+    )
+  }));
+  assert.deepEqual(sorterRuleChecks, { accepted: true, rejected: false },
+    "Sorter must evaluate item ID, category, quality and purity rules before routing");
+  await openPanel(desktop, "factory");
+  await desktop.locator("#factory-topology-map svg").waitFor({ state: "visible" });
+  const factoryOverview = await desktop.evaluate(() => ({
+    kpis: document.querySelectorAll("#factory-live-kpis .factory-kpi").length,
+    nodes: document.querySelectorAll("#factory-topology-map .factory-map-node").length,
+    links: document.querySelectorAll("#factory-topology-map .factory-map-edge").length,
+    issuesPanel: !!document.querySelector("#factory-bottlenecks")
+  }));
+  assert.equal(factoryOverview.kpis, 6, "The control room must show six live factory KPIs");
+  assert.equal(factoryOverview.nodes, 4, "The topology map must render the actual merger and three belts");
+  assert.ok(factoryOverview.links >= 3, "The topology map must visualize the connected conveyor path");
+  assert.equal(factoryOverview.issuesPanel, true, "The control room must expose a live bottleneck panel");
+  await desktop.locator('#factory-machine-list [data-focus-factory-building="E2E-MERGER"]').click();
+  assert.ok((await desktop.locator("#machine-details").innerText()).includes("합류 입력 큐"),
+    "Selecting the merger in the overview must open its live queue inspector");
+  assert.equal(await desktop.evaluate(() => window.__doroniumFactoryTest.restoreMergerBackpressureTest()), true,
+    "Factory logistics regression must restore the exact original world, resources and save state");
+  await openPanel(desktop, "academy");
   // Industrial Academy: curriculum, quiz persistence, BOM, capacity and layout tools.
   await openPanel(desktop, "academy");
   await desktop.locator("#academy-root").waitFor({ state: "visible" });
