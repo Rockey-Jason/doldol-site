@@ -167,3 +167,11 @@ The camera is now obstruction-aware for tested world geometry and resource occup
 ### Final release boundary
 
 Phase 5 is the last of the five planned stages and the current game deployment succeeded. The overall v4.5.0 specification remains Partial/Conflict: full B9 canonical Doronium catalog/Infinity manifest alignment, machine-specific FailureProfiles/residue/repair recipes, full global custody reconciliation, advanced power/fluid topology, shipping contracts, 192×160 versus 2048m×2048m world scale, and physical-device performance/soak tests remain open. No Phase 6 is planned.
+
+
+## 2026-12-19 — Whole-game re-audit
+
+- Audited the current main tree and latest successful workflow evidence after the Academy integration.
+- Created the whole-game master plan and the product decision register, and refreshed architecture, roadmap, game-design, testing, performance and known-issue documents.
+- No runtime, save schema, item IDs, world coordinates or production/economy values were changed in this documentation pass.
+- The overall v4.5.0 project remains Partial/Conflict; the next implementation phase is blocked on the authoritative specification and the P0 product decisions listed in `Docs/PRODUCT_DECISIONS.md`.

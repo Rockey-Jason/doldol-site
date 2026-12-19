@@ -1,6 +1,7 @@
 # DORONUM FACTORY — v4.5.0 사양 차이 및 완료 게이트
 
-- 점검일: 2026-11-29
+- 점검일: 2026-12-19
+- Latest reviewed main commit: `36bf82c80629ee5ca7464e3c26750022c37b7ec4`
 - 기준: 저장소의 `도로늄 공장을 만드는 법.md` v4.5.0
 - 대상: 기존 GitHub Pages / Three.js 브라우저 게임
 - 적용 결정: 기존 웹 게임 유지(A안). Unity 전용 구현물은 웹 런타임 모듈, Canvas/DOM UI, Playwright 검증으로 대응한다.
@@ -101,3 +102,13 @@
 5. **Phase 5 — FINAL:** cross-system integration, canonical Doronium identifier/save migration, production/failure/repair and packaging/contracts, complete material ownership, progression/economy balance, performance/security audits, and final release/device verification.
 
 No Phase 6 is planned; Phase 5 is the terminal completion and release phase.
+
+## 2026-12-19 — Current whole-game audit update
+
+- Current baseline commit: `36bf82c80629ee5ca7464e3c26750022c37b7ec4`.
+- Full ordered work plan: `MASTER_PLAN.md`; unresolved product decisions and safe interim behavior: `PRODUCT_DECISIONS.md`.
+- The current Academy is implemented and browser-tested as a separate educational layer. It does not close the overall v4.5.0 industrial game gate.
+- Latest baseline CI: Doronium validation #2238, systems tests #190, quality gate #1112, ROCKEY Pages deployment #1294 and Pages build/deployment #4021 — all successful on the baseline commit.
+- Reconfirm the existing states: World-scale conflict, canonical Doronium/save mapping conflict, incomplete authoritative stage handlers, incomplete global item ownership ledger, incomplete advanced power/fluid/conveyor topology, partial per-machine failure/repair profiles, partial skill effects, partial chapter/story/audio scope, and unverified physical/account/long-session release gates.
+- The authoritative `도로늄 공장을 만드는 법.md` v4.5.0 source is not present in the current main tree. Exact requirement-to-code traceability remains blocked until it is committed or otherwise supplied as an authoritative source.
+- No conflict is silently marked complete by a successful browser test or Pages deployment.

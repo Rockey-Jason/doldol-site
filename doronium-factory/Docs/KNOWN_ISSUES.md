@@ -1,12 +1,41 @@
 # Known issues and release gates
 
-- The deployed world is 192×160 tiles; the target's 2048 m coordinate world has no verified lossless conversion.
-- Existing resource IDs do not match the canonical B9 Doronium ID set. Load diagnostics now report unknown Doronium-prefixed IDs and preserve them without guessed renames; do not migrate them without a complete mapping and save fixture tests.
-- The 18 tick labels include trace-only/no-op stages; they are not 18 independent authoritative systems.
-- Global ownership/provenance across every storage, conveyor, elevator, and shipment path is incomplete.
-- Fluid pressure, temperature, contamination, leaks, branch routing, and complex multi-fluid logistics are incomplete.
-- Some skill nodes have no connected gameplay effect; failure profiles and shipping/economy are incomplete.
-- Physical mobile tests, account-backed cloud sync, 60-minute wall-clock soak, and large-factory hardware performance are not verified.
-- The browser game is not a Windows/Steam/Deck/Android/iOS release build.
+This is the prioritized current issue register. Detailed evidence lives in `PROJECT_AUDIT.md` and `SPEC_GAP_MATRIX.md`; ordered execution and exit criteria live in `MASTER_PLAN.md`.
 
-Severity and evidence are expanded in `PROJECT_AUDIT.md`, `SPEC_GAP_MATRIX.md`, and `SAVE_COMPATIBILITY_REPORT.md`.
+## P0 — Decisions that block risky implementation
+
+1. **Authoritative specification not in repository.** The documents reference `도로늄 공장을 만드는 법.md` v4.5.0, but the named file is absent from the current main tree. Exact requirements and line-by-line compliance cannot be verified until the source is committed.
+2. **World-size/coordinate conflict.** Current world is 192×160 tiles; the referenced target is 2048m×2048m. No verified lossless conversion exists. Preserve current world and saves.
+3. **Doronium identity conflict.** Several legacy IDs are mapped; unknown IDs (including `doronium_crystal`, `doronium_resonant`, `doronium_prismatic`, `doronium_void`) are intentionally reported and preserved. Do not guess mappings or bulk-rewrite saves.
+4. **Power/Fusion unit mismatch.** Confirm canonical unit conversion, energy accounting, and stage demand before changing generators or fusion balance.
+5. **Campaign/reward structure mismatch.** Confirm chapter/act order, unique rewards and soundtrack/asset requirements before rewriting progression.
+
+## P1 — Correctness and system-completion gates
+
+1. The 18 tick labels are not 18 independent authoritative passes; several sub-operations remain combined in the machine/production handler.
+2. Global ownership/provenance across player inventory, machine buffers, belts, warehouses, mine elevators, packaging and shipments is incomplete.
+3. Full power NetworkID/port topology, transmission loss and deterministic graph behavior remain incomplete.
+4. Conveyor sorter/splitter/merger, loop/deadlock, backpressure and large-network routing policies remain incomplete.
+5. Fluid pressure, temperature, contamination, leaks/rupture, directional branch flow and multi-fluid behavior remain incomplete.
+6. Per-machine failure profiles, grade-specific residue/scrap and repair-material recipes remain incomplete.
+7. Some skill nodes do not yet produce their described gameplay effects.
+8. Blueprint/multi-tile footprint/port compatibility and atomic cancellation/refund are incomplete.
+9. Economy, contract rotation, multi-stage delivery and global balance reconciliation remain incomplete.
+
+## P2 — Product quality and experience
+
+1. Complete authored 3D asset coverage and visual hierarchy review.
+2. Complete story/campaign presentation, lore archive, audio/music asset coverage and sound mixing.
+3. Keyboard/screen-reader/focus/high-contrast/reduced-motion and localized long-text review for all screens.
+4. Academy learning progress is local-browser only; account/cloud sync is not implemented.
+5. Physical Android/iOS and low-end PC UX/performance evidence is missing.
+
+## Release-only verification
+
+- Physical supported-device test matrix and gamepad tests only if gamepad support is part of the release target.
+- Wall-clock 60-minute soak; CI's 36,000 fixed simulation ticks are not equivalent.
+- Large-factory save performance, frame-time percentiles, memory growth and thermal behavior.
+- Live authenticated Supabase account isolation, cross-device conflict, offline/reconnect and RLS verification.
+- Dependency/security review, malformed-save fault injection, deployment rollback rehearsal and support process.
+
+**Do not promote an issue to resolved because a function or screen exists.** It needs requirement-linked acceptance criteria, automated regression where possible, and real-world evidence for physical/account/release-only gates.
