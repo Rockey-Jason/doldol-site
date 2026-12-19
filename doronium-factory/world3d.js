@@ -246,6 +246,7 @@ export function createWorld3D(canvas, getState) {
   const worldRoot = new THREE.Group(); scene.add(worldRoot);
   const terrainChunks = [];
   const machineRoot = new THREE.Group(); scene.add(machineRoot);
+  let cameraCollisionBuildingByCell = new Map();
   const nodeRoot = new THREE.Group(); scene.add(nodeRoot);
   const nodeGroupsByKey = new Map();
   let nodeBatches=null,nodeHitMesh=null;
@@ -390,24 +391,26 @@ export function createWorld3D(canvas, getState) {
       const rayVector=desiredCamera.clone().sub(anchor),rayLength=rayVector.length(),rayDirection=rayVector.clone().normalize();
       let obstructionDistance=rayLength,obstructionSource="none";
       cameraCollisionRaycaster.set(anchor,rayDirection);cameraCollisionRaycaster.near=5;cameraCollisionRaycaster.far=rayLength;
-      const meshRoots=underground?mineRoot.children:[...terrainChunks,...machineRoot.children];
-      const meshHit=cameraCollisionRaycaster.intersectObjects(meshRoots,true).find(hit=>hit.distance>5&&hit.distance<rayLength-2);
-      if(meshHit){obstructionDistance=meshHit.distance;obstructionSource="geometry";}
-      // Resource/tree collision uses the same tile occupancy as player movement.
-      // This avoids a per-frame raycast over every instanced tree in the world.
-      if(!underground){
-        const visitedCells=new Set();
-        for(let distance=14;distance<obstructionDistance;distance+=12){
-          const point=anchor.clone().addScaledVector(rayDirection,distance);
-          const cellX=Math.floor(point.x/32+.5),cellZ=Math.floor(point.z/32+.5),key=cellX+","+cellZ;
-          if(visitedCells.has(key)||cellX<0||cellZ<0||cellX>=WORLD_W||cellZ>=WORLD_H)continue;
-          visitedCells.add(key);
+      const cameraBuildingCandidates=[],visitedCells=new Set();
+      // Only inspect buildings intersecting the short camera ray, not every mesh
+      // in a potentially enormous factory.
+      for(let distance=14;distance<rayLength;distance+=12){
+        const point=anchor.clone().addScaledVector(rayDirection,distance);
+        const cellX=Math.floor(point.x/32+.5),cellZ=Math.floor(point.z/32+.5),key=cellX+","+cellZ;
+        if(visitedCells.has(key)||cellX<0||cellZ<0||cellX>=WORLD_W||cellZ>=WORLD_H)continue;
+        visitedCells.add(key);
+        const building=cameraCollisionBuildingByCell.get(key);
+        if(building)cameraBuildingCandidates.push(building);
+        if(!underground){
           const node=state.nodes?.[key];
           if(node&&Number(node.amount)>0&&!["water","grassPatch"].includes(node.type)&&point.y<surfaceY(state,cellX,cellZ)+48){
-            obstructionDistance=distance;obstructionSource="resource";break;
+            obstructionDistance=Math.min(obstructionDistance,distance);obstructionSource="resource";
           }
         }
       }
+      const meshRoots=underground?mineRoot.children:[...terrainChunks,...cameraBuildingCandidates];
+      const meshHit=cameraCollisionRaycaster.intersectObjects(meshRoots,true).find(hit=>hit.distance>5&&hit.distance<rayLength-2);
+      if(meshHit&&meshHit.distance<obstructionDistance){obstructionDistance=meshHit.distance;obstructionSource="geometry";}
       const blocked=obstructionDistance<rayLength-2,safeDistance=blocked?Math.max(8,obstructionDistance-9):rayLength;
       const now=performance.now(),layerKey=underground?"mine:"+String(state.player?.mineLevel||1):"surface";
       const delta=lastCameraUpdateMs?clamp((now-lastCameraUpdateMs)/1000,0,.12):1/60;
@@ -668,6 +671,9 @@ export function createWorld3D(canvas, getState) {
     for(const key of Object.keys(state.foundation||{})){if(!state.foundation[key])continue;const [x,z]=key.split(",").map(Number);const h=surfaceY(state,x,z);makeBox(worldRoot,x*32,h+1.2,z*32,29,2.2,29,mat(0x65727a,.62,.55),false);}
     for(const key of Object.keys(state.flattened||{})){if(!state.flattened[key])continue;const [x,z]=key.split(",").map(Number);const h=surfaceY(state,x,z);const marker=new THREE.Mesh(new THREE.BoxGeometry(30,.45,30),new THREE.MeshBasicMaterial({color:0x87c4aa,transparent:true,opacity:.12,depthWrite:false}));marker.position.set(x*32,h+.15,z*32);worldRoot.add(marker);}
     for(const b of state.buildings||[])addBuilding(b,state);
+    cameraCollisionBuildingByCell=new Map(machineRoot.children.map(group=>{
+      const cell=group.userData?.cell;return cell?[cell.x+","+cell.z,group]:null;
+    }).filter(Boolean));
     addPlayer(state);
     playerRing=new THREE.Mesh(new THREE.TorusGeometry(7,.35,8,40),new THREE.MeshBasicMaterial({color:0xf2d28a,transparent:true,opacity:.7}));playerRing.rotation.x=Math.PI/2;markerRoot.add(playerRing);
 
