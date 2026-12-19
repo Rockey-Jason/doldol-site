@@ -77,6 +77,7 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
   const maximumTierIndex = profile.highEndDevice ? 0 : 1;
   let badWindows = 0, goodWindows = 0;
   let frameWindow = [], windowDuration = 0;
+  let renderFrameWindow = [], renderWindowDuration = 0;
   let lastWindow = {
     fps: 0, frameP50Ms: 0, frameP95Ms: 0, samples: 0,
     state: "측정 중", changed: false
@@ -99,6 +100,9 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
       frameP50Ms: lastWindow.frameP50Ms,
       frameP95Ms: lastWindow.frameP95Ms,
       samples: lastWindow.samples,
+      renderFps: lastWindow.renderFps || 0,
+      renderFrameP95Ms: lastWindow.renderFrameP95Ms || 0,
+      renderSamples: lastWindow.renderSamples || 0,
       state: lastWindow.state,
       lastSimulationCostMs: Number(lastSimulationCostMs.toFixed(2)),
       maxSimulationCostMs: Number(maxSimulationCostMs.toFixed(2)),
@@ -116,6 +120,14 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
     maxSimulationCostMs = Math.max(maxSimulationCostMs, costMs);
   }
 
+  function recordRenderFrame(frameMs) {
+    if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 1000) return;
+    const measuredFrameMs = Math.min(250, frameMs);
+    renderFrameWindow.push(measuredFrameMs);
+    renderWindowDuration += measuredFrameMs;
+    if (renderFrameWindow.length > 240) renderFrameWindow.shift();
+  }
+
   function pushFrame(frameMs) {
     if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 1000) return null;
     const measuredFrameMs = Math.min(250, frameMs);
@@ -129,8 +141,13 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
     const p50 = percentile(frameWindow, 0.50);
     const p95 = percentile(frameWindow, 0.95);
     const tier = currentTier();
-    const overloaded = fps < tier.degradeFps || p95 > tier.degradeP95;
-    const comfortablyStable = fps >= tier.recoverFps && p95 <= tier.recoverP95;
+    const renderSampleCount = renderFrameWindow.length;
+    const renderFps = renderSampleCount >= 12 ? renderSampleCount * 1000 / renderWindowDuration : null;
+    const renderP95 = renderSampleCount >= 12 ? percentile(renderFrameWindow, 0.95) : 0;
+    const renderOverloaded = renderFps !== null && renderFps < tier.targetFps * 0.82;
+    const renderComfortable = renderFps === null || renderFps >= tier.targetFps * 0.95;
+    const overloaded = fps < tier.degradeFps || p95 > tier.degradeP95 || renderOverloaded;
+    const comfortablyStable = fps >= tier.recoverFps && p95 <= tier.recoverP95 && renderComfortable;
     let changed = false;
 
     if (overloaded && tierIndex < PERFORMANCE_TIERS.length - 1) {
@@ -164,16 +181,22 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
       frameP50Ms: Number(p50.toFixed(2)),
       frameP95Ms: Number(p95.toFixed(2)),
       samples: sampleCount,
+      renderFps: renderFps === null ? 0 : Math.round(renderFps),
+      renderFrameP95Ms: Number(renderP95.toFixed(2)),
+      renderSamples: renderSampleCount,
       state: overloaded ? "부하 감지" : comfortablyStable ? "안정" : "관찰 중",
       changed
     };
     frameWindow = [];
     windowDuration = 0;
+    renderFrameWindow = [];
+    renderWindowDuration = 0;
     return changed ? snapshot() : null;
   }
 
   return {
     pushFrame,
+    recordRenderFrame,
     recordSimulationCost,
     snapshot,
     currentTier,
