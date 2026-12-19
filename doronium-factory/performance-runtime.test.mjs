@@ -6,8 +6,9 @@ import {
   createAdaptivePerformanceGovernor
 } from "./performance-runtime.js";
 
-function feedWindow(governor, frameMs, count = 120) {
+function feedWindow(governor, frameMs) {
   let change = null;
+  const count = Math.ceil(1800 / frameMs) + 1;
   for (let i = 0; i < count; i++) change = governor.pushFrame(frameMs) || change;
   return change;
 }
@@ -65,7 +66,7 @@ test("sustained poor frame time downgrades quality in controlled steps", () => {
 test("a severe hitch can immediately reduce one quality tier", () => {
   const profile = analyzeDeviceProfile({viewportWidth: 1920, cpuCores: 12, memoryGB: 16});
   const governor = createAdaptivePerformanceGovernor(profile);
-  feedWindow(governor, 55, 40);
+  feedWindow(governor, 55);
   assert.equal(governor.snapshot().tier, "balanced");
 });
 
