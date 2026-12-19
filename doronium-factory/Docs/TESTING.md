@@ -1,16 +1,62 @@
-# Testing
+# Testing and evidence policy
 
-The canonical workflow is `.github/workflows/doronium-factory-validation.yml`. It checks JavaScript syntax, required runtime contracts, Node unit/regression suites for catalog, simulation, fusion, data validation, production, failure, custody, systems, skills, saves, terrain and fluids, plus the browser smoke suite. The systems suite checks unmapped Doronium IDs are surfaced without mutation, and the save-store suite checks slot-key compatibility, future-schema reporting, and read-only slot inspection. The Playwright smoke test saves progress in two slots, switches between them, verifies independent restoration, and confirms the selected slot remains active after reload. It also dispatches a delivery contract, reloads while the shipment is in transit, and verifies one reward at arrival. The delivery runtime suite checks all route risk values, deterministic cargo loss, insurance fees and compensation, insufficient funds, and duplicate settlement.
+## Canonical automation
 
-For local focused checks, use Node 22 and the corresponding `node --test doronium-factory/<module>.test.mjs` command. The full browser smoke runner is `doronium-factory/e2e/factory-smoke.mjs` and uses Playwright.
+The canonical game validation workflow is `.github/workflows/doronium-factory-validation.yml`. It performs JavaScript syntax checks, required runtime contract checks, Node unit/regression suites for catalog, simulation, Fusion, data validation, production, failure, custody, factory systems, skills, saves, terrain and fluids, then runs the Playwright browser smoke/regression suite.
 
-CI success establishes automated checks only. It does not establish real-user account cloud sync, physical-device controls, native builds, a wall-clock soak, or large-world performance.
+The systems workflow is `.github/workflows/doronium-factory-tests.yml`. Site quality and Pages build/deploy workflows run separately and must be checked on the exact main commit.
 
-## 수동 실행 및 1시간 회귀 범위
+## Existing browser coverage
 
-두 GitHub Actions workflow는 자동 PR/브랜치 검사 외에도 수동 실행이 가능하다.
+The Playwright runner is `doronium-factory/e2e/factory-smoke.mjs`. Current coverage includes:
+- Main menu, story, continue/new game and save-slot switching.
+- Desktop WebGL and 390×844 mobile-emulation WebGL.
+- Player movement/jump/input cleanup, collision, safe spawn and camera obstruction.
+- Registry audits, item/reservation invariants, production/power/conveyor, Fusion and machine failure/repair.
+- Save/reload, multi-slot restoration, delivery in-transit/reload/settlement and duplicate-claim prevention.
+- Virtual 36,000 fixed 0.1-second ticks with production and resource-ledger checks.
+- Academy: 18 lessons/six phases, correct answer progress persistence, BOM scaling, Takt/capacity bottleneck change, live input focus retention and floor-plan validation.
 
-- `.github/workflows/doronium-factory-tests.yml`: Phase 3–5 시스템·저장·복구 테스트.
-- `.github/workflows/doronium-factory-validation.yml`: 정적 계약 검사와 Playwright Chromium/WebGL 브라우저 검사.
+## Latest verified baseline
 
-브라우저 회귀의 가상 1시간 검사는 0.1초 고정 틱 36,000회를 실행해 게임 내 시뮬레이션 시간이 1시간 진행되는지 검증한다. 이는 실제 벽시계로 60분 동안 PC나 휴대폰에서 실행하는 발열·메모리·장시간 안정성 시험과 다르다. 실제 기기 장시간 테스트는 별도 증거가 확보되기 전까지 미완료로 남긴다.
+The following all completed successfully on main commit `36bf82c80629ee5ca7464e3c26750022c37b7ec4` on 2026-12-19:
+- Doronium validation #2238 — https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185545
+- Doronium Systems Tests #190 — https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185519
+- Dori Site Quality Gate #1112 — https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185601
+- ROCKEY deployment #1294 — https://github.com/Rockey-Jason/doldol-site/actions/runs/50460185495
+- Pages build/deployment #4021 — https://github.com/Rockey-Jason/doldol-site/actions/runs/50460184318
+
+These are repository CI results, not claims of a physical Android/iOS test, a live user-account cloud sync test, or a real-time 60-minute soak.
+
+## Local focused checks
+
+Use Node 22:
+- `node --test doronium-factory/<module>.test.mjs`
+- Run the relevant test module after every domain change.
+- Run the complete game validation workflow for changes that affect simulation, save, catalog, UI, or runtime contracts.
+
+The browser runner requires Playwright/Chromium; follow `doronium-factory/e2e/package.json` and the workflow setup. Do not call a partial syntax check a full browser regression.
+
+## Required new coverage under the master plan
+
+1. Canonical manifest and unknown-ID diagnostic tests.
+2. Explicit tick-stage handler contracts and deterministic replay/state-hash tests.
+3. Global ownership ledger, transaction rollback and property/fault-injection tests.
+4. Power graph, conveyor loop/deadlock/backpressure and fluid branch/conservation tests.
+5. Blueprint footprint/port/place/cancel/refund idempotency tests.
+6. Per-machine failure/repair and in-progress save/resume tests.
+7. Quest/reward idempotency, skill-effect integration and economy progression simulations.
+8. Keyboard/screen-reader/contrast/reduced-motion and responsive screenshot tests.
+9. Representative large-factory performance scenario plus memory/frame-time budgets.
+10. Physical supported-device, authenticated cloud, cross-device, and wall-clock soak evidence.
+
+## Evidence distinctions
+
+- **Node unit tests:** prove the tested pure/domain cases.
+- **Playwright browser tests:** prove Chromium automation and browser-emulation behavior.
+- **Mobile emulation:** not a physical Android/iOS device.
+- **36,000 virtual ticks:** simulated one-hour progression; not a wall-clock 60-minute thermal/memory soak.
+- **Save fixtures:** not a live user's local/cloud save.
+- **CI/deploy success:** not proof of every route, account, device or production scenario.
+
+A task is complete only when the exact relevant tests passed on the exact commit and all remaining manual gates are honestly labelled.
