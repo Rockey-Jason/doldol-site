@@ -251,5 +251,21 @@ for (const page of [
     page + " must not download unused Google Fonts alongside the shared Hancom type system.");
 }
 
+
+/* Readable content remains copyable without stealing the touch page-turn gesture. */
+const newspaperReaderSource = fs.readFileSync("readingrockeynews.html", "utf8");
+const rockeyInformationSource = fs.readFileSync("knowledgeofrockey.html", "utf8");
+assert.ok(newspaperReaderSource.includes("@media (hover:hover) and (pointer:fine)") &&
+  newspaperReaderSource.includes("#내용 *") &&
+  newspaperReaderSource.includes("user-select:text!important;"),
+  "The desktop newspaper article must allow text selection and copying.");
+assert.ok(newspaperReaderSource.includes('if (event.pointerType === "mouse" && 대상?.closest("#내용")) return;'),
+  "Mouse text-selection drags must not be interpreted as page-turn gestures.");
+assert.ok(newspaperReaderSource.includes("if (window.getSelection?.()?.toString()) return;"),
+  "Selecting text must not trigger the reader's click-to-turn behavior.");
+assert.ok(rockeyInformationSource.includes("#정보창 *") &&
+  rockeyInformationSource.includes("user-select:text!important;"),
+  "Dynamic information content must remain selectable and copyable.");
+
 console.log("Factory hidden-tab lifecycle + shared typography checks passed.");
 
