@@ -103,3 +103,12 @@ worldVersion 3 저장 데이터는 기존 좌표와 건물·인벤토리를 유�
 - [기술 스택](Docs/TECH_STACK.md) · [데이터/저장](Docs/DATABASE.md) · [조작](Docs/CONTROLS.md)
 - [에셋 파이프라인](Docs/ASSET_PIPELINE.md) · [성능](Docs/PERFORMANCE.md) · [테스트](Docs/TESTING.md)
 - [배포](Docs/DEPLOYMENT.md) · [보안](Docs/SECURITY.md) · [로드맵](Docs/ROADMAP.md) · [알려진 문제](Docs/KNOWN_ISSUES.md) · [변경 기록](Docs/CHANGELOG.md)
+
+
+## 개발 상태와 전체 업데이트 계획
+
+- [전체 게임 마스터 계획](Docs/MASTER_PLAN.md) — 우선순위, 의존성, 단계별 완료 조건과 QA 게이트
+- [제품 결정 장부](Docs/PRODUCT_DECISIONS.md) — 정식 사양, 도로늄 ID, 월드 좌표, 전력 단위 등 미확정 사항
+- [사양 차이/완료 게이트](Docs/SPEC_GAP_MATRIX.md) — 구현 상태와 미완료 범위
+- [프로젝트 감사](Docs/PROJECT_AUDIT.md) · [알려진 문제](Docs/KNOWN_ISSUES.md) · [저장 호환성](Docs/SAVE_COMPATIBILITY_REPORT.md)
+
