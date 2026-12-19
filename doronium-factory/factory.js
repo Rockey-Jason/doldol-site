@@ -1849,7 +1849,8 @@ function updatePerformanceSettingsUI(){
  set("performance-fps",stats.fps>0?stats.fps+" FPS":"측정 중");
  set("performance-tier",stats.tierLabel||"자동 분석 중");
  set("performance-render-scale",Number(stats.pixelRatio||0).toFixed(2)+"×");
- set("performance-frame-latency",stats.frameP95Ms>0?Number(stats.frameP95Ms).toFixed(1)+" ms":"측정 중");
+ const worstP95=Math.max(Number(stats.frameP95Ms)||0,Number(stats.renderFrameP95Ms)||0);
+ set("performance-frame-latency",worstP95>0?worstP95.toFixed(1)+" ms":"측정 중");
  set("performance-simulation-cost",Number(stats.lastSimulationCostMs||0).toFixed(1)+" ms");
  set("performance-draw-calls",Number(stats.drawCalls||0).toLocaleString("ko-KR"));
  const stateLabel=stats.state==="부하 감지"?"부하 감지 · 품질 자동 조절":stats.state==="안정"?"안정":"성능 상태 관찰 중";
