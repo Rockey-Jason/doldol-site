@@ -1,23 +1,64 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
+import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
 
+function readDeviceFacts(canvas) {
+  const rect = canvas?.getBoundingClientRect?.() || { width: 1280, height: 720 };
+  const nav = typeof navigator !== "undefined" ? navigator : {};
+  const win = typeof window !== "undefined" ? window : {};
+  const coarsePointer = !!win.matchMedia?.("(pointer: coarse)")?.matches;
+  return {
+    viewportWidth: Math.max(1, Number(win.innerWidth) || Number(rect.width) || 1280),
+    viewportHeight: Math.max(1, Number(win.innerHeight) || Number(rect.height) || 720),
+    devicePixelRatio: Number(win.devicePixelRatio) || 1,
+    cpuCores: Number(nav.hardwareConcurrency) || null,
+    memoryGB: Number(nav.deviceMemory) || null,
+    coarsePointer,
+    mobilePlatform: /Android|iPhone|iPad|iPod/i.test(String(nav.userAgent || "")),
+    saveData: nav.connection?.saveData === true
+  };
+}
+
 function createFallbackWorld(canvas) {
   const ctx = canvas.getContext("2d");
+  const deviceProfile = analyzeDeviceProfile(readDeviceFacts(canvas));
+  const governor = createAdaptivePerformanceGovernor(deviceProfile);
+  let currentTier = governor.currentTier();
   let cx=64, cy=52, zoom=1, width=1, height=1;
+  let buildingSource=null, buildingRevision=-1, buildingByCell=new Map();
+  let renderedFrames=0, renderWindowStart=performance.now(), measuredRenderFps=0;
+  let lastRenderTime=0;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function updateRenderRate(){
+    renderedFrames++;
+    const now=performance.now();
+    if(now-renderWindowStart>=1000){
+      measuredRenderFps=Math.round(renderedFrames*1000/(now-renderWindowStart));
+      renderedFrames=0;renderWindowStart=now;
+    }
+    lastRenderTime=now;
+  }
+  function currentPixelRatio(){
+    return Math.max(.45,Math.min(Number(window.devicePixelRatio)||1,currentTier.maxPixelRatio));
+  }
   function render(state) {
-    if(!ctx)return;
+    if(!ctx||!state)return;
     const r=canvas.getBoundingClientRect(); width=Math.max(1,r.width); height=Math.max(1,r.height);
-    const dpr=Math.min(window.devicePixelRatio||1,1.5);
-    canvas.width=Math.floor(width*dpr); canvas.height=Math.floor(height*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+    const dpr=currentPixelRatio(),pixelWidth=Math.max(1,Math.floor(width*dpr)),pixelHeight=Math.max(1,Math.floor(height*dpr));
+    if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}
+    ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.fillStyle="#071522";ctx.fillRect(0,0,width,height);
     const size=34*zoom,left=width/2-cx*size,top=height/2-cy*size;
     const minX=Math.max(0,Math.floor(-left/size)),maxX=Math.min(WORLD_W-1,Math.ceil((width-left)/size));
     const minY=Math.max(0,Math.floor(-top/size)),maxY=Math.min(WORLD_H-1,Math.ceil((height-top)/size));
-    const buildingByCell=new Map((state.buildings||[]).map(b=>[b.x+","+b.y,b]));
+    const buildings=state.buildings||[],revision=Number(state.sceneRevision)||0;
+    if(buildingSource!==buildings||buildingRevision!==revision){
+      buildingByCell=new Map(buildings.map(b=>[b.x+","+b.y,b]));
+      buildingSource=buildings;buildingRevision=revision;
+    }
     for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
       const px=left+x*size,py=top+y*size,key=x+","+y,node=state.nodes?.[key],seen=!!state.seen?.[key];
       const biome=biomeAt(x,y);ctx.fillStyle=!seen?"#091a27":node?.type==="water"?"#14516a":({forest:"#315b42",meadow:"#3d674d",wetland:"#354f45",desert:"#92764d",highlands:"#687477",frost:"#81939a",crystal:"#3f6670",volcanic:"#5b4540"})[biome]||"#3d674d";
@@ -30,12 +71,34 @@ function createFallbackWorld(canvas) {
     ctx.beginPath();ctx.fillStyle="#f2d28a";ctx.arc(px,py,Math.max(5,size*.18),0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#071522";ctx.font="12px sans-serif";ctx.textAlign="center";ctx.fillText("👷",px,py+4);
     ctx.fillStyle="#d8e8ec";ctx.font="11px sans-serif";ctx.textAlign="left";ctx.fillText("WebGL 미지원 · 호환 모드",12,height-14);
+    updateRenderRate();
+  }
+  function adaptPerformanceFrame(frameMs){
+    const before=governor.snapshot().tier;
+    governor.pushFrame(frameMs);
+    const next=governor.snapshot().tier;
+    if(next!==before)currentTier=governor.currentTier();
+    return governor.snapshot();
+  }
+  function getPerformanceStatus(){
+    return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0};
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
-  return {backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null},pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},inspect(){return {machineCount:0,beltCount:0,beltItemMeshes:0,viewMode:"map",playerVisible:true,firstPersonHandsVisible:false,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5}},get zoom(){return zoom;}};
+  return {
+    backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null;},
+    pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},
+    orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},
+    setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},
+    adaptPerformanceFrame,getRenderIntervalMs:()=>currentTier.renderIntervalMs,
+    recordSimulationCost:cost=>governor.recordSimulationCost(cost),
+    getPerformanceStatus,inspectPerformance:getPerformanceStatus,
+    inspect(){return {machineCount:0,beltCount:0,beltItemMeshes:0,viewMode:"map",playerVisible:true,firstPersonHandsVisible:false,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5};},
+    get zoom(){return zoom;}
+  };
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
 const palette = {
   ground: [0x193a3d, 0x1b4142, 0x203f40, 0x244746],
   water: 0x155b78, wood: 0x397b53, stone: 0x71818b, ironOre: 0x8c9ba7,
