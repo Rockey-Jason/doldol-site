@@ -15,7 +15,7 @@ export const PERFORMANCE_TIERS = Object.freeze([
     id: "performance", label: "성능", targetFps: 50, maxPixelRatio: 0.86,
     renderIntervalMs: 20, animationStride: 2, animationRange: 1350, shadows: false,
     fogDensity: 0.00118, cameraFar: 920,
-    degradeFps: 30, degradeP95: 36, recoverFps: 56, recoverP95: 18.5
+    degradeFps: 40, degradeP95: 30, recoverFps: 56, recoverP95: 18.5
   }),
   Object.freeze({
     id: "emergency", label: "최저 부하", targetFps: 30, maxPixelRatio: 0.68,
