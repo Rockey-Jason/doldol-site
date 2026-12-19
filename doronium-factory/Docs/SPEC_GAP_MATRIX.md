@@ -105,10 +105,10 @@ No Phase 6 is planned; Phase 5 is the terminal completion and release phase.
 
 ## 2026-12-19 — Current whole-game audit update
 
-- Current baseline commit: \`36bf82c80629ee5ca7464e3c26750022c37b7ec4\`.
-- Full ordered work plan: \`MASTER_PLAN.md\`; unresolved product decisions and safe interim behavior: \`PRODUCT_DECISIONS.md\`.
+- Current baseline commit: `36bf82c80629ee5ca7464e3c26750022c37b7ec4`.
+- Full ordered work plan: `MASTER_PLAN.md`; unresolved product decisions and safe interim behavior: `PRODUCT_DECISIONS.md`.
 - The current Academy is implemented and browser-tested as a separate educational layer. It does not close the overall v4.5.0 industrial game gate.
 - Latest baseline CI: Doronium validation #2238, systems tests #190, quality gate #1112, ROCKEY Pages deployment #1294 and Pages build/deployment #4021 — all successful on the baseline commit.
 - Reconfirm the existing states: World-scale conflict, canonical Doronium/save mapping conflict, incomplete authoritative stage handlers, incomplete global item ownership ledger, incomplete advanced power/fluid/conveyor topology, partial per-machine failure/repair profiles, partial skill effects, partial chapter/story/audio scope, and unverified physical/account/long-session release gates.
-- The authoritative \`도로늄 공장을 만드는 법.md\` v4.5.0 source is not present in the current main tree. Exact requirement-to-code traceability remains blocked until it is committed or otherwise supplied as an authoritative source.
+- The authoritative `도로늄 공장을 만드는 법.md` v4.5.0 source is not present in the current main tree. Exact requirement-to-code traceability remains blocked until it is committed or otherwise supplied as an authoritative source.
 - No conflict is silently marked complete by a successful browser test or Pages deployment.
