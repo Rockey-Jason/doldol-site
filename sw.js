@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v98-home-shortcut-portals-20261216";
+const CACHE_NAME = "doldol-site-pwa-v99-home-ui-accessibility-20261219";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -116,7 +116,7 @@ self.addEventListener("fetch", (event) => {
 
       let html = await response.clone().text();
       const hasCloudSync = html.includes("dori-cloud-sync.js");
-      const hasFoundation = html.includes("dori-foundation.css");
+      const hasFoundation = html.includes("dori-foundation.css") || html.includes("doldol-theme.css");
       const hasNotificationCenter = html.includes("dori-notification-center.js");
       if (hasCloudSync && hasFoundation && hasNotificationCenter) return response;
 

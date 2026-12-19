@@ -192,9 +192,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 ::-webkit-scrollbar-track{background:rgba(2,7,24,.45)}
 ::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:99px;background:rgba(135,161,215,.35);background-clip:padding-box}
 ::-webkit-scrollbar-thumb:hover{background:rgba(164,190,245,.56);background-clip:padding-box}
-@media(prefers-reduced-motion:no-preference){
-  :where(button:not(:disabled),a[href],[role="button"]):focus-visible{animation:doriFocusHalo 1.8s ease-in-out infinite}
-  @keyframes doriFocusHalo{0%,100%{outline-offset:3px}50%{outline-offset:5px}}
+/* Keyboard focus is deliberately steady; no pulsing outline. */
+:where(button:not(:disabled),a[href],[role="button"],input,select,textarea):focus-visible{
+  animation:none!important;
 }
 @media(prefers-reduced-motion:reduce){
   :where(button,a,[role="button"],input,select,textarea){transition:none!important}
@@ -212,5 +212,20 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 @media(hover:hover){
   :where(.card,.panel,.glass-card,.feature-card,.stat-card,.dashboard-card,.news-card,.mission-card,.bank-card,.stock-card,.shop-card,.menu-card,.section-card,.tool-card,.game-card):hover{
     filter:brightness(1.035);
+  }
+}
+
+
+/* Lift only genuinely interactive shared surfaces, and only on hover-capable devices. */
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  :where(a[href],button:not(:disabled),[role="button"]):where(.dori-glass,.dori-card,.dori-surface,[data-dori-card]):hover{
+    transform:translateY(-2px);
+  }
+}
+
+/* Reduced-motion mode removes positional feedback as well as transitions. */
+@media(prefers-reduced-motion:reduce){
+  :where(a[href],button:not(:disabled),[role="button"]):is(:hover,:active){
+    transform:none!important;
   }
 }

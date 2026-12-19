@@ -280,3 +280,14 @@
 .hotel-experience-log-copy small{overflow:hidden;color:var(--muted,#77736a);font-size:9px;text-overflow:ellipsis;white-space:nowrap}
 .hotel-experience-log-time{color:#8a7046;font-size:9px;white-space:nowrap}
 @media(max-width:650px){.hotel-experience-log-item{grid-template-columns:32px minmax(0,1fr);gap:8px}.hotel-experience-log-icon{width:32px;height:32px}.hotel-experience-log-time{grid-column:2}}
+
+
+/* Reduced-motion users still get the same controls, without positional jumps. */
+@media(prefers-reduced-motion:reduce){
+  .hotel-room-card:hover:not(:disabled),
+  .hotel-action-btn:hover,
+  .hotel-service-btn:hover,
+  .hotel-experience-option:hover{
+    transform:none!important;
+  }
+}
