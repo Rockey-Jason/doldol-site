@@ -57,8 +57,8 @@ test("sustained poor frame time downgrades quality in controlled steps", () => {
   assert.equal(governor.snapshot().tier, "high", "One ordinary bad window should not cause a flicker downgrade");
   feedWindow(governor, 34);
   assert.equal(governor.snapshot().tier, "balanced");
-  feedWindow(governor, 55);
-  feedWindow(governor, 55);
+  feedWindow(governor, 33);
+  feedWindow(governor, 33);
   assert.equal(governor.snapshot().tier, "performance");
   assert.equal(governor.snapshot().totalDowngrades, 2);
 });
@@ -81,12 +81,14 @@ test("quality recovers only after a sustained stable period", () => {
   assert.equal(governor.snapshot().totalRecoveries, 1);
 });
 
-test("background resume gaps are ignored instead of poisoning the performance profile", () => {
+test("background resume gaps are ignored while severe foreground stalls are counted", () => {
   const profile = analyzeDeviceProfile({viewportWidth: 1280, cpuCores: 8, memoryGB: 8});
   const governor = createAdaptivePerformanceGovernor(profile);
   assert.equal(governor.pushFrame(1500), null);
   assert.equal(governor.snapshot().samples, 0);
   assert.equal(governor.snapshot().tier, "balanced");
+  for (let i = 0; i < 8; i++) governor.pushFrame(250);
+  assert.equal(governor.snapshot().tier, "performance", "Repeated long foreground frames must trigger a quality reduction");
 });
 
 test("simulation cost telemetry is bounded and reported separately from render frame time", () => {
