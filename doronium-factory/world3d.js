@@ -202,21 +202,22 @@ export function createWorld3D(canvas, getState) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x071522);
   scene.fog = new THREE.FogExp2(0x071522, 0.00092);
-  const compactDevice = window.matchMedia("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-  const memoryGB = Number(navigator.deviceMemory) || 4;
-  const cpuCores = Number(navigator.hardwareConcurrency) || 4;
-  const lowEndDevice = compactDevice || memoryGB <= 4 || cpuCores <= 4;
-  const highEndDevice = !compactDevice && memoryGB >= 12 && cpuCores >= 8;
-  const shadowsEnabled = highEndDevice;
-  const basePixelRatio = Math.min(Number(window.devicePixelRatio) || 1, compactDevice ? .88 : lowEndDevice ? 1.0 : highEndDevice ? 1.2 : 1.05);
-  const minPixelRatio = Math.min(basePixelRatio, compactDevice ? .55 : lowEndDevice ? .6 : .65);
-  let currentPixelRatio = basePixelRatio, slowFrames = 0, fastFrames = 0, renderCount = 0, rebuildCount = 0;
-  let perfFrameTotal=0,perfFrameCount=0,measuredFps=60,measuredFrameMs=16.67;
+  const deviceProfile = analyzeDeviceProfile(readDeviceFacts(canvas));
+  const compactDevice = deviceProfile.compactDevice;
+  const lowEndDevice = deviceProfile.lowEndDevice;
+  const highEndDevice = deviceProfile.highEndDevice;
+  const performanceGovernor = createAdaptivePerformanceGovernor(deviceProfile);
+  let currentTierConfig = performanceGovernor.currentTier();
+  let currentPixelRatio = Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
+  const basePixelRatio = currentPixelRatio;
+  const minPixelRatio = .45;
+  let renderCount = 0, rebuildCount = 0, measuredRenderFps = 0;
+  let renderWindowStart = performance.now(), renderWindowCount = 0;
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({canvas, antialias:!compactDevice && memoryGB >= 8 && cpuCores >= 8, alpha:false, powerPreference:"high-performance"}); }
+  try { renderer = new THREE.WebGLRenderer({canvas, antialias:deviceProfile.initialTier==="high", alpha:false, powerPreference:"high-performance"}); }
   catch (error) { console.warn("WebGL unavailable; using the compatibility renderer.", error); return createFallbackWorld(canvas); }
   renderer.setPixelRatio(currentPixelRatio);
-  renderer.shadowMap.enabled = shadowsEnabled;
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -255,9 +256,25 @@ export function createWorld3D(canvas, getState) {
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
   const ambient = new THREE.HemisphereLight(0xb9e6ef,0x15242a,1.65); scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffe4b8,2.7);
-  sun.position.set(-420,720,360); sun.castShadow=shadowsEnabled; sun.shadow.mapSize.set(shadowsEnabled?512:256,shadowsEnabled?512:256);
+  sun.position.set(-420,720,360); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?512:256,deviceProfile.highEndDevice?512:256);
   sun.shadow.camera.left=-900; sun.shadow.camera.right=900; sun.shadow.camera.top=900; sun.shadow.camera.bottom=-900;
   sun.shadow.bias=-0.00025; scene.add(sun);
+
+  function applyPerformanceTier(tier){
+    if(!tier)return;
+    currentTierConfig=tier;
+    const nextPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,tier.maxPixelRatio));
+    if(Math.abs(nextPixelRatio-currentPixelRatio)>.005){
+      currentPixelRatio=nextPixelRatio;
+      renderer.setPixelRatio(currentPixelRatio);
+      resize();
+    }else currentPixelRatio=nextPixelRatio;
+    const shadows=tier.shadows&&deviceProfile.highEndDevice;
+    renderer.shadowMap.enabled=shadows;
+    sun.castShadow=shadows;
+    scene.fog.density=tier.fogDensity;
+  }
+
   const fill = new THREE.DirectionalLight(0x4a9fc1,0.8); fill.position.set(450,260,-500); scene.add(fill);
   const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.35});
   const mats = {
