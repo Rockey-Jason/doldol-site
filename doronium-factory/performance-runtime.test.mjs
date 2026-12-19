@@ -63,6 +63,16 @@ test("sustained poor frame time downgrades quality in controlled steps", () => {
   assert.equal(governor.snapshot().totalDowngrades, 2);
 });
 
+test("the performance tier steps down again when it cannot hold a usable frame rate", () => {
+  const profile = analyzeDeviceProfile({viewportWidth: 390, coarsePointer: true, cpuCores: 8, memoryGB: 8});
+  const governor = createAdaptivePerformanceGovernor(profile);
+  assert.equal(governor.snapshot().tier, "performance");
+  feedWindow(governor, 29);
+  assert.equal(governor.snapshot().tier, "performance");
+  feedWindow(governor, 29);
+  assert.equal(governor.snapshot().tier, "emergency");
+});
+
 test("a severe hitch can immediately reduce one quality tier", () => {
   const profile = analyzeDeviceProfile({viewportWidth: 1920, cpuCores: 12, memoryGB: 16});
   const governor = createAdaptivePerformanceGovernor(profile);
