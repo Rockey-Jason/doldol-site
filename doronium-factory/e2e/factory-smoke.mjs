@@ -118,7 +118,7 @@ try {
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   // Settings belong to the live game shell, so verify them after the title flow
   // has actually started a game rather than on the hidden E2E title shell.
-  await menuPage.locator("#settings-open").click();
+  await menuPage.locator("#game-settings-open").click();
   await menuPage.locator("#performance-monitor").waitFor({ state: "visible" });
   assert.ok(await menuPage.locator("#performance-fps").textContent(),
     "The live settings panel must expose rendered FPS after starting the game");
