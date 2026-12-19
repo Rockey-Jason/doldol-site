@@ -926,22 +926,28 @@ export function createWorld3D(canvas, getState) {
     const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
     const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
     const animationRangeSquared=animationRange*animationRange;
-    if(animateDecorations&&!inMine&&!state.paused)machineRoot.children.forEach(g=>{
+    if(!inMine&&!state.paused)machineRoot.children.forEach(g=>{
       const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
       if(dx*dx+dz*dz>animationRangeSquared)return;
-      const a=g.userData||{},b=a.stateRef;if(!b)return;syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);const running=b.status==="RUNNING";
-      if(a.fan&&running){if(a.type==="wind")a.fan.rotation.z=t*2.8;else a.fan.rotation.y=t*2.5;}
-      if(a.spin&&running)a.spin.rotation.y=t*1.7;
-      if(running){
-        for(let i=0;i<(a.rollers||[]).length;i++)a.rollers[i].rotation.x=t*4*(i%2?-1:1);
-        for(let i=0;i<(a.rings||[]).length;i++)a.rings[i].rotation.y=t*(i%2?.34:-.27);
-        for(let i=0;i<(a.arms||[]).length;i++)a.arms[i].rotation.z=Math.sin(t*1.8+i*.8)*.32;
-        for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4+i)*.7;else m.rotation.y=t*.8+i;}
-        for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3+i)*.12);}
+      const a=g.userData||{},b=a.stateRef;if(!b)return;
+      syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);
+      const running=b.status==="RUNNING";
+      // Cargo movement is core factory feedback, so it updates on every rendered
+      // frame. Only secondary machine decoration is reduced on weaker devices.
+      if(animateDecorations){
+        if(a.fan&&running){if(a.type==="wind")a.fan.rotation.z=t*2.8;else a.fan.rotation.y=t*2.5;}
+        if(a.spin&&running)a.spin.rotation.y=t*1.7;
+        if(running){
+          for(let i=0;i<(a.rollers||[]).length;i++)a.rollers[i].rotation.x=t*4*(i%2?-1:1);
+          for(let i=0;i<(a.rings||[]).length;i++)a.rings[i].rotation.y=t*(i%2?.34:-.27);
+          for(let i=0;i<(a.arms||[]).length;i++)a.arms[i].rotation.z=Math.sin(t*1.8+i*.8)*.32;
+          for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4+i)*.7;else m.rotation.y=t*.8+i;}
+          for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3+i)*.12);}
+        }
+        if(a.orb){const p=running?1+Math.sin(t*2.2)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*p,v.y*p,v.z*p);}
+        if(a.outputMesh){const v=a.outputMesh.userData.baseScale||new THREE.Vector3(1,1,1);a.outputMesh.position.y=24+(running?Math.sin(t*2.1)*1.1:0);a.outputMesh.rotation.y=running?t*.65:0;a.outputMesh.scale.set(v.x,v.y,v.z);}
+        if(a.glow)a.glow.material.opacity=running ? .66+Math.sin(t*4)*.18 : .18;
       }
-      if(a.orb){const p=running?1+Math.sin(t*2.2)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*p,v.y*p,v.z*p);}
-      if(a.outputMesh){const v=a.outputMesh.userData.baseScale||new THREE.Vector3(1,1,1);a.outputMesh.position.y=24+(running?Math.sin(t*2.1)*1.1:0);a.outputMesh.rotation.y=running?t*.65:0;a.outputMesh.scale.set(v.x,v.y,v.z);}
-      if(a.glow)a.glow.material.opacity=running ? .66+Math.sin(t*4)*.18 : .18;
       if(a.itemGroup&&b.item){const p=clamp((b.moveTimer||0)/.75,0,1),n=a.itemGroup.children.length,cols=Math.min(6,n),rows=Math.ceil(n/cols);for(let i=0;i<n;i++){const m=a.itemGroup.children[i];m.position.x=((i%cols)-(cols-1)/2)*3.0;m.position.z=-((Math.floor(i/cols)-(rows-1)/2)*3.0)-(p-.5)*18;m.position.y=8.6+Math.sin(t*5+i)*.18;m.rotation.y=t*1.5+i*.45;m.rotation.x=Math.sin(t*2+i)*.1;}}
     });
     if(animateDecorations&&!inMine&&!state.paused)nodeGroupsByKey.forEach(g=>{
