@@ -261,56 +261,140 @@
       (document.head || document.documentElement).appendChild(style);
     }
 
-    /* Background-aware UI palette: keep each page's layout, tune only its atmosphere and accents. */
+    /* Full-site background theme system — coordinated surfaces, typography, controls and lighting. */
     if (!document.getElementById("dori-site-background-ui-style")) {
       const uiStyle = document.createElement("style");
       uiStyle.id = "dori-site-background-ui-style";
-      uiStyle.textContent = `
+      uiStyle.textContent = \`
         body.dori-site-background-active {
-          --dori-bg-accent: 126,170,255;
-          --dori-bg-accent-strong: #83b5ff;
-          --dori-bg-accent-soft: rgba(126,170,255,.13);
-          --dori-bg-panel: rgba(10,20,48,.66);
-          --dori-bg-panel-strong: rgba(7,15,38,.84);
-          --dori-bg-border: rgba(145,184,255,.24);
-          --dori-bg-text-glow: rgba(126,170,255,.16);
+          --dori-theme-accent: #83baff;
+          --dori-theme-accent-rgb: 75,155,255;
+          --dori-theme-accent-soft: rgba(75,155,255,.16);
+          --dori-theme-accent-glow: rgba(75,155,255,.25);
+          --dori-theme-surface: rgba(8,23,52,.78);
+          --dori-theme-surface-raised: rgba(12,31,66,.88);
+          --dori-theme-surface-soft: rgba(13,31,64,.58);
+          --dori-theme-border: rgba(112,174,255,.32);
+          --dori-theme-border-strong: rgba(130,190,255,.52);
+          --dori-theme-shadow: rgba(0,0,0,.28);
+          --dori-theme-text: #f1f6ff;
+          --dori-theme-muted: #b5c5dc;
+          --dori-theme-highlight: rgba(255,255,255,.09);
+          --dori-theme-control: rgba(7,19,45,.82);
+          --dori-theme-gradient: linear-gradient(135deg,rgba(75,155,255,.2),rgba(15,31,66,.82) 58%,rgba(6,15,37,.92));
+          color-scheme: dark;
         }
-        body[data-dori-site-background="BACKGROUND_RARE"] { --dori-bg-accent:75,155,255;--dori-bg-accent-strong:#83baff;--dori-bg-accent-soft:rgba(75,155,255,.14);--dori-bg-panel:rgba(7,24,54,.68);--dori-bg-panel-strong:rgba(5,17,42,.86);--dori-bg-border:rgba(103,169,255,.25);--dori-bg-text-glow:rgba(55,135,255,.18); }
-        body[data-dori-site-background="BACKGROUND_SUPER_RARE"] { --dori-bg-accent:82,190,255;--dori-bg-accent-strong:#83dcff;--dori-bg-accent-soft:rgba(82,190,255,.14);--dori-bg-panel:rgba(10,22,58,.67);--dori-bg-panel-strong:rgba(7,14,43,.86);--dori-bg-border:rgba(110,194,255,.27);--dori-bg-text-glow:rgba(78,150,255,.18); }
-        body[data-dori-site-background="BACKGROUND_MYTHIC"] { --dori-bg-accent:174,126,255;--dori-bg-accent-strong:#c3a0ff;--dori-bg-accent-soft:rgba(174,126,255,.14);--dori-bg-panel:rgba(28,15,57,.68);--dori-bg-panel-strong:rgba(16,10,39,.87);--dori-bg-border:rgba(190,151,255,.27);--dori-bg-text-glow:rgba(166,104,255,.2); }
-        body[data-dori-site-background="BACKGROUND_LEGENDARY"] { --dori-bg-accent:238,190,112;--dori-bg-accent-strong:#f0ce8d;--dori-bg-accent-soft:rgba(238,190,112,.14);--dori-bg-panel:rgba(38,27,51,.69);--dori-bg-panel-strong:rgba(22,17,39,.88);--dori-bg-border:rgba(239,202,139,.27);--dori-bg-text-glow:rgba(255,190,105,.18); }
-        body[data-dori-site-background="BACKGROUND_DORI"] { --dori-bg-accent:255,190,139;--dori-bg-accent-strong:#ffd0a6;--dori-bg-accent-soft:rgba(255,190,139,.15);--dori-bg-panel:rgba(49,30,52,.67);--dori-bg-panel-strong:rgba(30,23,47,.86);--dori-bg-border:rgba(255,204,159,.28);--dori-bg-text-glow:rgba(255,184,125,.2); }
-        body[data-dori-site-background="BACKGROUND_DORONIUM"] { --dori-bg-accent:75,220,245;--dori-bg-accent-strong:#78edff;--dori-bg-accent-soft:rgba(75,220,245,.14);--dori-bg-panel:rgba(5,29,55,.69);--dori-bg-panel-strong:rgba(4,18,43,.88);--dori-bg-border:rgba(91,226,255,.27);--dori-bg-text-glow:rgba(59,211,255,.2); }
-        body.dori-site-background-active,
-        body.dori-site-background-active * {
-          transition-property: background-color, border-color, color, box-shadow, text-shadow;
-          transition-duration: .42s;
-          transition-timing-function: cubic-bezier(.2,.7,.2,1);
+        body[data-dori-site-background="BACKGROUND_RARE"] {
+          --dori-theme-accent:#80baff;--dori-theme-accent-rgb:75,155,255;--dori-theme-accent-soft:rgba(75,155,255,.17);--dori-theme-accent-glow:rgba(55,140,255,.3);
+          --dori-theme-surface:rgba(7,25,58,.8);--dori-theme-surface-raised:rgba(10,34,75,.9);--dori-theme-surface-soft:rgba(10,31,68,.62);--dori-theme-border:rgba(103,169,255,.34);--dori-theme-border-strong:rgba(130,190,255,.56);--dori-theme-shadow:rgba(0,8,28,.34);--dori-theme-text:#edf5ff;--dori-theme-muted:#afc5e5;--dori-theme-highlight:rgba(130,185,255,.1);--dori-theme-control:rgba(5,19,47,.86);--dori-theme-gradient:linear-gradient(135deg,rgba(40,117,224,.24),rgba(8,27,62,.86) 58%,rgba(4,14,36,.94));
         }
-        body.dori-site-background-active :is(.메뉴카드,.dori-public-feature-card,.dori-public-showcase,.dori-feedback-home-link,.rockey-calendar-home,.glass-card,.card,.panel,.settings-card,.content-card,.modal-content,.modal-card) {
-          border-color: var(--dori-bg-border);
-          background-color: var(--dori-bg-panel);
-          box-shadow: 0 16px 42px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.045);
-          backdrop-filter: blur(18px);
-          -webkit-backdrop-filter: blur(18px);
+        body[data-dori-site-background="BACKGROUND_SUPER_RARE"] {
+          --dori-theme-accent:#83e1ff;--dori-theme-accent-rgb:82,190,255;--dori-theme-accent-soft:rgba(82,190,255,.18);--dori-theme-accent-glow:rgba(54,197,255,.32);
+          --dori-theme-surface:rgba(8,25,62,.78);--dori-theme-surface-raised:rgba(12,37,79,.9);--dori-theme-surface-soft:rgba(10,34,76,.6);--dori-theme-border:rgba(104,202,255,.36);--dori-theme-border-strong:rgba(126,221,255,.58);--dori-theme-shadow:rgba(0,7,30,.35);--dori-theme-text:#edfbff;--dori-theme-muted:#b0d5e8;--dori-theme-highlight:rgba(122,220,255,.11);--dori-theme-control:rgba(5,21,51,.86);--dori-theme-gradient:linear-gradient(130deg,rgba(27,155,221,.22),rgba(17,29,78,.84) 55%,rgba(5,15,42,.95));
         }
-        body.dori-site-background-active :is(.메인버튼,.dori-public-button-primary,.site-pref-toggle,.button-primary,.btn-primary,[data-dori-accent]) {
-          border-color: var(--dori-bg-border);
-          background-image: linear-gradient(135deg,var(--dori-bg-accent-soft),rgba(255,255,255,.045));
-          box-shadow: 0 5px 20px var(--dori-bg-text-glow);
+        body[data-dori-site-background="BACKGROUND_MYTHIC"] {
+          --dori-theme-accent:#c4a0ff;--dori-theme-accent-rgb:174,126,255;--dori-theme-accent-soft:rgba(174,126,255,.18);--dori-theme-accent-glow:rgba(159,93,255,.32);
+          --dori-theme-surface:rgba(29,17,62,.8);--dori-theme-surface-raised:rgba(42,24,82,.9);--dori-theme-surface-soft:rgba(34,19,70,.62);--dori-theme-border:rgba(187,148,255,.34);--dori-theme-border-strong:rgba(205,174,255,.58);--dori-theme-shadow:rgba(12,2,34,.38);--dori-theme-text:#f7f0ff;--dori-theme-muted:#c8b8e2;--dori-theme-highlight:rgba(207,177,255,.1);--dori-theme-control:rgba(21,12,49,.88);--dori-theme-gradient:linear-gradient(135deg,rgba(143,83,230,.24),rgba(37,21,75,.86) 58%,rgba(17,10,42,.95));
         }
-        body.dori-site-background-active :is(a:hover,button:hover) { text-decoration-color: var(--dori-bg-accent-strong); }
-        body.dori-site-background-active :is(.section-eyebrow,.dori-public-eyebrow,.dori-public-feature-index,.site-background-current,.site-preferences-device) {
-          color: var(--dori-bg-accent-strong);
+        body[data-dori-site-background="BACKGROUND_LEGENDARY"] {
+          --dori-theme-accent:#f0ce8d;--dori-theme-accent-rgb:238,190,112;--dori-theme-accent-soft:rgba(238,190,112,.18);--dori-theme-accent-glow:rgba(240,190,105,.3);
+          --dori-theme-surface:rgba(39,29,54,.82);--dori-theme-surface-raised:rgba(54,39,69,.91);--dori-theme-surface-soft:rgba(43,31,59,.64);--dori-theme-border:rgba(239,202,139,.35);--dori-theme-border-strong:rgba(255,219,157,.6);--dori-theme-shadow:rgba(17,9,27,.38);--dori-theme-text:#fff8e9;--dori-theme-muted:#d6c5a8;--dori-theme-highlight:rgba(255,222,166,.1);--dori-theme-control:rgba(28,20,44,.88);--dori-theme-gradient:linear-gradient(135deg,rgba(178,125,56,.24),rgba(47,34,64,.86) 58%,rgba(22,17,39,.95));
         }
-        body.dori-site-background-active :is(input,select,textarea,.site-pref-font-preview,.site-pref-font-number) {
-          border-color: var(--dori-bg-border);
-          background-color: var(--dori-bg-panel-strong);
+        body[data-dori-site-background="BACKGROUND_DORI"] {
+          --dori-theme-accent:#ffd0a6;--dori-theme-accent-rgb:255,190,139;--dori-theme-accent-soft:rgba(255,190,139,.18);--dori-theme-accent-glow:rgba(255,177,125,.3);
+          --dori-theme-surface:rgba(52,33,57,.8);--dori-theme-surface-raised:rgba(69,43,68,.9);--dori-theme-surface-soft:rgba(58,36,61,.62);--dori-theme-border:rgba(255,204,159,.35);--dori-theme-border-strong:rgba(255,220,183,.58);--dori-theme-shadow:rgba(26,13,28,.35);--dori-theme-text:#fff5ed;--dori-theme-muted:#e0c4b4;--dori-theme-highlight:rgba(255,224,195,.1);--dori-theme-control:rgba(39,25,49,.88);--dori-theme-gradient:linear-gradient(135deg,rgba(205,126,98,.23),rgba(67,42,71,.86) 58%,rgba(31,25,50,.95));
         }
-        @media (prefers-reduced-motion: reduce) {
-          body.dori-site-background-active,body.dori-site-background-active * { transition-duration: .01ms !important; }
+        body[data-dori-site-background="BACKGROUND_DORONIUM"] {
+          --dori-theme-accent:#78edff;--dori-theme-accent-rgb:75,220,245;--dori-theme-accent-soft:rgba(75,220,245,.18);--dori-theme-accent-glow:rgba(54,220,255,.34);
+          --dori-theme-surface:rgba(5,31,56,.82);--dori-theme-surface-raised:rgba(7,45,73,.92);--dori-theme-surface-soft:rgba(5,39,66,.64);--dori-theme-border:rgba(91,226,255,.36);--dori-theme-border-strong:rgba(112,239,255,.6);--dori-theme-shadow:rgba(0,12,29,.4);--dori-theme-text:#eaffff;--dori-theme-muted:#add5df;--dori-theme-highlight:rgba(113,238,255,.11);--dori-theme-control:rgba(3,24,48,.9);--dori-theme-gradient:linear-gradient(135deg,rgba(25,166,192,.23),rgba(7,39,70,.88) 58%,rgba(4,17,42,.96));
         }
-      `;
+
+        /* Keep a continuous atmospheric wash behind the actual background artwork. */
+        body.dori-site-background-active:after {
+          content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+          background:radial-gradient(ellipse at 50% -12%,var(--dori-theme-accent-glow),transparent 54%),
+                     linear-gradient(180deg,rgba(var(--dori-theme-accent-rgb),.035),transparent 48%,rgba(0,0,0,.08));
+          opacity:.95;
+        }
+        body.dori-site-background-active :is(header,.header,.site-header,.topbar,.navbar,.nav-bar,.sidebar,.mobile-nav,.bottom-nav,.site-nav,.main-nav) {
+          background:var(--dori-theme-surface)!important;border-color:var(--dori-theme-border)!important;
+          box-shadow:0 12px 34px var(--dori-theme-shadow),inset 0 1px 0 var(--dori-theme-highlight)!important;
+          -webkit-backdrop-filter:blur(22px) saturate(145%);backdrop-filter:blur(22px) saturate(145%);
+        }
+        body.dori-site-background-active :is(.card,.glass-card,.panel,.content-card,.settings-card,.feature-card,.menu-card,.menu-item-card,.stat-card,.info-card,.section-card,.widget-card,.modal-card,.modal-content,.dialog,.dropdown-menu,.popover,.toast,.notice-card,.list-card,.quick-card,.room-card,.tool-card,.shop-card,.collection-card,.member-card,.profile-card,.calendar-card,.news-card,.article-card,.dashboard-card,.service-card,.dori-public-feature-card,.dori-public-showcase,.dori-feedback-home-link,.rockey-calendar-home) {
+          color:var(--dori-theme-text)!important;background:linear-gradient(145deg,var(--dori-theme-surface-raised),var(--dori-theme-surface))!important;
+          border-color:var(--dori-theme-border)!important;
+          box-shadow:0 16px 42px var(--dori-theme-shadow),inset 0 1px 0 var(--dori-theme-highlight)!important;
+          -webkit-backdrop-filter:blur(20px) saturate(138%);backdrop-filter:blur(20px) saturate(138%);
+        }
+        body.dori-site-background-active :is(.card,.glass-card,.panel,.content-card,.settings-card,.feature-card,.menu-card,.stat-card,.info-card,.section-card,.widget-card,.modal-card,.room-card,.tool-card,.shop-card,.collection-card,.member-card,.profile-card,.calendar-card,.news-card,.article-card,.dashboard-card,.service-card) :is(p,small,.muted,.description,.subtitle,.hint,.meta,.secondary-text) {
+          color:var(--dori-theme-muted)!important;
+        }
+        body.dori-site-background-active :is(h1,h2,h3,h4,.section-title,.card-title,.panel-title,.page-title,.hero-title,.heading-title) {
+          text-shadow:0 2px 22px var(--dori-theme-accent-glow);
+        }
+        body.dori-site-background-active :is(.eyebrow,.section-eyebrow,.section-kicker,.dori-public-eyebrow,.dori-public-feature-index,.site-background-current,.site-preferences-device,.stat-value,.quick-icon,.brand-mark,.accent,.highlight,.gold-text) {
+          color:var(--dori-theme-accent)!important;
+        }
+        body.dori-site-background-active :is(button,.btn,.button,.primary-btn,.secondary-btn,.quiet-btn,.tab,.nav-link,.room-tab,.top-link,.theme-trigger,.site-pref-toggle,[role="tab"],[role="button"]) {
+          border-color:var(--dori-theme-border)!important;
+          transition:background .48s cubic-bezier(.2,.75,.25,1),border-color .48s cubic-bezier(.2,.75,.25,1),color .48s cubic-bezier(.2,.75,.25,1),box-shadow .48s cubic-bezier(.2,.75,.25,1),transform .24s ease;
+        }
+        body.dori-site-background-active :is(.primary-btn,.btn-primary,.button-primary,.primary-button,.cta-button,.메인버튼,[data-dori-accent]) {
+          color:#fff!important;background:linear-gradient(115deg,rgba(var(--dori-theme-accent-rgb),.72),var(--dori-theme-accent),rgba(var(--dori-theme-accent-rgb),.78))!important;
+          border-color:var(--dori-theme-accent)!important;box-shadow:0 8px 26px var(--dori-theme-accent-glow),inset 0 1px 0 rgba(255,255,255,.24)!important;
+        }
+        body.dori-site-background-active :is(.secondary-btn,.quiet-btn,.tab,.room-tab,.top-link,.theme-trigger,.site-pref-toggle,[role="tab"]) {
+          color:var(--dori-theme-text)!important;background:var(--dori-theme-surface-soft)!important;
+        }
+        body.dori-site-background-active :is(.tab.active,.room-tab.active,[role="tab"][aria-selected="true"],button[aria-pressed="true"],.active>.nav-link) {
+          color:var(--dori-theme-accent)!important;background:linear-gradient(135deg,var(--dori-theme-accent-soft),var(--dori-theme-surface-raised))!important;
+          border-color:var(--dori-theme-border-strong)!important;box-shadow:inset 0 0 0 1px var(--dori-theme-highlight),0 5px 20px var(--dori-theme-accent-glow)!important;
+        }
+        body.dori-site-background-active :is(input,select,textarea,.site-pref-font-preview,.site-pref-font-number,.search-input,.form-control) {
+          color:var(--dori-theme-text)!important;background:var(--dori-theme-control)!important;border-color:var(--dori-theme-border)!important;
+          box-shadow:inset 0 1px 3px rgba(0,0,0,.16)!important;
+        }
+        body.dori-site-background-active :is(input,select,textarea)::placeholder {color:var(--dori-theme-muted)!important;opacity:.78}
+        body.dori-site-background-active :is(a:hover,button:hover) {border-color:var(--dori-theme-border-strong)!important}
+        body.dori-site-background-active :is(hr,.divider,.separator) {border-color:var(--dori-theme-border)!important;opacity:.85}
+        body.dori-site-background-active :is(.progress,.progress-track,.meter,.bar-track) {background:var(--dori-theme-surface-raised)!important;border-color:var(--dori-theme-border)!important}
+        body.dori-site-background-active :is(.progress-fill,.progress-bar,.meter-fill) {background:linear-gradient(90deg,rgba(var(--dori-theme-accent-rgb),.7),var(--dori-theme-accent))!important;box-shadow:0 0 16px var(--dori-theme-accent-glow)}
+        body.dori-site-background-active :is(table,thead,tbody,tr,th,td) {border-color:var(--dori-theme-border)}
+        body.dori-site-background-active :is(th) {color:var(--dori-theme-accent)!important;background:var(--dori-theme-surface-raised)!important}
+        body.dori-site-background-active :is(tr:hover,tbody tr:nth-child(even)) {background:var(--dori-theme-highlight)!important}
+        body.dori-site-background-active :is(.site-preferences-item,.site-background-settings,.site-preferences-footer,.site-preferences-heading) {
+          border-color:var(--dori-theme-border)!important;
+        }
+        body.dori-site-background-active :is(.site-preferences-item,.site-background-settings) {
+          background:linear-gradient(145deg,var(--dori-theme-surface-raised),var(--dori-theme-surface-soft))!important;
+          box-shadow:0 10px 28px var(--dori-theme-shadow),inset 0 1px 0 var(--dori-theme-highlight)!important;
+        }
+        body.dori-site-background-active :is(.site-preferences-copy strong,.site-background-heading h3,.site-pref-font-current label) {color:var(--dori-theme-text)!important}
+        body.dori-site-background-active :is(.site-preferences-copy span,.site-background-heading p,.site-background-hint,.site-pref-font-limits) {color:var(--dori-theme-muted)!important}
+        body.dori-site-background-active :is(.site-background-card,.site-background-default) {
+          color:var(--dori-theme-text)!important;background:var(--dori-theme-surface)!important;border-color:var(--dori-theme-border)!important;
+        }
+        body.dori-site-background-active :is(.site-background-card[aria-pressed="true"],.site-background-default:hover) {
+          border-color:var(--dori-theme-accent)!important;box-shadow:0 0 0 1px var(--dori-theme-accent),0 10px 28px var(--dori-theme-accent-glow)!important;
+        }
+        body.dori-site-background-active :is(.site-background-preview,.quick-icon,.avatar) {border-color:var(--dori-theme-border-strong)!important;box-shadow:0 0 20px var(--dori-theme-accent-glow)}
+        body.dori-site-background-active :is(.hero,.welcome-panel,.page-hero,.page-banner,.dashboard-hero,.intro-panel) {
+          border-color:var(--dori-theme-border)!important;
+          background:var(--dori-theme-gradient)!important;
+          box-shadow:0 20px 56px var(--dori-theme-shadow),inset 0 1px 0 var(--dori-theme-highlight)!important;
+        }
+        body.dori-site-background-active :is(.hero:before,.welcome-panel:before,.welcome-panel:after) {opacity:.38}
+        body.dori-site-background-active :is(.empty-state,.loading-state,.skeleton,.placeholder-panel) {background:var(--dori-theme-surface-soft)!important;border-color:var(--dori-theme-border)!important}
+        @media (prefers-reduced-motion:no-preference) {
+          body.dori-site-background-active :is(.card,.glass-card,.panel,.content-card,.settings-card,.feature-card,.menu-card,.stat-card,.info-card,.section-card,.widget-card,.modal-card,.room-card,.tool-card,.shop-card,.collection-card,.member-card,.profile-card,.calendar-card,.news-card,.article-card,.dashboard-card,.service-card) {
+            transition:background .55s cubic-bezier(.2,.75,.25,1),border-color .55s cubic-bezier(.2,.75,.25,1),box-shadow .55s cubic-bezier(.2,.75,.25,1),color .55s cubic-bezier(.2,.75,.25,1);
+          }
+        }
+        @media (prefers-reduced-motion:reduce) {
+          body.dori-site-background-active,body.dori-site-background-active * {transition-duration:.01ms!important;animation-duration:.01ms!important}
+        }
+      \`;
       (document.head || document.documentElement).appendChild(uiStyle);
     }
 
