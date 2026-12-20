@@ -265,7 +265,7 @@
     if (!document.getElementById("dori-site-background-ui-style")) {
       const uiStyle = document.createElement("style");
       uiStyle.id = "dori-site-background-ui-style";
-      uiStyle.textContent = \`
+      uiStyle.textContent = `
         body.dori-site-background-active {
           --dori-theme-accent: #83baff;
           --dori-theme-accent-rgb: 75,155,255;
@@ -394,7 +394,7 @@
         @media (prefers-reduced-motion:reduce) {
           body.dori-site-background-active,body.dori-site-background-active * {transition-duration:.01ms!important;animation-duration:.01ms!important}
         }
-      \`;
+      `;
       (document.head || document.documentElement).appendChild(uiStyle);
     }
 
