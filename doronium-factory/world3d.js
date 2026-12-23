@@ -830,8 +830,10 @@ export function createWorld3D(canvas, getState) {
       const p=new THREE.PointLight(color,power,62,2);p.position.set(x,y,z);g.add(p);anim.lights??=[];anim.lights.push(p);return p;
     };
     const legs=[-10,10];
-    if(b.type==="belt"||b.type==="beltAdaptive"){
-      const adaptive=b.type==="beltAdaptive";
+    if(b.type==="belt"||b.type==="beltAdaptive"||String(b.type).startsWith("industrialBelt")){
+      const variant=b.conveyorType||({belt:"straight",beltAdaptive:"incline"}[b.type]||"straight");
+      const adaptive=b.type==="beltAdaptive"||variant==="incline";
+      const wide=variant==="highCapacity";
       const deck=new THREE.Group();g.add(deck);
       if(adaptive){
         const dir=((Number(b.dir)||0)%4+4)%4;
@@ -853,14 +855,30 @@ export function createWorld3D(canvas, getState) {
         makeBox(g,0,2.4,0,27,4,27,mats.dark);
         for(const x of [-10,10])for(const z of [-10,10])makeCyl(g,x,4,z,.9,2.2,mats.gold,8);
       }
-      makeBox(deck,0,5.2,0,27,1.7,27,mats.steel);
-      makeBox(deck,0,7.1,-12.6,27,3,1.4,mats.trim);
-      makeBox(deck,0,7.1,12.6,27,3,1.4,mats.trim);
-      for(let z=-10;z<=10;z+=4){
-        const roller=makeCyl(deck,0,6.4,z,1.45,22,mats.dark,16);
+      const deckWidth=wide?30:27;
+      makeBox(deck,0,5.2,0,deckWidth,1.7,27,mats.steel);
+      makeBox(deck,0,7.1,-12.6,deckWidth,3,1.4,mats.trim);
+      makeBox(deck,0,7.1,12.6,deckWidth,3,1.4,mats.trim);
+      const rollerStep=variant==="ultra"?2:variant==="fast"?3:variant==="highCapacity"?3:4;
+      for(let z=-10;z<=10;z+=rollerStep){
+        const roller=makeCyl(deck,0,6.4,z,variant==="ultra"?1.1:1.45,deckWidth-5,mats.dark,16);
         roller.rotation.z=Math.PI/2;anim.rollers.push(roller);
-        for(const x of [-9,9])makeCyl(deck,x,6.4,z,1.6,1,mats.gold,10);
+        for(const x of (wide?[-11,0,11]:[-9,9]))makeCyl(deck,x,6.4,z,1.6,1,mats.gold,10);
       }
+      if(variant==="curved"){
+        const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-11,7.8,-11),new THREE.Vector3(-4,7.8,-8),new THREE.Vector3(4,7.8,-1),new THREE.Vector3(10,7.8,9)]);
+        deck.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.85,7,false),mats.gold));
+      }
+      if(variant==="incline"){deck.rotation.x=-.18;anim.adaptiveSlope={x:0,z:-.18};}
+      if(variant==="vertical"){
+        for(const x of [-10,10]){
+          makeBox(g,x,19,0,2.2,27,3,mats.trim);
+          makeCyl(g,x,19,-2,2,2.2,light,10);makeCyl(g,x,19,2,2,2.2,light,10);
+        }
+        const loopTop=new THREE.Mesh(new THREE.TorusGeometry(8,1.15,8,24),mats.gold);
+        loopTop.position.set(0,28,0);loopTop.rotation.z=Math.PI/2;g.add(loopTop);
+      }
+      if(wide){makeBox(deck,-10,8,0,2,2,25,mats.gold);makeBox(deck,10,8,0,2,2,25,mats.gold);}
       const track=new THREE.Group();deck.add(track);anim.itemGroup=track;
       syncBeltItemVisual(anim,b);
     } else if(b.type==="solar"){
