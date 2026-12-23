@@ -1,6 +1,6 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=34";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=35";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
-import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=1";
+import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=2";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
@@ -9,7 +9,7 @@ import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commi
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
 import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
-import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=4";
+import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=5";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
@@ -501,7 +501,7 @@ function ensureBuildingIndex(){
  const buildings=S.buildings||[];
  if(buildingIndexSource===buildings&&buildingIndexRevision===sceneRevision&&buildingIndexLength===buildings.length)return;
  buildingIndex.clear();
- for(const b of buildings)buildingIndex.set(buildingIndexKey(b.x,b.y,b.floor),b);
+ for(const b of buildings)buildingIndex.set(buildingIndexKey(b.x,b.y,Math.max(0,Math.floor(Number(b.floor)||0))),b);
  buildingIndexSource=buildings;buildingIndexRevision=sceneRevision;buildingIndexLength=buildings.length;
 }
 function playTone(freq=520,duration=.08,kind="sine"){if(!S.settings.sound)return;try{soundCtx??=new AudioContext();const osc=soundCtx.createOscillator(),gain=soundCtx.createGain();osc.type=kind;osc.frequency.value=freq;gain.gain.setValueAtTime(.035,soundCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,soundCtx.currentTime+duration);osc.connect(gain);gain.connect(soundCtx.destination);osc.start();osc.stop(soundCtx.currentTime+duration)}catch{}}
@@ -2395,7 +2395,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   audit:()=>({
-   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
+   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialFloorCount:Number(S.industrial?.unlockedFloors)||1,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
    variantCount:VARIANTS.length,
    uniqueVariants:new Set(VARIANTS).size,
    uniqueCrystalModels:DORONIUM_CRYSTAL_MODELS.filter(id=>id!=="infinity").length,
