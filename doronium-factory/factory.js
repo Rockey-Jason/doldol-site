@@ -583,9 +583,9 @@ function renderBuildInspector(){
  $("build-mode-text").textContent=b?"건설 모드 · "+b.name+" / 설치할 타일을 클릭":"선택 모드 · 시설을 선택하거나 자원을 채집하세요";
  if(!b){el.innerHTML='<div class="inspector-empty"><span>⌖</span><strong>건설 설비를 선택하세요</strong><p>시설을 선택하면 비용과 기능을 확인할 수 있습니다.</p></div>';return}
  const materialCost=Object.entries(b.materials||{}).map(([id,n])=>'<span><i class="buffer-item-art">'+renderIndustrialItemIcon(id,22)+'</i> '+fmt(n)+" "+(RESOURCE[id]?.name||id)+"</span>").join("");
- const itemCost=b.catalogItemId?'<span>'+(RESOURCE[b.catalogItemId]?.icon||"⚙️")+' '+(RESOURCE[b.catalogItemId]?.name||b.catalogItemId)+' × 1</span>':"";
+ const itemCost=b.catalogItemId?'<span><i class="buffer-item-art">'+renderIndustrialItemIcon(b.catalogItemId,22)+'</i> '+(RESOURCE[b.catalogItemId]?.name||b.catalogItemId)+' × 1</span>':"";
  const cost='<span>'+fmt(buildingMoneyCost(b))+' D</span>'+itemCost+materialCost;
-  el.innerHTML='<div class="inspector-title"><span class="build-icon">'+b.icon+'</span><div><strong>'+b.name+'</strong><small>'+b.desc+'</small></div></div><p class="inspector-desc">'+b.desc+'</p><div class="cost-line">'+cost+'</div><div class="inspector-actions"><button class="action-button" id="place-mode" '+(!canAfford(b)||!unlockOk(b)?"disabled":"")+'>설치할 위치 선택</button><button class="action-button secondary" id="cancel-build">취소</button></div>';
+  el.innerHTML='<div class="inspector-title"><span class="build-icon">'+renderIndustrialItemIcon(b.catalogItemId||("machine_"+b.id),40)+'</span><div><strong>'+b.name+'</strong><small>'+b.desc+'</small></div></div><p class="inspector-desc">'+b.desc+'</p><div class="cost-line">'+cost+'</div><div class="inspector-actions"><button class="action-button" id="place-mode" '+(!canAfford(b)||!unlockOk(b)?"disabled":"")+'>설치할 위치 선택</button><button class="action-button secondary" id="cancel-build">취소</button></div>';
  $("place-mode").onclick=()=>{if(!canAfford(b)||!unlockOk(b)){toast("연구 또는 자원이 부족합니다.","warn");return}selectedBuild=b.id;renderBuildList();toast("월드에서 설치할 위치를 클릭하세요.")};
  $("cancel-build").onclick=()=>{selectedBuild=null;renderBuildList();drawWorld()};
 }
