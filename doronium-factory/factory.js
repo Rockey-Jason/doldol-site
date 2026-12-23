@@ -2522,7 +2522,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const initial=createIndustrialState(),locked=purchaseIndustrialPlot(initial,2,2,1,100000);
    const price=calculateIndustrialFloorPrice(1),unlocked=purchaseIndustrialFloor(initial,price);
    const upperPrice=calculateIndustrialPlotPrice(2,2,1),upper=purchaseIndustrialPlot(unlocked.state,2,2,1,upperPrice);
-   return {initialFloors:initial.unlockedFloors,lockedReason:locked.reason,unlockedFloors:unlocked.state.unlockedFloors,activeFloor:unlocked.state.activeFloor,upperBought:upper.ok,basePlotOwned:isIndustrialPlotOwned(upper.state,2,2,0),upperPlotOwned:isIndustrialPlotOwned(upper.state,2,2,1)};
+   return {initialFloors:initial.unlockedFloors,lockedReason:locked.reason,unlockedFloors:unlocked.state.unlockedFloors,activeFloor:unlocked.state.activeFloor,upperBought:upper.ok,baseCoreOwned:isIndustrialPlotOwned(upper.state,3,3,0),upperPlotOwned:isIndustrialPlotOwned(upper.state,2,2,1)};
   },
   power:()=>currentPower(),
   inspect3D:()=>world3d.inspect(),
