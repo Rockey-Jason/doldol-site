@@ -201,14 +201,14 @@ export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds
 
 /** Transfers a conveyor payload at most one segment per tick. Occupancy is read
  * before any moves, so update order cannot cause multi-hop movement or cloning. */
-export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem}={}){
+export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem,getBeltSpeed}={}){
   if(typeof getBuildingAt!=="function"||typeof isBelt!=="function"||!Array.isArray(directions))throw new TypeError("Conveyor routing callbacks are required");
   const belts=buildings.filter(b=>isBelt(b.type)).sort((a,b)=>String(a.uid).localeCompare(String(b.uid)));
   const occupied=new Set(belts.filter(b=>!!b.item).map(b=>String(b.uid))),reserved=new Set(),moves=[];
   const dt=Math.max(0,Number(deltaSeconds)||0);
   for(const belt of belts){
     if(!belt.item)continue;
-    belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt;
+    const speed=typeof getBeltSpeed==="function"?Math.max(.1,Number(getBeltSpeed(belt))||1):1;\n    belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt*speed;
     if(belt.moveTimer+1e-9<CONVEYOR_STEP_SECONDS)continue;
     const index=((Number(belt.dir)||0)%directions.length+directions.length)%directions.length,dir=directions[index];
     const target=getBuildingAt(belt.x+dir.x,belt.y+dir.y);
