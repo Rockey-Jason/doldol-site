@@ -44,28 +44,28 @@ const itemRows = [
   ["plantCord","식물성 끈","🪢","part",13],["nylon","나일론","🧵","material",24],
   ["nylonCord","나일론 끈","🪢","part",36],["steelWire","강철 와이어","〰️","part",50],
   ["emptyBottle","빈 물병","🍾","part",14],["waterBottle","물병","🧴","material",20],
-  ["bread","빵","🍞","food",1000],["steak","스테이크","🥩","food",10000],
+  
   ["woodFence","나무 울타리","🪵","building",32],["ironFence","철 울타리","⛓️","building",80],
   ["steelFence","강철 울타리","⛓️","building",140],["doroniumFence","도로늄 울타리","🔷","building",420],
   ["woodBucket","나무 양동이","🪣","tool",22],["ironBucket","철 양동이","🪣","tool",65],
-  ["woodSword","목검","🗡️","equipment",18],["ironSword","철 검","🗡️","equipment",72],
-  ["steelSword","강철 검","🗡️","equipment",125],["titaniumSword","티타늄 검","🗡️","equipment",230],
-  ["obsidianSword","흑요석 검","🗡️","equipment",260],["doroniumSword","도로늄 검","🔷","equipment",800],
+  
+  
+  
   ["woodPickaxe","나무 곡괭이","⛏️","tool",24],["ironPickaxe","철 곡괭이","⛏️","tool",90],
   ["steelPickaxe","강철 곡괭이","⛏️","tool",150],["doroniumPickaxe","도로늄 곡괭이","🔷","tool",950],
-  ["woodAxe","나무 도끼","🪓","tool",24],["woodShovel","나무 삽","🪏","tool",20],["ironShovel","철 삽","🪏","tool",75],["steelShovel","강철 삽","🪏","tool",135],["doroniumShovel","도로늄 삽","🪏","tool",900],["ironAxe","철 도끼","🪓","tool",90],
-  ["steelAxe","강철 도끼","🪓","tool",150],["doroniumAxe","도로늄 도끼","🔷","tool",950],
-  ["oldAxe","낡은 도끼","🪓","tool",1],["bow","활","🏹","equipment",28],
-  ["woodArrow","나무 화살","➶","ammo",4],["ironArrow","철 화살","➶","ammo",12],
-  ["doroniumArrow","도로늄 화살","➶","ammo",90],
-  ["ironHelmet","철 투구","🪖","armor",130],["titaniumHelmet","티타늄 투구","🪖","armor",280],
-  ["doroniumHelmet","도로늄 투구","🔷","armor",900],["ironChestplate","철 흉갑","🛡️","armor",200],
-  ["titaniumChestplate","티타늄 흉갑","🛡️","armor",420],["doroniumChestplate","도로늄 흉갑","🔷","armor",1400],
-  ["ironLeggings","철 바지","🦿","armor",175],["titaniumLeggings","티타늄 바지","🦿","armor",360],
-  ["doroniumLeggings","도로늄 바지","🔷","armor",1200],["ironBoots","철 신발","🥾","armor",105],
-  ["titaniumBoots","티타늄 신발","🥾","armor",220],["doroniumBoots","도로늄 신발","🔷","armor",700],
-  ["woodShield","방패","🛡️","equipment",26],["ironShield","철 방패","🛡️","equipment",115],
-  ["titaniumShield","티타늄 방패","🛡️","equipment",260],["doroniumShield","도로늄 방패","🔷","equipment",950],
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
   ["receiver","수신기","📡","part",115],["transmitter","송신기","📶","part",115],
   ["gear","기어","⚙️","part",18],["steelGear","강철 기어","⚙️","part",48],
   ["bearing","베어링","⚙️","part",28],["motor","모터","⚡","part",90],
@@ -232,7 +232,6 @@ addRecipe("nylon","나일론 합성","electric_furnace",{oil:2},"nylon",1,12,280
 addRecipe("nylon_cord","나일론 끈 제작","crafting",{nylon:2},"nylonCord",1,5,null,null);
 addRecipe("steel_wire","강철 와이어 인발","wiremill",{steelPlate:1},"steelWire",1,8,160,20);
 addRecipe("empty_bottle","빈 물병 성형","furnace",{glass:3},"emptyBottle",1,8,650,0);
-addRecipe("fill_water_bottle","물병 채우기","crafting",{emptyBottle:1,water:1},"waterBottle",1,3,null,null);
 
 /* Woodworking, tools, equipment and electronics */
 addRecipe("wood_fence","나무 울타리","crafting",{wood:4,plantCord:2},"woodFence",1,6,null,null);
@@ -241,44 +240,10 @@ addRecipe("steel_fence","강철 울타리","crafting",{steel:4,steelScrew:4},"st
 addRecipe("doronium_fence","도로늄 울타리","crafting",{doronium_normal:4,steelScrew:4},"doroniumFence",1,16,null,null);
 addRecipe("wood_bucket","나무 양동이","crafting",{wood:3,plantCord:1},"woodBucket",1,5,null,null);
 addRecipe("iron_bucket","철 양동이","crafting",{ironPlate:3},"ironBucket",1,7,null,null);
-addRecipe("wood_sword","목검 제작","crafting",{wood:2,plantCord:1},"woodSword",1,6,null,null);
-addRecipe("iron_sword","철 검 제작","crafting",{iron:2,wood:1},"ironSword",1,8,null,null);
-addRecipe("steel_sword","강철 검 제작","crafting",{steel:2,wood:1},"steelSword",1,10,null,null);
-addRecipe("titanium_sword","티타늄 검 제작","crafting",{titanium:2,wood:1},"titaniumSword",1,13,null,null);
-addRecipe("obsidian_sword","흑요석 검 제작","crafting",{obsidian:2,wood:1},"obsidianSword",1,14,null,null);
-addRecipe("doronium_sword","도로늄 검 제작","crafting",{doronium_normal:2,wood:1},"doroniumSword",1,18,null,null);
 addRecipe("wood_pickaxe","나무 곡괭이","crafting",{wood:3,plantCord:2},"woodPickaxe",1,7,null,null);
 addRecipe("iron_pickaxe","철 곡괭이","crafting",{iron:3,wood:2},"ironPickaxe",1,9,null,null);
 addRecipe("steel_pickaxe","강철 곡괭이","crafting",{steel:3,wood:2},"steelPickaxe",1,11,null,null);
 addRecipe("doronium_pickaxe","도로늄 곡괭이","crafting",{doronium_normal:3,wood:2},"doroniumPickaxe",1,18,null,null);
-addRecipe("wood_axe","나무 도끼","crafting",{wood:3,plantCord:2},"woodAxe",1,7,null,null);
-addRecipe("wood_shovel","나무 삽","crafting",{wood:2,ironScrew:1},"woodShovel",1,5,null,null);
-addRecipe("iron_shovel","철 삽","crafting",{iron:3,wood:2,ironScrew:2},"ironShovel",1,8,null,null);
-addRecipe("steel_shovel","강철 삽","crafting",{steel:3,wood:2,steelScrew:2},"steelShovel",1,10,null,null);
-addRecipe("doronium_shovel","도로늄 삽","crafting",{doronium_normal:3,wood:2,steelScrew:2},"doroniumShovel",1,16,null,null);
-addRecipe("iron_axe","철 도끼","crafting",{iron:3,wood:2},"ironAxe",1,9,null,null);
-addRecipe("steel_axe","강철 도끼","crafting",{steel:3,wood:2},"steelAxe",1,11,null,null);
-addRecipe("doronium_axe","도로늄 도끼","crafting",{doronium_normal:3,wood:2},"doroniumAxe",1,18,null,null);
-addRecipe("bow","활 제작","crafting",{wood:3,plantCord:2},"bow",1,8,null,null);
-addRecipe("wood_arrow","나무 화살","crafting",{wood:1,plantCord:1},"woodArrow",1,3,null,null);
-addRecipe("iron_arrow","철 화살","crafting",{iron:1,plantCord:1},"ironArrow",1,4,null,null);
-addRecipe("doronium_arrow","도로늄 화살","crafting",{doronium_normal:1,plantCord:1},"doroniumArrow",1,6,null,null);
-addRecipe("iron_helmet","철 투구","crafting",{iron:5},"ironHelmet",1,10,null,null);
-addRecipe("titanium_helmet","티타늄 투구","crafting",{titanium:5},"titaniumHelmet",1,13,null,null);
-addRecipe("doronium_helmet","도로늄 투구","crafting",{doronium_normal:5},"doroniumHelmet",1,18,null,null);
-addRecipe("iron_chestplate","철 흉갑","crafting",{iron:8},"ironChestplate",1,14,null,null);
-addRecipe("titanium_chestplate","티타늄 흉갑","crafting",{titanium:8},"titaniumChestplate",1,18,null,null);
-addRecipe("doronium_chestplate","도로늄 흉갑","crafting",{doronium_normal:8},"doroniumChestplate",1,24,null,null);
-addRecipe("iron_leggings","철 바지","crafting",{iron:7},"ironLeggings",1,12,null,null);
-addRecipe("titanium_leggings","티타늄 바지","crafting",{titanium:7},"titaniumLeggings",1,16,null,null);
-addRecipe("doronium_leggings","도로늄 바지","crafting",{doronium_normal:7},"doroniumLeggings",1,22,null,null);
-addRecipe("iron_boots","철 신발","crafting",{iron:4},"ironBoots",1,8,null,null);
-addRecipe("titanium_boots","티타늄 신발","crafting",{titanium:4},"titaniumBoots",1,12,null,null);
-addRecipe("doronium_boots","도로늄 신발","crafting",{doronium_normal:4},"doroniumBoots",1,16,null,null);
-addRecipe("wood_shield","방패 제작","crafting",{wood:6,plantCord:1},"woodShield",1,7,null,null);
-addRecipe("iron_shield","철 방패","crafting",{iron:6,wood:2},"ironShield",1,10,null,null);
-addRecipe("titanium_shield","티타늄 방패","crafting",{titanium:6,wood:2},"titaniumShield",1,14,null,null);
-addRecipe("doronium_shield","도로늄 방패","crafting",{doronium_normal:6,wood:2},"doroniumShield",1,20,null,null);
 addRecipe("iron_screw","철 나사","crafting",{iron:1},"ironScrew",1,2,null,null);
 addRecipe("steel_screw","강철 나사","crafting",{steel:1},"steelScrew",1,2,null,null);
 addRecipe("wire","전선 인발","wiremill",{copper:1},"wire",1,3,120,0);
