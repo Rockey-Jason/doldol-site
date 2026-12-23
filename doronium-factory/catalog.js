@@ -7,7 +7,6 @@ const itemRows = [
   ["rubberWood","고무나무","🌳","raw",30],["barkWood","짖음의 나무","🌲","raw",42],
   ["frozenWood","냉동 나무","🌲","raw",48],["fireWood","화염 나무","🌲","raw",48],
   ["rubberSap","고무 수액","🟠","material",36],["doriFur","돌이 털","🧶","special",80],
-  ["treeNutrition","나무 영양제","🌱","special",32],["treeGrowthAccelerator","나무 성장 촉진제","🌿","special",120],["treePermanentGrowthCatalyst","나무 영구 성장 촉진제","🌳","special",800],
   ["doriMeat","돌이 고기(하급)","🍖","special",100],["enchantedDoriMeat","돌이 털 인챈트 고기","✨","special",250],
   ["sand","모래","🏖️","raw",4],["glass","유리","🔹","material",18],
   ["moltenGlass","녹은 유리","🫧","material",24],["moltenReinforcedGlass","녹은 강화 유리","🫧","material",44],
@@ -302,9 +301,6 @@ addRecipe("transformer","변압기 조립","auto_crafting",{copper:15,iron:10,st
 addRecipe("receiver","수신기 조립","crafting",{copperWire:8,ironPlate:5,basicCircuit:2,ironScrew:10},"receiver",1,12,null,null);
 addRecipe("transmitter","송신기 조립","crafting",{copperWire:8,ironPlate:5,basicCircuit:2,ironScrew:10},"transmitter",1,12,null,null);
 
-addRecipe("tree_nutrition","나무 영양제 혼합","crafting",{grass:10,dirt:5,waterBottle:3,plantFiber:5},"treeNutrition",1,10,null,null);
-addRecipe("tree_growth_accelerator","나무 성장 촉진제 합성","crafting",{treeNutrition:3,grass:15,plantFiber:10,clay:5,copper:2},"treeGrowthAccelerator",1,18,null,null);
-addRecipe("tree_permanent_growth","나무 영구 성장 촉진제 합성","auto_crafting",{treeGrowthAccelerator:5,barkWood:10,plantFiber:20,advancedCircuit:3,controlModule:2,coldCrystal:2,heatCrystal:2},"treePermanentGrowthCatalyst",1,55,null,null);
 
 /* Doronium origin story and the requested progression chain */
 addRecipe("dori_hair_enchantment","돌이 털 인챈트","crafting",{doriMeat:1,doriFur:1},"enchantedDoriMeat",1,8,null,null);
