@@ -1,5 +1,5 @@
 import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=36";
-import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
+import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=4";
 import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=2";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
@@ -2094,6 +2094,16 @@ function hydrateState(input){markSceneDirty();const incoming=input&&typeof input
  S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{...base.tools,...incoming.tools},activeTool:incoming.activeTool||"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);
+ const retiredForestItemIDs=["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"];
+ for(const [reservationID,reservation] of Object.entries(S.runtime.reservations||{})){
+  if(retiredForestItemIDs.includes(reservation.itemID))releaseItemReservation(S,reservationID);
+ }
+ for(const itemID of retiredForestItemIDs){
+  const quantity=(S.runtime.itemStacks||[]).filter(stack=>stack.itemID===itemID).reduce((total,stack)=>total+stack.quantity,0);
+  if(quantity>0)removeItemStacks(S,itemID,quantity);
+  delete S.inventory?.[itemID];delete S.meta?.[itemID];
+ }
+ syncLegacyInventory(S);
  const doroniumMigration=migrateDoroniumSave(S);
  if(doroniumMigration.migrated)syncLegacyInventory(S);
  if(doroniumMigration.unmappedIDs?.length)console.warn("[Doronium save compatibility] Unmapped IDs were preserved:",doroniumMigration.unmappedIDs);
@@ -2498,7 +2508,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     S.nodes["70,50"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["70,50"]=true;
     addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
     const bridgePlaced=placeBuilding("catalog_wood_bridge",70,50),bridgeWalkable=isWalkable(70,50);
-    const retiredForestCareActions=typeof useTreeGrowthItem==="undefined"&&typeof updateTreeGrowth==="undefined"&&!Object.keys(S.inventory).some(id=>["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id));
+    const retiredForestCareActions=typeof useTreeGrowthItem==="undefined"&&typeof updateTreeGrowth==="undefined"&&!Object.keys(S.inventory).some(id=>["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id))&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].some(id=>RESOURCE[id]);
     const meatTree=S.nodes["66,52"];
     const meat=harvestIndustrialProducer(S.industrial,"meatTree",100);
     const meatTreeInteraction=meat.ok&&meat.item.id==="doriMeat"&&meat.item.synthetic===false&&meatTree.type==="meatTree";
