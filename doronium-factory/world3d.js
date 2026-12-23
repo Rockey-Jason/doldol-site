@@ -691,7 +691,9 @@ export function createWorld3D(canvas, getState) {
           oval(tail,-4.2,2.6,0,2.3,2.8,2.3,cream);
           const collar=mat(0x252629,.38,.42);
           const collarBand=new THREE.Mesh(new THREE.TorusGeometry(6.7,.8,8,28),collar);collarBand.position.set(5,16,0);collarBand.rotation.z=Math.PI/2;g.add(collarBand);
-          const tag=makeSphere(g,8,15.7,0,1.35,mats.gold);\n          const bellHighlight=makeSphere(g,8.7,16.35,1.05,.32,mat(0xffedb5,.45,.22));\n          oval(head,2.3,5.8,0,3.4,1.05,2.6,cream);
+          const tag=makeSphere(g,8,15.7,0,1.35,mats.gold);
+          const bellHighlight=makeSphere(g,8.7,16.35,1.05,.32,mat(0xffedb5,.45,.22));
+          oval(head,2.3,5.8,0,3.4,1.05,2.6,cream);
           g.userData.wildDori={tail,legs,head,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
         }else if(node.type==="relaySite"||node.type==="coreSite"){
           makeCyl(g,0,2,0,9,4,mats.dark,8);makeCyl(g,0,12,0,2,18,mats.trim,8);makeSphere(g,0,24,0,node.type==="coreSite"?5:3,mats.crystal);
