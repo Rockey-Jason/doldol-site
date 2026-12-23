@@ -756,3 +756,10 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .crystal-codex-card>span{width:52px;height:52px;margin:0 auto 8px}
 .industrial-item-art{transition:transform .18s ease,filter .18s ease}
 .inventory-item:hover .industrial-item-art,.catalog-card:hover .industrial-item-art,.industrial-shop-item:hover .industrial-item-art{transform:translateY(-2px) scale(1.04);filter:drop-shadow(0 4px 7px rgba(60,190,221,.28))}
+
+
+/* Compact, consistent miniature vector previews for construction bills of materials. */
+.build-cost em{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;min-width:0}
+.build-cost-item{display:inline-flex;align-items:center;gap:2px;padding:1px 3px;border:1px solid rgba(119,157,178,.18);border-radius:5px;background:rgba(72,113,134,.11);white-space:nowrap}
+.build-cost-item .industrial-item-art{width:20px;height:20px;filter:none}
+.build-cost-item small{font-size:7px;line-height:1;color:#a6c2d2}
