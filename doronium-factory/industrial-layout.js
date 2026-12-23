@@ -73,6 +73,7 @@ export function createIndustrialState() {
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
     activeFloor: INDUSTRIAL_STARTING_FLOOR,
+    unlockedFloors: 1,
     ownedPlots: INDUSTRIAL_CORE_PLOTS.map(plot => industrialPlotKey(0, plot.x, plot.z)),
     producers: {
       dori: { cooldownUntil: 0, harvests: 0 },
@@ -91,6 +92,8 @@ export function normalizeIndustrialState(value) {
   const owned = Array.isArray(value.ownedPlots)
     ? value.ownedPlots.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key))
     : fresh.ownedPlots;
+  const maxOwnedFloor = owned.reduce((max,key)=>Math.max(max,Number(key.split(":")[0])||0),0);
+  const unlockedFloors = Math.max(1,Math.floor(Number(value.unlockedFloors)||1),maxOwnedFloor+1);
   const producers = {};
   for (const id of Object.keys(INDUSTRIAL_PRODUCERS)) {
     const source = value.producers?.[id] || {};
@@ -106,16 +109,34 @@ export function normalizeIndustrialState(value) {
     origin,
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
-    activeFloor: Math.max(0, Math.floor(Number(value.activeFloor) || 0)),
-    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned])],
+    activeFloor: Math.min(unlockedFloors-1,Math.max(0,Math.floor(Number(value.activeFloor)||0))),
+    unlockedFloors,
+    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned.filter(key=>(Number(key.split(":")[0])||0)<unlockedFloors)])],
     producers
   };
+}
+
+export function calculateIndustrialFloorPrice(nextFloorIndex, basePrice = 12000) {
+  const floor = Math.max(1, Math.floor(Number(nextFloorIndex) || 1));
+  return Math.ceil((Math.max(1, Number(basePrice) || 12000) + (floor - 1) * 14000) / 100) * 100;
+}
+
+export function purchaseIndustrialFloor(industrial, money, basePrice = 12000) {
+  const state = normalizeIndustrialState(industrial);
+  const floor = state.unlockedFloors;
+  const cost = calculateIndustrialFloorPrice(floor, basePrice);
+  const balance = Math.max(0, Number(money) || 0);
+  if (balance < cost) return { ok: false, reason: "INSUFFICIENT_FUNDS", cost, state, money: balance };
+  state.unlockedFloors = floor + 1;
+  state.activeFloor = floor;
+  return { ok: true, reason: "PURCHASED", floor, cost, state, money: balance - cost };
 }
 
 export function isIndustrialPlotOwned(industrial, x, z, floor = 0) {
   if (!isIndustrialPlotInBounds(x, z)) return false;
   const state = normalizeIndustrialState(industrial);
-  return state.ownedPlots.includes(industrialPlotKey(floor, x, z));
+  const level = Math.max(0,Math.floor(Number(floor)||0));
+  return level < state.unlockedFloors && state.ownedPlots.includes(industrialPlotKey(level, x, z));
 }
 
 export function calculateIndustrialPlotPrice(x, z, floor = 0, basePrice = 500) {
@@ -129,6 +150,7 @@ export function purchaseIndustrialPlot(industrial, x, z, floor, money, basePrice
   const state = normalizeIndustrialState(industrial);
   const level = Math.max(0, Math.floor(Number(floor) || 0));
   if (!isIndustrialPlotInBounds(x, z)) return { ok: false, reason: "OUT_OF_BOUNDS", state, money: Number(money) || 0 };
+  if (level >= state.unlockedFloors) return { ok: false, reason: "FLOOR_LOCKED", state, money: Number(money) || 0 };
   const key = industrialPlotKey(level, x, z);
   if (state.ownedPlots.includes(key)) return { ok: false, reason: "ALREADY_OWNED", state, money: Number(money) || 0 };
   const cost = calculateIndustrialPlotPrice(x, z, level, basePrice);
