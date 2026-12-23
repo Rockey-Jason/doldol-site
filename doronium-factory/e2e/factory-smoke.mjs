@@ -137,6 +137,7 @@ try {
   assert.equal(await desktop.locator("#eat-button").count(),0,"The industrial game must not expose an eating action");
   assert.equal(await desktop.locator("#drink-button").count(),0,"The industrial game must not expose a drinking action");
   assert.equal(await desktop.locator(".survival-card").count(),0,"The industrial HUD must not show hunger, health or thirst meters");
+  assert.equal(await desktop.locator("[data-land-tool]").count(),0,"The old flattening/foundation tools must not appear in the industrial build UI");
   const initialPerformance = await desktop.evaluate(() => window.__doroniumFactoryTest.inspectPerformance());
   assert.ok(["high", "balanced", "performance", "emergency"].includes(initialPerformance.tier),
     "Device profiling must choose a supported automatic quality tier");
