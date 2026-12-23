@@ -579,10 +579,10 @@ try {
   assert.deepEqual(reservationGuards.machineInput, {}, "Machine supply must not copy reserved ingredients into its input buffer");
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
-  assert.deepEqual(reservationGuards.tree, { cooldown: 0, meat: 2 }, "A Dori tree must not yield fruit or start its cooldown without unreserved water");
-  assert.deepEqual(reservationGuards.farm, { status: "NO_INPUT", progress: 59, meat: 2 }, "An automated Dori farm must pause without unreserved water");
-  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "All reserved inventory totals must remain intact");
-  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "All test inputs must remain reserved");
+  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 3 }, "The meat-growing tree must produce Dori Meat without consuming water");
+  assert.deepEqual(reservationGuards.farm, { status: "GROWING", progress: 59, meat: 3 }, "The automated harvester must wait for the tree cooldown without consuming water");
+  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 3, blue: 100 }, "Water remains untouched while the tree produces one new meat item");
+  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 1, blue: 0 }, "Reserved meat remains locked while newly produced meat is available");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");
   assert.equal(reservationGuards.construction.attempted, true, "A clear building site must be found for the reserved-material test");
   assert.equal(reservationGuards.construction.placed, false, "Reserved materials must not pay for a new building");
