@@ -2500,7 +2500,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
      S.nodes["70,50"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["70,50"]=true;
      addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
      const bridgePlaced=placeBuilding("catalog_wood_bridge",70,50),bridgeWalkable=isWalkable(70,50);
-     S.player={...S.player,x:10,y:10,layer:"surface"};S.nodes["10,10"]={type:"wood",amount:0,max:90,cooldown:0,seed:2};S.runtime=createRuntimeState();ensureItemStacks(S);
+     S=freshState();S.player={...S.player,x:10,y:10,layer:"surface"};S.nodes["10,10"]={type:"wood",amount:0,max:90,cooldown:0,seed:2};S.runtime=createRuntimeState();ensureItemStacks(S);
     addItem("treeNutrition",1,{quality:90,purity:90,synthetic:false},false);useTreeGrowthItem("treeNutrition");
     const treeNutrition={amount:S.nodes["10,10"].amount,remaining:itemCount("treeNutrition")};
     addItem("treeGrowthAccelerator",1,{quality:90,purity:90,synthetic:false},false);S.nodes["10,10"].amount=0;useTreeGrowthItem("treeGrowthAccelerator");
