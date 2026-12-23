@@ -1,6 +1,6 @@
 import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=30";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
-import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE } from "./industrial-layout.js?v=1";
+import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=1";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
 import { validateGameData } from "./game-data-validation.js?v=3";
@@ -1716,6 +1716,49 @@ function bindModalActionDelegation(){
   else closeModal();
  },true);
  modalActionsBound=true;
+}
+function buyShopItem(itemID){
+ const item=RESOURCE[itemID];if(!item||item.kind==="packaged"||item.kind==="machine")return false;
+ const price=Math.max(1,Math.floor(Number(item.price)||0));
+ if(S.money<price){toast("구매 자금이 부족합니다.","warn");return false}
+ S.money-=price;addItem(itemID,1,{quality:item.kind==="doronium"?90:100,purity:item.kind==="doronium"?90:100,synthetic:false});
+ log("판매소 구매 · "+item.name+" × 1");toast(item.name+" 구매 완료 · -"+fmt(price)+" D");markDirty();renderInventory();renderHud();return true;
+}
+function openSalesShop(){
+ const ids=[...Object.keys(RESOURCE).filter(id=>!id.startsWith("pack")&&!["infinity","doriFur","doriMeat"].includes(id)&&!["machine","packaged","equipment","armor","ammo","tool"].includes(RESOURCE[id]?.kind)),...VARIANTS];
+ const unique=[...new Set(ids)].filter(id=>RESOURCE[id]);
+ const cards=unique.map(id=>{const item=RESOURCE[id],price=Math.max(1,Math.floor(Number(item.price)||0));return '<button type="button" class="industrial-shop-item" data-shop-buy="'+id+'"><span class="industrial-shop-icon">'+item.icon+'</span><span><strong>'+item.name+'</strong><small>'+(item.kind==="doronium"?"비포장 도로늄":"공장 원료 및 물품")+'</small></span><b>'+fmt(price)+' D</b></button>'}).join("");
+ showModal("산업 판매소",' <p>공장 운영에 필요한 각종 원료와 부품, 비포장 도로늄을 구매할 수 있습니다.</p><div class="industrial-shop-grid">'+cards+'</div>',[{label:"닫기",cls:"primary"}]);
+}
+function sellHarborProduct(itemID){
+ const item=CATALOG_ITEMS[itemID]||RESOURCE[itemID],quantity=availableItemCount(S,itemID);
+ if(!item||quantity<=0){toast("판매 가능한 포장 제품이 없습니다.","warn");return false}
+ const unitPrice=Math.max(1,Math.floor(Number(item.price)||0)),revenue=unitPrice*quantity;
+ if(!takeItem(itemID,quantity)){toast("제품 차감에 실패했습니다. 판매를 취소했습니다.","warn");return false}
+ S.money+=revenue;S.stats.sold=(S.stats.sold||0)+quantity;S.stats.deliveryRevenue=(S.stats.deliveryRevenue||0)+revenue;
+ log("항구 출하 · "+item.name+" × "+fmt(quantity)+" · +"+fmt(revenue)+" D","good");
+ toast(item.name+" "+fmt(quantity)+"개 출하 완료 · +"+fmt(revenue)+" D");markDirty();renderInventory();renderHud();return true;
+}
+function openHarborSales(){
+ const stages=[1,2,3].map(stage=>{
+  const prefix="pack"+stage+"_";
+  const rows=Object.entries(CATALOG_ITEMS).filter(([id])=>id.startsWith(prefix)).map(([id,item])=>{
+   const qty=availableItemCount(S,id),price=Math.max(1,Math.floor(Number(item.price)||0));
+   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+(item.icon||"📦")+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
+  }).join("");
+  return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
+ }).join("");
+ showModal("항구 · 제품 출하",'<p>포장 단계를 선택해 제품을 개별 출하할 수 있습니다. 비포장 제품은 항구에서 판매할 수 없습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
+}
+function openIndustrialExpansion(){
+ const floor=Math.max(0,Math.floor(Number(S.industrial?.activeFloor)||0));
+ const plots=Array.from({length:INDUSTRIAL_GRID_SIZE*INDUSTRIAL_GRID_SIZE},(_,index)=>{
+  const x=index%INDUSTRIAL_GRID_SIZE,z=Math.floor(index/INDUSTRIAL_GRID_SIZE),owned=isIndustrialPlotOwned(S.industrial,x,z,floor);
+  const price=calculateIndustrialPlotPrice(x,z,floor);
+  const central=(x===3||x===4)&&(z===3||z===4);
+  return '<button type="button" class="industrial-plot '+(owned?"owned":"locked")+(central?" core":"")+'" data-industrial-plot="'+x+','+z+'" '+(owned?"disabled":"")+'><strong>'+String.fromCharCode(65+z)+(x+1)+'</strong><span>'+(owned?(central?"중앙 생산":"보유"):"🔒")+'</span><small>'+(owned?"소유 완료":fmt(price)+" D")+'</small></button>';
+ }).join("");
+ showModal("공장 부지 확장 · 8×8",'<div class="industrial-expansion-summary"><strong>'+S.industrial.ownedPlots.filter(key=>key.startsWith(floor+":")).length+' / 64</strong><span>층 '+(floor+1)+' · 개별 정육면체 부지</span><span>보유 자금 '+fmt(S.money)+' D</span></div><p>원하는 칸을 선택해 구매하세요. 구매한 부지에만 공장 설비를 설치할 수 있습니다.</p><div class="industrial-plot-grid">'+plots+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function showModal(title,body,buttons=[]){
  activeModalActions=buttons;
