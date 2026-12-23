@@ -208,7 +208,8 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
   const dt=Math.max(0,Number(deltaSeconds)||0);
   for(const belt of belts){
     if(!belt.item)continue;
-    const speed=typeof getBeltSpeed==="function"?Math.max(.1,Number(getBeltSpeed(belt))||1):1;\n    belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt*speed;
+    const speed=typeof getBeltSpeed==="function"?Math.max(.1,Number(getBeltSpeed(belt))||1):1;
+    belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt*speed;
     if(belt.moveTimer+1e-9<CONVEYOR_STEP_SECONDS)continue;
     const index=((Number(belt.dir)||0)%directions.length+directions.length)%directions.length,dir=directions[index];
     const target=getBuildingAt(belt.x+dir.x,belt.y+dir.y);
