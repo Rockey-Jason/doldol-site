@@ -763,3 +763,11 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .build-cost-item{display:inline-flex;align-items:center;gap:2px;padding:1px 3px;border:1px solid rgba(119,157,178,.18);border-radius:5px;background:rgba(72,113,134,.11);white-space:nowrap}
 .build-cost-item .industrial-item-art{width:20px;height:20px;filter:none}
 .build-cost-item small{font-size:7px;line-height:1;color:#a6c2d2}
+
+
+/* Uniform miniature SVG thumbnails for machine input/output and research resource rows. */
+.buffer-item-art{display:inline-grid;place-items:center;vertical-align:middle;width:24px;height:24px;margin-right:2px;flex:0 0 24px}
+.buffer-item-art .industrial-item-art{width:24px;height:24px;filter:none}
+.buffer-item-line{display:inline-flex;align-items:center;gap:3px}
+.cost-line .buffer-item-art{width:22px;height:22px}
+.research-resource .buffer-item-art{width:22px;height:22px;vertical-align:middle}
