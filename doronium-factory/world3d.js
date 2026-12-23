@@ -649,23 +649,47 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,0,25,0,17,2,3,rim);
           if(highEndDevice){const glow=new THREE.PointLight(0x557a9c,.25,38,2);glow.position.y=8;g.add(glow);}
         }else if(node.type==="wildDori"){
-          const tan=mat(0xb98250,.83,.18),lightTan=mat(0xd7b07a,.86,.14),white=mat(0xf5efe5,.8,.12),dark=mat(0x31251d,.35,.32),nose=mat(0x1d1715,.2,.48);
-          makeBox(g,0,14,0,24,13,15,tan);
-          makeSphere(g,10,23,0,10.5,tan);
-          makeSphere(g,16,18,0,6,white);
-          makeBox(g,8,15,0,12,5,9,white);
-          makeSphere(g,20,18,0,1.8,nose);
-          makeSphere(g,13,25,5.2,1.45,dark);makeSphere(g,13,25,-5.2,1.45,dark);
-          makeBox(g,5,32,5,5,10,4,lightTan);makeBox(g,5,32,-5,5,10,4,lightTan);
-          makeBox(g,-2,12,6,5,12,5,white);makeBox(g,-2,12,-6,5,12,5,white);
-          makeBox(g,11,12,6,5,12,5,tan);makeBox(g,11,12,-6,5,12,5,tan);
-          makeBox(g,-4,4,6,5,4,5,white);makeBox(g,-4,4,-6,5,4,5,white);
-          makeBox(g,9,4,6,5,4,5,white);makeBox(g,9,4,-6,5,4,5,white);
-          const tail=new THREE.Group();tail.position.set(-12,19,0);g.add(tail);
-          makeBox(tail,-4,0,0,7,3,3,tan);
-          const collar=mat(node.hostile?0x9e604b:0x4b8e9b,.42,.26);
-          makeBox(g,5,18,0,3,4,15,collar);
-          g.userData.wildDori={tail,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
+          // Small four-legged Pembroke corgi companion: plush rounded body, short legs,
+          // upright ears, cream muzzle/chest/paws and a short animated tail.
+          const tan=mat(0xb98250,.18,.78),golden=mat(0xd6a56f,.12,.84),cream=mat(0xf5efe5,.02,.9),dark=mat(0x332922,.12,.48),nose=mat(0x201817,.12,.38),innerEar=mat(0x8d5144,.05,.86);
+          const softGeo=new THREE.SphereGeometry(1,24,18);
+          const oval=(parent,x,y,z,sx,sy,sz,material)=>{
+            const mesh=new THREE.Mesh(softGeo,material);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+          };
+          // Low, long body and deep cream chest patch.
+          oval(g,-1,14,0,14.5,8.8,8.8,tan);
+          oval(g,3,11.5,0,9.2,5.6,8.1,cream);
+          oval(g,1,18.3,0,8.8,4.4,7.6,golden);
+          // Distinctive large corgi head and short muzzle.
+          const head=new THREE.Group();head.position.set(9,22,0);g.add(head);
+          oval(head,0,0,0,9.4,8.6,8.6,golden);
+          oval(head,6,-4,0,6.7,4.5,6.4,cream);
+          oval(head,10,-3.4,0,2.8,2.4,3.4,cream);
+          oval(head,11,-2.2,0,1.55,1.2,1.8,nose);
+          // Eyes sit on both visible sides; tiny highlights make the face readable at game distance.
+          for(const side of [-1,1]){
+            oval(head,3,1.8,side*7.35,1.25,1.45,.78,dark);
+            oval(head,3.25,2.3,side*7.92,.43,.48,.18,cream);
+            oval(head,-1.6,7.2,side*5.5,3.8,5.8,2.8,golden);
+            const inner=oval(head,-1.3,7.5,side*5.75,1.85,3.7,1.15,innerEar);
+            inner.material=innerEar;
+          }
+          // Short legs with cream paws, a defining low-to-the-ground corgi silhouette.
+          const legs=[];
+          for(const x of [-8,8])for(const z of [-5.7,5.7]){
+            const leg=new THREE.Group();leg.position.set(x,8.5,z);g.add(leg);
+            oval(leg,0,-2.2,0,2.2,4.3,2.25,tan);
+            oval(leg,1,-5.1,.15,2.8,1.8,2.55,cream);
+            legs.push(leg);
+          }
+          // Short tail and collar, with no exaggerated proportions.
+          const tail=new THREE.Group();tail.position.set(-14,18,0);g.add(tail);
+          oval(tail,-2.2,1.2,0,3.6,2.7,2.6,golden);
+          oval(tail,-4.2,2.6,0,2.3,2.8,2.3,cream);
+          const collar=mat(node.hostile?0x9e604b:0x4b8e9b,.42,.3);
+          const collarBand=new THREE.Mesh(new THREE.TorusGeometry(6.7,.8,8,28),collar);collarBand.position.set(5,16,0);collarBand.rotation.z=Math.PI/2;g.add(collarBand);
+          const tag=makeSphere(g,8,15.7,0,.95,mats.gold);
+          g.userData.wildDori={tail,legs,head,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
         }else if(node.type==="relaySite"||node.type==="coreSite"){
           makeCyl(g,0,2,0,9,4,mats.dark,8);makeCyl(g,0,12,0,2,18,mats.trim,8);makeSphere(g,0,24,0,node.type==="coreSite"?5:3,mats.crystal);
         }
