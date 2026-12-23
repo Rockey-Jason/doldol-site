@@ -54,7 +54,7 @@
   </header>
   <main class="app-layout" id="app-layout">
     <section class="world-column">
-      <div class="world-toolbar"><div class="world-title-group"><div class="live-indicator"><i></i> 3D WORLD · SIMULATION LIVE</div><h1 id="region-title">FACTORY VALLEY <span>초기 산업 구역</span></h1><p id="world-subtitle">공장 부지를 확보하고 생산 설비와 물류 라인을 구축하세요.</p></div><div class="world-tools"><button class="tool-btn" id="factory-expansion-open" title="공장 부지 확장">공장 확장</button><button class="tool-btn" id="zoom-out" title="축소">－</button><span class="zoom-value" id="zoom-value">100%</span><button class="tool-btn" id="zoom-in" title="확대">＋</button><button class="tool-btn" id="center-view" title="플레이어 위치로 이동">◎</button><button class="tool-btn overview-btn" id="overview-toggle" title="공장 운영 메뉴 (O)">공장 개요 <span>O</span></button></div></div>
+      <div class="world-toolbar"><div class="world-title-group"><div class="live-indicator"><i></i> 3D WORLD · SIMULATION LIVE</div><h1 id="region-title">FACTORY VALLEY <span>초기 산업 구역</span></h1><p id="world-subtitle">공장 부지를 확보하고 생산 설비와 물류 라인을 구축하세요.</p></div><div class="world-tools"><button class="tool-btn" id="zoom-out" title="축소">－</button><span class="zoom-value" id="zoom-value">100%</span><button class="tool-btn" id="zoom-in" title="확대">＋</button><button class="tool-btn" id="center-view" title="플레이어 위치로 이동">◎</button><button class="tool-btn overview-btn" id="overview-toggle" title="공장 운영 메뉴 (O)">공장 개요 <span>O</span></button></div></div>
       <div class="world-frame" id="world-frame">
         <div class="game-toolbar">
           <button id="game-menu-toggle" class="game-tool-button" title="건설·창고·연구 메뉴 (B)">☰ <span>메뉴</span></button>
@@ -63,7 +63,7 @@
             <button type="button" data-tool="axe" class="tool-slot" title="도끼 (5)">🪓 <small>5</small></button>
             <span id="equipped-tool-label">곡괭이 장착</span>
           </div>
-          <div class="game-toolbar-right">
+          <div class="game-toolbar-right"><button id="factory-expansion-open" class="game-tool-button" title="공장 부지 확장">▦ <span>부지 확장</span></button>
             <button id="mobile-hud-toggle" type="button" class="game-tool-button mobile-hud-toggle" title="상태 정보 표시" aria-label="상태 정보 표시" aria-pressed="false" aria-controls="world-frame">ⓘ <span>정보</span></button>
             <button id="game-settings-open" class="game-tool-button" title="성능 및 게임 설정" aria-label="성능 및 게임 설정">⚙ <span>설정</span></button>
             <button id="fullscreen-button" class="game-tool-button" title="전체 화면 (F)">⛶ <span>전체 화면</span></button>
@@ -230,7 +230,7 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=89"></script>
+<script type="module" src="./factory.js?v=90"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
