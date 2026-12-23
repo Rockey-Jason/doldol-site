@@ -531,9 +531,11 @@ try {
   assert.equal(beltBefore.beltItemMeshes, 8, "A belt stack of eight units must create eight individual 3D item meshes");
   assert.equal(beltBefore.rebuildCount, beltRebuildBefore, "Changing belt cargo must not rebuild the full terrain scene");
   const beltAfter = await desktop.evaluate(() => {
-    window.__doroniumFactoryTest.runSeconds(0.1);
-    return window.__doroniumFactoryTest.inspect3D();
+    const simulation = window.__doroniumFactoryTest.runSeconds(0.5);
+    const belt = simulation.state.buildings.find(row => row.type === "belt");
+    return {...window.__doroniumFactoryTest.inspect3D(), moveTimer: belt?.moveTimer || 0};
   });
+  assert.ok(beltAfter.moveTimer >= 0.5 && beltAfter.moveTimer < 0.75, "A belt must accumulate its simulation timer before the 0.75-second transfer interval");
   assert.ok(beltAfter.beltItemPositions.some((z, i) => Math.abs(z - beltBefore.beltItemPositions[i]) > 0.1), "Conveyor item meshes must animate along the belt according to the simulation move timer");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupSoak());
