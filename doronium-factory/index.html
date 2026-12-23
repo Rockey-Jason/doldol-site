@@ -7,7 +7,7 @@
 <meta name="description" content="돌이사이트 도로늄 공장에서 3D 산업 월드를 탐험하고 자원을 모아 기지를 건설하세요. 생산 자동화와 도로늄 연구를 경험할 수 있습니다.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./factory.css?v=21">
+<link rel="stylesheet" href="./factory.css?v=22">
 <link rel="stylesheet" href="./academy.css?v=1">
 
 <!-- Search engine metadata -->
@@ -54,7 +54,7 @@
   </header>
   <main class="app-layout" id="app-layout">
     <section class="world-column">
-      <div class="world-toolbar"><div class="world-title-group"><div class="live-indicator"><i></i> 3D WORLD · SIMULATION LIVE</div><h1 id="region-title">FACTORY VALLEY <span>초기 산업 구역</span></h1><p id="world-subtitle">폐허 위에 첫 번째 산업 기지를 세우세요.</p></div><div class="world-tools"><button class="tool-btn" id="factory-expansion-open" title="공장 부지 확장">공장 확장</button><button class="tool-btn" id="zoom-out" title="축소">－</button><span class="zoom-value" id="zoom-value">100%</span><button class="tool-btn" id="zoom-in" title="확대">＋</button><button class="tool-btn" id="center-view" title="플레이어 위치로 이동">◎</button><button class="tool-btn overview-btn" id="overview-toggle" title="공장 운영 메뉴 (O)">공장 개요 <span>O</span></button></div></div>
+      <div class="world-toolbar"><div class="world-title-group"><div class="live-indicator"><i></i> 3D WORLD · SIMULATION LIVE</div><h1 id="region-title">FACTORY VALLEY <span>초기 산업 구역</span></h1><p id="world-subtitle">공장 부지를 확보하고 생산 설비와 물류 라인을 구축하세요.</p></div><div class="world-tools"><button class="tool-btn" id="factory-expansion-open" title="공장 부지 확장">공장 확장</button><button class="tool-btn" id="zoom-out" title="축소">－</button><span class="zoom-value" id="zoom-value">100%</span><button class="tool-btn" id="zoom-in" title="확대">＋</button><button class="tool-btn" id="center-view" title="플레이어 위치로 이동">◎</button><button class="tool-btn overview-btn" id="overview-toggle" title="공장 운영 메뉴 (O)">공장 개요 <span>O</span></button></div></div>
       <div class="world-frame" id="world-frame">
         <div class="game-toolbar">
           <button id="game-menu-toggle" class="game-tool-button" title="건설·창고·연구 메뉴 (B)">☰ <span>메뉴</span></button>
@@ -96,8 +96,7 @@
     <aside class="control-column" id="control-column">
       <div class="panel-popover-head"><div><small>ROCKEY INDUSTRIES</small><strong>게임 시스템</strong></div><button type="button" id="panel-close" aria-label="메뉴 닫기">×</button></div>
       <nav class="main-tabs" id="main-tabs"><button class="main-tab active" data-panel="build"><span>▦</span>건설</button><button class="main-tab" data-panel="factory"><span>◫</span>운영</button><button class="main-tab" data-panel="inventory"><span>▤</span>창고</button><button class="main-tab" data-panel="catalog"><span>⌘</span>도감·제작</button><button class="main-tab" data-panel="research"><span>⌬</span>연구</button><button class="main-tab" data-panel="mission"><span>✧</span>임무</button><button class="main-tab" data-panel="academy"><span>⌂</span>아카데미</button></nav>
-      <section class="panel-view active" id="panel-build"><div class="panel-heading"><div><div class="section-kicker">CONSTRUCTION NETWORK</div><h2>시설 건설</h2><p>해금한 정육면체 부지에 생산·물류 설비를 배치하세요.</p></div><span class="panel-count" id="build-count">0 / 512</span></div><div class="land-tools">
-        <div class="land-tools-title">지형 준비</div>
+      <section class="panel-view active" id="panel-build"><div class="panel-heading"><div><div class="section-kicker">CONSTRUCTION NETWORK</div><h2>시설 건설</h2><p>해금한 정육면체 부지에 생산·물류 설비를 배치하세요.</p></div><span class="panel-count" id="build-count">0 / 512</span></div>
         <button type="button" data-land-tool="flatten">▱ 땅 평탄화</button>
         <button type="button" data-land-tool="foundation">▦ 기초 타일 설치</button>
         <button type="button" data-land-tool="none">도구 해제</button>
@@ -234,7 +233,7 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=83"></script>
+<script type="module" src="./factory.js?v=84"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
