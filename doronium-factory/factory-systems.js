@@ -212,7 +212,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt*speed;
     if(belt.moveTimer+1e-9<CONVEYOR_STEP_SECONDS)continue;
     const index=((Number(belt.dir)||0)%directions.length+directions.length)%directions.length,dir=directions[index];
-    const target=getBuildingAt(belt.x+dir.x,belt.y+dir.y);
+    const target=getBuildingAt(belt.x+dir.x,belt.y+dir.y,Math.max(0,Math.floor(Number(belt.floor)||0)));
     if(!target){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
     if(isBelt(target.type)){
       const id=String(target.uid);if(occupied.has(id)||reserved.has(id)){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
@@ -228,7 +228,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
   for(const source of buildings){
     if(isBelt(source.type)||!source.output)continue;
     const index=((Number.isInteger(source.outputDir)?source.outputDir:(Number(source.dir)||0))%directions.length+directions.length)%directions.length,dir=directions[index];
-    const target=getBuildingAt(source.x+dir.x,source.y+dir.y);if(!target)continue;
+    const target=getBuildingAt(source.x+dir.x,source.y+dir.y,Math.max(0,Math.floor(Number(source.floor)||0)));if(!target)continue;
     if(isBelt(target.type)){
       const id=String(target.uid);if(target.item||reserved.has(id))continue;
       reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
