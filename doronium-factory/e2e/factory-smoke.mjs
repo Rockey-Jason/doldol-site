@@ -399,7 +399,8 @@ try {
   assert.equal(rendererAudit.scene.terrainGeometryType, "PlaneGeometry", "The industrial estate must use a single purpose-built floor platform");
   assert.equal(rendererAudit.scene.terrainSurfaceModel, "", "The old outdoor heightfield is no longer part of the active industrial yard");
   assert.equal(rendererAudit.scene.terrainVertexCount, 4, "The fixed platform geometry must avoid unnecessary outdoor terrain subdivisions");
-  assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "Trees must use layered natural low-poly canopies");
+  assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "The Dori meat tree must use a three-layer industrial supplier canopy");
+  assert.equal(rendererAudit.scene.doriCanopyLayers, 3, "The Dori meat tree must expose three separate 3D canopy layers");
   const desktopCursor = await desktop.locator("#world-canvas").evaluate(el => getComputedStyle(el).cursor);
   assert.equal(desktopCursor, "none", "Desktop canvas must hide the OS mouse pointer");
   await desktop.keyboard.press("b");
