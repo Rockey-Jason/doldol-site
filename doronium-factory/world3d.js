@@ -710,7 +710,9 @@ export function createWorld3D(canvas, getState) {
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z),size=INDUSTRIAL_GRID_SIZE;
     const centerX=(ox+(size-1)/2)*32,centerZ=(oz+(size-1)/2)*32;
-    const floorCount=Math.max(1,Math.min(8,Math.floor(Number(state.industrial?.unlockedFloors)||1)));\n    const floorHeight=38;\n    const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,820),mat(0x253b47,.28,.82));
+    const floorCount=Math.max(1,Math.min(8,Math.floor(Number(state.industrial?.unlockedFloors)||1)));
+    const floorHeight=38;
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,820),mat(0x253b47,.28,.82));
     ground.rotation.x=-Math.PI/2;ground.position.set(centerX,-1.4,centerZ+115);ground.receiveShadow=true;worldRoot.add(ground);terrainChunks.push(ground);
     makeBox(worldRoot,centerX,-3.2,centerZ,size*32+22,3.2,size*32+22,mat(0x101f2b,.72,.42),false);
     const owned=new Set(state.industrial?.ownedPlots||[]);
