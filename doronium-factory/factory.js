@@ -2565,21 +2565,25 @@ move:(dx,dy)=>movePlayer(dx,dy),
   testPath:(x,y)=>findPlayerPath(S.player.x,S.player.y,x,y),
   runSeconds(seconds){const count=Math.floor(seconds/STEP+1e-8);for(let i=0;i<count;i++)tick(STEP);drawWorld();return {ticks:count,state:structuredClone(S),power:currentPower()}},
   setupSoak(){
-   S=freshState();S.player={...S.player,x:18,y:14,viewMode:"map",layer:"surface"};S.seconds=8*3600;S.money=100000000;
+   S=freshState();S.player={...S.player,x:68,y:51,viewMode:"map",layer:"surface"};S.seconds=8*3600;S.money=100000000;
    S.inventory={ironOre:50000,coal:30000};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research=[];
    S.stats={gathered:{},built:{},produced:{},sold:0,energyProduced:0};
+   for(const plot of [{x:2,z:2},{x:2,z:3}]){
+    const purchase=purchaseIndustrialPlot(S.industrial,plot.x,plot.z,0,S.money);
+    if(!purchase.ok)throw new Error("Unable to prepare the purchased industrial soak-test plots");
+    S.industrial=purchase.state;S.money=purchase.money;
+   }
    selectedBuild=null;selectedBuilding=null;
-   // Open a deterministic test corridor to the smelter while keeping the machine footprint blocked.
-   for(let x=2;x<=18;x++){delete S.nodes[x+",14"];S.seen[x+",14"]=true;}
-   for(let y=3;y<=14;y++){delete S.nodes["2,"+y];S.seen["2,"+y]=true;}
-   for(let y=2;y<=14;y++){delete S.nodes["1,"+y];S.seen["1,"+y]=true;}
+   // Open a deterministic service-yard corridor into purchased starter/expansion plots.
+   for(let x=67;x<=73;x++){delete S.nodes[x+",51"];S.seen[x+",51"]=true;}
+   for(let z=49;z<=53;z++){delete S.nodes["69,"+z];S.seen["69,"+z]=true;}
    S.buildings=[
-    {uid:"test-solar",type:"solar",x:1,y:1,dir:1,progress:0,condition:100,status:"IDLE"},
-    {uid:"test-smelter",type:"smelter",x:2,y:2,dir:1,progress:0,condition:100,input:{},inputMeta:{},output:null,activeMeta:null,temp:25,pressure:0,status:"IDLE"},
-    {uid:"test-belt",type:"belt",x:3,y:2,dir:1,progress:0,condition:100,item:null,moveTimer:0,status:"IDLE"},
-    {uid:"test-storage",type:"storage",x:4,y:2,dir:1,progress:0,condition:100,status:"IDLE"}
+    {uid:"test-solar",type:"solar",x:70,y:50,dir:1,progress:0,condition:100,status:"IDLE"},
+    {uid:"test-smelter",type:"smelter",x:70,y:51,dir:1,progress:0,condition:100,input:{},inputMeta:{},output:null,activeMeta:null,temp:25,pressure:0,status:"IDLE"},
+    {uid:"test-belt",type:"belt",x:71,y:51,dir:1,progress:0,condition:100,item:null,moveTimer:0,status:"IDLE"},
+    {uid:"test-storage",type:"storage",x:72,y:51,dir:1,progress:0,condition:100,status:"IDLE"}
    ];
-   S.fusionJob=null;S.paused=false;S.victory=false;S.tick=0;S.logs=[];
+   markSceneDirty();S.fusionJob=null;S.paused=false;S.victory=false;S.tick=0;S.logs=[];
    playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
    revealAround();renderAll();return structuredClone(S)
   },
