@@ -236,7 +236,7 @@ const DORONIUM_PROLOGUE=[
  {art:6,icon:"💎",eyebrow:"FIFTEEN CRYSTAL FAMILIES",title:"도로늄은 여러 가지 결정으로 확장됩니다",text:"일반 도로늄은 열, 냉각, 압력, 광학, 합금과 공명 공정을 거쳐 서로 다른 성질의 결정으로 변환됩니다. 각 공정에는 전용 설비와 레시피가 필요합니다.",speaker:"결정 도감",line:"15종의 도로늄 계열을 연구하고 품질과 생산 효율을 높이세요."},
  {art:7,icon:"📦",eyebrow:"AUTOMATION & SHIPPING",title:"컨테이너 벨트와 포장 설비가 공장을 연결합니다",text:"생산품을 벨트로 운송하고 저장 창고에 모은 뒤 세 단계 포장 설비를 거쳐 항구로 보낼 수 있습니다. 산업 판매소에서는 필요한 기본 자재를 확보할 수 있습니다.",speaker:"물류 운영실",line:"생산 → 운송 → 저장 → 1·2·3차 포장 → 항구 출하."},
  {art:8,icon:"♾️",eyebrow:"YOUR INFINITE INDUSTRY",title:"이제 당신만의 도로늄 공장을 완성하세요",text:"중앙 부지에서 시작해 8×8 공장 부지를 하나씩 구매하고 설비를 확장하세요. 전력과 컨베이어를 최적화하고 15종의 도로늄을 각 100개씩 모아 인피니티 퓨전에 도전하세요.",speaker:"공장 설립 선언",line:"무한히 확장되는 공장. 정밀한 자동화. 최종 목표는 인피니티 도로늄입니다."}
-];];
+];
 function storySeenKey(){return LOCAL_KEY+STORY_SEEN_SUFFIX}
 function hasViewedStory(){
  const saved=!!S.campaign?.introSeen||!!S.campaign?.storySeenEver||Number(S.campaign?.prologueVersion||0)>=2;
