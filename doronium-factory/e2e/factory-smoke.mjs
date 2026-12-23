@@ -237,7 +237,7 @@ try {
   assert.equal(academySave.saved, true, "Academy progress and workshop state must be saved");
 
   const perfBefore = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
-  assert.equal(perfBefore.terrainChunkCount, 30, "The optimized 192×160 world must use 30 larger independently cullable terrain chunks");
+  assert.equal(perfBefore.terrainChunkCount, 1, "The fixed industrial estate must render as one shared ground platform");
   await desktop.waitForTimeout(600);
   const perfAfter = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.equal(perfAfter.rebuildCount, perfBefore.rebuildCount, "Static frames must not rebuild the full world scene");
@@ -252,7 +252,7 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
+  assert.equal(audit.buildingCount, 73, "The industrial build list must exclude the retired planetary relay and core facilities");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
@@ -270,15 +270,16 @@ try {
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
   assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
-  assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
+  assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
+  assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
+  assert.equal(audit.industrialOwnedPlotCount, 4, "The central four starting plots must be owned");
+  assert.deepEqual(audit.industrialNodeTypes, ["dori","factoryDoor","harbor","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
   assert.equal(audit.mineLevels, 5, "The mine must expose five depth levels");
   assert.equal(audit.worldGenerationVersion, 6, "The seeded geology generator must be versioned in the save state");
   assert.ok(audit.generatedMineDepositCount >= 50, "The five underground layers must include seeded mineral clusters");
   assert.equal(audit.generatedMineDepositLevels.length, 5, "Every mine depth must expose its generated-deposit count");
   assert.ok(audit.generatedMineDepositLevels.every(count => count >= 10), "Every underground layer must contain multiple accessible generated veins");
-  assert.equal(audit.biomeCount, 8, "Eight distinct surface biomes must be generated");
-  assert.ok(audit.terrainHeightRange[1] - audit.terrainHeightRange[0] > 90, "Terrain must have pronounced valleys, ridgelines and highlands");
   assert.equal(audit.surfaceHasExposedOre, false, "Surface mineral deposits must be removed");
   assert.equal(audit.simulationStep, 0.1, "Simulation must use a fixed 0.1-second step");
   assert.equal(audit.variantRecipeCount, 14, "All fourteen non-base crystal recipes must be defined");
@@ -369,6 +370,19 @@ try {
   assert.deepEqual(skillUnlock.unlockedSkillIDs, ["FIELD_SURVEYOR"], "A confirmed first-tier skill must unlock and persist in state");
   assert.equal(skillUnlock.availablePoints, 0, "Unlocking a skill must spend exactly one point");
   await desktop.locator("#panel-close").click();
+  await desktop.locator("#factory-expansion-open").click();
+  assert.equal(await desktop.locator(".industrial-plot-grid .industrial-plot").count(),64,"The expansion screen must show all 64 industrial plots");
+  await desktop.locator('[data-industrial-plot="2,2"]').click();
+  const boughtPlot = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().industrial.ownedPlots.includes("0:2:2"));
+  assert.equal(boughtPlot,true,"Purchasing a factory plot must update and save industrial ownership");
+  assert.equal(await desktop.locator(".industrial-plot.owned").count(),5,"The expansion map must refresh immediately after a successful purchase");
+  await desktop.locator("#modal-x").click();
+  const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
+  assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
+  assert.equal(producers.doriMeat,1,"The meat-growing tree must produce one Dori Meat item");
+  assert.equal(producers.furSynthetic,false,"Dori fur must remain non-synthetic");
+  assert.equal(producers.meatSynthetic,false,"Tree-produced meat must remain non-synthetic");
+  assert.equal(producers.waterAfter,producers.waterBefore,"Neither producer may consume water");
   const rendererAudit = await desktop.evaluate(() => ({
     scene: window.__doroniumFactoryTest.inspect3D(),
     performance: window.__doroniumFactoryTest.inspectPerformance()
@@ -377,12 +391,9 @@ try {
   assert.ok(rendererAudit.scene.nodeBatchInstances > 0, "Visible surface resources must be present in instanced batches");
   assert.ok(rendererAudit.scene.terrainChunkCount <= 30, "The terrain should use larger culling chunks to reduce draw calls");
   assert.ok(rendererAudit.performance.drawCalls < 180, "The initial scene should avoid excessive WebGL draw calls");
-  assert.equal(rendererAudit.scene.terrainGeometryType, "BufferGeometry", "The surface must use smooth heightfield meshes, not stacked tile cubes");
-  assert.equal(rendererAudit.scene.terrainSurfaceModel, "smoothed-heightfield", "Terrain metadata must expose the continuous surface renderer");
-  assert.ok(rendererAudit.scene.terrainSubdivisionsPerTile >= 2 && rendererAudit.scene.terrainSubdivisionsPerTile <= 4, "Terrain subdivision must adapt to device performance while retaining smooth slopes");
-  assert.ok(Math.abs(rendererAudit.scene.terrainSampleHeight - Math.round(rendererAudit.scene.terrainSampleHeight / 3) * 3) > 0.01,
-    "The renderer must use smooth non-quantized terrain heights instead of cached stepped height values");
-  assert.ok(rendererAudit.scene.terrainVertexCount > 100000, "The expanded planet must expose a dense continuous terrain mesh");
+  assert.equal(rendererAudit.scene.terrainGeometryType, "PlaneGeometry", "The industrial estate must use a single purpose-built floor platform");
+  assert.equal(rendererAudit.scene.terrainSurfaceModel, "", "The old outdoor heightfield is no longer part of the active industrial yard");
+  assert.equal(rendererAudit.scene.terrainVertexCount, 4, "The fixed platform geometry must avoid unnecessary outdoor terrain subdivisions");
   assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "Trees must use layered natural low-poly canopies");
   const desktopCursor = await desktop.locator("#world-canvas").evaluate(el => getComputedStyle(el).cursor);
   assert.equal(desktopCursor, "none", "Desktop canvas must hide the OS mouse pointer");
@@ -477,11 +488,10 @@ try {
   assert.equal(toolGuard.tool, "axe", "The tool guard must register the equipped axe");
   assert.equal(toolGuard.after, toolGuard.before, "An axe must not mine stone");
   const construction = await desktop.evaluate(() => window.__doroniumFactoryTest.constructionRules());
-  assert.equal(construction.standardWithoutFoundation, false, "A standard conveyor must require land preparation");
-  assert.equal(construction.adaptiveWithoutFoundation, true, "An adaptive conveyor must bridge unprepared terrain");
-  assert.ok(construction.adaptiveBeltTilts.length >= 1, "The adaptive belt must expose terrain-derived deck pitch and roll");
-  assert.ok(construction.adaptiveBeltTilts.some(s => Math.abs(s.x) > 0.01 || Math.abs(s.z) > 0.01), "The adaptive belt must actually tilt to match uneven ground");
-  assert.equal(construction.standardWithFoundation, true, "A standard conveyor must place on a prepared foundation");
+  assert.equal(construction.unownedPlotBlocked, true, "Building on an unpurchased plot must be rejected");
+  assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
+  assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
+  assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
 
   await openPanel(desktop, "build");
 
