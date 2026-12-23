@@ -4,7 +4,7 @@ import {
   INDUSTRIAL_GRID_SIZE, INDUSTRIAL_CORE_PLOTS, INDUSTRIAL_CONVEYORS,
   createIndustrialState, normalizeIndustrialState, isIndustrialPlotInBounds,
   worldToIndustrialPlot, industrialPlotToWorld, isIndustrialPlotOwned,
-  calculateIndustrialPlotPrice, purchaseIndustrialPlot, canBuildOnIndustrialPlot,
+  calculateIndustrialPlotPrice, purchaseIndustrialPlot, calculateIndustrialFloorPrice, purchaseIndustrialFloor, canBuildOnIndustrialPlot,
   harvestIndustrialProducer
 } from "./industrial-layout.js";
 
@@ -73,6 +73,30 @@ test("all planned conveyor families are present and have operational stats", () 
     assert.ok(belt.capacity > 0);
     assert.ok(belt.shape);
   }
+});
+
+
+test("vertical factory floors unlock individually and retain separate plot ownership", () => {
+  const initial = createIndustrialState();
+  assert.equal(initial.unlockedFloors, 1);
+  const price = calculateIndustrialFloorPrice(1);
+  const poor = purchaseIndustrialFloor(initial, price - 1);
+  assert.equal(poor.reason, "INSUFFICIENT_FUNDS");
+  assert.equal(poor.state.unlockedFloors, 1);
+  const bought = purchaseIndustrialFloor(initial, price);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.floor, 1);
+  assert.equal(bought.state.unlockedFloors, 2);
+  assert.equal(bought.state.activeFloor, 1);
+  assert.equal(isIndustrialPlotOwned(bought.state, 3, 3, 0), true);
+  assert.equal(isIndustrialPlotOwned(bought.state, 3, 3, 1), false);
+  const locked = purchaseIndustrialPlot(initial, 3, 3, 1, 100000);
+  assert.equal(locked.reason, "FLOOR_LOCKED");
+  const upperPlotPrice = calculateIndustrialPlotPrice(2, 2, 1);
+  const upperPlot = purchaseIndustrialPlot(bought.state, 2, 2, 1, upperPlotPrice);
+  assert.equal(upperPlot.ok, true);
+  assert.equal(isIndustrialPlotOwned(upperPlot.state, 2, 2, 1), true);
+  assert.equal(isIndustrialPlotOwned(upperPlot.state, 2, 2, 0), false);
 });
 
 test("legacy or partial industrial state is normalized without losing purchased plots", () => {
