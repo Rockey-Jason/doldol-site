@@ -588,7 +588,7 @@ export function createWorld3D(canvas, getState) {
         nodeInstance(nodeBatches.woodCrown,worldX,y+30,worldZ,15,14.5,15);
         nodeInstance(nodeBatches.woodCrownMid,worldX+1.2,y+42,worldZ-.8,11.8,12.5,11.8);
         nodeInstance(nodeBatches.woodCrownTop,worldX-.6,y+53,worldZ+.7,8.2,10,8.2);
-      }else if(node.type==="dori"){
+      }else if(node.type==="meatTree"){
         nodeInstance(nodeBatches.meatTreeTrunk,worldX,y+12,worldZ,1,1,1);
         nodeInstance(nodeBatches.meatTreeCrownLower,worldX,y+29,worldZ,14,12.8,14);
         nodeInstance(nodeBatches.meatTreeCrownMid,worldX+1.3,y+40,worldZ-.6,10.8,10.4,10.8);
