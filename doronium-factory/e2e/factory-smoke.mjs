@@ -277,6 +277,15 @@ try {
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
   assert.equal(audit.industrialOwnedPlotCount, 4, "The central four starting plots must be owned");
+  assert.equal(audit.industrialFloorCount, 1, "A fresh industrial estate must begin with one unlocked floor");
+  const floorSystem = await desktop.evaluate(() => window.__doroniumFactoryTest.floorSystemTest());
+  assert.equal(floorSystem.initialFloors, 1, "A fresh factory starts with one floor");
+  assert.equal(floorSystem.lockedReason, "FLOOR_LOCKED", "An upper floor must be purchased before its plots can be unlocked");
+  assert.equal(floorSystem.unlockedFloors, 2, "Purchasing the next floor must unlock a new 8x8 layer");
+  assert.equal(floorSystem.activeFloor, 1, "The purchased floor must become active");
+  assert.equal(floorSystem.upperBought, true, "Upper-floor plots must be purchased individually");
+  assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the starter core");
+  assert.equal(floorSystem.upperPlotOwned, true, "Plot ownership must be scoped to its floor");
   assert.deepEqual(audit.industrialNodeTypes, ["factoryDoor","harbor","meatTree","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
   assert.equal(audit.mineLevels, 5, "The mine must expose five depth levels");
@@ -332,9 +341,8 @@ try {
   const expandedSystems = await desktop.evaluate(() => window.__doroniumFactoryTest.expandedSystemsTest());
   assert.equal(expandedSystems.bridge.placed, true, "A bridge machine item must install on a river tile");
   assert.equal(expandedSystems.bridge.walkable, true, "A placed bridge must become a walkable path across water");
-  assert.ok(expandedSystems.treeNutrition.amount > 0, "Tree nutrition must restore depleted tree resources");
-  assert.ok(expandedSystems.accelerated.boostUntil > 0, "Tree growth accelerator must create a timed growth effect");
-  assert.equal(expandedSystems.permanent.enabled, true, "Permanent tree catalyst must enable passive tree regrowth");
+  assert.equal(expandedSystems.retiredForestCareActions, true, "Forest-only growth and tree-care actions must not exist in the industrial game");
+  assert.equal(expandedSystems.meatTreeInteraction, true, "The industrial meat tree must remain a separate non-synthetic production source");
   assert.equal(expandedSystems.elevator.after - expandedSystems.elevator.before, 2, "An elevator must transfer buffered mine items back into the warehouse");
   assert.equal(expandedSystems.elevator.remaining, 2, "The elevator must preserve the untransferred floor buffer");
   assert.equal(expandedSystems.waterElevatorRejectsSolid, true, "Water elevators must reject solid items");
@@ -377,6 +385,8 @@ try {
   await desktop.locator("#panel-close").click();
   await desktop.locator("#factory-expansion-open").click();
   assert.equal(await desktop.locator(".industrial-plot-grid .industrial-plot").count(),64,"The expansion screen must show all 64 industrial plots");
+  assert.equal(await desktop.locator(".industrial-floor-tab").count(),1,"The expansion screen must show the current unlocked floor tab");
+  assert.equal(await desktop.locator(".industrial-floor-buy").count(),1,"The expansion screen must offer a real action to unlock the next floor");
   await desktop.locator('[data-industrial-plot="2,2"]').click();
   const boughtPlot = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().industrial.ownedPlots.includes("0:2:2"));
   assert.equal(boughtPlot,true,"Purchasing a factory plot must update and save industrial ownership");
