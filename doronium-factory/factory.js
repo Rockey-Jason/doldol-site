@@ -2542,7 +2542,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   inspectPerformance:()=>world3d.inspectPerformance?.()||null,
   loadBeltVisual(id="ironOre",qty=8){
    const belt=S.buildings.find(b=>b.type==="belt");if(!belt||!RESOURCE[id])throw new Error("test belt/resource missing");
-   belt.item={id,qty,meta:{quality:90,purity:90,synthetic:false}};belt.moveTimer=.1;const refreshed=world3d.refreshCargoVisuals?.()||0;drawWorld();return {...world3d.inspect(),refreshedCargoGroups:refreshed};
+   belt.item={id,qty,meta:{quality:90,purity:90,synthetic:false}};belt.moveTimer=0;const refreshed=world3d.refreshCargoVisuals?.()||0;drawWorld();return {...world3d.inspect(),refreshedCargoGroups:refreshed};
   },
   setClock(seconds){S.seconds=Math.max(0,Number(seconds)||0);renderHud();return currentPower()},
   machinePowerGate(){
