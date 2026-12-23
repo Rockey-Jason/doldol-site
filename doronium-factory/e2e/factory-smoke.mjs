@@ -291,6 +291,7 @@ try {
   assert.equal(audit.buildingMaterialsValid, true, "All construction material IDs must resolve");
 
   await openPanel(desktop, "inventory");
+  assert.ok(await desktop.locator(".industrial-item-art").count() >= 5, "The inventory must render original SVG artwork for its 2D items");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");
   await desktop.locator('[data-crystal="doronium_blue"]').click();
   await desktop.waitForSelector("#crystal-preview-canvas");
@@ -474,7 +475,7 @@ try {
   assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
-  assert.ok(worldBoundary.after.x >= .35 && worldBoundary.after.x < 1,
+  assert.ok(worldBoundary.after.x >= 60.45 && worldBoundary.after.x < 61,
     "Movement must remain inside the west world boundary without escaping the map");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
