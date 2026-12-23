@@ -251,7 +251,9 @@ try {
   const audit = await desktop.evaluate(() => window.__doroniumFactoryTest.audit());
   assert.equal(audit.dataValidation.valid, true, "All game data references and research dependencies must validate");
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
-  assert.ok(audit.catalogItemCount >= 250, "The full item, equipment, machine and packaging catalogue must be registered");
+  assert.ok(audit.catalogItemCount >= 240, "The trimmed industrial item, machine and packaging catalogue must remain complete after retiring survival and combat items");
+  assert.deepEqual(audit.catalogLegacySurvivalItemsPresent, [], "Legacy food, tree-care, axe and shovel items must not remain in the live catalogue");
+  assert.deepEqual(audit.catalogIndustrialCoreItemsPresent, ["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"], "Industrial raw materials, Doronium and three shipping package tiers must remain available");
   assert.ok(audit.catalogRecipeCount >= 200, "The full production, construction and packaging recipes must be registered");
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
