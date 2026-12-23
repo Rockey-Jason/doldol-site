@@ -1136,6 +1136,7 @@ function performAdventureAction(){
  if(target?.kind==="wildDori"){
    const result=harvestIndustrialProducer(S.industrial,"dori",S.seconds);
    if(!result.ok){toast("돌이가 털을 다시 정리하고 있어요. "+Math.ceil(result.remainingSeconds||0)+"초 후 다시 얻을 수 있습니다.","warn");return}
+   S.industrial=result.state;
    addItem(result.item.id,result.item.qty,{quality:result.item.quality,purity:result.item.purity,synthetic:false});
    S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
@@ -1232,6 +1233,7 @@ function harvestNode(x,y,node){
  if(node.type==="dori"){
   const harvested=harvestIndustrialProducer(S.industrial,"meatTree",S.seconds);
   if(!harvested.ok){toast("고기가 자라는 나무가 열매를 다시 키우고 있습니다. "+Math.ceil(harvested.remainingSeconds||0)+"초 남음","warn");return}
+  S.industrial=harvested.state;
   startNodeCooldown(x,y,node,60);
   addItem(harvested.item.id,harvested.item.qty,{quality:harvested.item.quality,purity:harvested.item.purity,synthetic:false});
   S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+1;
@@ -1403,7 +1405,7 @@ function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.typ
  if(b.output){b.status="PAUSED_OUTPUT";return}
  if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){b.progress=0;node.amount=Math.max(0,node.amount-1);const id=d.resource;createOutput(b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false});}return}
  if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){b.progress=0;node.amount=Math.max(0,node.amount-3);createOutput(b,"water",3,{quality:100,purity:100,synthetic:false})}return}
- if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1}return}
+ if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){const harvest=harvestIndustrialProducer(S.industrial,"meatTree",S.seconds);if(!harvest.ok){b.status="GROWING";b.progress=59;return}S.industrial=harvest.state;startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1}return}
  if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio,failureCandidates);return}
 }
 function recipeHasSyntheticInput(b,r){
@@ -2395,7 +2397,9 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const waterBefore=itemCount("water");
     const doriNode=S.nodes["65,52"],treeNode=S.nodes["66,52"];
     harvestNode(65,52,doriNode);harvestNode(66,52,treeNode);
-    return {doriFur:itemCount("doriFur"),doriMeat:itemCount("doriMeat"),furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:S.industrial.producers.meatTree.cooldownUntil};
+    const firstFur=itemCount("doriFur"),firstMeat=itemCount("doriMeat");
+    harvestNode(65,52,doriNode);harvestNode(66,52,treeNode);
+    return {doriFur:firstFur,doriMeat:firstMeat,repeatDoriBlocked:itemCount("doriFur")===firstFur,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:S.industrial.producers.meatTree.cooldownUntil};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   audit:()=>({
