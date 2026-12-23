@@ -277,7 +277,7 @@ try {
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
   assert.equal(audit.industrialOwnedPlotCount, 4, "The central four starting plots must be owned");
-  assert.deepEqual(audit.industrialNodeTypes, ["dori","factoryDoor","harbor","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
+  assert.deepEqual(audit.industrialNodeTypes, ["factoryDoor","harbor","meatTree","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
   assert.equal(audit.mineLevels, 5, "The mine must expose five depth levels");
   assert.equal(audit.worldGenerationVersion, 6, "The seeded geology generator must be versioned in the save state");
