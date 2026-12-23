@@ -1,6 +1,7 @@
 import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=30";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=1";
+import { renderIndustrialItemIcon } from "./factory-item-art.js?v=1";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
 import { validateGameData } from "./game-data-validation.js?v=3";
