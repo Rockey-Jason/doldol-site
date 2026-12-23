@@ -1847,6 +1847,21 @@ function wireControls(){
   storyActionsBound=true;
  }
  $("main-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-panel]");if(b)changePanel(b.dataset.panel)});
+
+  $("factory-expansion-open")?.addEventListener("click",openIndustrialExpansion);
+  $("modal-card").addEventListener("click",event=>{
+   const shop=event.target.closest("[data-shop-buy]");
+   if(shop){if(buyShopItem(shop.dataset.shopBuy))openSalesShop();return}
+   const harbor=event.target.closest("[data-harbor-sell]");
+   if(harbor){sellHarborProduct(harbor.dataset.harborSell);openHarborSales();return}
+   const plot=event.target.closest("[data-industrial-plot]");
+   if(plot){
+    const [x,z]=plot.dataset.industrialPlot.split(",").map(Number),floor=Math.max(0,Math.floor(Number(S.industrial.activeFloor)||0));
+    const purchase=purchaseIndustrialPlot(S.industrial,x,z,floor,S.money);
+    if(!purchase.ok){toast(purchase.reason==="INSUFFICIENT_FUNDS"?"부지 구매 자금이 부족합니다.":"이미 소유했거나 구매할 수 없는 부지입니다.","warn");return}
+    S.industrial=purchase.state;S.money=purchase.money;log("공장 부지 해금 · "+String.fromCharCode(65+z)+(x+1)+" · "+fmt(purchase.cost)+" D","good");toast("공장 부지를 해금했습니다.");markDirty();renderHud();drawWorld();openIndustrialExpansion();
+   }
+  });
  $("skill-tree").addEventListener("click",e=>{const b=e.target.closest("[data-skill]");if(b)activateSkill(b.dataset.skill)});
  $("build-category").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;activeCategory=b.dataset.cat;document.querySelectorAll(".category-chip").forEach(x=>x.classList.toggle("active",x===b));renderBuildList()});
  $("build-list").addEventListener("click",e=>{const b=e.target.closest("[data-build]");if(!b)return;selectedBuild=selectedBuild===b.dataset.build?null:b.dataset.build;selectedBuilding=null;renderBuildList();drawWorld();if(selectedBuild)toast(buildingDef(selectedBuild).name+" 선택 · 월드에서 위치를 클릭")});
