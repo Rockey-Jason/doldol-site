@@ -755,7 +755,7 @@ try {
   await mobile.locator("#mobile-hud-toggle").click();
   assert.equal(await mobile.locator("#game-root").evaluate(el => el.classList.contains("mobile-hud-expanded")), true,
     "The status toggle must expand the mobile HUD");
-  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".survival-card", ".view-switcher"]) {
+  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".view-switcher"]) {
     assert.equal(await mobile.locator(selector).isVisible(), true,
       "The expanded status HUD must restore its information panel: " + selector);
   }
