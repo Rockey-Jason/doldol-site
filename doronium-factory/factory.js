@@ -1218,6 +1218,7 @@ function harvestNode(x,y,node){
  if(node?.type==="wildDori"){
   const result=harvestIndustrialProducer(S.industrial,"dori",S.seconds);
   if(!result.ok){toast("돌이가 털을 다시 정리하고 있어요. "+Math.ceil(result.remainingSeconds||0)+"초 후 다시 얻을 수 있습니다.","warn");return}
+  S.industrial=result.state;
   addItem(result.item.id,result.item.qty,{quality:result.item.quality,purity:result.item.purity,synthetic:false});
   S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
   log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
