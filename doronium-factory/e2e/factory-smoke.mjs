@@ -388,6 +388,10 @@ try {
   assert.equal(producers.furSynthetic,false,"Dori fur must remain non-synthetic");
   assert.equal(producers.meatSynthetic,false,"Tree-produced meat must remain non-synthetic");
   assert.equal(producers.waterAfter,producers.waterBefore,"Neither producer may consume water");
+  assert.equal(producers.repeatDoriBlocked,true,"Dori fur must be protected by a saved producer cooldown");
+  assert.equal(producers.repeatTreeBlocked,true,"Meat-tree output must be protected by its saved cooldown");
+  assert.ok(producers.doriCooldown>0,"Dori cooldown must be persisted in the industrial save state");
+  assert.ok(producers.meatCooldown>0,"Meat-tree cooldown must be persisted in the industrial save state");
   const rendererAudit = await desktop.evaluate(() => ({
     scene: window.__doroniumFactoryTest.inspect3D(),
     performance: window.__doroniumFactoryTest.inspectPerformance()
