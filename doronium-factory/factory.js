@@ -2518,6 +2518,12 @@ move:(dx,dy)=>movePlayer(dx,dy),
     return {bridge:{placed:bridgePlaced,walkable:bridgeWalkable},retiredForestCareActions,meatTreeInteraction,elevator:elevatorResult,waterElevatorRejectsSolid:fluidOnly===false,transformer:{count:grid.network.transformers,connected:grid.network.connectedConsumers,disconnected:grid.network.disconnectedConsumers,near:powerRatioForBuilding(S.buildings[2],grid),far:powerRatioForBuilding(S.buildings[3],grid)}};
    }finally{S=previous;selectedBuilding=null;markSceneDirty();renderAll()}
   },
+  floorSystemTest(){
+   const initial=createIndustrialState(),locked=purchaseIndustrialPlot(initial,2,2,1,100000);
+   const price=calculateIndustrialFloorPrice(1),unlocked=purchaseIndustrialFloor(initial,price);
+   const upperPrice=calculateIndustrialPlotPrice(2,2,1),upper=purchaseIndustrialPlot(unlocked.state,2,2,1,upperPrice);
+   return {initialFloors:initial.unlockedFloors,lockedReason:locked.reason,unlockedFloors:unlocked.state.unlockedFloors,activeFloor:unlocked.state.activeFloor,upperBought:upper.ok,basePlotOwned:isIndustrialPlotOwned(upper.state,2,2,0),upperPlotOwned:isIndustrialPlotOwned(upper.state,2,2,1)};
+  },
   power:()=>currentPower(),
   inspect3D:()=>world3d.inspect(),
   inspectPerformance:()=>world3d.inspectPerformance?.()||null,
