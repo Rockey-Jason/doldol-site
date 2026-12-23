@@ -72,3 +72,16 @@ test("unknown Doronium save IDs are reported and preserved without guessed remap
  assert.deepEqual(result.unmappedIDs,["doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"]);
  assert.equal(JSON.stringify(state),before,"diagnostic must not mutate the save");
 });
+
+test("fast conveyor speed multipliers are applied by the actual transfer loop",()=>{
+ const make=(uid,speed)=>({uid,type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:1,meta:{}},moveTimer:0,speed});
+ const normal=make("normal",1),fast=make("fast",3);
+ const run=belt=>{
+  const target={uid:"target-"+belt.uid,type:"belt",x:1,y:0,item:null,dir:1,moveTimer:0};
+  const map=new Map([[belt.x+","+belt.y,belt],["1,0",target]]);
+  const result=transferConveyorItems({buildings:[belt,target],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:t=>t==="belt",directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.3,getBeltSpeed:b=>b.speed,acceptItem:()=>false});
+  return {moves:result.beltMoves,target:target.item};
+ };
+ assert.equal(run(normal).moves,0,"Standard belt must respect the baseline transfer interval");
+ assert.equal(run(fast).moves,1,"A 3× belt must move within one faster simulation interval");
+});

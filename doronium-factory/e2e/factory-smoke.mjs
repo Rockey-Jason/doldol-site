@@ -134,6 +134,10 @@ try {
   capture(desktop, "desktop");
   const backend = await boot(desktop);
   assert.equal(backend, "webgl", "Desktop must create the real WebGL renderer (not the fallback)");
+  assert.equal(await desktop.locator("#eat-button").count(),0,"The industrial game must not expose an eating action");
+  assert.equal(await desktop.locator("#drink-button").count(),0,"The industrial game must not expose a drinking action");
+  assert.equal(await desktop.locator(".survival-card").count(),0,"The industrial HUD must not show hunger, health or thirst meters");
+  assert.equal(await desktop.locator("[data-land-tool]").count(),0,"The old flattening/foundation tools must not appear in the industrial build UI");
   const initialPerformance = await desktop.evaluate(() => window.__doroniumFactoryTest.inspectPerformance());
   assert.ok(["high", "balanced", "performance", "emergency"].includes(initialPerformance.tier),
     "Device profiling must choose a supported automatic quality tier");
@@ -237,7 +241,7 @@ try {
   assert.equal(academySave.saved, true, "Academy progress and workshop state must be saved");
 
   const perfBefore = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
-  assert.equal(perfBefore.terrainChunkCount, 30, "The optimized 192×160 world must use 30 larger independently cullable terrain chunks");
+  assert.equal(perfBefore.terrainChunkCount, 1, "The fixed industrial estate must render as one shared ground platform");
   await desktop.waitForTimeout(600);
   const perfAfter = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.equal(perfAfter.rebuildCount, perfBefore.rebuildCount, "Static frames must not rebuild the full world scene");
@@ -247,12 +251,14 @@ try {
   const audit = await desktop.evaluate(() => window.__doroniumFactoryTest.audit());
   assert.equal(audit.dataValidation.valid, true, "All game data references and research dependencies must validate");
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
-  assert.ok(audit.catalogItemCount >= 250, "The full item, equipment, machine and packaging catalogue must be registered");
+  assert.ok(audit.catalogItemCount >= 240, "The trimmed industrial item, machine and packaging catalogue must remain complete after retiring survival and combat items");
+  assert.deepEqual(audit.catalogLegacySurvivalItemsPresent, [], "Legacy food, tree-care, axe and shovel items must not remain in the live catalogue");
+  assert.deepEqual(audit.catalogIndustrialCoreItemsPresent, ["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"], "Industrial raw materials, Doronium and three shipping package tiers must remain available");
   assert.ok(audit.catalogRecipeCount >= 200, "The full production, construction and packaging recipes must be registered");
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
+  assert.equal(audit.buildingCount, 79, "The industrial build list must exclude the retired planetary relay and core facilities");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
@@ -268,17 +274,27 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
+  assert.equal(audit.buildingCount, 79, "The new industrial build list must exclude retired planetary relay and core facilities");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
-  assert.ok(audit.outerResourceCount > 20, "The expanded continent must contain natural resource patches");
+  assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
+  assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
+  assert.equal(audit.industrialOwnedPlotCount, 4, "The central four starting plots must be owned");
+  assert.equal(audit.industrialFloorCount, 1, "A fresh industrial estate must begin with one unlocked floor");
+  const floorSystem = await desktop.evaluate(() => window.__doroniumFactoryTest.floorSystemTest());
+  assert.equal(floorSystem.initialFloors, 1, "A fresh factory starts with one floor");
+  assert.equal(floorSystem.lockedReason, "FLOOR_LOCKED", "An upper floor must be purchased before its plots can be unlocked");
+  assert.equal(floorSystem.unlockedFloors, 2, "Purchasing the next floor must unlock a new 8x8 layer");
+  assert.equal(floorSystem.activeFloor, 1, "The purchased floor must become active");
+  assert.equal(floorSystem.upperBought, true, "Upper-floor plots must be purchased individually");
+  assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the starter core");
+  assert.equal(floorSystem.upperPlotOwned, true, "Plot ownership must be scoped to its floor");
+  assert.deepEqual(audit.industrialNodeTypes, ["factoryDoor","harbor","meatTree","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
   assert.equal(audit.mineLevels, 5, "The mine must expose five depth levels");
   assert.equal(audit.worldGenerationVersion, 6, "The seeded geology generator must be versioned in the save state");
   assert.ok(audit.generatedMineDepositCount >= 50, "The five underground layers must include seeded mineral clusters");
   assert.equal(audit.generatedMineDepositLevels.length, 5, "Every mine depth must expose its generated-deposit count");
   assert.ok(audit.generatedMineDepositLevels.every(count => count >= 10), "Every underground layer must contain multiple accessible generated veins");
-  assert.equal(audit.biomeCount, 8, "Eight distinct surface biomes must be generated");
-  assert.ok(audit.terrainHeightRange[1] - audit.terrainHeightRange[0] > 90, "Terrain must have pronounced valleys, ridgelines and highlands");
   assert.equal(audit.surfaceHasExposedOre, false, "Surface mineral deposits must be removed");
   assert.equal(audit.simulationStep, 0.1, "Simulation must use a fixed 0.1-second step");
   assert.equal(audit.variantRecipeCount, 14, "All fourteen non-base crystal recipes must be defined");
@@ -290,6 +306,7 @@ try {
   assert.equal(audit.buildingMaterialsValid, true, "All construction material IDs must resolve");
 
   await openPanel(desktop, "inventory");
+  assert.ok(await desktop.locator(".industrial-item-art").count() >= 5, "The inventory must render original SVG artwork for its 2D items");
   assert.equal(await desktop.locator("[data-crystal]").count(), 16, "15 normal variants plus Infinity must be listed");
   await desktop.locator('[data-crystal="doronium_blue"]').click();
   await desktop.waitForSelector("#crystal-preview-canvas");
@@ -326,9 +343,8 @@ try {
   const expandedSystems = await desktop.evaluate(() => window.__doroniumFactoryTest.expandedSystemsTest());
   assert.equal(expandedSystems.bridge.placed, true, "A bridge machine item must install on a river tile");
   assert.equal(expandedSystems.bridge.walkable, true, "A placed bridge must become a walkable path across water");
-  assert.ok(expandedSystems.treeNutrition.amount > 0, "Tree nutrition must restore depleted tree resources");
-  assert.ok(expandedSystems.accelerated.boostUntil > 0, "Tree growth accelerator must create a timed growth effect");
-  assert.equal(expandedSystems.permanent.enabled, true, "Permanent tree catalyst must enable passive tree regrowth");
+  assert.equal(expandedSystems.retiredForestCareActions, true, "Forest-only growth and tree-care actions must not exist in the industrial game");
+  assert.equal(expandedSystems.meatTreeInteraction, true, "The industrial meat tree must remain a separate non-synthetic production source");
   assert.equal(expandedSystems.elevator.after - expandedSystems.elevator.before, 2, "An elevator must transfer buffered mine items back into the warehouse");
   assert.equal(expandedSystems.elevator.remaining, 2, "The elevator must preserve the untransferred floor buffer");
   assert.equal(expandedSystems.waterElevatorRejectsSolid, true, "Water elevators must reject solid items");
@@ -369,21 +385,38 @@ try {
   assert.deepEqual(skillUnlock.unlockedSkillIDs, ["FIELD_SURVEYOR"], "A confirmed first-tier skill must unlock and persist in state");
   assert.equal(skillUnlock.availablePoints, 0, "Unlocking a skill must spend exactly one point");
   await desktop.locator("#panel-close").click();
+  await desktop.locator("#factory-expansion-open").click();
+  assert.equal(await desktop.locator(".industrial-plot-grid .industrial-plot").count(),64,"The expansion screen must show all 64 industrial plots");
+  assert.equal(await desktop.locator(".industrial-floor-tab").count(),1,"The expansion screen must show the current unlocked floor tab");
+  assert.equal(await desktop.locator(".industrial-floor-buy").count(),1,"The expansion screen must offer a real action to unlock the next floor");
+  await desktop.locator('[data-industrial-plot="2,2"]').click();
+  const boughtPlot = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().industrial.ownedPlots.includes("0:2:2"));
+  assert.equal(boughtPlot,true,"Purchasing a factory plot must update and save industrial ownership");
+  assert.equal(await desktop.locator(".industrial-plot.owned").count(),5,"The expansion map must refresh immediately after a successful purchase");
+  await desktop.locator("#modal-x").click();
+  const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
+  assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
+  assert.equal(producers.doriMeat,1,"The meat-growing tree must produce one Dori Meat item");
+  assert.equal(producers.furSynthetic,false,"Dori fur must remain non-synthetic");
+  assert.equal(producers.meatSynthetic,false,"Tree-produced meat must remain non-synthetic");
+  assert.equal(producers.waterAfter,producers.waterBefore,"Neither producer may consume water");
+  assert.equal(producers.repeatDoriBlocked,true,"Dori fur must be protected by a saved producer cooldown");
+  assert.equal(producers.repeatTreeBlocked,true,"Meat-tree output must be protected by its saved cooldown");
+  assert.ok(producers.doriCooldown>0,"Dori cooldown must be persisted in the industrial save state");
+  assert.ok(producers.meatCooldown>0,"Meat-tree cooldown must be persisted in the industrial save state");
   const rendererAudit = await desktop.evaluate(() => ({
     scene: window.__doroniumFactoryTest.inspect3D(),
     performance: window.__doroniumFactoryTest.inspectPerformance()
   }));
   assert.ok(rendererAudit.scene.nodeBatchDrawCalls <= 12, "Trees, Dori trees and water should be rendered in a small number of instanced batches");
   assert.ok(rendererAudit.scene.nodeBatchInstances > 0, "Visible surface resources must be present in instanced batches");
-  assert.ok(rendererAudit.scene.terrainChunkCount <= 30, "The terrain should use larger culling chunks to reduce draw calls");
+  assert.equal(rendererAudit.scene.terrainChunkCount, 1, "The factory floor should render as one large ground platform");
   assert.ok(rendererAudit.performance.drawCalls < 180, "The initial scene should avoid excessive WebGL draw calls");
-  assert.equal(rendererAudit.scene.terrainGeometryType, "BufferGeometry", "The surface must use smooth heightfield meshes, not stacked tile cubes");
-  assert.equal(rendererAudit.scene.terrainSurfaceModel, "smoothed-heightfield", "Terrain metadata must expose the continuous surface renderer");
-  assert.ok(rendererAudit.scene.terrainSubdivisionsPerTile >= 2 && rendererAudit.scene.terrainSubdivisionsPerTile <= 4, "Terrain subdivision must adapt to device performance while retaining smooth slopes");
-  assert.ok(Math.abs(rendererAudit.scene.terrainSampleHeight - Math.round(rendererAudit.scene.terrainSampleHeight / 3) * 3) > 0.01,
-    "The renderer must use smooth non-quantized terrain heights instead of cached stepped height values");
-  assert.ok(rendererAudit.scene.terrainVertexCount > 100000, "The expanded planet must expose a dense continuous terrain mesh");
-  assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "Trees must use layered natural low-poly canopies");
+  assert.equal(rendererAudit.scene.terrainGeometryType, "PlaneGeometry", "The industrial estate must use a single purpose-built floor platform");
+  assert.equal(rendererAudit.scene.terrainSurfaceModel, "", "The old outdoor heightfield is no longer part of the active industrial yard");
+  assert.equal(rendererAudit.scene.terrainVertexCount, 4, "The fixed platform geometry must avoid unnecessary outdoor terrain subdivisions");
+  assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "The Dori meat tree must use a three-layer industrial supplier canopy");
+  assert.equal(rendererAudit.scene.doriCanopyLayers, 3, "The Dori meat tree must expose three separate 3D canopy layers");
   const desktopCursor = await desktop.locator("#world-canvas").evaluate(el => getComputedStyle(el).cursor);
   assert.equal(desktopCursor, "none", "Desktop canvas must hide the OS mouse pointer");
   await desktop.keyboard.press("b");
@@ -463,26 +496,8 @@ try {
   assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
-  assert.ok(worldBoundary.after.x >= .35 && worldBoundary.after.x < 1,
+  assert.ok(worldBoundary.after.x >= 60.3 && worldBoundary.after.x < 60.6,
     "Movement must remain inside the west world boundary without escaping the map");
-
-  await desktop.evaluate(() => window.__doroniumFactoryTest.setupSurvivalTest());
-  assert.equal(await desktop.locator("#control-column").evaluate(el => el.classList.contains("panel-open")), false, "The panel overlay must be closed before testing the adventure HUD");
-  await desktop.locator('[data-tool="pickaxe"]').waitFor({ state: "visible" });
-  await desktop.locator("#eat-button").waitFor({ state: "visible" });
-  await desktop.locator("#drink-button").waitFor({ state: "visible" });
-  assert.equal(await desktop.evaluate(() => document.pointerLockElement === document.querySelector("#world-canvas")), false, "Desktop controls must remain clickable without automatic pointer lock");
-  await desktop.locator("#eat-button").click();
-  const fed = await desktop.evaluate(() => ({ survival: window.__doroniumFactoryTest.survival(), inventory: window.__doroniumFactoryTest.snapshot().inventory }));
-  assert.equal(fed.survival.hunger, 88, "Clicking the desktop Eat button must restore hunger");
-  assert.equal(fed.survival.health, 100, "Eating Dori Meat must restore a small amount of health");
-  assert.equal(fed.inventory.doriMeat, 1, "Clicking Eat must consume exactly one Dori Meat");
-  await desktop.locator("#drink-button").click();
-  const hydrated = await desktop.evaluate(() => ({ survival: window.__doroniumFactoryTest.survival(), inventory: window.__doroniumFactoryTest.snapshot().inventory }));
-  assert.equal(hydrated.survival.thirst, 92, "Clicking the desktop Drink button must restore thirst");
-  assert.equal(hydrated.inventory.water, 2, "Clicking Drink must consume exactly one water");
-  const depleted = await desktop.evaluate(() => window.__doroniumFactoryTest.survivalTick(5, true));
-  assert.ok(depleted.health < 100, "Hunger and thirst depletion must damage health");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
   const miningBefore = await desktop.evaluate(() => ({ stone: window.__doroniumFactoryTest.snapshot().inventory.stone || 0 }));
@@ -492,14 +507,13 @@ try {
   assert.equal(miningAfter.mineDeposits["1:8:12"].amount, 10, "A successful mouse Use action must reduce the vein by two");
   assert.equal(miningAfter.player.layer, "mine", "The Use button must preserve the underground layer");
   const toolGuard = await desktop.evaluate(() => window.__doroniumFactoryTest.toolGuard());
-  assert.equal(toolGuard.tool, "axe", "The tool guard must register the equipped axe");
-  assert.equal(toolGuard.after, toolGuard.before, "An axe must not mine stone");
+  assert.equal(toolGuard.tool, "pickaxe", "Legacy axe selection must be rejected in the industrial factory");
+  assert.equal(toolGuard.after, toolGuard.before, "Rejecting the obsolete axe must not perform a mining action");
   const construction = await desktop.evaluate(() => window.__doroniumFactoryTest.constructionRules());
-  assert.equal(construction.standardWithoutFoundation, false, "A standard conveyor must require land preparation");
-  assert.equal(construction.adaptiveWithoutFoundation, true, "An adaptive conveyor must bridge unprepared terrain");
-  assert.ok(construction.adaptiveBeltTilts.length >= 1, "The adaptive belt must expose terrain-derived deck pitch and roll");
-  assert.ok(construction.adaptiveBeltTilts.some(s => Math.abs(s.x) > 0.01 || Math.abs(s.z) > 0.01), "The adaptive belt must actually tilt to match uneven ground");
-  assert.equal(construction.standardWithFoundation, true, "A standard conveyor must place on a prepared foundation");
+  assert.equal(construction.unownedPlotBlocked, true, "Building on an unpurchased plot must be rejected");
+  assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
+  assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
+  assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
 
   await openPanel(desktop, "build");
 
@@ -510,18 +524,22 @@ try {
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupSoak());
   const beltRebuildBefore = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D().rebuildCount);
   const beltCap = await desktop.evaluate(() => window.__doroniumFactoryTest.loadBeltVisual("ironOre", 24));
+  assert.equal(beltCap.refreshedCargoGroups, 4, "The renderer must immediately synchronize visible machine cargo groups");
+  assert.equal(beltCap.beltCount, 1, "The industrial scene must contain exactly one conveyor fixture");
   assert.equal(beltCap.beltItemMeshes, 8, "A large conveyor stack must be represented by at most eight lightweight visual meshes");
   const beltBefore = await desktop.evaluate(() => window.__doroniumFactoryTest.loadBeltVisual("ironOre", 8));
   assert.equal(beltBefore.beltItemMeshes, 8, "A belt stack of eight units must create eight individual 3D item meshes");
   assert.equal(beltBefore.rebuildCount, beltRebuildBefore, "Changing belt cargo must not rebuild the full terrain scene");
   const beltAfter = await desktop.evaluate(() => {
-    window.__doroniumFactoryTest.runSeconds(0.2);
-    return window.__doroniumFactoryTest.inspect3D();
+    const simulation = window.__doroniumFactoryTest.runSeconds(0.5);
+    const belt = simulation.state.buildings.find(row => row.type === "belt");
+    return {...window.__doroniumFactoryTest.inspect3D(), moveTimer: belt?.moveTimer || 0};
   });
+  assert.ok(beltAfter.moveTimer >= 0.5 && beltAfter.moveTimer < 0.75, "A belt must accumulate its simulation timer before the 0.75-second transfer interval");
   assert.ok(beltAfter.beltItemPositions.some((z, i) => Math.abs(z - beltBefore.beltItemPositions[i]) > 0.1), "Conveyor item meshes must animate along the belt according to the simulation move timer");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupSoak());
-  const machineInteraction = await desktop.evaluate(() => window.__doroniumFactoryTest.interactAt(2, 2));
+  const machineInteraction = await desktop.evaluate(() => window.__doroniumFactoryTest.interactAt(70, 51));
   assert.equal(machineInteraction.selectedBuilding, "test-smelter", "Clicking a facility must select the correct machine");
   assert.ok(machineInteraction.path > 0, "Engineer must path toward an adjacent interaction tile instead of teleporting into the machine");
   // interactAt opens the selected facility details modal; dismiss it before opening another panel.
@@ -597,11 +615,10 @@ try {
   assert.deepEqual(reservationGuards.machineInput, {}, "Machine supply must not copy reserved ingredients into its input buffer");
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
-  assert.deepEqual(reservationGuards.survivalAfter, reservationGuards.survivalBefore, "Reserved food and water must not grant survival effects");
-  assert.deepEqual(reservationGuards.tree, { cooldown: 0, meat: 2 }, "A Dori tree must not yield fruit or start its cooldown without unreserved water");
-  assert.deepEqual(reservationGuards.farm, { status: "NO_INPUT", progress: 59, meat: 2 }, "An automated Dori farm must pause without unreserved water");
-  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "All reserved inventory totals must remain intact");
-  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "All test inputs must remain reserved");
+  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 3 }, "The meat-growing tree must produce Dori Meat without consuming water");
+  assert.deepEqual(reservationGuards.farm, { status: "GROWING", progress: 59, meat: 3 }, "The automated harvester must wait for the tree cooldown without consuming water");
+  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 3, blue: 100 }, "Water remains untouched while the tree produces one new meat item");
+  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 1, blue: 0 }, "Reserved meat remains locked while newly produced meat is available");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");
   assert.equal(reservationGuards.construction.attempted, true, "A clear building site must be found for the reserved-material test");
   assert.equal(reservationGuards.construction.placed, false, "Reserved materials must not pay for a new building");
@@ -658,7 +675,6 @@ try {
   assert.equal(restoredSave.money, saveProbe.money, "Currency must survive a full page reload");
   assert.equal(restoredSave.player.x, saveProbe.x, "Player X position must survive a full page reload");
   assert.equal(restoredSave.player.y, saveProbe.y, "Player Y position must survive a full page reload");
-  assert.equal(restoredSave.survival.health, saveProbe.health, "Survival state must survive a full page reload");
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
@@ -768,14 +784,14 @@ try {
     "Mobile game world must fill the viewport without a clipped 530px height cap");
   assert.equal(await mobile.locator("#mobile-hud-toggle").isVisible(), true,
     "The compact status toggle must be available on touch devices");
-  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".survival-card", ".view-switcher", ".target-label"]) {
+  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".view-switcher", ".target-label"]) {
     assert.equal(await mobile.locator(selector).isVisible(), false,
       "Secondary mobile HUD panel must start hidden: " + selector);
   }
   await mobile.locator("#mobile-hud-toggle").click();
   assert.equal(await mobile.locator("#game-root").evaluate(el => el.classList.contains("mobile-hud-expanded")), true,
     "The status toggle must expand the mobile HUD");
-  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".survival-card", ".view-switcher"]) {
+  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".view-switcher"]) {
     assert.equal(await mobile.locator(selector).isVisible(), true,
       "The expanded status HUD must restore its information panel: " + selector);
   }

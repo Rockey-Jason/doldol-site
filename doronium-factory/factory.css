@@ -57,7 +57,7 @@
 }
 
 
-/* First-person / third-person survival adventure HUD */
+/* Industrial first-person / third-person operating HUD */
 .app-layout.adventure-active{grid-template-columns:minmax(0,1fr) minmax(300px,365px)}
 .world-frame.adventure-active{height:clamp(520px,calc(100vh - 220px),900px);min-height:520px;cursor:crosshair}
 #world-canvas.pointer-locked{cursor:none}
@@ -65,14 +65,6 @@
 .world-frame.adventure-active .map-controls{opacity:.35}
 .adventure-hud{position:absolute;inset:0;z-index:6;pointer-events:none}
 .adventure-hud button{pointer-events:auto}
-.survival-card{position:absolute;left:13px;top:54px;width:min(205px,48%);padding:10px 11px;border:1px solid #47667b99;border-radius:12px;background:linear-gradient(145deg,#081b2cdd,#0b2435d9);box-shadow:0 8px 24px #0005;backdrop-filter:blur(12px);display:grid;gap:8px}
-.survival-row{display:grid;grid-template-columns:48px minmax(40px,1fr) 23px;align-items:center;gap:7px;color:#c4dbe5;font-size:9px}
-.survival-row b{font-size:10px;text-align:right;font-variant-numeric:tabular-nums;color:#e7f3f6}
-.survival-track{height:7px;border-radius:8px;overflow:hidden;background:#07111d;border:1px solid #6a879533}
-.survival-track i{display:block;width:100%;height:100%;border-radius:8px;transition:width .18s linear}
-.survival-row.health .survival-track i{background:linear-gradient(90deg,#b84c52,#f17978);box-shadow:0 0 8px #e46b6b77}
-.survival-row.hunger .survival-track i{background:linear-gradient(90deg,#b78643,#efc56d);box-shadow:0 0 8px #eebf6077}
-.survival-row.thirst .survival-track i{background:linear-gradient(90deg,#267aa7,#64cce8);box-shadow:0 0 8px #55c7ee77}
 .view-switcher{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border:1px solid #42657c99;border-radius:11px;background:#071725d9;backdrop-filter:blur(12px);box-shadow:0 8px 22px #0004}
 .view-switcher button{border:1px solid transparent;border-radius:7px;padding:7px 11px;background:transparent;color:#a5bdcd;font-size:10px;font-weight:700;white-space:nowrap}
 .view-switcher button.active{background:linear-gradient(135deg,#1b5268,#174254);border-color:#61bfca;color:#f0fbff;box-shadow:inset 0 1px #ffffff22,0 0 12px #48c4d322}
@@ -94,9 +86,6 @@
 @media(max-width:760px){
  .app-layout.adventure-active{grid-template-columns:minmax(0,1fr)}
  .world-frame.adventure-active{height:clamp(510px,calc(100svh - 250px),760px);min-height:510px}
- .survival-card{left:8px;top:50px;width:164px;padding:8px 9px;gap:6px}
- .survival-row{grid-template-columns:43px minmax(35px,1fr) 19px;gap:5px;font-size:8px}
- .survival-track{height:6px}
  .view-switcher{top:8px;left:auto;right:8px;transform:none;gap:2px;padding:3px}
  .view-switcher button{padding:7px 8px;font-size:9px}
  .target-label{bottom:88px;font-size:9px}
@@ -109,20 +98,17 @@
  .world-frame.adventure-active .world-coordinate{top:auto;left:8px;bottom:58px;font-size:8px}
 }
 @media(max-width:390px){
- .survival-card{width:148px}
  .view-switcher button{padding:6px 6px;font-size:8px}
  .adventure-actions{max-width:54%}
 }
 @media(prefers-reduced-motion:reduce){
- .survival-track i{transition:none}
 }
 
-.world-frame:not(.adventure-active) .adventure-hud .survival-card,
 .world-frame:not(.adventure-active) .adventure-hud .target-label,
 .world-frame:not(.adventure-active) .adventure-hud .adventure-actions{display:none}
 
 
-/* === Fullscreen survival experience / cinematic mission system === */
+/* === Fullscreen industrial simulation / cinematic mission system === */
 html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none}
 #game-root{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
 .topbar{position:absolute;z-index:18;top:10px;left:12px;width:auto;height:auto;min-height:0;padding:0;border:0;display:flex;justify-content:flex-start;pointer-events:none}
@@ -168,10 +154,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .mission-alert span{display:block;color:#d4e0e7;font-size:10px}
 @keyframes missionAlertIn{to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @keyframes missionAlertOut{to{opacity:0;transform:translate(-50%,-12px) scale(.98)}}
-.land-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:10px;border:1px solid #315269;border-radius:10px;background:linear-gradient(130deg,#102c3e,#0b1d2c)}
-.land-tools-title{width:100%;font-size:8px;color:#8fb2c3;letter-spacing:1px;font-weight:800}
-.land-tools button{padding:8px 9px;border:1px solid #36566d;border-radius:7px;background:#112b3e;color:#cce0e8;font-size:8px}
-.land-tools button:hover{border-color:#6bd8c2;color:#ecfff9}
 .story-intro{position:fixed;z-index:100;inset:0;display:grid;place-items:center;padding:22px;overflow:auto;background:#030912}
 .story-intro[hidden]{display:none}
 .story-intro-backdrop{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 34%,#1c5365aa,transparent 40%),radial-gradient(ellipse at 15% 88%,#15384d66,transparent 45%),linear-gradient(130deg,#061423,#030812 68%);animation:storyBackdrop 7s ease-in-out infinite alternate}
@@ -195,7 +177,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 @media(max-width:760px){
  .topbar{top:7px;left:7px}.top-resource-strip{gap:3px;padding:5px 6px;border-radius:9px}.top-stat{min-width:47px;gap:4px}.stat-icon{width:20px;height:20px;font-size:11px}.top-stat small{font-size:6px}.top-stat strong{font-size:8px}
  .game-toolbar{top:7px;right:7px;gap:4px}.game-tool-button{height:32px;padding:0 8px;border-radius:9px;font-size:12px}.game-tool-button span{font-size:7px}.tool-hotbar{gap:3px;padding:3px}.tool-slot{width:29px;height:26px;font-size:13px}#equipped-tool-label{display:none}
- .survival-card{top:54px}.view-switcher{top:7px}
  .active-mission-hud{top:auto;left:7px;bottom:125px;width:min(235px,calc(100vw - 14px));padding:8px 10px}.active-mission-hud strong{font-size:10px}.active-mission-hud span{font-size:8px}
  .mission-alert{top:64px;padding:12px}.control-column{top:51px;right:6px;bottom:6px;width:calc(100vw - 12px);max-width:calc(100vw - 12px)}
  .story-intro{padding:12px}.story-intro-content{padding:22px 18px;border-radius:18px}.story-intro-emblem{width:56px;height:56px;margin:16px auto 12px;font-size:29px}.story-intro-content h1{font-size:25px}.story-intro-content>p,.story-transmission p{font-size:10px}
@@ -214,7 +195,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
  .game-toolbar{top:max(7px,env(safe-area-inset-top));right:max(7px,env(safe-area-inset-right))}
  .game-toolbar .game-tool-button span{display:none}
  .view-switcher{top:49px;right:7px;left:auto;transform:none}
- .survival-card{top:49px}
  .active-mission-hud{bottom:142px}
  .adventure-actions{bottom:max(8px,env(safe-area-inset-bottom))}
  .adventure-hud .move-pad{bottom:max(8px,env(safe-area-inset-bottom))}
@@ -223,7 +203,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 @media(max-width:390px){
  .top-resource-strip .top-stat{min-width:43px}
  .view-switcher button{padding:6px 5px;font-size:8px}
- .survival-card{width:140px}
  .active-mission-hud{width:calc(100vw - 156px);left:7px;bottom:142px}
  .active-mission-hud span{font-size:7px}
 }
@@ -392,7 +371,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
   #game-root .top-resource-strip,
   #game-root .world-clock,
   #game-root .world-coordinate,
-  #game-root .adventure-hud .survival-card,
   #game-root .adventure-hud .view-switcher,
   #game-root .adventure-hud .target-label{
     display:none!important;
@@ -429,7 +407,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
     left:8px!important;
     bottom:54px!important;
   }
-  #game-root.mobile-hud-expanded .world-frame .adventure-hud .survival-card{
     display:grid!important;
     left:8px!important;
     top:49px!important;
@@ -736,3 +713,66 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .performance-state.warning{border-color:rgba(235,155,103,.35);color:#f2bd8d}
 .performance-monitor>p{margin:8px 0 0;color:#7892a3;font-size:8px;line-height:1.55}
 @media(max-width:420px){.performance-monitor{padding:10px}.performance-metrics{gap:5px}.performance-metrics>div{padding:7px}}
+
+
+/* Industrial estate redesign — plot purchasing, supplier and harbor panels */
+.industrial-expansion-summary{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 0 12px;padding:12px;border:1px solid rgba(113,170,193,.25);border-radius:12px;background:linear-gradient(135deg,rgba(31,74,94,.48),rgba(13,31,46,.7))}
+.industrial-expansion-summary strong{font-size:22px;color:#e9c779;font-variant-numeric:tabular-nums}
+.industrial-expansion-summary span{font-size:11px;color:var(--muted)}
+.industrial-plot-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-width:620px;margin:12px auto 4px}
+.industrial-plot{min-width:0;aspect-ratio:1;border:1px solid rgba(113,157,178,.28);border-radius:7px;background:linear-gradient(145deg,#1a3445,#102434);color:#d8e6ed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}
+.industrial-plot strong{font-size:11px;line-height:1.1}.industrial-plot span{font-size:9px;color:#a8c1ce}.industrial-plot small{font-size:8px;color:#e3c47c;font-variant-numeric:tabular-nums}
+.industrial-plot.locked:hover{border-color:#e2b65f;background:linear-gradient(145deg,#29485a,#183548);transform:translateY(-1px)}
+.industrial-plot.owned{border-color:rgba(93,191,169,.65);background:linear-gradient(145deg,#1b514f,#173b48);cursor:default}
+.industrial-plot.core{border-color:#d6ac5c;background:linear-gradient(145deg,#66502c,#293e4b)}
+.industrial-plot:disabled{opacity:1}
+.industrial-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:min(54vh,520px);overflow:auto;padding:2px}
+.industrial-shop-item,.industrial-harbor-item{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid rgba(113,157,178,.24);border-radius:10px;background:rgba(19,43,59,.78);color:#e4edf2;text-align:left}
+.industrial-shop-item{cursor:pointer}.industrial-shop-item:hover{border-color:rgba(226,182,95,.7);background:rgba(35,67,83,.9)}
+.industrial-shop-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:rgba(101,158,179,.15);font-size:20px}
+.industrial-shop-item>span:nth-child(2),.industrial-harbor-item>span:nth-child(2){display:flex;flex:1;flex-direction:column;min-width:0;gap:3px}
+.industrial-shop-item strong,.industrial-harbor-item strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.industrial-shop-item small,.industrial-harbor-item small{font-size:10px;color:var(--muted)}
+.industrial-shop-item>b{font-size:11px;color:#e8c879;white-space:nowrap}
+.industrial-harbor-list{display:grid;gap:10px;max-height:min(58vh,560px);overflow:auto}
+.industrial-harbor-stage{padding:10px;border:1px solid rgba(113,157,178,.22);border-radius:12px;background:rgba(12,31,45,.45)}
+.industrial-harbor-stage>header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.industrial-harbor-stage>header strong{font-size:13px;color:#e7c477}.industrial-harbor-stage>header small{font-size:9px;letter-spacing:.1em;color:var(--muted)}
+.industrial-harbor-item{margin-top:5px}.industrial-harbor-item button{border:1px solid rgba(226,182,95,.4);border-radius:7px;background:rgba(155,112,48,.18);color:#f0d394;padding:7px 10px;font-size:11px;font-weight:800}
+.industrial-harbor-item button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:620px){.industrial-shop-grid{grid-template-columns:1fr}.industrial-plot-grid{gap:3px}.industrial-plot{border-radius:5px;padding:1px}.industrial-plot strong{font-size:9px}.industrial-plot span{font-size:7px}.industrial-plot small{font-size:6px}.industrial-expansion-summary{gap:6px}}
+
+/* Custom vector item art: consistent across inventory, catalog, stores and build cards. */
+.industrial-item-art{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}
+.res-icon,.catalog-item-icon,.industrial-shop-icon,.build-icon,.crystal-codex-card>span{display:grid!important;place-items:center;overflow:visible}
+.res-icon{width:40px;height:40px;flex:0 0 40px}
+.catalog-item-icon{width:46px;height:46px;flex:0 0 46px}
+.industrial-shop-icon{width:38px;height:38px;flex:0 0 38px}
+.build-icon{width:42px;height:42px;flex:0 0 42px;font-size:0}
+.crystal-codex-card>span{width:52px;height:52px;margin:0 auto 8px}
+.industrial-item-art{transition:transform .18s ease,filter .18s ease}
+.inventory-item:hover .industrial-item-art,.catalog-card:hover .industrial-item-art,.industrial-shop-item:hover .industrial-item-art{transform:translateY(-2px) scale(1.04);filter:drop-shadow(0 4px 7px rgba(60,190,221,.28))}
+
+
+/* Compact, consistent miniature vector previews for construction bills of materials. */
+.build-cost em{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;min-width:0}
+.build-cost-item{display:inline-flex;align-items:center;gap:2px;padding:1px 3px;border:1px solid rgba(119,157,178,.18);border-radius:5px;background:rgba(72,113,134,.11);white-space:nowrap}
+.build-cost-item .industrial-item-art{width:20px;height:20px;filter:none}
+.build-cost-item small{font-size:7px;line-height:1;color:#a6c2d2}
+
+
+/* Uniform miniature SVG thumbnails for machine input/output and research resource rows. */
+.buffer-item-art{display:inline-grid;place-items:center;vertical-align:middle;width:24px;height:24px;margin-right:2px;flex:0 0 24px}
+.buffer-item-art .industrial-item-art{width:24px;height:24px;filter:none}
+.buffer-item-line{display:inline-flex;align-items:center;gap:3px}
+.cost-line .buffer-item-art{width:22px;height:22px}
+.research-resource .buffer-item-art{width:22px;height:22px;vertical-align:middle}
+
+
+/* Multi-level industrial estate controls */
+.industrial-floor-controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0 14px}
+.industrial-floor-tab,.industrial-floor-buy{border:1px solid rgba(117,163,184,.34);border-radius:9px;background:rgba(20,45,61,.82);color:#dce9ef;padding:8px 12px;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.industrial-floor-tab.active{border-color:#e0ba6d;background:linear-gradient(135deg,rgba(112,84,39,.65),rgba(32,61,75,.85));color:#ffe6ac;box-shadow:inset 0 0 0 1px rgba(244,208,135,.18)}
+.industrial-floor-buy{margin-left:auto;border-color:rgba(218,180,99,.42);color:#f3d48e;background:rgba(111,79,37,.24)}
+.industrial-floor-tab:hover,.industrial-floor-buy:hover{border-color:#e5c47e;filter:brightness(1.12)}
+@media(max-width:620px){.industrial-floor-controls{gap:5px}.industrial-floor-tab,.industrial-floor-buy{padding:7px 9px;font-size:10px}.industrial-floor-buy{margin-left:0;flex:1 1 100%}}

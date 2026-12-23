@@ -66,6 +66,10 @@ jobs:
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/fluid-runtime.test.mjs
+          node --check doronium-factory/industrial-layout.js
+          node --check doronium-factory/industrial-layout.test.mjs
+          node --check doronium-factory/factory-item-art.js
+          node --test doronium-factory/industrial-layout.test.mjs
           node --check doronium-factory/world3d.js
           node --check doronium-factory/terrain-system.js
           node --check doronium-factory/academy-core.js
@@ -76,6 +80,12 @@ jobs:
           node --check doronium-factory/fluid-runtime.test.mjs
       - name: Check required game files and runtime contracts
         run: |
+          test -s doronium-factory/industrial-layout.js
+          test -s doronium-factory/industrial-layout.test.mjs
+          test -s doronium-factory/factory-item-art.js
+          test -s doronium-factory/factory-item-art.js
+          test -s doronium-factory/industrial-layout.js
+          test -s doronium-factory/industrial-layout.test.mjs
           test -s doronium-factory/index.html
           test -s doronium-factory/academy.css
           test -s doronium-factory/academy.js
@@ -135,7 +145,8 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=83' doronium-factory/index.html
+          grep -q 'factory.js?v=104' doronium-factory/index.html
+          grep -q 'factory.css?v=26' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
@@ -152,7 +163,6 @@ jobs:
           grep -q 'id="story-scene-title"' doronium-factory/index.html
           grep -q 'story-start-button' doronium-factory/index.html
           grep -q 'id="mission-alert"' doronium-factory/index.html
-          grep -q 'data-land-tool="flatten"' doronium-factory/index.html
           grep -q 'id="game-menu-toggle"' doronium-factory/index.html
           grep -q 'WebGLRenderer' doronium-factory/world3d.js
           grep -q 'createWorld3D' doronium-factory/factory.js
@@ -188,9 +198,21 @@ jobs:
           grep -q 'syncBeltItemVisual' doronium-factory/world3d.js
           grep -q 'syncOutputVisual' doronium-factory/world3d.js
           grep -q 'function performAdventureAction' doronium-factory/factory.js
-          grep -q 'function updateSurvival' doronium-factory/factory.js
-          grep -q 'function consumeFood' doronium-factory/factory.js
-          grep -q 'function drinkWater' doronium-factory/factory.js
+          ! grep -q 'function updateSurvival' doronium-factory/factory.js
+          ! grep -q 'function consumeFood' doronium-factory/factory.js
+          ! grep -q 'function drinkWater' doronium-factory/factory.js
+          ! grep -q 'survival-card' doronium-factory/index.html
+          ! grep -q 'eat-button' doronium-factory/index.html
+          ! grep -q 'drink-button' doronium-factory/index.html
+          grep -q 'industrial-layout.js?v=2' doronium-factory/factory.js
+          grep -q 'factory-item-art.js?v=2' doronium-factory/factory.js
+          grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
+          ! grep -q 'function finishPlanetary' doronium-factory/factory.js
+          ! grep -q 'function installCore' doronium-factory/factory.js
+          ! grep -q 'selectedLandTool' doronium-factory/factory.js
+          ! grep -q 'data-land-tool' doronium-factory/index.html
+          ! grep -q '행성 안정화 릴레이' doronium-factory/factory.js
+          ! grep -q '행성 안정화 프로토콜' doronium-factory/factory.js
           grep -q 'data-view-mode="first"' doronium-factory/index.html
           grep -q 'id="adventure-crosshair"' doronium-factory/index.html
           grep -q 'function updateGameCamera' doronium-factory/world3d.js

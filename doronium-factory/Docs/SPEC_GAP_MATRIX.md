@@ -112,3 +112,8 @@ No Phase 6 is planned; Phase 5 is the terminal completion and release phase.
 - Reconfirm the existing states: World-scale conflict, canonical Doronium/save mapping conflict, incomplete authoritative stage handlers, incomplete global item ownership ledger, incomplete advanced power/fluid/conveyor topology, partial per-machine failure/repair profiles, partial skill effects, partial chapter/story/audio scope, and unverified physical/account/long-session release gates.
 - The authoritative `도로늄 공장을 만드는 법.md` v4.5.0 source is not present in the current main tree. Exact requirement-to-code traceability remains blocked until it is committed or otherwise supplied as an authoritative source.
 - No conflict is silently marked complete by a successful browser test or Pages deployment.
+
+
+## Active direction override — 2026-12-23
+
+The former survival-first pillars in the 2026-12-19 audit are superseded by the new industrial-estate direction. The active game must not reintroduce player health, hunger, thirst, eating, drinking, surface wilderness survival, terrain flattening/foundation placement, planetary relay objectives or central-core stabilization. The new implementation target is the 8×8 purchasable estate, Dori-derived industrial materials, machine/power/conveyor automation, storage, 1st/2nd/3rd-stage packaging, harbor shipping and Infinity Fusion. The existing canonical Doronium ID mismatch remains a separate data-conformance issue; the redesign does not silently claim to have solved it.
