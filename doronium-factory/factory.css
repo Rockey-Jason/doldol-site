@@ -736,3 +736,31 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .performance-state.warning{border-color:rgba(235,155,103,.35);color:#f2bd8d}
 .performance-monitor>p{margin:8px 0 0;color:#7892a3;font-size:8px;line-height:1.55}
 @media(max-width:420px){.performance-monitor{padding:10px}.performance-metrics{gap:5px}.performance-metrics>div{padding:7px}}
+
+
+/* Industrial estate redesign — plot purchasing, supplier and harbor panels */
+.industrial-expansion-summary{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 0 12px;padding:12px;border:1px solid rgba(113,170,193,.25);border-radius:12px;background:linear-gradient(135deg,rgba(31,74,94,.48),rgba(13,31,46,.7))}
+.industrial-expansion-summary strong{font-size:22px;color:#e9c779;font-variant-numeric:tabular-nums}
+.industrial-expansion-summary span{font-size:11px;color:var(--muted)}
+.industrial-plot-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-width:620px;margin:12px auto 4px}
+.industrial-plot{min-width:0;aspect-ratio:1;border:1px solid rgba(113,157,178,.28);border-radius:7px;background:linear-gradient(145deg,#1a3445,#102434);color:#d8e6ed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:3px;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}
+.industrial-plot strong{font-size:11px;line-height:1.1}.industrial-plot span{font-size:9px;color:#a8c1ce}.industrial-plot small{font-size:8px;color:#e3c47c;font-variant-numeric:tabular-nums}
+.industrial-plot.locked:hover{border-color:#e2b65f;background:linear-gradient(145deg,#29485a,#183548);transform:translateY(-1px)}
+.industrial-plot.owned{border-color:rgba(93,191,169,.65);background:linear-gradient(145deg,#1b514f,#173b48);cursor:default}
+.industrial-plot.core{border-color:#d6ac5c;background:linear-gradient(145deg,#66502c,#293e4b)}
+.industrial-plot:disabled{opacity:1}
+.industrial-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:min(54vh,520px);overflow:auto;padding:2px}
+.industrial-shop-item,.industrial-harbor-item{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid rgba(113,157,178,.24);border-radius:10px;background:rgba(19,43,59,.78);color:#e4edf2;text-align:left}
+.industrial-shop-item{cursor:pointer}.industrial-shop-item:hover{border-color:rgba(226,182,95,.7);background:rgba(35,67,83,.9)}
+.industrial-shop-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:rgba(101,158,179,.15);font-size:20px}
+.industrial-shop-item>span:nth-child(2),.industrial-harbor-item>span:nth-child(2){display:flex;flex:1;flex-direction:column;min-width:0;gap:3px}
+.industrial-shop-item strong,.industrial-harbor-item strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.industrial-shop-item small,.industrial-harbor-item small{font-size:10px;color:var(--muted)}
+.industrial-shop-item>b{font-size:11px;color:#e8c879;white-space:nowrap}
+.industrial-harbor-list{display:grid;gap:10px;max-height:min(58vh,560px);overflow:auto}
+.industrial-harbor-stage{padding:10px;border:1px solid rgba(113,157,178,.22);border-radius:12px;background:rgba(12,31,45,.45)}
+.industrial-harbor-stage>header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.industrial-harbor-stage>header strong{font-size:13px;color:#e7c477}.industrial-harbor-stage>header small{font-size:9px;letter-spacing:.1em;color:var(--muted)}
+.industrial-harbor-item{margin-top:5px}.industrial-harbor-item button{border:1px solid rgba(226,182,95,.4);border-radius:7px;background:rgba(155,112,48,.18);color:#f0d394;padding:7px 10px;font-size:11px;font-weight:800}
+.industrial-harbor-item button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:620px){.industrial-shop-grid{grid-template-columns:1fr}.industrial-plot-grid{gap:3px}.industrial-plot{border-radius:5px;padding:1px}.industrial-plot strong{font-size:9px}.industrial-plot span{font-size:7px}.industrial-plot small{font-size:6px}.industrial-expansion-summary{gap:6px}}
