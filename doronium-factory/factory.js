@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=32";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=33";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=3";
 import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=1";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=1";
@@ -2542,7 +2542,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   inspectPerformance:()=>world3d.inspectPerformance?.()||null,
   loadBeltVisual(id="ironOre",qty=8){
    const belt=S.buildings.find(b=>b.type==="belt");if(!belt||!RESOURCE[id])throw new Error("test belt/resource missing");
-   belt.item={id,qty,meta:{quality:90,purity:90,synthetic:false}};belt.moveTimer=.1;drawWorld();return world3d.inspect();
+   belt.item={id,qty,meta:{quality:90,purity:90,synthetic:false}};belt.moveTimer=.1;const refreshed=world3d.refreshCargoVisuals?.()||0;drawWorld();return {...world3d.inspect(),refreshedCargoGroups:refreshed};
   },
   setClock(seconds){S.seconds=Math.max(0,Number(seconds)||0);renderHud();return currentPower()},
   machinePowerGate(){
