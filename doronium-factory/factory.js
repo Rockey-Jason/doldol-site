@@ -2315,14 +2315,14 @@ if(E2E_MODE){
   },
   setupBoundaryTest(){
     this.setupMovementTest();
-    playerMotion.x=.4;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=0;S.player.y=52;
+    playerMotion.x=60.9;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=61;S.player.y=52;
     const after=this.move3DKeys("w",2);
     return {after,width:WORLD_W,height:WORLD_H};
   },
   setupCameraCollisionTest(){
     this.setupMovementTest();setViewMode("third");drawWorld();
     const clear=world3d.inspect().cameraCollision;
-    S.nodes["72,53"]={type:"wood",amount:1,max:1,cooldown:0,seed:29};
+    S.nodes["72,53"]={type:"wood",amount:1,max:1,cooldown:0,seed:29};S.seen["72,53"]=true;
     markVisibilityDirty();drawWorld();
     const blockedByResource=world3d.inspect().cameraCollision;
     delete S.nodes["72,53"];
