@@ -939,7 +939,38 @@ export function createWorld3D(canvas, getState) {
       for(const x of [-9,9])pipe(x,5,-9,x,24,-9,1,mats.trim);
       makeBox(g,0,27,0,18,5,3,mats.cyan);
     } else {
-      makeBox(g,0,14,0,22,19,22,main);makeBox(g,0,25,0,16,3,16,mats.trim);
+      // Modular industrial machine housing for specialist equipment not covered by a dedicated silhouette.
+      makeBox(g,0,4,0,27,5,27,dark);
+      for(const x of [-10,10])for(const z of [-10,10]){
+        makeBox(g,x,9,z,3,7,3,mats.trim);
+        makeCyl(g,x,5,z,2.1,1.2,mats.gold,10);
+      }
+      makeBox(g,0,17,0,23,18,23,main);
+      makeBox(g,0,27,0,19,3,19,mats.trim);
+      makeBox(g,0,18,12,14,10,1.4,dark);
+      const panelGlass=new THREE.MeshStandardMaterial({color:0x57d7e8,metalness:.34,roughness:.18,emissive:0x0a5064,emissiveIntensity:.82});
+      makeBox(g,0,19.5,13,10,5.2,.6,panelGlass,false);
+      for(let i=0;i<4;i++){
+        const lampMat=mat([0x59d7b2,0x5ec6ed,0xe5bd63,0xd77b68][i],.35,.2,[0x154a39,0x123d59,0x584013,0x501e1b][i]);
+        makeSphere(g,-4.2+i*2.8,11,13.2,.75,lampMat);
+      }
+      for(const x of [-8,8]){
+        pipe(x,10,-10,x,30,-10,1.05,mats.trim);
+        pipe(x,30,-10,x,33,-5,1.05,mats.gold);
+        makeCyl(g,x,33,-5,2.1,2,mats.dark,12);
+      }
+      for(let row=0;row<4;row++)for(let col=0;col<5;col++){
+        makeBox(g,-8+col*4,10+row*2,-13.1,.6,1.1,.55,mats.trim);
+      }
+      const rotor=new THREE.Group();rotor.position.set(0,30,0);g.add(rotor);anim.spin=rotor;
+      makeCyl(rotor,0,0,0,4.8,2,mats.gold,14);
+      for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3;
+        const blade=makeBox(rotor,Math.sin(angle)*5,0,Math.cos(angle)*5,2.1,.9,7,mats.cyan);
+        blade.rotation.y=angle;
+      }
+      ring(13,.45,7,mats.cyan);
+      lamp(0,31,0,0x55d7e8,.42);
     }
     const glow=new THREE.Mesh(new THREE.TorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:active?0x5de5d4:0x496c7c,transparent:true,opacity:active ? .88 : .2}));
     glow.rotation.x=Math.PI/2;glow.position.y=5;g.add(glow);anim.glow=glow;
@@ -1017,10 +1048,11 @@ export function createWorld3D(canvas, getState) {
       if(dx*dx+dz*dz>animationRangeSquared)return;
       const t=performance.now()*.001,angle=t*.52+d.phase;
       const distance=d.hostile?11:34;
-      if(d.stationary)return;
-      g.position.x=d.baseX+Math.sin(angle)*distance;
-      g.position.z=d.baseZ+Math.cos(angle*.83)*distance*.76;
-      g.rotation.y=Math.cos(angle)>.1?Math.PI/2:Math.cos(angle)<-.1?-Math.PI/2:0;
+      if(!d.stationary){
+        g.position.x=d.baseX+Math.sin(angle)*distance;
+        g.position.z=d.baseZ+Math.cos(angle*.83)*distance*.76;
+        g.rotation.y=Math.cos(angle)>.1?Math.PI/2:Math.cos(angle)<-.1?-Math.PI/2:0;
+      }
       d.tail.rotation.z=Math.sin(t*7+d.phase)*.42;
       g.position.y=d.baseY+Math.sin(t*2.8+d.phase)*.08;
     });
