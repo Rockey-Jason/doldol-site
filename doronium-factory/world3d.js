@@ -540,7 +540,7 @@ export function createWorld3D(canvas, getState) {
   }
   function createNodeBatches(state){
     nodeBatchedKeys.clear();nodeBatchMeshes.length=0;
-    const totals={wood:0,dori:0,water:0};
+    const totals={wood:0,meatTree:0,water:0};
     for(const node of Object.values(state.nodes||{}))if(Object.prototype.hasOwnProperty.call(totals,node.type))totals[node.type]++;
     const add=(geometry,material,capacity)=>{
       if(!capacity)return null;
@@ -554,15 +554,15 @@ export function createWorld3D(canvas, getState) {
       woodCrown:add(woodCrownLowerGeometry,mats.woodLeaves,totals.wood),
       woodCrownMid:add(woodCrownMidGeometry,mat(0x286b48,.04,.94),totals.wood),
       woodCrownTop:add(woodCrownTopGeometry,mat(0x398452,.04,.94),totals.wood),
-      doriTrunk:add(treeTrunkGeometry,mats.doriTrunk,totals.dori),
-      doriCrownLower:add(treeLeafGeometry,mats.green,totals.dori),
-      doriCrownMid:add(treeLeafGeometry,mat(0x2c784e,.025,.95),totals.dori),
-      doriCrownTop:add(treeLeafGeometry,mat(0x4b9b66,.02,.94),totals.dori),
-      doriCrystal:add(doriCrystalGeometry,mats.crystal,totals.dori),
+      meatTreeTrunk:add(treeTrunkGeometry,mats.doriTrunk,totals.meatTree),
+      meatTreeCrownLower:add(treeLeafGeometry,mat(0x536f3d,.02,.95),totals.meatTree),
+      meatTreeCrownMid:add(treeLeafGeometry,mat(0x385b39,.025,.95),totals.meatTree),
+      meatTreeCrownTop:add(treeLeafGeometry,mat(0x6a8e4c,.02,.94),totals.meatTree),
+      meatTreeFruit:add(doriCrystalGeometry,mat(0xb94f5b,.12,.38,0x64232d),totals.meatTree),
       water:add(waterBlockGeometry,waterMaterial,totals.water),
       ripples:add(rippleGeometry,rippleMaterial,totals.water*3)
     };
-    nodeHitMesh=add(nodeHitGeometry,nodeHitMaterial,totals.wood+totals.dori+totals.water);
+    nodeHitMesh=add(nodeHitGeometry,nodeHitMaterial,totals.wood+totals.meatTree+totals.water);
     if(nodeHitMesh)nodeHitMesh.userData.targets=[];
   }
   function commitNodeBatches(){
@@ -572,7 +572,7 @@ export function createWorld3D(canvas, getState) {
   function addSeenNodeModels(state){
     if(!nodeBatches)createNodeBatches(state);
     for(const [key,node] of Object.entries(state.nodes||{})){
-      const existing=nodeGroupsByKey.get(key),visible=!!state.seen?.[key],alive=node.amount>0||node.type==="dori";
+      const existing=nodeGroupsByKey.get(key),visible=!!state.seen?.[key],alive=node.amount>0||node.type==="meatTree";
       if(!visible||!alive){
         if(existing){nodeRoot.remove(existing);clear(existing);nodeGroupsByKey.delete(key);}
         continue;
@@ -589,13 +589,13 @@ export function createWorld3D(canvas, getState) {
         nodeInstance(nodeBatches.woodCrownMid,worldX+1.2,y+42,worldZ-.8,11.8,12.5,11.8);
         nodeInstance(nodeBatches.woodCrownTop,worldX-.6,y+53,worldZ+.7,8.2,10,8.2);
       }else if(node.type==="dori"){
-        nodeInstance(nodeBatches.doriTrunk,worldX,y+12,worldZ,1,1,1);
-        nodeInstance(nodeBatches.doriCrownLower,worldX,y+29,worldZ,14,12.8,14);
-        nodeInstance(nodeBatches.doriCrownMid,worldX+1.3,y+40,worldZ-.6,10.8,10.4,10.8);
-        nodeInstance(nodeBatches.doriCrownTop,worldX-.8,y+49,worldZ+.8,7.2,7.6,7.2);
-        nodeInstance(nodeBatches.doriCrystal,worldX,y+55,worldZ,2.8,3.5,2.8,.22);
-        const fruitMat=mat(0x9c3e36,.12,.48,0x38100d);
-        for(const [fx,fy,fz] of [[-8,24,-5],[7,23,-7],[10,26,5],[-5,27,8],[0,19,10]]){makeSphere(nodeRoot,worldX+fx,y+fy,worldZ+fz,2.8,fruitMat);makeCyl(nodeRoot,worldX+fx,y+fy+3,worldZ+fz,.35,2.5,mats.gold,6);}
+        nodeInstance(nodeBatches.meatTreeTrunk,worldX,y+12,worldZ,1,1,1);
+        nodeInstance(nodeBatches.meatTreeCrownLower,worldX,y+29,worldZ,14,12.8,14);
+        nodeInstance(nodeBatches.meatTreeCrownMid,worldX+1.3,y+40,worldZ-.6,10.8,10.4,10.8);
+        nodeInstance(nodeBatches.meatTreeCrownTop,worldX-.8,y+49,worldZ+.8,7.2,7.6,7.2);
+        nodeInstance(nodeBatches.meatTreeFruit,worldX,y+55,worldZ,2.8,3.5,2.8,.22);
+        const fruitMat=mat(0xa83e4d,.08,.42,0x521a2a);
+        for(const [fx,fy,fz] of [[-10,25,-7],[8,22,-9],[11,28,4],[-7,31,9],[1,19,11],[0,35,-2]]){makePolySphere(nodeRoot,worldX+fx,y+fy,worldZ+fz,3.1,fruitMat,1,.9,1);makeCyl(nodeRoot,worldX+fx,y+fy+3.1,worldZ+fz,.42,2.2,mat(0x637b45,.02,.88),7);makeSphere(nodeRoot,worldX+fx+1,y+fy+1.2,worldZ+fz+1,.45,mats.gold); }
       }else if(node.type==="water"){
         nodeInstance(nodeBatches.water,worldX,y+1,worldZ,1,1,1);
         for(let i=0;i<3;i++)nodeInstance(nodeBatches.ripples,worldX+(i-1)*7,y+1.8,worldZ+(i%2?4:-4),1,1,1);
@@ -689,15 +689,15 @@ export function createWorld3D(canvas, getState) {
           const tail=new THREE.Group();tail.position.set(-14,18,0);g.add(tail);
           oval(tail,-2.2,1.2,0,3.6,2.7,2.6,golden);
           oval(tail,-4.2,2.6,0,2.3,2.8,2.3,cream);
-          const collar=mat(node.hostile?0x9e604b:0x4b8e9b,.42,.3);
+          const collar=mat(0x252629,.38,.42);
           const collarBand=new THREE.Mesh(new THREE.TorusGeometry(6.7,.8,8,28),collar);collarBand.position.set(5,16,0);collarBand.rotation.z=Math.PI/2;g.add(collarBand);
-          const tag=makeSphere(g,8,15.7,0,.95,mats.gold);
+          const tag=makeSphere(g,8,15.7,0,1.35,mats.gold);\n          const bellHighlight=makeSphere(g,8.7,16.35,1.05,.32,mat(0xffedb5,.45,.22));\n          oval(head,2.3,5.8,0,3.4,1.05,2.6,cream);
           g.userData.wildDori={tail,legs,head,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
         }else if(node.type==="relaySite"||node.type==="coreSite"){
           makeCyl(g,0,2,0,9,4,mats.dark,8);makeCyl(g,0,12,0,2,18,mats.trim,8);makeSphere(g,0,24,0,node.type==="coreSite"?5:3,mats.crystal);
         }
       }
-      if(node.type==="wood"||node.type==="dori"||node.type==="water"){
+      if(node.type==="wood"||node.type==="meatTree"||node.type==="water"){
         const index=nodeInstance(nodeHitMesh,worldX,y+(node.type==="water"?4:23),worldZ,27,node.type==="water"?8:48,27);
         if(index>=0)nodeHitMesh.userData.targets[index]={cell:{x,z},targetKind:{kind:"resource",type:node.type}};
       }
