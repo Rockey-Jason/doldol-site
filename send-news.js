@@ -225,11 +225,6 @@ async function run() {
       continue;
     }
 
-    if (user.read_dori_news === null || user.read_dori_news === undefined) {
-      console.log("⚠️ 읽을 수 있는 신문이 없음:", user.email);
-      continue;
-    }
-
     const level = Number(user.user_level) || 1;
 
     if (!isLocalSendTimeReached(user.timezone)) {
@@ -246,9 +241,14 @@ async function run() {
       continue;
     }
 
-    const newsNumber = Number(user.read_dori_news);
+    // NULL means the member has not yet been granted/read any issue.
+    // Treat it as 0 so the first published issue is eligible for delivery,
+    // rather than incorrectly classifying the member as "no issue to send".
+    const newsNumber = user.read_dori_news === null || user.read_dori_news === undefined
+      ? 0
+      : Number(user.read_dori_news);
     if (!Number.isSafeInteger(newsNumber) || newsNumber < 0) {
-      console.warn("⚠️ 읽을 수 있는 신문 번호가 올바르지 않아 건너뜁니다:", user.user_id);
+      console.warn("⚠️ 읽을 수 있는 신문 번호가 올바르지 않아 건너뜁니다:", user.user_id, user.read_dori_news);
       continue;
     }
 
