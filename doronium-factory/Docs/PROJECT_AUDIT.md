@@ -132,3 +132,8 @@ See `SPEC_GAP_MATRIX.md`. Highest-risk open items:
 - The 2026-12-19 re-audit does not promote existing Partial/Conflict items to Implemented. The world-scale, canonical-ID, global custody, full network topology, per-machine failure, skill-effect, story/audio, real-device, live cloud and wall-clock soak gates remain open.
 - The referenced source file `도로늄 공장을 만드는 법.md` v4.5.0 was not found in the current main tree. The plan therefore uses repository code and existing audit documents as provisional evidence, not as proof of line-by-line compliance with that absent source.
 - No game save key, save schema, Supabase schema, world generation, item ID, production value or live user data was modified during this audit/plan pass.
+
+
+## Direction change recorded 2026-12-23
+
+The survival-first baseline above is historical. The active, user-directed product target is now the industrial-estate design documented in `PRODUCT_VISION.md` and `GAME_DESIGN.md`: an 8×8 purchasable plot grid, Dori Fur and Dori Meat suppliers, factory automation, three-stage packaging, harbor shipping and Infinity Fusion. Health/hunger/thirst/eating/drinking and surface terrain preparation are retired from active play. This is a gameplay-direction change, not evidence that the entire v4.5.0 technical specification has been completed. The canonical Doronium ID mismatch and other technical gaps remain explicitly tracked.
