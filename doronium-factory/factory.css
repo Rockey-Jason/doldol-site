@@ -57,7 +57,7 @@
 }
 
 
-/* First-person / third-person survival adventure HUD */
+/* Industrial first-person / third-person operating HUD */
 .app-layout.adventure-active{grid-template-columns:minmax(0,1fr) minmax(300px,365px)}
 .world-frame.adventure-active{height:clamp(520px,calc(100vh - 220px),900px);min-height:520px;cursor:crosshair}
 #world-canvas.pointer-locked{cursor:none}
@@ -65,14 +65,6 @@
 .world-frame.adventure-active .map-controls{opacity:.35}
 .adventure-hud{position:absolute;inset:0;z-index:6;pointer-events:none}
 .adventure-hud button{pointer-events:auto}
-.survival-card{position:absolute;left:13px;top:54px;width:min(205px,48%);padding:10px 11px;border:1px solid #47667b99;border-radius:12px;background:linear-gradient(145deg,#081b2cdd,#0b2435d9);box-shadow:0 8px 24px #0005;backdrop-filter:blur(12px);display:grid;gap:8px}
-.survival-row{display:grid;grid-template-columns:48px minmax(40px,1fr) 23px;align-items:center;gap:7px;color:#c4dbe5;font-size:9px}
-.survival-row b{font-size:10px;text-align:right;font-variant-numeric:tabular-nums;color:#e7f3f6}
-.survival-track{height:7px;border-radius:8px;overflow:hidden;background:#07111d;border:1px solid #6a879533}
-.survival-track i{display:block;width:100%;height:100%;border-radius:8px;transition:width .18s linear}
-.survival-row.health .survival-track i{background:linear-gradient(90deg,#b84c52,#f17978);box-shadow:0 0 8px #e46b6b77}
-.survival-row.hunger .survival-track i{background:linear-gradient(90deg,#b78643,#efc56d);box-shadow:0 0 8px #eebf6077}
-.survival-row.thirst .survival-track i{background:linear-gradient(90deg,#267aa7,#64cce8);box-shadow:0 0 8px #55c7ee77}
 .view-switcher{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border:1px solid #42657c99;border-radius:11px;background:#071725d9;backdrop-filter:blur(12px);box-shadow:0 8px 22px #0004}
 .view-switcher button{border:1px solid transparent;border-radius:7px;padding:7px 11px;background:transparent;color:#a5bdcd;font-size:10px;font-weight:700;white-space:nowrap}
 .view-switcher button.active{background:linear-gradient(135deg,#1b5268,#174254);border-color:#61bfca;color:#f0fbff;box-shadow:inset 0 1px #ffffff22,0 0 12px #48c4d322}
@@ -94,9 +86,6 @@
 @media(max-width:760px){
  .app-layout.adventure-active{grid-template-columns:minmax(0,1fr)}
  .world-frame.adventure-active{height:clamp(510px,calc(100svh - 250px),760px);min-height:510px}
- .survival-card{left:8px;top:50px;width:164px;padding:8px 9px;gap:6px}
- .survival-row{grid-template-columns:43px minmax(35px,1fr) 19px;gap:5px;font-size:8px}
- .survival-track{height:6px}
  .view-switcher{top:8px;left:auto;right:8px;transform:none;gap:2px;padding:3px}
  .view-switcher button{padding:7px 8px;font-size:9px}
  .target-label{bottom:88px;font-size:9px}
@@ -109,20 +98,17 @@
  .world-frame.adventure-active .world-coordinate{top:auto;left:8px;bottom:58px;font-size:8px}
 }
 @media(max-width:390px){
- .survival-card{width:148px}
  .view-switcher button{padding:6px 6px;font-size:8px}
  .adventure-actions{max-width:54%}
 }
 @media(prefers-reduced-motion:reduce){
- .survival-track i{transition:none}
 }
 
-.world-frame:not(.adventure-active) .adventure-hud .survival-card,
 .world-frame:not(.adventure-active) .adventure-hud .target-label,
 .world-frame:not(.adventure-active) .adventure-hud .adventure-actions{display:none}
 
 
-/* === Fullscreen survival experience / cinematic mission system === */
+/* === Fullscreen industrial simulation / cinematic mission system === */
 html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none}
 #game-root{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;min-height:0;margin:0;padding:0;overflow:hidden}
 .topbar{position:absolute;z-index:18;top:10px;left:12px;width:auto;height:auto;min-height:0;padding:0;border:0;display:flex;justify-content:flex-start;pointer-events:none}
@@ -195,7 +181,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 @media(max-width:760px){
  .topbar{top:7px;left:7px}.top-resource-strip{gap:3px;padding:5px 6px;border-radius:9px}.top-stat{min-width:47px;gap:4px}.stat-icon{width:20px;height:20px;font-size:11px}.top-stat small{font-size:6px}.top-stat strong{font-size:8px}
  .game-toolbar{top:7px;right:7px;gap:4px}.game-tool-button{height:32px;padding:0 8px;border-radius:9px;font-size:12px}.game-tool-button span{font-size:7px}.tool-hotbar{gap:3px;padding:3px}.tool-slot{width:29px;height:26px;font-size:13px}#equipped-tool-label{display:none}
- .survival-card{top:54px}.view-switcher{top:7px}
  .active-mission-hud{top:auto;left:7px;bottom:125px;width:min(235px,calc(100vw - 14px));padding:8px 10px}.active-mission-hud strong{font-size:10px}.active-mission-hud span{font-size:8px}
  .mission-alert{top:64px;padding:12px}.control-column{top:51px;right:6px;bottom:6px;width:calc(100vw - 12px);max-width:calc(100vw - 12px)}
  .story-intro{padding:12px}.story-intro-content{padding:22px 18px;border-radius:18px}.story-intro-emblem{width:56px;height:56px;margin:16px auto 12px;font-size:29px}.story-intro-content h1{font-size:25px}.story-intro-content>p,.story-transmission p{font-size:10px}
@@ -214,7 +199,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
  .game-toolbar{top:max(7px,env(safe-area-inset-top));right:max(7px,env(safe-area-inset-right))}
  .game-toolbar .game-tool-button span{display:none}
  .view-switcher{top:49px;right:7px;left:auto;transform:none}
- .survival-card{top:49px}
  .active-mission-hud{bottom:142px}
  .adventure-actions{bottom:max(8px,env(safe-area-inset-bottom))}
  .adventure-hud .move-pad{bottom:max(8px,env(safe-area-inset-bottom))}
@@ -223,7 +207,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 @media(max-width:390px){
  .top-resource-strip .top-stat{min-width:43px}
  .view-switcher button{padding:6px 5px;font-size:8px}
- .survival-card{width:140px}
  .active-mission-hud{width:calc(100vw - 156px);left:7px;bottom:142px}
  .active-mission-hud span{font-size:7px}
 }
@@ -392,7 +375,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
   #game-root .top-resource-strip,
   #game-root .world-clock,
   #game-root .world-coordinate,
-  #game-root .adventure-hud .survival-card,
   #game-root .adventure-hud .view-switcher,
   #game-root .adventure-hud .target-label{
     display:none!important;
@@ -429,7 +411,6 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
     left:8px!important;
     bottom:54px!important;
   }
-  #game-root.mobile-hud-expanded .world-frame .adventure-hud .survival-card{
     display:grid!important;
     left:8px!important;
     top:49px!important;
@@ -764,3 +745,14 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .industrial-harbor-item{margin-top:5px}.industrial-harbor-item button{border:1px solid rgba(226,182,95,.4);border-radius:7px;background:rgba(155,112,48,.18);color:#f0d394;padding:7px 10px;font-size:11px;font-weight:800}
 .industrial-harbor-item button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:620px){.industrial-shop-grid{grid-template-columns:1fr}.industrial-plot-grid{gap:3px}.industrial-plot{border-radius:5px;padding:1px}.industrial-plot strong{font-size:9px}.industrial-plot span{font-size:7px}.industrial-plot small{font-size:6px}.industrial-expansion-summary{gap:6px}}
+
+/* Custom vector item art: consistent across inventory, catalog, stores and build cards. */
+.industrial-item-art{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28))}
+.res-icon,.catalog-item-icon,.industrial-shop-icon,.build-icon,.crystal-codex-card>span{display:grid!important;place-items:center;overflow:visible}
+.res-icon{width:40px;height:40px;flex:0 0 40px}
+.catalog-item-icon{width:46px;height:46px;flex:0 0 46px}
+.industrial-shop-icon{width:38px;height:38px;flex:0 0 38px}
+.build-icon{width:42px;height:42px;flex:0 0 42px;font-size:0}
+.crystal-codex-card>span{width:52px;height:52px;margin:0 auto 8px}
+.industrial-item-art{transition:transform .18s ease,filter .18s ease}
+.inventory-item:hover .industrial-item-art,.catalog-card:hover .industrial-item-art,.industrial-shop-item:hover .industrial-item-art{transform:translateY(-2px) scale(1.04);filter:drop-shadow(0 4px 7px rgba(60,190,221,.28))}
