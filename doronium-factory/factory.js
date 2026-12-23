@@ -2477,22 +2477,18 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=structuredClone(S);
    try{
     S=freshState();S.money=100000;S.runtime=createRuntimeState();ensureItemStacks(S);
-     const bridgePlot=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
-     if(!bridgePlot.ok)throw new Error("Unable to purchase bridge test plot");
-     S.industrial=bridgePlot.state;S.money=bridgePlot.money;
-     S.nodes["70,50"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["70,50"]=true;
-     addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
-     const bridgePlaced=placeBuilding("catalog_wood_bridge",70,50),bridgeWalkable=isWalkable(70,50);
-     S=freshState();S.player={...S.player,x:10,y:10,layer:"surface"};S.nodes["10,10"]={type:"wood",amount:0,max:90,cooldown:0,seed:2};S.runtime=createRuntimeState();ensureItemStacks(S);
-    addItem("treeNutrition",1,{quality:90,purity:90,synthetic:false},false);useTreeGrowthItem("treeNutrition");
-    const treeNutrition={amount:S.nodes["10,10"].amount,remaining:itemCount("treeNutrition")};
-    addItem("treeGrowthAccelerator",1,{quality:90,purity:90,synthetic:false},false);S.nodes["10,10"].amount=0;useTreeGrowthItem("treeGrowthAccelerator");
-    const accelerated={amount:S.nodes["10,10"].amount,boostUntil:S.nodes["10,10"].growthBoostUntil||0};
-    addItem("treePermanentGrowthCatalyst",1,{quality:90,purity:90,synthetic:false},false);S.nodes["10,10"].amount=0;useTreeGrowthItem("treePermanentGrowthCatalyst");
-    const permanent={enabled:!!S.nodes["10,10"].permanentGrowth,amount:S.nodes["10,10"].amount};
+    const bridgePlot=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
+    if(!bridgePlot.ok)throw new Error("Unable to purchase bridge test plot");
+    S.industrial=bridgePlot.state;S.money=bridgePlot.money;
+    S.nodes["70,50"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["70,50"]=true;
+    addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
+    const bridgePlaced=placeBuilding("catalog_wood_bridge",70,50),bridgeWalkable=isWalkable(70,50);
+    const retiredForestCareActions=typeof useTreeGrowthItem==="undefined"&&typeof updateTreeGrowth==="undefined"&&!Object.keys(S.inventory).some(id=>["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id));
+    const meatTree=S.nodes["66,52"];
+    const meat=harvestIndustrialProducer(S.industrial,"meatTree",100);
+    const meatTreeInteraction=meat.ok&&meat.item.id==="doriMeat"&&meat.item.synthetic===false&&meatTree.type==="meatTree";
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);
-    const elevator={uid:"test-elevator",type:"catalog_item_elevator",x:5,y:5,dir:1,liftLevel:3,liftDirection:"down",input:{},output:null,status:"IDLE"};
-    S.buildings=[elevator];selectedBuilding=elevator.uid;storeInMineElevator(3,"ironOre",4,{quality:92,purity:90,synthetic:false});
+    const elevator={uid:"test-elevator",type:"catalog_item_elevator",x:5,y:5,dir:1,liftLevel:3,liftDirection:"down",input:{},output:null,status:"IDLE"};S.buildings=[elevator];selectedBuilding=elevator.uid;storeInMineElevator(3,"ironOre",4,{quality:92,purity:90,synthetic:false});
     renderMachineDetails();$("machine-lift-level").value="3";$("machine-lift-item").value="ironOre";$("machine-lift-quantity").value="2";
     const beforeOre=itemCount("ironOre");transferElevatorBuffer(elevator,"unload");
     const elevatorResult={before:beforeOre,after:itemCount("ironOre"),remaining:elevatorBufferSummary(3).find(x=>x.id==="ironOre")?.quantity||0};
@@ -2504,12 +2500,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
       {uid:"test-far-machine",type:"smelter",x:90,y:90,condition:100}
     ];
     const grid=currentPower();
-    return {
-     bridge:{placed:bridgePlaced,walkable:bridgeWalkable},
-     treeNutrition,accelerated,permanent,
-     elevator:elevatorResult,waterElevatorRejectsSolid:fluidOnly===false,
-     transformer:{count:grid.network.transformers,connected:grid.network.connectedConsumers,disconnected:grid.network.disconnectedConsumers,near:powerRatioForBuilding(S.buildings[2],grid),far:powerRatioForBuilding(S.buildings[3],grid)}
-    };
+    return {bridge:{placed:bridgePlaced,walkable:bridgeWalkable},retiredForestCareActions,meatTreeInteraction,elevator:elevatorResult,waterElevatorRejectsSolid:fluidOnly===false,transformer:{count:grid.network.transformers,connected:grid.network.connectedConsumers,disconnected:grid.network.disconnectedConsumers,near:powerRatioForBuilding(S.buildings[2],grid),far:powerRatioForBuilding(S.buildings[3],grid)}};
    }finally{S=previous;selectedBuilding=null;markSceneDirty();renderAll()}
   },
   power:()=>currentPower(),
