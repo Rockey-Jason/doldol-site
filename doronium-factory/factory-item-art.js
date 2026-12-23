@@ -19,7 +19,37 @@ const CRYSTALS = Object.freeze({
   specialDoronium: ["#f7e5a4", "#9e7b39", "#fff9d4"]
 });
 
-const MATERIAL = Object.freeze({
+const MACHINE_STYLE = Object.freeze({
+  machine_conveyor:["#8bd7e8","#31596c","#e7fbff"],
+  machine_belt_fast:["#8bd7e8","#31596c","#e7fbff"],
+  machine_belt_ultra:["#8bd7e8","#31596c","#e7fbff"],
+  machine_storage:["#dbbd7b","#785b34","#fff1c3"],
+  machine_doronium_fusion:["#b8f5ff","#4351a6","#ffffff"],
+  machine_smelt:["#ffbc72","#8d3c29","#fff1cf"],
+  machine_assembler:["#91dec0","#2a7667","#e0fff0"],
+  machine_harvester:["#e9a1a9","#833f4a","#fff0d7"]
+});
+function machineIcon(id,size){
+  const [light,dark,highlight]=MACHINE_STYLE[id]||["#9ac4d4","#36586c","#effaff"];
+  let shape;
+  if(id.includes("conveyor")||id.includes("belt")){
+    shape='<path d="M13 56 L87 56 L87 72 L13 72Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M19 48 H81 L88 57 H12Z" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><path d="M22 47 L33 35 L44 47 L55 35 L66 47 L77 35" fill="none" stroke="'+highlight+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="80" r="4" fill="'+highlight+'"/><circle cx="75" cy="80" r="4" fill="'+highlight+'"/>';
+  }else if(id.includes("storage")){
+    shape='<path d="M20 30 L50 15 L80 30 L80 76 L50 91 L20 76Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M20 30 L50 45 L80 30 L50 15Z" fill="'+light+'"/><path d="M50 45 V90 M31 36 L31 68 M69 36 L69 68" stroke="'+highlight+'" stroke-width="3"/>';
+  }else if(id.includes("fusion")){
+    shape='<path d="M50 12 L61 36 L87 41 L68 59 L72 86 L50 73 L28 86 L32 59 L13 41 L39 36Z" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><circle cx="50" cy="51" r="13" fill="'+dark+'" stroke="'+highlight+'" stroke-width="3"/><circle cx="50" cy="51" r="5" fill="#fff"/>';
+  }else if(id.includes("smelt")){
+    shape='<path d="M28 83 V29 H72 V83Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M36 29 L42 14 H58 L64 29" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><path d="M38 70 Q30 55 48 41 Q43 57 61 52 Q72 70 50 76Z" fill="#ffb35e"/>';
+  }else if(id.includes("assembler")){
+    shape='<rect x="19" y="21" width="62" height="61" rx="9" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><rect x="33" y="35" width="34" height="32" rx="4" fill="'+light+'"/><path d="M50 9 V22 M50 82 V94 M8 50 H19 M81 50 H93" stroke="'+highlight+'" stroke-width="4"/><circle cx="50" cy="51" r="7" fill="'+dark+'"/>';
+  }else if(id.includes("harvester")){
+    shape='<path d="M18 69 L32 42 L52 26 L75 40 L84 68Z" fill="'+light+'" stroke="'+dark+'" stroke-width="4"/><path d="M50 16 V40 M39 28 L50 16 L61 28" fill="none" stroke="'+highlight+'" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="59" r="11" fill="'+dark+'"/>';
+  }else{
+    shape='<path d="M20 30 L50 15 L80 30 L80 76 L50 91 L20 76Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M20 30 L50 45 L80 30 L50 15Z" fill="'+light+'"/><rect x="38" y="53" width="24" height="20" rx="3" fill="#102638" stroke="'+highlight+'" stroke-width="2"/>';
+  }
+  return svgShell(size,shape,light);
+}
+\nconst MATERIAL = Object.freeze({
   doriFur: ["#fff9ed", "#c7b9a1", "#ffffff"],
   doriMeat: ["#ec927a", "#9d4a45", "#ffd0ad"],
   wood: ["#ce9c5b", "#704529", "#f5d2a0"],
@@ -81,7 +111,7 @@ export function renderIndustrialItemIcon(itemID, size = 40) {
   if (id.startsWith("doronium_")) return crystalIcon(CRYSTALS.doronium_normal, px);
   const colors = MATERIAL[id];
   if (colors) return materialIcon(id, colors, px);
-  if (id.startsWith("machine_") || id.startsWith("pack")) {
+  if(MACHINE_STYLE[id])return machineIcon(id,px);\n  if(id.startsWith("pack")){\n    const stage=Math.max(1,Math.min(3,Number(id.match(/^pack([1-3])/)?.[1])||1));\n    const gold=["#e4c17d","#81613c","#fff2c9"];const [light,dark,highlight]=gold;\n    const shape='<path d="M18 35 L50 18 L82 35 L82 70 L50 87 L18 70Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M18 35 L50 52 L82 35 L50 18Z" fill="'+light+'"/><path d="M50 52 V87" stroke="'+highlight+'" stroke-width="3"/><circle cx="50" cy="54" r="'+(stage*5+4)+'" fill="#102638" stroke="'+highlight+'" stroke-width="3"/><text x="50" y="59" font-size="13" text-anchor="middle" fill="#fff">'+stage+'</text>';\n    return svgShell(px,shape,light);\n  }\n  if (id.startsWith("machine_")){\n    return machineIcon(id,px);\n  }\n  if (id.startsWith("pack")) {
     const color = id.startsWith("machine_") ? ["#9ac4d4","#36586c","#effaff"] : ["#e5c37c","#82623b","#fff2c9"];
     const [light,dark,highlight] = color;
     const shape = '<path d="M18 33 L50 17 L82 33 L82 70 L50 87 L18 70Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="3"/><path d="M18 33 L50 49 L82 33 L50 17Z" fill="'+light+'"/><path d="M18 33 L50 49 L50 87 L18 70Z" fill="'+dark+'"/><path d="M50 49 L82 33 L82 70 L50 87Z" fill="'+light+'"/><path d="M38 56 L63 56 L63 72 L38 72Z" fill="#102638" stroke="'+highlight+'" stroke-width="2"/><path d="M43 61 H58 M43 66 H54" stroke="'+highlight+'" stroke-width="2"/>';
