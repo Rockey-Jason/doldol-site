@@ -83,6 +83,9 @@ jobs:
           test -s doronium-factory/industrial-layout.js
           test -s doronium-factory/industrial-layout.test.mjs
           test -s doronium-factory/factory-item-art.js
+          test -s doronium-factory/factory-item-art.js
+          test -s doronium-factory/industrial-layout.js
+          test -s doronium-factory/industrial-layout.test.mjs
           test -s doronium-factory/index.html
           test -s doronium-factory/academy.css
           test -s doronium-factory/academy.js
@@ -142,7 +145,8 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=84' doronium-factory/index.html
+          grep -q 'factory.js?v=85' doronium-factory/index.html
+          grep -q 'factory.css?v=23' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
