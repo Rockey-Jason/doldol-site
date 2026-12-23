@@ -831,7 +831,7 @@ function renderCatalog(){
    return (!query||text.includes(query))&&(category==="all"||item.kind===category);
   });
   count=rows.length;
-  cards=rows.map(([id,item])=>'<article class="catalog-card"><span class="catalog-item-icon">'+(item.icon||"◆")+'</span><div class="catalog-card-copy"><strong>'+item.name+'</strong><small>'+id+' · '+(item.kind||"기타")+'</small><small>기준 가치 '+fmt(item.price||0)+' D</small></div><b class="catalog-owned">보유 '+fmt(itemCount(id))+'</b></article>');
+  cards=rows.map(([id,item])=>'<article class="catalog-card"><span class="catalog-item-icon">'+renderIndustrialItemIcon(id,36)+'</span><div class="catalog-card-copy"><strong>'+item.name+'</strong><small>'+id+' · '+(item.kind||"기타")+'</small><small>기준 가치 '+fmt(item.price||0)+' D</small></div><b class="catalog-owned">보유 '+fmt(itemCount(id))+'</b></article>');
  }else if(mode==="recipes"){
   const rows=Object.entries(CATALOG_RECIPES).filter(([id,r])=>{
    const text=(id+" "+r.name+" "+r.station+" "+Object.keys(r.inputs||{}).join(" ")+" "+r.output).toLowerCase();
@@ -1756,7 +1756,7 @@ function openHarborSales(){
   const prefix="pack"+stage+"_";
   const rows=Object.entries(CATALOG_ITEMS).filter(([id])=>id.startsWith(prefix)).map(([id,item])=>{
    const qty=availableItemCount(S,id),price=Math.max(1,Math.floor(Number(item.price)||0));
-   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+(item.icon||"📦")+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
+   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
   }).join("");
   return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
  }).join("");
