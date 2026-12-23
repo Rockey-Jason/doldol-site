@@ -2341,33 +2341,18 @@ if(E2E_MODE){
   selectTool:(tool)=>selectTool(tool),
   toolGuard(){this.setupMiningTest();selectTool("axe");const before=itemCount("stone");harvestMineDeposit(S.mineDeposits["1:8:12"]);return {before,after:itemCount("stone"),tool:S.activeTool}},
   constructionRules(){
-   S=freshState();S.player={...S.player,viewMode:"map"};S.money=1000000;S.inventory={wood:200,stone:200,ironPlate:200,ironOre:100,coal:100,water:50};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research.push("logistics");
-   const standardWithoutFoundation=placeBuilding("belt",75,50);
-   const findEmptyTile=(exclude=null,requireSlope=false)=>{
-    for(let y=3;y<WORLD_H-3;y++)for(let x=3;x<WORLD_W-3;x++){
-     if(exclude&&x===exclude.x&&y===exclude.y)continue;
-     if(tileNode(x,y)||buildingAt(x,y)||hasFoundation(x,y))continue;
-     const riseX=terrainHeightAt(x+1,y)-terrainHeightAt(x-1,y),riseZ=terrainHeightAt(x,y+1)-terrainHeightAt(x,y-1);
-     if(requireSlope&&Math.max(Math.abs(riseX),Math.abs(riseZ))<1)continue;
-     return {x,y};
-    }
-    return null;
-   };
-   const adaptivePosition=findEmptyTile(null,true);
-   const adaptiveWithoutFoundation=adaptivePosition?placeBuilding("beltAdaptive",adaptivePosition.x,adaptivePosition.y):false;
-   const standardPosition=findEmptyTile(adaptivePosition,false);
-   let standardWithFoundation=false;
-   if(standardPosition){
-    const key=surfaceKey(standardPosition.x,standardPosition.y);
-    S.flattened[key]={height:terrainHeightAt(standardPosition.x,standardPosition.y)};S.foundation[key]=true;
-    standardWithFoundation=placeBuilding("belt",standardPosition.x,standardPosition.y);
-   }
+   S=freshState();S.player={...S.player,viewMode:"map"};S.money=1000000;
+   S.inventory={wood:200,stone:200,ironPlate:200,ironOre:100,coal:100,water:50};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research.push("logistics");
+   const deniedUnowned=placeBuilding("belt",75,50);
+   const purchase=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
+   if(!purchase.ok)throw new Error("Unable to purchase the industrial test plot");
+   S.industrial=purchase.state;S.money=purchase.money;
+   const purchasedPlotPlaced=placeBuilding("beltAdaptive",70,50);
+   const outsideEstateBuild=placeBuilding("belt",80,60);
    drawWorld();
-   return {standardWithoutFoundation,adaptiveWithoutFoundation,standardWithFoundation,adaptivePosition,standardPosition,placed:S.buildings.map(b=>b.type),adaptiveBeltTilts:world3d.inspect().adaptiveBeltTilts}
+   return {unownedPlotBlocked:deniedUnowned===false,purchasedPlotPlaced:purchasedPlotPlaced===true,outsideEstateBlocked:outsideEstateBuild===false,plotOwned:isIndustrialPlotOwned(S.industrial,2,2,0),placed:S.buildings.map(b=>b.type)};
   },
-
-
-  move:(dx,dy)=>movePlayer(dx,dy),
+move:(dx,dy)=>movePlayer(dx,dy),
   machineReliabilityTest(){
    const previous=structuredClone(S),previousSelected=selectedBuilding,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
@@ -2401,8 +2386,18 @@ if(E2E_MODE){
     return {validation,events:structuredClone(S.runtime.custodyLedger.events),inventory:{...S.inventory}};
    }finally{S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
+  industrialSourcesTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="axe";
+    const waterBefore=itemCount("water");
+    const doriNode=S.nodes["65,52"],treeNode=S.nodes["66,52"];
+    harvestNode(65,52,doriNode);harvestNode(66,52,treeNode);
+    return {doriFur:itemCount("doriFur"),doriMeat:itemCount("doriMeat"),furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:S.industrial.producers.meatTree.cooldownUntil};
+   }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
+  },
   audit:()=>({
-   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
+   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
    variantCount:VARIANTS.length,
    uniqueVariants:new Set(VARIANTS).size,
    uniqueCrystalModels:DORONIUM_CRYSTAL_MODELS.filter(id=>id!=="infinity").length,
@@ -2499,10 +2494,13 @@ if(E2E_MODE){
    const previous=structuredClone(S);
    try{
     S=freshState();S.money=100000;S.runtime=createRuntimeState();ensureItemStacks(S);
-    S.nodes["10,10"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["10,10"]=true;
-    addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
-    const bridgePlaced=placeBuilding("catalog_wood_bridge",10,10),bridgeWalkable=isWalkable(10,10);
-    S=freshState();S.player={...S.player,x:10,y:10,layer:"surface"};S.nodes["10,10"]={type:"wood",amount:0,max:90,cooldown:0,seed:2};S.runtime=createRuntimeState();ensureItemStacks(S);
+     const bridgePlot=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
+     if(!bridgePlot.ok)throw new Error("Unable to purchase bridge test plot");
+     S.industrial=bridgePlot.state;S.money=bridgePlot.money;
+     S.nodes["70,50"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["70,50"]=true;
+     addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
+     const bridgePlaced=placeBuilding("catalog_wood_bridge",70,50),bridgeWalkable=isWalkable(70,50);
+     S.player={...S.player,x:10,y:10,layer:"surface"};S.nodes["10,10"]={type:"wood",amount:0,max:90,cooldown:0,seed:2};S.runtime=createRuntimeState();ensureItemStacks(S);
     addItem("treeNutrition",1,{quality:90,purity:90,synthetic:false},false);useTreeGrowthItem("treeNutrition");
     const treeNutrition={amount:S.nodes["10,10"].amount,remaining:itemCount("treeNutrition")};
     addItem("treeGrowthAccelerator",1,{quality:90,purity:90,synthetic:false},false);S.nodes["10,10"].amount=0;useTreeGrowthItem("treeGrowthAccelerator");
@@ -2620,11 +2618,13 @@ if(E2E_MODE){
    const farm={uid:"test-dori-farm",type:"doriFarm",x:72,y:52,progress:59,condition:100,status:"IDLE"};
    tickBuilding(farm,1,{ratio:1});
    S.nodes={};S.money=10000;S.research.push("logistics");
-   let constructionPosition=null;
-   for(let y=20;y<WORLD_H-2&&!constructionPosition;y++)for(let x=20;x<WORLD_W-2;x++)if(!tileNode(x,y)&&!buildingAt(x,y)){constructionPosition={x,y};break}
-   const moneyBeforeBuild=S.money,buildingsBefore=S.buildings.length;
-   const reservedMaterialBuild=constructionPosition?placeBuilding("beltAdaptive",constructionPosition.x,constructionPosition.y):false;
-   const construction={attempted:!!constructionPosition,placed:reservedMaterialBuild,moneyBefore:moneyBeforeBuild,moneyAfter:S.money,buildingsBefore,buildingsAfter:S.buildings.length};
+    const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
+    if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");
+    S.industrial=expansion.state;S.money=expansion.money;
+    const constructionPosition={x:70,y:50};
+    const moneyBeforeBuild=S.money,buildingsBefore=S.buildings.length;
+    const reservedMaterialBuild=placeBuilding("beltAdaptive",constructionPosition.x,constructionPosition.y);
+    const construction={attempted:!!constructionPosition,placed:reservedMaterialBuild,moneyBefore:moneyBeforeBuild,moneyAfter:S.money,buildingsBefore,buildingsAfter:S.buildings.length};
    const reservationResults={
     machineInput:{...machine.input},moneyBefore,moneyAfter:moneyAfterSale,soldBefore,soldAfter:soldAfterSale,
     tree:{cooldown:tree.cooldown,meat:itemCount("doriMeat")},
