@@ -46,7 +46,7 @@ export const INDUSTRIAL_CONVEYORS = Object.freeze({
 });
 
 export function industrialPlotKey(floor, x, z) {
-  return `${Math.max(0, Math.floor(Number(floor) || 0)}:${Math.floor(Number(x))}:${Math.floor(Number(z))}`;
+  return `${Math.max(0, Math.floor(Number(floor) || 0))}:${Math.floor(Number(x))}:${Math.floor(Number(z))}`;
 }
 
 export function isIndustrialPlotInBounds(x, z) {
