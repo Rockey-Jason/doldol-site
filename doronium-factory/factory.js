@@ -1200,7 +1200,7 @@ function harvestNode(x,y,node){
  if(node.type==="dori"){
   const harvested=harvestIndustrialProducer(S.industrial,"meatTree",S.seconds);
   if(!harvested.ok){toast("고기가 자라는 나무가 열매를 다시 키우고 있습니다. "+Math.ceil(harvested.remainingSeconds||0)+"초 남음","warn");return}
-  node.cooldown=60;
+  startNodeCooldown(x,y,node,60);
   addItem(harvested.item.id,harvested.item.qty,{quality:harvested.item.quality,purity:harvested.item.purity,synthetic:false});
   S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+1;
   S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1;
