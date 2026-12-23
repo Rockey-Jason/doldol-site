@@ -102,7 +102,7 @@ const BUILDINGS=[
 {id:"minerIron",name:"철광석 채굴기",icon:"⛏️",cat:"resource",cost:180,materials:{wood:8,stone:5,ironOre:2},desc:"철 광맥에서 철광석을 자동 채굴합니다.",unlock:null,kind:"miner",resource:"ironOre",power:2},
 {id:"minerCopper",name:"구리 채굴기",icon:"🟠",cat:"resource",cost:205,materials:{wood:8,stone:5,copperOre:2},desc:"구리 광맥에서 구리 광석을 자동 채굴합니다.",unlock:"mining",kind:"miner",resource:"copperOre",power:2},
 {id:"minerCoal",name:"심층 석탄 채굴기",icon:"⬛",cat:"resource",cost:240,materials:{wood:8,ironPlate:2},desc:"석탄 광맥을 자동 채굴합니다.",unlock:"mining",kind:"miner",resource:"coal",power:3},
-{id:"doriFarm",name:"돌이 나무 재배기",icon:"🌳",cat:"resource",cost:290,materials:{wood:8,stone:6,ironPlate:2},desc:"인접한 돌이 고기 나무를 관리합니다. 60초마다 물 2L를 사용해 열매 1개를 수확합니다.",unlock:"bio",kind:"doriFarm",power:2},
+{id:"doriFarm",name:"돌이 나무 재배기",icon:"🌳",cat:"resource",cost:290,materials:{wood:8,stone:6,ironPlate:2},desc:"중앙 고기가 자라는 나무와 연결해 60초마다 돌이고기 1개를 자동 수확합니다. 물을 소비하지 않습니다.",unlock:"bio",kind:"doriFarm",power:2},
 {id:"smelter",name:"고온 제련로",icon:"🔥",cat:"process",cost:280,materials:{stone:10,ironOre:6},desc:"철광석 2개와 석탄 1개를 철판 1개로 제련합니다.",unlock:null,kind:"machine",power:4,recipe:"smelt"},
 {id:"wiremill",name:"전선 압연기",icon:"〰️",cat:"process",cost:250,materials:{wood:8,stone:4},desc:"구리 광석 1개를 전선 2개로 가공합니다.",unlock:null,kind:"machine",power:3,recipe:"wire"},
 {id:"assembler",name:"회로 조립기",icon:"▦",cat:"process",cost:430,materials:{ironPlate:4,wire:5},desc:"철판 1개와 전선 2개로 산업 회로를 조립합니다.",unlock:"mechanical",kind:"machine",power:5,recipe:"circuit"},
@@ -419,62 +419,16 @@ function purity(s,id){return s.meta?.[id]?.purity??(s.inventory?.[id]>0?90:0)}
 function synthetic(s,id){return s.meta?.[id]?.synthetic??false}
 function seedRand(seed){let x=seed>>>0;return()=>{x+=0x6D2B79F5;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
 function makeWorld(seed=827142){
- const worldSeed=(Number(seed)>>>0)||827142,rng=seedRand(worldSeed),nodes={};
- const put=(x,y,type,amount=80)=>{const node={type,amount,max:amount,cooldown:0,seed:Math.floor(rng()*1e9)};nodes[x+","+y]=node;return node};
- for(let x=42;x<=54;x++)for(let y=44;y<=56;y++)if(rng()>.42)put(x,y,"wood",90);
- for(let x=58;x<=69;x++)for(let y=47;y<=60;y++)if(rng()>.55)put(x,y,"wood",90);
- for(let x=25;x<=36;x++)for(let y=20;y<=30;y++)if(rng()>.52)put(x,y,"wood",90);
- for(let x=78;x<=88;x++)for(let y=32;y<=44;y++)if(rng()>.45)put(x,y,"water",500);
- for(let x=15;x<=23;x++)for(let y=68;y<=77;y++)if(rng()>.55)put(x,y,"water",500);
- for(let x=94;x<=105;x++)for(let y=72;y<=83;y++)if(rng()>.72)put(x,y,"water",500);
- for(let x=36;x<=43;x++)for(let y=32;y<=42;y++)if(rng()>.7)put(x,y,"dori",999999);
- for(let x=87;x<=96;x++)for(let y=51;y<=61;y++)if(rng()>.72)put(x,y,"dori",999999);
- // Seeded natural resource patches across both continents. Only trees,
- // Dori trees and water sources spawn here; all mineral deposits stay underground.
- for(let z=6;z<WORLD_H-6;z++)for(let x=6;x<WORLD_W-6;x++){
-  const key=x+","+z;if(nodes[key])continue;
-  const biome=biomeAt(x,z),roll=rng();
-  if(biome==="forest"&&roll>.925)put(x,z,"wood",75+Math.floor(rng()*65));
-  else if(biome==="forest"&&roll<.009)put(x,z,"dori",999999);
-  else if(biome==="wetland"&&roll>.982)put(x,z,"water",350+Math.floor(rng()*450));
-  else if(biome==="meadow"&&roll>.9987)put(x,z,"wood",60);
- }
- // Seeded biome resources for the named gathering regions. Existing story trees and
- // the original world seed stay in place so old routes and saves remain valid.
- const scatter=(x0,x1,z0,z1,type,chance,amount)=>{
-  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
-   const key=x+","+z;
-   if(!nodes[key]&&rng()>1-chance)put(x,z,type,amount+Math.floor(rng()*Math.max(1,amount*.35)));
-  }
- };
- scatter(47,79,43,65,"birchTree",.12,90);
- scatter(55,70,38,54,"rubberTree",.045,75);
- scatter(87,104,47,66,"barkTree",.105,100);
- scatter(3,30,4,21,"frozenTree",.12,90);
- scatter(48,76,13,35,"fireTree",.10,85);
- scatter(35,82,48,72,"grassPatch",.075,60);
- scatter(49,75,20,33,"heatCrystalNode",.022,30);
- scatter(7,29,5,17,"coldCrystalNode",.025,30);
- scatter(168,182,72,87,"oil",.05,180);
- const spawnWildDori=(cx,cz,hostile)=>{
-  for(let r=0;r<=5;r++){
-   let placed=false;
-   for(let dz=-r;dz<=r&&!placed;dz++)for(let dx=-r;dx<=r&&!placed;dx++){
-    const x=cx+dx,z=cz+dz,key=x+","+z;
-    if(regionAt(x,z)!==(hostile?"doriForest":"doroniumForest")||nodes[key])continue;
-    const node=put(x,z,"wildDori",1);node.hostile=!!hostile;node.roamSeed=rng();node.attackCooldown=0;placed=true;
-   }
-   if(placed)return;
-  }
- };
- spawnWildDori(38,35,true);spawnWildDori(42,40,true);
- spawnWildDori(91,54,false);spawnWildDori(96,60,false);
-
- const entrances=[{x:72,y:42},{x:30,y:64},{x:108,y:56},{x:160,y:91},{x:48,y:142}];
- for(const p of entrances)nodes[p.x+","+p.y]={type:"mineEntrance",amount:1,max:1,cooldown:0,seed:0};
- const sites={relay:[{x:9,y:84},{x:118,y:12},{x:113,y:86}],core:{x:66,y:54}};
- for(const p of sites.relay)nodes[p.x+","+p.y]={type:"relaySite",amount:1,max:1,cooldown:0,seed:0};
- nodes[sites.core.x+","+sites.core.y]={type:"coreSite",amount:1,max:1,cooldown:0,seed:0};
+ const worldSeed=(Number(seed)>>>0)||827142,nodes={};
+ const put=(x,z,type,amount=1,extra={})=>{nodes[x+","+z]={type,amount,max:amount,cooldown:0,seed:(worldSeed^Math.imul(x+1,73856093)^Math.imul(z+1,19349663))>>>0,...extra};};
+ // Fixed industrial estate: the old free-form wilderness is no longer generated.
+ put(71,51,"wildDori",1,{hostile:false,roamSeed:.3,attackCooldown:0,producerId:"dori"});
+ put(72,51,"dori",999999,{producerId:"meatTree"});
+ put(72,56,"factoryDoor",1);
+ put(80,58,"salesShop",1);
+ put(72,63,"mineEntrance",1);
+ put(64,58,"harbor",1);
+ const sites={relay:[],core:{x:72,y:52}};
  return {nodes,sites,mineDeposits:makeMineDeposits(worldSeed)};
 }
 function freshState(seed=827142){
@@ -1165,7 +1119,16 @@ function performAdventureAction(){
  if(target?.kind==="mineEntrance"){enterMine();return}
  if(target?.kind==="mineExit"){exitMine();return}
  if(target?.kind==="mineDescend"){descendMine();return}
- if(target?.kind==="wildDori"){const node=S.nodes?.[target.x+","+target.z];toast(node?.hostile?"멍멍! 돌이가 이 숲을 지키고 있어요. 안전거리를 두고 이동해 보세요.":"돌이가 숲길을 산책하고 있어요. 꼬리를 흔들며 인사합니다.");return}
+ if(target?.kind==="wildDori"){
+   const result=harvestIndustrialProducer(S.industrial,"dori",S.seconds);
+   if(!result.ok){toast("돌이가 털을 다시 정리하고 있어요. "+Math.ceil(result.remainingSeconds||0)+"초 후 다시 얻을 수 있습니다.","warn");return}
+   addItem(result.item.id,result.item.qty,{quality:result.item.quality,purity:result.item.purity,synthetic:false});
+   S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
+   log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
+  }
+  if(target?.kind==="salesShop"){openSalesShop();return}
+  if(target?.kind==="harbor"){openHarborSales();return}
+  if(target?.kind==="factoryDoor"){toast("공장 출입문 · 외부 산업단지로 나갑니다.");return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
   const node=tileNode(target.x,target.z);if(!node)return;
@@ -1235,16 +1198,14 @@ function harvestNode(x,y,node){
  const treeTypes=["wood","dori","birchTree","rubberTree","barkTree","frozenTree","fireTree"];
  if(treeTypes.includes(node.type)&&S.activeTool!=="axe"){toast("나무를 채집하려면 도끼를 장착하세요.","warn");return}
  if(node.type==="dori"){
-  if(node.cooldown>0){toast("돌이 고기 나무가 열매를 다시 키우고 있습니다. "+Math.ceil(node.cooldown)+"초 남음","warn");return}
-  if(availableItemCount(S,"water")<2){toast(itemCount("water")>=2?"물이 다른 공정에 예약되어 있습니다.":"돌이 고기 수확에는 물 2L가 필요합니다.","warn");return}
-  if(!takeItem("water",2)){toast("물 차감에 실패해 수확을 진행하지 않았습니다.","warn");return}
-  startNodeCooldown(x,y,node,60);
-  addItem("doriMeat",1,{quality:90,purity:90,synthetic:false});
-  addItem("doriFur",1,{quality:92,purity:96,synthetic:false});
+  const harvested=harvestIndustrialProducer(S.industrial,"meatTree",S.seconds);
+  if(!harvested.ok){toast("고기가 자라는 나무가 열매를 다시 키우고 있습니다. "+Math.ceil(harvested.remainingSeconds||0)+"초 남음","warn");return}
+  node.cooldown=60;
+  addItem(harvested.item.id,harvested.item.qty,{quality:harvested.item.quality,purity:harvested.item.purity,synthetic:false});
   S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+1;
-  S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;
-  log("돌이 고기 나무 수확 · 돌이 털 원료 확보 · 비합성");
-  toast("돌이 고기 +1 · 돌이 털 +1");
+  S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1;
+  log("고기가 자라는 나무 수확 · 돌이고기 확보 · 비합성");
+  toast("돌이고기 +1");
   playTone(760,.12,"sine");questCheck();renderAll();drawWorld();return;
  }
  const gatherSpec={
@@ -1413,7 +1374,7 @@ function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.typ
  if(b.output){b.status="PAUSED_OUTPUT";return}
  if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){b.progress=0;node.amount=Math.max(0,node.amount-1);const id=d.resource;createOutput(b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false});}return}
  if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){b.progress=0;node.amount=Math.max(0,node.amount-3);createOutput(b,"water",3,{quality:100,purity:100,synthetic:false})}return}
- if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){if(availableItemCount(S,"water")<2){b.status="NO_INPUT";b.progress=59;return}if(!takeItem("water",2)){b.status="NO_INPUT";return}startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))addItem("doriFur",1,{quality:92,purity:96,synthetic:false})}return}
+ if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1}return}
  if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio,failureCandidates);return}
 }
 function recipeHasSyntheticInput(b,r){
