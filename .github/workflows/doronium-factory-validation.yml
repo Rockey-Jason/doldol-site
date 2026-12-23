@@ -145,7 +145,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=88' doronium-factory/index.html
+          grep -q 'factory.js?v=89' doronium-factory/index.html
           grep -q 'factory.css?v=25' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
@@ -209,6 +209,8 @@ jobs:
           grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
           ! grep -q 'function finishPlanetary' doronium-factory/factory.js
           ! grep -q 'function installCore' doronium-factory/factory.js
+          ! grep -q 'selectedLandTool' doronium-factory/factory.js
+          ! grep -q 'data-land-tool' doronium-factory/index.html
           ! grep -q '행성 안정화 릴레이' doronium-factory/factory.js
           ! grep -q '행성 안정화 프로토콜' doronium-factory/factory.js
           grep -q 'data-view-mode="first"' doronium-factory/index.html
