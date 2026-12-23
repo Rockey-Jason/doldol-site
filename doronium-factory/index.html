@@ -78,7 +78,7 @@
           <div class="view-switcher" role="group" aria-label="카메라 시점">
             <button type="button" id="view-first" data-view-mode="first">1인칭</button>
             <button type="button" id="view-third" data-view-mode="third">3인칭</button>
-            <button type="button" id="view-map" data-view-mode="map">전략 지도</button>
+            <button type="button" id="view-map" data-view-mode="map">전략 산업단지</button>
           </div>
           <div class="target-label" id="target-label">주변 탐색 중</div>
           <div class="adventure-crosshair" id="adventure-crosshair" aria-hidden="true"><i></i></div>
@@ -87,8 +87,8 @@
             <button type="button" id="jump-button" title="점프">↟ <span>점프</span></button>
           </div>
           <div class="move-pad" aria-label="캐릭터 이동"><button type="button" data-move="0,-1" aria-label="앞으로">▲</button><div><button type="button" data-move="-1,0" aria-label="왼쪽">◀</button><button type="button" data-move="0,1" aria-label="뒤로">▼</button><button type="button" data-move="1,0" aria-label="오른쪽">▶</button></div></div>
-        </div><div class="world-help" id="world-help"><b>조작</b><span>WASD 이동</span><span>좌클릭 드래그 이동 · 우클릭/Shift 회전</span><span>휠 확대/축소</span><span>타일 클릭 채집·선택·건설</span></div>
-        <div class="map-controls"><button id="map-toggle" class="map-control">지도</button><button id="help-toggle" class="map-control">조작 도움말</button></div>
+        </div><div class="world-help" id="world-help"><b>조작</b><span>WASD 이동</span><span>좌클릭 드래그 이동 · 우클릭/Shift 회전</span><span>휠 확대/축소</span><span>구매한 부지에 설비 배치</span></div>
+        <div class="map-controls"><button id="map-toggle" class="map-control">지도</button><button id="help-toggle" class="map-control">공장 조작 도움말</button></div>
       </div>
       <div class="world-footer"><div class="selected-build-status"><span class="status-square" id="build-mode-dot"></span><span id="build-mode-text">선택 모드 · 시설을 선택하거나 자원을 채집하세요</span></div><div class="world-footer-right"><span id="active-machines">가동 기계 0</span><span class="footer-divider"></span><span id="world-population">엔지니어 1</span></div></div>
       <div class="quick-objectives" id="quick-objectives"></div>
@@ -96,7 +96,7 @@
     <aside class="control-column" id="control-column">
       <div class="panel-popover-head"><div><small>ROCKEY INDUSTRIES</small><strong>게임 시스템</strong></div><button type="button" id="panel-close" aria-label="메뉴 닫기">×</button></div>
       <nav class="main-tabs" id="main-tabs"><button class="main-tab active" data-panel="build"><span>▦</span>건설</button><button class="main-tab" data-panel="factory"><span>◫</span>운영</button><button class="main-tab" data-panel="inventory"><span>▤</span>창고</button><button class="main-tab" data-panel="catalog"><span>⌘</span>도감·제작</button><button class="main-tab" data-panel="research"><span>⌬</span>연구</button><button class="main-tab" data-panel="mission"><span>✧</span>임무</button><button class="main-tab" data-panel="academy"><span>⌂</span>아카데미</button></nav>
-      <section class="panel-view active" id="panel-build"><div class="panel-heading"><div><div class="section-kicker">CONSTRUCTION NETWORK</div><h2>시설 건설</h2><p>공장 부지에 생산 설비를 배치하세요.</p></div><span class="panel-count" id="build-count">0 / 40</span></div><div class="land-tools">
+      <section class="panel-view active" id="panel-build"><div class="panel-heading"><div><div class="section-kicker">CONSTRUCTION NETWORK</div><h2>시설 건설</h2><p>해금한 정육면체 부지에 생산·물류 설비를 배치하세요.</p></div><span class="panel-count" id="build-count">0 / 512</span></div><div class="land-tools">
         <div class="land-tools-title">지형 준비</div>
         <button type="button" data-land-tool="flatten">▱ 땅 평탄화</button>
         <button type="button" data-land-tool="foundation">▦ 기초 타일 설치</button>
