@@ -710,20 +710,20 @@ export function createWorld3D(canvas, getState) {
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z),size=INDUSTRIAL_GRID_SIZE;
     const centerX=(ox+(size-1)/2)*32,centerZ=(oz+(size-1)/2)*32;
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,820),mat(0x253b47,.28,.82));
+    const floorCount=Math.max(1,Math.min(8,Math.floor(Number(state.industrial?.unlockedFloors)||1)));\n    const floorHeight=38;\n    const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,820),mat(0x253b47,.28,.82));
     ground.rotation.x=-Math.PI/2;ground.position.set(centerX,-1.4,centerZ+115);ground.receiveShadow=true;worldRoot.add(ground);terrainChunks.push(ground);
     makeBox(worldRoot,centerX,-3.2,centerZ,size*32+22,3.2,size*32+22,mat(0x101f2b,.72,.42),false);
     const owned=new Set(state.industrial?.ownedPlots||[]);
     const floorY=0;
     const tileGeometry=new THREE.BoxGeometry(30.8,1.25,30.8);
     const tileMaterial=mat(0xffffff,.42,.68);
-    const tileInstances=new THREE.InstancedMesh(tileGeometry,tileMaterial,size*size);
+    const tileInstances=new THREE.InstancedMesh(tileGeometry,tileMaterial,size*size*floorCount);
     tileInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const tileMatrix=new THREE.Matrix4(),tileColor=new THREE.Color();
     let tileIndex=0;
-    for(let z=0;z<size;z++)for(let x=0;x<size;x++){
-      const key="0:"+x+":"+z,isOwned=owned.has(key),isCore=(x===3||x===4)&&(z===3||z===4),wx=(ox+x)*32,wz=(oz+z)*32;
-      tileMatrix.makeTranslation(wx,floorY,wz);
+    for(let floor=0;floor<floorCount;floor++)for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+      const key=floor+":"+x+":"+z,isOwned=owned.has(key),isCore=(x===3||x===4)&&(z===3||z===4),wx=(ox+x)*32,wz=(oz+z)*32;
+      tileMatrix.makeTranslation(wx,floor*floorHeight,wz);
       tileInstances.setMatrixAt(tileIndex,tileMatrix);
       tileColor.setHex(isOwned?(isCore?0x465d69:0x304a5a):0x172c38);
       tileInstances.setColorAt(tileIndex,tileColor);
@@ -735,27 +735,40 @@ export function createWorld3D(canvas, getState) {
     worldRoot.add(tileInstances);
     // All 18 grid guides are one line draw call, rather than 64 individual outline meshes.
     const gridPositions=[];
-    for(let x=0;x<=size;x++){
-      const px=(ox-.5+x)*32;
-      gridPositions.push(px,.72,(oz-.5)*32,px,.72,(oz+size-.5)*32);
-    }
-    for(let z=0;z<=size;z++){
-      const pz=(oz-.5+z)*32;
-      gridPositions.push((ox-.5)*32,.72,pz,(ox+size-.5)*32,.72,pz);
+    for(let floor=0;floor<floorCount;floor++){
+      const gridY=floor*floorHeight+.72;
+      for(let x=0;x<=size;x++){
+        const px=(ox-.5+x)*32;
+        gridPositions.push(px,gridY,(oz-.5)*32,px,gridY,(oz+size-.5)*32);
+      }
+      for(let z=0;z<=size;z++){
+        const pz=(oz-.5+z)*32;
+        gridPositions.push((ox-.5)*32,gridY,pz,(ox+size-.5)*32,gridY,pz);
+      }
     }
     const gridGeometry=new THREE.BufferGeometry();
     gridGeometry.setAttribute("position",new THREE.Float32BufferAttribute(gridPositions,3));
     worldRoot.add(new THREE.LineSegments(gridGeometry,new THREE.LineBasicMaterial({color:0x638497,transparent:true,opacity:.62})));
     // The four starter plots receive a separate gold outline as one draw call.
-    const coreX0=(ox+2.5)*32,coreX1=(ox+4.5)*32,coreZ0=(oz+2.5)*32,coreZ1=(oz+4.5)*32,coreY=.78;
+    const coreX0=(ox+2.5)*32,coreX1=(ox+4.5)*32,coreZ0=(oz+2.5)*32,coreZ1=(oz+4.5)*32;
+    const corePositions=[];
+    for(let floor=0;floor<floorCount;floor++){
+      const coreY=floor*floorHeight+.78;
+      corePositions.push(coreX0,coreY,coreZ0,coreX1,coreY,coreZ0,
+        coreX1,coreY,coreZ0,coreX1,coreY,coreZ1,
+        coreX1,coreY,coreZ1,coreX0,coreY,coreZ1,
+        coreX0,coreY,coreZ1,coreX0,coreY,coreZ0);
+    }
     const coreGeometry=new THREE.BufferGeometry();
-    coreGeometry.setAttribute("position",new THREE.Float32BufferAttribute([
-      coreX0,coreY,coreZ0,coreX1,coreY,coreZ0,
-      coreX1,coreY,coreZ0,coreX1,coreY,coreZ1,
-      coreX1,coreY,coreZ1,coreX0,coreY,coreZ1,
-      coreX0,coreY,coreZ1,coreX0,coreY,coreZ0
-    ],3));
+    coreGeometry.setAttribute("position",new THREE.Float32BufferAttribute(corePositions,3));
     worldRoot.add(new THREE.LineSegments(coreGeometry,new THREE.LineBasicMaterial({color:0xe2b65f,transparent:true,opacity:.9})));
+    if(floorCount>1){
+      const support=mat(0x647e8b,.72,.32),brace=mat(0x9eb2b8,.68,.28);
+      for(const [x,z] of [[ox-.36,oz-.36],[ox+size-.64,oz-.36],[ox-.36,oz+size-.64],[ox+size-.64,oz+size-.64]]){
+        makeBox(worldRoot,x*32,(floorCount-1)*floorHeight/2,z*32,4,(floorCount-1)*floorHeight,4,support,false);
+        for(let floor=1;floor<floorCount;floor++)makeBox(worldRoot,x*32,floor*floorHeight-2,z*32,6,2,6,brace,false);
+      }
+    }
     const wall=mat(0x263e50,.72,.34),wallTrim=mat(0x8da8b5,.7,.28),sign=mat(0x173d53,.55,.25,0x0a314a);
     const north=(oz-.5)*32,south=(oz+size-.5)*32,west=(ox-.5)*32,east=(ox+size-.5)*32,gateX=(ox+3.5)*32;
     makeBox(worldRoot,centerX,18,north,size*32+30,36,5,wall,false);
@@ -806,7 +819,7 @@ export function createWorld3D(canvas, getState) {
   }
   function addBuilding(b,state){
     const g=new THREE.Group();
-    g.position.set(b.x*32,surfaceY(state,b.x,b.y)+1,b.y*32);
+    g.position.set(b.x*32,surfaceY(state,b.x,b.y)+1+Math.max(0,Math.floor(Number(b.floor)||0))*38,b.y*32);
     g.rotation.y=-(b.dir||0)*Math.PI/2;
     machineRoot.add(g);
 
