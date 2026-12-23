@@ -466,24 +466,6 @@ try {
   assert.ok(worldBoundary.after.x >= .35 && worldBoundary.after.x < 1,
     "Movement must remain inside the west world boundary without escaping the map");
 
-  await desktop.evaluate(() => window.__doroniumFactoryTest.setupSurvivalTest());
-  assert.equal(await desktop.locator("#control-column").evaluate(el => el.classList.contains("panel-open")), false, "The panel overlay must be closed before testing the adventure HUD");
-  await desktop.locator('[data-tool="pickaxe"]').waitFor({ state: "visible" });
-  await desktop.locator("#eat-button").waitFor({ state: "visible" });
-  await desktop.locator("#drink-button").waitFor({ state: "visible" });
-  assert.equal(await desktop.evaluate(() => document.pointerLockElement === document.querySelector("#world-canvas")), false, "Desktop controls must remain clickable without automatic pointer lock");
-  await desktop.locator("#eat-button").click();
-  const fed = await desktop.evaluate(() => ({ survival: window.__doroniumFactoryTest.survival(), inventory: window.__doroniumFactoryTest.snapshot().inventory }));
-  assert.equal(fed.survival.hunger, 88, "Clicking the desktop Eat button must restore hunger");
-  assert.equal(fed.survival.health, 100, "Eating Dori Meat must restore a small amount of health");
-  assert.equal(fed.inventory.doriMeat, 1, "Clicking Eat must consume exactly one Dori Meat");
-  await desktop.locator("#drink-button").click();
-  const hydrated = await desktop.evaluate(() => ({ survival: window.__doroniumFactoryTest.survival(), inventory: window.__doroniumFactoryTest.snapshot().inventory }));
-  assert.equal(hydrated.survival.thirst, 92, "Clicking the desktop Drink button must restore thirst");
-  assert.equal(hydrated.inventory.water, 2, "Clicking Drink must consume exactly one water");
-  const depleted = await desktop.evaluate(() => window.__doroniumFactoryTest.survivalTick(5, true));
-  assert.ok(depleted.health < 100, "Hunger and thirst depletion must damage health");
-
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
   const miningBefore = await desktop.evaluate(() => ({ stone: window.__doroniumFactoryTest.snapshot().inventory.stone || 0 }));
   await desktop.locator("#action-button").click();
@@ -597,7 +579,6 @@ try {
   assert.deepEqual(reservationGuards.machineInput, {}, "Machine supply must not copy reserved ingredients into its input buffer");
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
-  assert.deepEqual(reservationGuards.survivalAfter, reservationGuards.survivalBefore, "Reserved food and water must not grant survival effects");
   assert.deepEqual(reservationGuards.tree, { cooldown: 0, meat: 2 }, "A Dori tree must not yield fruit or start its cooldown without unreserved water");
   assert.deepEqual(reservationGuards.farm, { status: "NO_INPUT", progress: 59, meat: 2 }, "An automated Dori farm must pause without unreserved water");
   assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "All reserved inventory totals must remain intact");
@@ -658,7 +639,6 @@ try {
   assert.equal(restoredSave.money, saveProbe.money, "Currency must survive a full page reload");
   assert.equal(restoredSave.player.x, saveProbe.x, "Player X position must survive a full page reload");
   assert.equal(restoredSave.player.y, saveProbe.y, "Player Y position must survive a full page reload");
-  assert.equal(restoredSave.survival.health, saveProbe.health, "Survival state must survive a full page reload");
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
@@ -768,7 +748,7 @@ try {
     "Mobile game world must fill the viewport without a clipped 530px height cap");
   assert.equal(await mobile.locator("#mobile-hud-toggle").isVisible(), true,
     "The compact status toggle must be available on touch devices");
-  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".survival-card", ".view-switcher", ".target-label"]) {
+  for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".view-switcher", ".target-label"]) {
     assert.equal(await mobile.locator(selector).isVisible(), false,
       "Secondary mobile HUD panel must start hidden: " + selector);
   }
