@@ -268,7 +268,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 75, "Legacy facilities, catalogue machines and four fluid-network devices must be registered");
+  assert.equal(audit.buildingCount, 73, "The new industrial build list must exclude retired planetary relay and core facilities");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
@@ -390,7 +390,7 @@ try {
   }));
   assert.ok(rendererAudit.scene.nodeBatchDrawCalls <= 12, "Trees, Dori trees and water should be rendered in a small number of instanced batches");
   assert.ok(rendererAudit.scene.nodeBatchInstances > 0, "Visible surface resources must be present in instanced batches");
-  assert.ok(rendererAudit.scene.terrainChunkCount <= 30, "The terrain should use larger culling chunks to reduce draw calls");
+  assert.equal(rendererAudit.scene.terrainChunkCount, 1, "The factory floor should render as one large ground platform");
   assert.ok(rendererAudit.performance.drawCalls < 180, "The initial scene should avoid excessive WebGL draw calls");
   assert.equal(rendererAudit.scene.terrainGeometryType, "PlaneGeometry", "The industrial estate must use a single purpose-built floor platform");
   assert.equal(rendererAudit.scene.terrainSurfaceModel, "", "The old outdoor heightfield is no longer part of the active industrial yard");
