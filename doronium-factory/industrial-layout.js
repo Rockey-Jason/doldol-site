@@ -46,7 +46,7 @@ export const INDUSTRIAL_CONVEYORS = Object.freeze({
 });
 
 export function industrialPlotKey(floor, x, z) {
-  return `${Math.max(0, Math.floor(Number(floor) || 0)}:${Math.floor(Number(x)}):${Math.floor(Number(z))}`;
+  return `${Math.max(0, Math.floor(Number(floor) || 0)}:${Math.floor(Number(x))}:${Math.floor(Number(z))}`;
 }
 
 export function isIndustrialPlotInBounds(x, z) {
@@ -89,7 +89,7 @@ export function normalizeIndustrialState(value) {
     ? { x: Math.floor(Number(value.origin.x)), z: Math.floor(Number(value.origin.z)) }
     : fresh.origin;
   const owned = Array.isArray(value.ownedPlots)
-    ? value.ownedPlots.filter(key => typeof key === "string" && /^\\d+:\\d+:\\d+$/.test(key))
+    ? value.ownedPlots.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key))
     : fresh.ownedPlots;
   const producers = {};
   for (const id of Object.keys(INDUSTRIAL_PRODUCERS)) {
