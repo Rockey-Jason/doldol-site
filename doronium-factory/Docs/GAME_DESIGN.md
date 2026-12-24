@@ -60,8 +60,8 @@ Player health, hunger, thirst, eating, drinking, starvation/dehydration damage, 
 - Plugin-generated GLB assets are not included in this release: fal Hunyuan 3D submissions were rejected before generation because the connected account had exhausted its credits; no generation cost was incurred. Current models are native procedural Three.js geometry.
 
 ## 2026-12-24 — Interior-first opening view
-- Fresh games spawn at the south-perimeter entrance facing inward toward the industrial hall.
-- The first-person tool/forearm rig is smaller and lower in frame to keep the production environment visible.
+- Fresh games spawn at the south-perimeter entrance angled down the internal production aisle toward the tanks and processing equipment.
+- The first-person camera preserves the existing player spawn but faces along the hall; service pipes are routed above head height to keep the sightline clear. The tool/forearm rig remains small and low in frame.
 - Saved player positions and legacy save orientations are preserved.
 
 ## 2026-12-24 — Imported industrial equipment assets
