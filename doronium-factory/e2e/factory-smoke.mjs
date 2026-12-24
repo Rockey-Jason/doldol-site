@@ -134,9 +134,9 @@ try {
   capture(desktop, "desktop");
   const backend = await boot(desktop);
   const initialSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().player);
-  assert.equal(initialSpawn.yaw, 0, "A new game must face into the production hall instead of looking out through the gate");
+  assert.equal(initialSpawn.yaw, -1.1, "A new game must face diagonally down the internal production aisle toward the process equipment");
   const initialCameraPose = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
-  assert.equal(initialCameraPose.yaw, 0, "The live first-person camera must begin oriented toward the factory interior");
+  assert.equal(initialCameraPose.yaw, -1.1, "The live first-person camera must align with the production aisle instead of the rear wall");
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop-initial.png"), fullPage: true });
   await desktop.evaluate(() => window.__doroniumFactoryTest.setViewMode("map"));
   await desktop.waitForTimeout(1200);
