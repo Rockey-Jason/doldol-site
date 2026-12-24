@@ -2448,10 +2448,32 @@ if(E2E_MODE){
     return {before,after,blockedTileOccupied:!isAdventureCellFree(72,51,false)};
   },
   setupBoundaryTest(){
-    this.setupMovementTest();
-    playerMotion.x=60.9;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=61;S.player.y=52;
-    const after=this.move3DKeys("w",2);
-    return {after,width:WORLD_W,height:WORLD_H};
+   this.setupMovementTest();
+   S.industrial.ownedPlots.push("0:0:4");
+   for(let z=49;z<=55;z++)for(let x=37;x<=45;x++)delete S.nodes[x+","+z];
+   playerMotion.x=37.9;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=38;S.player.y=52;
+   const after=this.move3DKeys("w",2);
+   return {after,width:WORLD_W,height:WORLD_H};
+  },
+  setupPlotWallTest(){
+   this.setupMovementTest();
+   S.money=1000000;
+   S.player.viewMode="map";world3d.setViewMode("map");world3d.center(S.player.x,S.player.y);drawWorld();
+   return {beforeMoney:S.money,plotPrice:calculateIndustrialPlotPrice(2,2,0),alreadyOwned:isIndustrialPlotOwned(S.industrial,2,2,0)};
+  },
+  projectPlotWall(){return world3d.projectIndustrialPlotWallForTest?.(2,2,0)||null;},
+  setupGateInteractionTest(){
+   this.setupMovementTest();
+   for(const x of [3,4])for(const z of [5,6,7])if(!S.industrial.ownedPlots.includes("0:"+x+":"+z))S.industrial.ownedPlots.push("0:"+x+":"+z);
+   playerMotion.x=68.5;playerMotion.z=83.2;playerMotion.yaw=0;S.player.x=69;S.player.y=83;
+   S.industrial.mainGateOpen=false;
+   const blockedWhenClosed=!isAdventureCellFree(68.5,84.2,false,68.5,83.2);
+   const opened=toggleIndustrialGate();
+   const passWhenOpen=isAdventureCellFree(68.5,84.2,false,68.5,83.2);
+   playerMotion.z=84.2;S.player.y=84;
+   const closed=toggleIndustrialGate();
+   const blockedAfterClose=!isAdventureCellFree(68.5,83.2,false,68.5,84.2);
+   return {blockedWhenClosed,opened,passWhenOpen,closed,blockedAfterClose,mainGateOpen:S.industrial.mainGateOpen};
   },
   setupCameraCollisionTest(){
     this.setupMovementTest();setViewMode("third");drawWorld();
