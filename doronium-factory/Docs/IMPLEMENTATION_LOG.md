@@ -189,3 +189,8 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 - Added consistent machine-base, control-panel, motor and maintenance details while retaining machine placement and animation systems.
 - Actual plugin GLB generation was attempted with the connected fal Hunyuan 3D model but was rejected before submission because the linked account had exhausted its credits. No generated GLB is included and no credit cost was incurred.
 - This implementation is native procedural Three.js geometry. Full external 3D asset generation is a separate pending enhancement.
+
+## 2026-12-24 — Interior-first spawn and reduced tool overlay
+- New games now face into the production hall from the south-edge entrance instead of looking outward through the closed gate.
+- Reduced first-person forearm/tool overlay scale and lowered it in the frame to keep the hall and production equipment visible.
+- The existing gate interaction, first-person movement and legacy saved orientations remain unchanged.

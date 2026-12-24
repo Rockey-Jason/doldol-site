@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v101-home-doronium-daylight-industrial-20261224";
+const CACHE_NAME = "doldol-site-pwa-v102-home-doronium-interior-first-look-20261224";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
