@@ -58,3 +58,8 @@ Player health, hunger, thirst, eating, drinking, starvation/dehydration damage, 
 - Added a portal-frame steel production hall with gable roof, skylight ribbons, ventilators, service lighting, four-color utility pipe rack, two detailed stainless process tanks and a pump skid.
 - Added machine skids, adjustable feet, service control panels, indicator lamps, ventilation louvers and drive-motor detail to industrial machinery.
 - Plugin-generated GLB assets are not included in this release: fal Hunyuan 3D submissions were rejected before generation because the connected account had exhausted its credits; no generation cost was incurred. Current models are native procedural Three.js geometry.
+
+## 2026-12-24 — Interior-first opening view
+- Fresh games spawn at the south-perimeter entrance facing inward toward the industrial hall.
+- The first-person tool/forearm rig is smaller and lower in frame to keep the production environment visible.
+- Saved player positions and legacy save orientations are preserved.
