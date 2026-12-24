@@ -2398,6 +2398,7 @@ if(E2E_MODE){
       nonSynthetic:stack?.synthetic===false,
       custodyRecorded:custodyEvents.some(event=>event.reason==="RESOURCE_ACQUISITION"&&event.fromOwner==="MEAT_TREE_DROP:"+drop.id),
       duplicateRejected:duplicate===false,
+      modelCount:world3d.inspect().groundDropCount,
       runtimeValid:validateRuntimeState(S).valid
     };
    }finally{
