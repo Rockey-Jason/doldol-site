@@ -137,6 +137,21 @@ try {
   assert.equal(initialSpawn.yaw, 0, "A new game must face into the production hall instead of looking out through the gate");
   const initialCameraPose = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   assert.equal(initialCameraPose.yaw, 0, "The live first-person camera must begin oriented toward the factory interior");
+  const meatTreeFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeDropFlowTest());
+  assert.equal(meatTreeFlow.earlySpawn, 0, "The meat tree must not produce before its scheduled interval");
+  assert.equal(meatTreeFlow.spawned, 1, "The tree must create one real ground drop when its production timer is due");
+  assert.equal(meatTreeFlow.pickupMeshCount, 1, "The spawned food must have a real 3D pickup model in the WebGL scene");
+  assert.ok(meatTreeFlow.pickupIDs.length === 1, "The pickup model must be keyed to the saved drop identity");
+  assert.equal(meatTreeFlow.persisted, true, "A ground drop must survive node-state serialization before collection");
+  assert.equal(meatTreeFlow.collected, true, "A player standing on the drop must collect it through the interaction action");
+  assert.equal(meatTreeFlow.inventoryCount, 1, "Collecting the physical drop must add exactly one item to inventory");
+  assert.equal(meatTreeFlow.gathered, 1, "Player collection must update the gathered-resource ledger");
+  assert.equal(meatTreeFlow.producedCount, 1, "Tree production must be accounted before manual collection");
+  assert.equal(meatTreeFlow.remaining, 0, "The collected ground object must be removed from the world state");
+  assert.equal(meatTreeFlow.automatedSpawn, 1, "The tree must continue its production cycle after a manual pickup");
+  assert.equal(meatTreeFlow.automaticOutput, true, "A powered Dori harvester must transfer a real ground drop into its output buffer");
+  assert.equal(meatTreeFlow.automaticDropRemoved, true, "The automatic harvester may remove the drop only after output storage succeeds");
+  assert.equal(meatTreeFlow.runtimeValid, true, "Manual and automated pickup must preserve inventory/runtime invariants");
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop-initial.png"), fullPage: true });
   await desktop.evaluate(() => window.__doroniumFactoryTest.setViewMode("map"));
   await desktop.waitForTimeout(1200);
@@ -459,14 +474,18 @@ try {
   await desktop.locator("#modal-x").click();
   const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
   assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
-  assert.equal(producers.doriMeat,1,"The meat-growing tree must produce one Dori Meat item");
+  assert.equal(producers.meatBeforeSpawn,0,"Touching the tree itself must not directly add meat to inventory");
+  assert.equal(producers.spawned,1,"The tree must first create one physical ground drop");
+  assert.equal(producers.pickupMeshCount,1,"The physical meat drop must be rendered as a collectible 3D object");
+  assert.equal(producers.collected,true,"The player must explicitly collect the spawned item");
+  assert.equal(producers.doriMeat,1,"Collecting the physical drop must add one Dori Meat item to inventory");
   assert.equal(producers.furSynthetic,false,"Dori fur must remain non-synthetic");
   assert.equal(producers.meatSynthetic,false,"Tree-produced meat must remain non-synthetic");
   assert.equal(producers.waterAfter,producers.waterBefore,"Neither producer may consume water");
   assert.equal(producers.repeatDoriBlocked,true,"Dori fur must be protected by a saved producer cooldown");
   assert.equal(producers.repeatTreeBlocked,true,"Meat-tree output must be protected by its saved cooldown");
   assert.ok(producers.doriCooldown>0,"Dori cooldown must be persisted in the industrial save state");
-  assert.ok(producers.meatCooldown>0,"Meat-tree cooldown must be persisted in the industrial save state");
+  assert.ok(producers.meatCooldown>0,"The next meat-tree production deadline must remain persisted after collection");
   const rendererAudit = await desktop.evaluate(() => ({
     scene: window.__doroniumFactoryTest.inspect3D(),
     performance: window.__doroniumFactoryTest.inspectPerformance()
@@ -678,10 +697,10 @@ try {
   assert.deepEqual(reservationGuards.machineInput, {}, "Machine supply must not copy reserved ingredients into its input buffer");
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
-  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 3 }, "The meat-growing tree must produce Dori Meat without consuming water");
-  assert.deepEqual(reservationGuards.farm, { status: "GROWING", progress: 59, meat: 3 }, "The automated harvester must wait for the tree cooldown without consuming water");
-  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 3, blue: 100 }, "Water remains untouched while the tree produces one new meat item");
-  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 1, blue: 0 }, "Reserved meat remains locked while newly produced meat is available");
+  assert.deepEqual(reservationGuards.tree, { cooldown: 0, meat: 2, drops: 0 }, "The tree must leave its meat on the ground rather than crediting inventory directly");
+  assert.deepEqual(reservationGuards.farm, { status: "RUNNING", progress: 0, output: "doriMeat", meat: 2 }, "A powered automatic harvester must move a ground drop into its output buffer");
+  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "Ground production and machine collection must not consume water or bypass item reservations");
+  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "The reserved Dori Meat must remain unavailable while the harvested drop sits in machine output");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");
   assert.equal(reservationGuards.construction.attempted, true, "A clear building site must be found for the reserved-material test");
   assert.equal(reservationGuards.construction.placed, false, "Reserved materials must not pay for a new building");
