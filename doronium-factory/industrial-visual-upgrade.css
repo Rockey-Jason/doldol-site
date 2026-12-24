@@ -770,3 +770,541 @@
 .industrial-plot.starter.owned {
   background: linear-gradient(145deg, rgba(51, 106, 125, .92), rgba(20, 48, 66, .96));
 }
+
+
+/* DAYLIGHT INDUSTRIAL SYSTEM — light plant surfaces, clear controls and daylight readability. */
+#game-root.industrial-skin{
+  --bg:#e8eef0;
+  --bg2:#f4f7f7;
+  --panel:#f7f9f8;
+  --panel2:#eef3f3;
+  --panel3:#e3ebec;
+  --line:#c7d2d5;
+  --line2:#aebdc1;
+  --text:#25363c;
+  --muted:#5e7076;
+  --dim:#7c8b90;
+  --cyan:#267b91;
+  --blue:#467b99;
+  --gold:#b38322;
+  --green:#438b69;
+  --red:#b8564e;
+  --violet:#7767a4;
+  color:#26373d;
+  color-scheme:light;
+}
+#game-root.industrial-skin .topbar{
+  border-color:rgba(115,139,146,.28);
+  background:linear-gradient(115deg,rgba(250,252,251,.96),rgba(232,240,241,.92));
+  box-shadow:0 9px 32px rgba(48,69,76,.11),inset 0 1px rgba(255,255,255,.94);
+}
+#game-root.industrial-skin .top-stat{
+  border-color:rgba(118,146,154,.22);
+  background:linear-gradient(145deg,#ffffff,#e9eff0);
+  box-shadow:0 3px 9px rgba(41,63,71,.06);
+}
+#game-root.industrial-skin .stat-icon{
+  border-color:#c7d4d6;
+  background:linear-gradient(145deg,#eef4f4,#dce6e7);
+}
+#game-root.industrial-skin .top-stat small{color:#74848a}
+#game-root.industrial-skin .top-stat strong{color:#293a40}
+#game-root.industrial-skin .stat-icon.gold{color:#a77717}
+#game-root.industrial-skin .stat-icon.cyan{color:#247d93}
+#game-root.industrial-skin .stat-icon.green{color:#3e8967}
+#game-root.industrial-skin .stat-icon.violet{color:#7466a2}
+#game-root.industrial-skin .world-title-group h1{color:#27393f}
+#game-root.industrial-skin .world-title-group h1 span{color:#5c747d}
+#game-root.industrial-skin .world-title-group p,
+#game-root.industrial-skin .live-indicator{color:#60767d}
+#game-root.industrial-skin .live-indicator i{
+  background:#49a777;
+  box-shadow:0 0 0 4px rgba(73,167,119,.12),0 0 11px rgba(73,167,119,.44);
+}
+#game-root.industrial-skin .tool-btn{
+  border-color:#c5d1d4;
+  background:linear-gradient(145deg,#ffffff,#e7eeee);
+  color:#52666e;
+  box-shadow:0 3px 8px rgba(47,68,74,.07);
+}
+#game-root.industrial-skin .tool-btn:hover{
+  border-color:#6c9daa;
+  background:#f8fbfa;
+  color:#246c81;
+}
+#game-root.industrial-skin .zoom-value{color:#61757b}
+#game-root.industrial-skin .world-frame,
+#game-root.industrial-skin .world-frame.adventure-active{
+  border-color:#b7c8cc;
+  background:linear-gradient(145deg,#dce9eb,#eaf0ef);
+  box-shadow:0 14px 42px rgba(50,72,79,.16),inset 0 1px #fff;
+}
+#game-root.industrial-skin .world-vignette{
+  background:linear-gradient(90deg,rgba(37,63,72,.05),transparent 18%,transparent 82%,rgba(37,63,72,.06)),
+             linear-gradient(0deg,rgba(35,57,65,.12),transparent 17%,transparent 88%,rgba(35,57,65,.03));
+}
+#game-root.industrial-skin .world-coordinate,
+#game-root.industrial-skin .world-clock{
+  border-color:rgba(121,146,153,.38);
+  background:rgba(248,251,250,.9);
+  color:#3f555d;
+  box-shadow:0 5px 16px rgba(36,58,65,.10),inset 0 1px #fff;
+  backdrop-filter:blur(13px) saturate(1.2);
+}
+#game-root.industrial-skin .world-clock b{
+  border-color:#b5d3c4;
+  background:#e2f0e8;
+  color:#3f8868;
+}
+#game-root.industrial-skin .world-help{
+  border-color:rgba(135,158,164,.38);
+  background:rgba(248,251,250,.93);
+  color:#5d7077;
+  box-shadow:0 5px 16px rgba(39,62,68,.10);
+}
+#game-root.industrial-skin .world-help b{color:#b17d20}
+#game-root.industrial-skin .map-control{
+  border-color:#bfcccf;
+  background:rgba(250,252,251,.94);
+  color:#50656d;
+  box-shadow:0 4px 12px rgba(45,67,74,.1);
+}
+#game-root.industrial-skin .map-control:hover{border-color:#5996a5;color:#246b80}
+#game-root.industrial-skin .world-footer{color:#64787e}
+#game-root.industrial-skin .footer-divider{background:#bdcacc}
+#game-root.industrial-skin .objective-mini{
+  border-color:#c5d2d4;
+  background:linear-gradient(145deg,#ffffff,#edf2f2);
+  box-shadow:0 4px 12px rgba(48,67,72,.055);
+}
+#game-root.industrial-skin .objective-mini small{color:#71838a}
+#game-root.industrial-skin .objective-mini strong{color:#2f4147}
+#game-root.industrial-skin .objective-mini .mini-progress{background:#dbe4e5}
+#game-root.industrial-skin .objective-mini .mini-progress i{background:linear-gradient(90deg,#368ca4,#5ea77d)}
+#game-root.industrial-skin .control-column{
+  border-color:#c3d0d2;
+  background:linear-gradient(160deg,#fbfcfb,#edf2f2);
+  box-shadow:0 12px 35px rgba(48,68,74,.11);
+}
+#game-root.industrial-skin .panel-popover-head{
+  border-bottom-color:#cbd6d8;
+  background:linear-gradient(105deg,#f9fbfa,#e7eeee);
+}
+#game-root.industrial-skin .panel-popover-head small{color:#6b7d83}
+#game-root.industrial-skin .panel-popover-head strong{color:#273a40}
+#game-root.industrial-skin .panel-popover-head button{
+  border-color:#c6d2d4;
+  background:#f5f8f7;
+  color:#5e7077;
+}
+#game-root.industrial-skin .main-tabs{
+  border-bottom-color:#cad5d6;
+  background:#e6eded;
+}
+#game-root.industrial-skin .main-tab{color:#708187}
+#game-root.industrial-skin .main-tab>span{color:#74878d}
+#game-root.industrial-skin .main-tab.active{
+  color:#273d43;
+  background:linear-gradient(180deg,#ffffff,#eaf1f0);
+}
+#game-root.industrial-skin .main-tab.active>span{
+  color:#257e91;
+  text-shadow:0 2px 9px rgba(46,131,148,.18);
+}
+#game-root.industrial-skin .main-tab.active:after{
+  background:#e0af37;
+  box-shadow:0 0 9px rgba(224,175,55,.32);
+}
+#game-root.industrial-skin .panel-view{scrollbar-color:#b8c7ca transparent}
+#game-root.industrial-skin .section-kicker{color:#65818a}
+#game-root.industrial-skin .panel-heading h2{color:#2b4047}
+#game-root.industrial-skin .panel-heading p{color:#71838a}
+#game-root.industrial-skin .panel-count{
+  border-color:#c8d4d5;
+  background:linear-gradient(145deg,#fff,#e8efef);
+  color:#45636c;
+}
+#game-root.industrial-skin .live-pill{
+  border-color:#bdd9c9;
+  background:#e8f3ec;
+  color:#428364;
+}
+#game-root.industrial-skin .build-category .category-chip{
+  border-color:#c5d2d4;
+  background:#f6f9f8;
+  color:#63767d;
+}
+#game-root.industrial-skin .build-category .category-chip.active{
+  border-color:#74a6b1;
+  background:#e2eff0;
+  color:#2e7181;
+}
+#game-root.industrial-skin .build-card{
+  border-color:#c8d4d5;
+  background:linear-gradient(145deg,#fff,#eef3f2);
+  box-shadow:0 3px 9px rgba(54,72,77,.05);
+}
+#game-root.industrial-skin .build-card:hover{
+  border-color:#7aa8b2;
+  background:linear-gradient(145deg,#fff,#e8f1f1);
+  box-shadow:0 9px 18px rgba(48,75,82,.09);
+}
+#game-root.industrial-skin .build-card.selected{
+  border-color:#c9a34a;
+  background:linear-gradient(145deg,#fffdf7,#f4eddc);
+  box-shadow:inset 0 0 0 1px rgba(201,163,74,.2),0 3px 10px rgba(48,67,72,.06);
+}
+#game-root.industrial-skin .build-icon{
+  border-color:#c6d6d7;
+  background:linear-gradient(145deg,#edf5f4,#dae7e8);
+}
+#game-root.industrial-skin .build-card .build-name{color:#2e4148}
+#game-root.industrial-skin .build-card .build-kind{color:#73858b}
+#game-root.industrial-skin .build-card .build-cost{
+  border-top-color:#d7e0e0;
+  color:#5e7076;
+}
+#game-root.industrial-skin .build-cost b{color:#a8791c}
+#game-root.industrial-skin .build-inspector{
+  border-color:#c7d4d5;
+  background:linear-gradient(145deg,#fff,#eef3f2);
+}
+#game-root.industrial-skin .inspector-empty{color:#74858b}
+#game-root.industrial-skin .inspector-empty>span{color:#428a9c}
+#game-root.industrial-skin .inspector-empty strong{color:#40575e}
+#game-root.industrial-skin .inspector-empty p{color:#7c8b90}
+#game-root.industrial-skin .action-button{
+  border-color:#4a8798;
+  background:linear-gradient(135deg,#357e91,#28677b);
+  color:#fff;
+}
+#game-root.industrial-skin .action-button.secondary{
+  border-color:#c2d0d2;
+  background:#edf2f2;
+  color:#4e646b;
+}
+#game-root.industrial-skin .action-button.gold-button{
+  border:1px solid #d4ad4e;
+  background:linear-gradient(135deg,#f4d47b,#d4a940);
+  color:#3e3015;
+}
+#game-root.industrial-skin .subheading h3{color:#3e535a}
+#game-root.industrial-skin .text-btn{color:#2b8092}
+#game-root.industrial-skin .muted-small{color:#7d8e93}
+#game-root.industrial-skin .operation-card,
+#game-root.industrial-skin .inventory-summary>div{
+  border-color:#c7d4d5;
+  background:linear-gradient(145deg,#fff,#edf3f2);
+}
+#game-root.industrial-skin .operation-card small,
+#game-root.industrial-skin .inventory-summary small{color:#78898e}
+#game-root.industrial-skin .operation-card strong,
+#game-root.industrial-skin .inventory-summary strong{color:#2b4046}
+#game-root.industrial-skin .operation-card em{color:#468b7c}
+#game-root.industrial-skin .inventory-item,
+#game-root.industrial-skin .event-row,
+#game-root.industrial-skin .factory-machine-row{
+  border-color:#d2dddd;
+  background:#f8faf9;
+}
+#game-root.industrial-skin .inventory-item strong,
+#game-root.industrial-skin .factory-machine-copy strong{color:#344a51}
+#game-root.industrial-skin .inventory-item small,
+#game-root.industrial-skin .factory-machine-copy small{color:#7c8c91}
+#game-root.industrial-skin .market-panel{
+  border-color:#d7c89f;
+  background:linear-gradient(140deg,#fffdf6,#f4f0e4);
+}
+#game-root.industrial-skin .market-panel p{color:#6b7779}
+#game-root.industrial-skin .sell-row select,
+#game-root.industrial-skin .sell-row input,
+#game-root.industrial-skin .modal-select{
+  border-color:#c8d4d5;
+  background:#fff;
+  color:#34484e;
+}
+#game-root.industrial-skin .factory-overview{
+  border-color:#cbd7d8;
+  background:linear-gradient(145deg,#fbfdfc,#edf3f2);
+  box-shadow:0 8px 22px rgba(49,69,75,.07);
+}
+#game-root.industrial-skin .factory-overview-heading h3{color:#30464d}
+#game-root.industrial-skin .factory-overview-heading p{color:#71838a}
+#game-root.industrial-skin .factory-live-state{
+  border-color:#c2dfcf;
+  background:#eaf5ed;
+  color:#478468;
+}
+#game-root.industrial-skin .factory-map-panel,
+#game-root.industrial-skin .factory-diagnostics-panel{
+  border-color:#d3dddd;
+  background:rgba(255,255,255,.76);
+}
+#game-root.industrial-skin .factory-map-caption{border-bottom-color:#e0e7e7}
+#game-root.industrial-skin .factory-map-caption span{color:#8a6a23}
+#game-root.industrial-skin .factory-map-caption small{color:#809095}
+#game-root.industrial-skin .factory-machine-row{color:#42575e}
+#game-root.industrial-skin .machine-details{
+  border-color:#ccd9da;
+  background:#f8faf9;
+  color:#40565d;
+}
+#game-root.industrial-skin .machine-kpi div{background:#eaf0ef}
+#game-root.industrial-skin .machine-kpi small{color:#7c8d91}
+#game-root.industrial-skin .machine-kpi b{color:#354a50}
+#game-root.industrial-skin .machine-buffer{
+  border-top-color:#d5dfdf;
+  color:#6a7d82;
+}
+#game-root.industrial-skin .event-row{color:#5c7076}
+#game-root.industrial-skin .event-row time{color:#8c999d}
+#game-root.industrial-skin .research-progress{
+  border-color:#cedadb;
+  background:#f7faf9;
+}
+#game-root.industrial-skin .progress-label{color:#71858b}
+#game-root.industrial-skin .progress-track{background:#dce5e5}
+#game-root.industrial-skin .research-node{
+  border-color:#cbd8d9;
+  background:#f9fbfa;
+}
+#game-root.industrial-skin .research-node.available{
+  border-color:#8ab6bd;
+  background:#eaf3f2;
+}
+#game-root.industrial-skin .research-node.complete{
+  border-color:#9bcab0;
+  background:#eaf4ed;
+}
+#game-root.industrial-skin .research-icon{background:#e3eeee}
+#game-root.industrial-skin .research-info strong{color:#354d54}
+#game-root.industrial-skin .research-info p{color:#70848a}
+#game-root.industrial-skin .research-info small{color:#829398}
+#game-root.industrial-skin .mission-card{
+  border-color:#d0dada;
+  background:linear-gradient(145deg,#fff,#f0f4f3);
+}
+#game-root.industrial-skin .mission-card p{color:#718188}
+#game-root.industrial-skin .mission-reward{color:#9d761f}
+#game-root.industrial-skin .mission-progress{background:#dce6e5}
+#game-root.industrial-skin .orbit-message{
+  border-color:#bdd7d9;
+  background:linear-gradient(130deg,#edf6f5,#e4efef);
+}
+#game-root.industrial-skin .orbit-message strong{color:#327e83}
+#game-root.industrial-skin .orbit-message p{color:#5c7279}
+#game-root.industrial-skin .orbit-status{background:#edf3f2;border-color:#cddcdb;color:#61757b}
+#game-root.industrial-skin .chapter-chip{
+  border-color:#cbd7d8;
+  background:#f4f8f7;
+  color:#7b898d;
+}
+#game-root.industrial-skin .chapter-chip.active{
+  border-color:#7aaab5;
+  background:#e4f0f0;
+  color:#336f7b;
+}
+#game-root.industrial-skin .chapter-chip.complete{border-color:#abd2bb;color:#488364}
+#game-root.industrial-skin .bottom-dock{
+  border-top-color:#c5d2d4;
+  background:rgba(246,249,248,.94);
+  color:#63777d;
+  box-shadow:0 -5px 16px rgba(42,63,69,.06);
+}
+#game-root.industrial-skin #system-state{color:#3e5e65}
+#game-root.industrial-skin .dock-separator{background:#c8d3d4}
+#game-root.industrial-skin .dock-control{
+  border-color:#c6d3d4;
+  color:#5d7278;
+}
+#game-root.industrial-skin .dock-control:hover{color:#28768b;border-color:#79aab3}
+#game-root.industrial-skin .modal-overlay{background:rgba(37,54,59,.42)}
+#game-root.industrial-skin .modal-card{
+  border-color:#c5d3d4;
+  background:linear-gradient(150deg,#fff,#edf3f2);
+  color:#2b4046;
+  box-shadow:0 24px 75px rgba(28,47,54,.24),inset 0 1px #fff;
+}
+#game-root.industrial-skin .modal-card h2,
+#game-root.industrial-skin .modal-card h3{color:#2c4249}
+#game-root.industrial-skin .modal-card p,
+#game-root.industrial-skin .modal-card small{color:#65797f}
+#game-root.industrial-skin .setting-row{border-bottom-color:#d6e0e0}
+#game-root.industrial-skin .setting-row strong{color:#40565d}
+#game-root.industrial-skin .setting-row small{color:#7b8b90}
+#game-root.industrial-skin .toggle{border-color:#c0cdcf;background:#dce5e5}
+#game-root.industrial-skin .toggle i{background:#88989b}
+#game-root.industrial-skin .toggle.on{border-color:#75b798;background:#d9efe3}
+#game-root.industrial-skin .toggle.on i{background:#438b69}
+#game-root.industrial-skin .panel-popover-head button:hover{border-color:#8ab0b8;color:#286d7f}
+#game-root.industrial-skin .game-tool-button{
+  border-color:rgba(139,158,162,.52);
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(231,239,239,.94));
+  color:#344e55;
+  box-shadow:0 4px 12px rgba(44,64,69,.11);
+}
+#game-root.industrial-skin .game-tool-button:hover,
+#game-root.industrial-skin .game-tool-button.active{
+  border-color:#7daeb8;
+  background:linear-gradient(145deg,#fff,#e1eeee);
+  color:#246d7f;
+}
+#game-root.industrial-skin .tool-hotbar{
+  border-color:rgba(139,158,162,.55);
+  background:rgba(249,251,250,.94);
+  box-shadow:0 5px 14px rgba(44,64,69,.1);
+}
+#game-root.industrial-skin .tool-slot{
+  border-color:#c5d3d4;
+  background:#e8efef;
+  color:#4d6268;
+}
+#game-root.industrial-skin .tool-slot.active{
+  border-color:#c9a24a;
+  background:linear-gradient(145deg,#fbf3d9,#eee0b8);
+  color:#6b5117;
+}
+#game-root.industrial-skin #equipped-tool-label{color:#5a7076}
+#game-root.industrial-skin .view-switcher{
+  border-color:rgba(139,158,162,.55);
+  background:rgba(249,251,250,.94);
+  box-shadow:0 6px 18px rgba(44,64,69,.12);
+}
+#game-root.industrial-skin .view-switcher button{color:#5f747a}
+#game-root.industrial-skin .view-switcher button.active{
+  border-color:#8eb7bf;
+  background:linear-gradient(135deg,#e6f0f0,#d8e8e9);
+  color:#2d6675;
+  box-shadow:inset 0 1px rgba(255,255,255,.9),0 0 14px rgba(89,151,164,.12);
+}
+#game-root.industrial-skin .target-label{
+  border-color:#b9cfd0;
+  background:rgba(250,252,251,.93);
+  color:#425c63;
+  box-shadow:0 6px 17px rgba(38,58,64,.1);
+}
+#game-root.industrial-skin .adventure-actions button{
+  border-color:#c2d2d4;
+  background:linear-gradient(145deg,#fff,#e8efef);
+  color:#3b545b;
+  box-shadow:0 6px 18px rgba(40,59,64,.12);
+}
+#game-root.industrial-skin .adventure-actions #action-button{
+  border-color:#d5b45c;
+  background:linear-gradient(145deg,#fbf1d3,#ecdba7);
+  color:#6a4c12;
+}
+#game-root.industrial-skin .move-pad button{
+  border-color:#aec5ca;
+  background:linear-gradient(145deg,rgba(250,252,251,.96),rgba(225,236,237,.95));
+  color:#38575f;
+  box-shadow:0 6px 16px rgba(42,61,67,.13);
+}
+#game-root.industrial-skin .industrial-target-hint{
+  border-color:#d1ad54;
+  background:linear-gradient(145deg,rgba(250,252,251,.98),rgba(231,240,239,.97));
+  color:#33484e;
+  box-shadow:0 12px 30px rgba(43,62,68,.16),inset 0 1px #fff;
+}
+#game-root.industrial-skin .industrial-target-hint strong{color:#946e1d}
+#game-root.industrial-skin .industrial-target-hint small{color:#61757a}
+#game-root.industrial-skin .industrial-plot.locked{
+  border-color:rgba(169,148,98,.55);
+  background:linear-gradient(155deg,#fafbf9,#e7eeee);
+}
+#game-root.industrial-skin .industrial-plot.locked span{color:#9c761e}
+#game-root.industrial-skin .industrial-plot.locked small{color:#50656c}
+#game-root.industrial-skin .main-menu{
+  background:#e7eeee;
+  color:#2d4147;
+}
+#game-root.industrial-skin .main-menu-backdrop{
+  background-image:linear-gradient(90deg,rgba(239,245,244,.94) 0%,rgba(239,245,244,.84) 34%,rgba(239,245,244,.43) 69%,rgba(239,245,244,.22) 100%),
+                   linear-gradient(0deg,rgba(236,243,242,.88) 0%,transparent 44%,rgba(234,241,240,.55) 100%),
+                   url("./assets/story/storyboard.svg");
+  background-size:100% 100%,100% 100%,200% 400%;
+}
+#game-root.industrial-skin .main-menu:after{
+  background:radial-gradient(ellipse at 79% 55%,rgba(82,143,154,.13),transparent 42%),
+             linear-gradient(90deg,rgba(255,255,255,.26),transparent 74%);
+}
+#game-root.industrial-skin .main-menu-header{
+  border-bottom-color:rgba(111,138,144,.24);
+  background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,0));
+}
+#game-root.industrial-skin .main-menu-brand-mark{
+  border-color:#a7c4c7;
+  background:linear-gradient(145deg,#e5f0ef,#cadbdd);
+  color:#367a87;
+  box-shadow:0 4px 13px rgba(46,87,94,.12);
+}
+#game-root.industrial-skin .main-menu-brand small{color:#687f85}
+#game-root.industrial-skin .main-menu-brand strong{color:#526a71}
+#game-root.industrial-skin .main-menu-header-meta{color:#667a7f}
+#game-root.industrial-skin .main-menu-header-meta i{color:#a67b25}
+#game-root.industrial-skin .main-menu-hero h1{
+  color:#2d4147;
+  text-shadow:0 6px 22px rgba(54,77,82,.12);
+}
+#game-root.industrial-skin .main-menu-hero h1 span{
+  color:#327e8b;
+  text-shadow:0 3px 18px rgba(50,126,139,.12);
+}
+#game-root.industrial-skin .main-menu-eyebrow,
+#game-root.industrial-skin .main-menu-edition{color:#947122}
+#game-root.industrial-skin .main-menu-hero p{color:#5d7177;text-shadow:none}
+#game-root.industrial-skin .main-menu-feature-row{color:#718389}
+#game-root.industrial-skin .main-menu-actions{
+  border-color:rgba(148,169,171,.55);
+  background:linear-gradient(150deg,rgba(255,255,255,.94),rgba(239,245,244,.95));
+  box-shadow:0 20px 50px rgba(49,70,75,.13),inset 0 1px #fff;
+}
+#game-root.industrial-skin .main-menu-actions-heading small{color:#66848b}
+#game-root.industrial-skin .main-menu-actions-heading span{color:#8d6b20}
+#game-root.industrial-skin .main-menu-action{
+  border-color:#c9d5d6;
+  background:linear-gradient(110deg,#fff,#edf3f2);
+}
+#game-root.industrial-skin .main-menu-action:hover:not(:disabled){
+  border-color:#7eabb4;
+  background:linear-gradient(110deg,#fff,#e7f0ef);
+  box-shadow:0 7px 19px rgba(48,70,75,.11);
+}
+#game-root.industrial-skin .main-menu-action-primary{
+  border-color:#d9bc70;
+  background:linear-gradient(110deg,#fff8e6,#f2e8ca);
+}
+#game-root.industrial-skin .main-menu-action-index{
+  border-color:#bfcdce;
+  color:#4c8290;
+  background:#f1f6f5;
+}
+#game-root.industrial-skin .main-menu-action-primary .main-menu-action-index{border-color:#d2b46a;color:#8b6a1f;background:#fff5d9}
+#game-root.industrial-skin .main-menu-action-copy strong{color:#344a50}
+#game-root.industrial-skin .main-menu-action-copy small{color:#72848a}
+#game-root.industrial-skin .main-menu-action-arrow{color:#997423}
+#game-root.industrial-skin .main-menu-footer{border-top-color:#cad5d5;color:#718287}
+#game-root.industrial-skin .main-menu-status{color:#5d7278}
+#game-root.industrial-skin .story-intro-content{
+  border-color:#c9d5d6;
+  background:linear-gradient(145deg,#fff,#edf3f2);
+  color:#2d4249;
+  box-shadow:0 24px 65px rgba(40,61,67,.18);
+}
+#game-root.industrial-skin .story-intro-header,
+#game-root.industrial-skin .story-intro-footer{border-color:#d5dfdf}
+#game-root.industrial-skin .story-intro-header,
+#game-root.industrial-skin .story-scene-copy h1{color:#344c52}
+#game-root.industrial-skin .story-scene-text,
+#game-root.industrial-skin .story-transmission p{color:#687c82}
+#game-root.industrial-skin .story-transmission{
+  border-color:#d2dddd;
+  background:#edf3f2;
+}
+#game-root.industrial-skin .story-intro-footer>small{color:#7a8d91}
+@media(max-width:900px){
+  #game-root.industrial-skin .control-column{box-shadow:0 8px 26px rgba(46,66,72,.08)}
+}
+@media(prefers-reduced-motion:reduce){
+  #game-root.industrial-skin .main-menu-backdrop{animation:none}
+}
