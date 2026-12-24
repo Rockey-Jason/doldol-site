@@ -68,17 +68,19 @@ export function isIndustrialCellInsideEstate(x, z, origin = INDUSTRIAL_ORIGIN) {
 }
 export function isIndustrialPlotOwned(industrial, x, z, floor = 0) {
   if (!isIndustrialPlotInBounds(x, z)) return false;
-  const state = normalizeIndustrialState(industrial);
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
   const level = Math.max(0, Math.floor(Number(floor) || 0));
   return level < state.unlockedFloors && state.ownedPlots.includes(industrialPlotKey(level, x, z));
 }
 export function isIndustrialPlotCellBlocked(industrial, worldX, worldZ, floor = 0) {
-  const state = normalizeIndustrialState(industrial);
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
   const plot = worldToIndustrialPlot(worldX, worldZ, state.origin);
-  return !!plot && !isIndustrialPlotOwned(state, plot.x, plot.z, floor);
+  if (!plot) return false;
+  const level = Math.max(0, Math.floor(Number(floor) || 0));
+  return level >= state.unlockedFloors || !state.ownedPlots.includes(industrialPlotKey(level, plot.x, plot.z));
 }
 export function isIndustrialMovementBlocked(industrial, fromX, fromZ, toX, toZ, floor = 0) {
-  const state = normalizeIndustrialState(industrial);
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
   const fromCellX = Math.floor(Number(fromX) + .5), fromCellZ = Math.floor(Number(fromZ) + .5);
   const toCellX = Math.floor(Number(toX) + .5), toCellZ = Math.floor(Number(toZ) + .5);
   const origin = state.origin;
