@@ -1,6 +1,6 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=36";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=37";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
-import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, isIndustrialPlotOwned, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=2";
+import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=3";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
@@ -456,7 +456,7 @@ function freshState(seed=827142){
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:72,y:52,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
-let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0;
+let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0,hoveredIndustrialTarget=null;
 let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={networks:[],deliveries:[],sourceDraws:[],connectorNetworks:{},consumerNetworks:{},totals:{producedLiters:0,deliveredLiters:0,storedLiters:0,overflowLiters:0}};
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
@@ -1021,7 +1021,7 @@ function createOutput(b,id,qty,meta){
 }function isBridgeType(type){return ["catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)}
 function isBridgeBuilding(building){return !!building&&isBridgeType(building.type)}
 function placeBuilding(type,x,y){const d=buildingDef(type);if(!d)return false;const floor=activeFactoryFloor();if(S.player.layer==="mine"){toast("지하 광산에서는 공장 시설을 설치할 수 없습니다.","warn");return false}if(!canBuildOnIndustrialPlot(S.industrial,x,y,floor)){toast("이곳은 아직 구매하지 않은 공장 부지입니다. 공장 확장에서 먼저 해금하세요.","warn");return false}if(S.buildings.length>=BUILDING_LIMIT){toast("현재 공장 설비 한도 "+BUILDING_LIMIT+"개에 도달했습니다.","warn");return false}if(buildingAt(x,y,floor)){toast("이미 시설이 설치된 타일입니다.","warn");return false}const node=floor===0?tileNode(x,y):null;if(isBridgeType(type)&&node?.type!=="water"){toast("다리는 강이나 수로의 물 타일 위에 설치해야 합니다.","warn");return false}if(type==="pump"&&node?.type!=="water"){toast("정수 펌프는 수원지 위에 설치해야 합니다.","warn");return false}if(type==="fluidPump"&&!["water","oil"].includes(node?.type)){toast("산업용 유체 펌프는 수원 또는 유정 위에 설치해야 합니다.","warn");return false}if(type==="catalog_oil_drill"&&node?.type!=="oil"){toast("원유 시추기는 석유 지대의 유정 위에 설치해야 합니다.","warn");return false}if(["minerIron","minerCopper","minerCoal"].includes(type)){toast("광물은 지하 광산에서 곡괭이로 직접 채굴하세요.","warn");return false}if(floor>0&&(type==="doriFarm"||type==="catalog_dori_harvester")){toast("고기가 자라는 나무 자동 수확기는 원료 공급원이 있는 1층에 설치하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&node?.type==="meatTree"){toast("자동 수확기는 고기가 자라는 나무 옆의 구매 부지에 설치하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&!findNearbyDoriNode(x,y)){toast("돌이고기 자동 수확기는 고기가 자라는 나무 주변에 설치해야 합니다.","warn");return false}if(node&&["water","wood","meatTree","birchTree","rubberTree","barkTree","frozenTree","fireTree","grassPatch","heatCrystalNode","coldCrystalNode","oil","mineEntrance"].includes(node.type)&&!["pump","fluidPump","doriFarm","catalog_dori_harvester","catalog_oil_drill","catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)&&!(type==="beltAdaptive"&&node.type==="grassPatch")){toast("이 타일에는 해당 시설을 설치할 수 없습니다.","warn");return false}if(!unlockOk(d)){toast("필요한 기술 연구를 먼저 완료하세요.","warn");return false}if(!canAfford(d)){toast("건설 자원이 부족합니다.","warn");return false}const hasCatalogItem=!!d.catalogItemId&&availableItemCount(S,d.catalogItemId)>0;if(hasCatalogItem){if(!takeItem(d.catalogItemId,1)){toast("설비 아이템을 차감하지 못했습니다. 건설을 취소했습니다.","warn");return false}}else if(!takeItems(d.materials)){toast("건설 재료 또는 설비 아이템이 부족합니다. 자금은 사용하지 않았습니다.","warn");return false}S.money-=buildingMoneyCost(d);const b={uid:"B"+(++S.tick)+"-"+Math.floor(Math.random()*99999),type,x,y,floor,dir:1,progress:0,elapsed:0,condition:100,input:{},inputMeta:{},output:null,outputDir:1,status:"IDLE",autoFeed:true,variant:"doronium_blue",recipeId:d.defaultRecipe||null,temp:25,pressure:0,fuelTimer:0,moveTimer:0,conveyorType:d.conveyorType||null,conveyorSpeed:d.conveyorSpeed||1,conveyorCapacity:d.conveyorCapacity||4,valveOpen:type==="fluidValve"?true:undefined,fluidAmount:type==="fluidTank"?0:undefined,fluidType:null,fluidCapacityL:d.fluidCapacityL,fluidRateLps:d.fluidRateLps};S.buildings.push(b);markSceneDirty();S.stats.built[type]=(S.stats.built[type]||0)+1;selectedBuilding=b.uid;selectedBuild=null;log(d.name+" 건설 완료");toast(d.name+" 설치 완료");playTone(580,.1,"triangle");markDirty();renderAll();questCheck();return true}
-function isWalkable(x,y){if(x<0||y<0||x>=WORLD_W||y>=WORLD_H)return false;if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&(x<60||x>84||y<46||y>72))return false;const building=buildingAt(x,y);if(building&&!isBridgeBuilding(building))return false;if(S.player.layer==="mine")return mineTunnelAt(x,y);const node=tileNode(x,y);return !node||node.amount<=0||isBridgeBuilding(building)}
+function isWalkable(x,y){if(x<0||y<0||x>=WORLD_W||y>=WORLD_H)return false;if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&!canBuildOnIndustrialPlot(S.industrial,x,y,activeFactoryFloor()))return false;const building=buildingAt(x,y);if(building&&!isBridgeBuilding(building))return false;if(S.player.layer==="mine")return mineTunnelAt(x,y);const node=tileNode(x,y);return !node||node.amount<=0||isBridgeBuilding(building)}
 function findPlayerPath(startX,startY,goalX,goalY){if(goalX===startX&&goalY===startY)return [];if(!isWalkable(goalX,goalY))return null;const start=startX+","+startY,goal=goalX+","+goalY,queue=[{x:startX,y:startY}],came=new Map([[start,null]]);let found=false;for(let head=0;head<queue.length&&head<1200;head++){const p=queue[head];for(const d of DIRS){const x=p.x+d.x,y=p.y+d.y,key=x+","+y;if(came.has(key)||!isWalkable(x,y))continue;came.set(key,p.x+","+p.y);if(key===goal){found=true;break}queue.push({x,y})}if(found)break}if(!found)return null;const path=[];let key=goal;while(key!==start){const [x,y]=key.split(",").map(Number);path.push({x,y});key=came.get(key)}return path.reverse()}
 function movePlayerTo(x,y,onArrive=null){const origin=playerMotion.path.length?playerMotion.path[playerMotion.path.length-1]:{x:S.player.x,y:S.player.y};const path=findPlayerPath(origin.x,origin.y,x,y);if(path===null){toast("이동 경로가 막혀 있습니다.","warn");return false}playerMotion.path=playerMotion.path.concat(path);playerMotion.onArrive=onArrive;if(!playerMotion.path.length){playerMotion.moving=false;const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}return true}
 function approachTile(x,y,onArrive=null){const origin=playerMotion.path.length?playerMotion.path[playerMotion.path.length-1]:{x:S.player.x,y:S.player.y},options=[];for(const d of DIRS){const nx=x+d.x,ny=y+d.y;if(!isWalkable(nx,ny))continue;const path=findPlayerPath(origin.x,origin.y,nx,ny);if(path!==null)options.push({path,nx,ny})}options.sort((a,b)=>a.path.length-b.path.length);if(!options.length){toast("대상 주변으로 접근할 경로가 없습니다.","warn");return false}const best=options[0];playerMotion.path=playerMotion.path.concat(best.path);playerMotion.onArrive=onArrive;if(!best.path.length){const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}return true}
@@ -1045,7 +1045,7 @@ function isAdventureCellFree(x,z,allowCurrentCell=true){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
  if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(cx,cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
- if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&(cx<60||cx>84||cz<46||cz>72))return false;
+ if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialPlotCellBlocked(S.industrial,cx,cz,activeFactoryFloor()))return false;
  if(allowCurrentCell&&cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||Number(node.amount)<=0);
 }
@@ -1104,17 +1104,17 @@ function updatePlayerMotion(dt){
  const dx=(fx*forward+Math.cos(playerMotion.yaw)*side)/length*speed;
  const dz=(fz*forward-Math.sin(playerMotion.yaw)*side)/length*speed;
  let moved=false;
- const minX=S.player.layer==="mine"?.35:S.industrialWorldEnabled?60.35:.35,maxX=S.player.layer==="mine"?MINE_W-.35:S.industrialWorldEnabled?84.65:WORLD_W-.35,minZ=S.player.layer==="mine"?.35:S.industrialWorldEnabled?46.35:.35,maxZ=S.player.layer==="mine"?MINE_H-.35:S.industrialWorldEnabled?72.65:WORLD_H-.35;
+ const estateOrigin=S.industrial?.origin||INDUSTRIAL_ORIGIN,estateTiles=INDUSTRIAL_ESTATE_TILE_SIZE,gateRoadEnd=estateOrigin.z+estateTiles+18-.35;const minX=S.player.layer==="mine"?.35:S.industrialWorldEnabled?estateOrigin.x+.35:.35,maxX=S.player.layer==="mine"?MINE_W-.35:S.industrialWorldEnabled?estateOrigin.x+estateTiles-.35:WORLD_W-.35,minZ=S.player.layer==="mine"?.35:S.industrialWorldEnabled?estateOrigin.z+.35:.35,maxZ=S.player.layer==="mine"?MINE_H-.35:S.industrialWorldEnabled?gateRoadEnd:WORLD_H-.35;
  // Substep long frame deltas so a resumed or delayed frame cannot tunnel through an occupied tile.
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.2));
  const stepDx=dx/steps,stepDz=dz/steps;
  for(let i=0;i<steps;i++){
   const nextX=clamp(playerMotion.x+stepDx,minX,maxX);
   const stepX=S.player.layer==="mine"?0:Math.abs(surfaceElevation(nextX,playerMotion.z)-surfaceElevation(playerMotion.x,playerMotion.z));
-  if(isAdventureCellFree(nextX,playerMotion.z)&&stepX<=(playerMotion.y>7?18:12)&&Math.abs(nextX-playerMotion.x)>.0001){playerMotion.x=nextX;moved=true}
+  const blockedX=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,nextX,playerMotion.z,activeFactoryFloor());if(!blockedX&&isAdventureCellFree(nextX,playerMotion.z)&&stepX<=(playerMotion.y>7?18:12)&&Math.abs(nextX-playerMotion.x)>.0001){playerMotion.x=nextX;moved=true}
   const nextZ=clamp(playerMotion.z+stepDz,minZ,maxZ);
   const stepZ=S.player.layer==="mine"?0:Math.abs(surfaceElevation(playerMotion.x,nextZ)-surfaceElevation(playerMotion.x,playerMotion.z));
-  if(isAdventureCellFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
+  const blockedZ=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,playerMotion.x,nextZ,activeFactoryFloor());if(!blockedZ&&isAdventureCellFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
  }
  playerMotion.moving=moved;if(moved)playerMotion.facing=Math.atan2(dx,dz);
  if(adventureKeys.has(" ")&&playerMotion.grounded){playerMotion.velocityY=34;playerMotion.grounded=false}
@@ -1163,7 +1163,7 @@ function performAdventureAction(){
   }
   if(target?.kind==="salesShop"){openSalesShop();return}
   if(target?.kind==="harbor"){openHarborSales();return}
-  if(target?.kind==="factoryDoor"){toast("공장 출입문 · 외부 산업단지로 나갑니다.");return}
+  if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
   const node=tileNode(target.x,target.z);if(!node)return;
@@ -1180,6 +1180,43 @@ function performAdventureAction(){
  
  if(cell&&selectedBuild){if(placeBuilding(selectedBuild,cell.x,cell.z))toast("시설 설치 완료")}
  else if(cell&&adventureKeys.has("e")){const node=tileNode(cell.x,cell.z);if(node)harvestNode(cell.x,cell.z,node)}
+}
+function purchaseIndustrialPlotFromWall(target){
+ if(!target||target.kind!=="lockedPlot")return false;
+ const floor=Math.max(0,Math.floor(Number(target.floor)||0));
+ const purchase=purchaseIndustrialPlot(S.industrial,target.x,target.z,floor,S.money);
+ if(!purchase.ok){
+  const message=purchase.reason==="INSUFFICIENT_FUNDS"?"부지 해금 자금이 부족합니다. 필요 금액: "+fmt(purchase.cost||calculateIndustrialPlotPrice(target.x,target.z,floor))+" D":purchase.reason==="FLOOR_LOCKED"?"먼저 "+(floor+1)+"층을 해금해야 합니다.":"이미 소유했거나 구매할 수 없는 부지입니다.";
+  toast(message,"warn");return false;
+ }
+ S.industrial=purchase.state;S.money=purchase.money;markSceneDirty();
+ log("벽면 부지 해금 · "+String.fromCharCode(65+target.z)+(target.x+1)+" · "+fmt(purchase.cost)+" D","good");
+ toast("공장 부지 해금 완료 · "+String.fromCharCode(65+target.z)+(target.x+1));markDirty();renderHud();drawWorld();
+ if($("modal-overlay")?.classList.contains("show"))openIndustrialExpansion();
+ return true;
+}
+function toggleFactoryGate(){
+ const result=toggleIndustrialDoor(S.industrial,"factoryGate");if(!result.ok)return false;
+ S.industrial=result.state;markDirty();drawWorld();
+ toast(result.isOpen?"공장 정문을 열었습니다. 이제 통과할 수 있습니다.":"공장 정문을 닫았습니다. 출입이 차단됩니다.");
+ log(result.isOpen?"공장 정문 열림":"공장 정문 닫힘",result.isOpen?"good":"info");renderHud();return true;
+}
+function updateIndustrialTargetHint(target,event=null){
+ const hint=$("industrial-target-hint");if(!hint)return;hoveredIndustrialTarget=target||null;
+ if(!target||!["lockedPlot","factoryDoor"].includes(target.kind)){hint.hidden=true;hint.classList.remove("visible");return;}
+ if(target.kind==="lockedPlot"){
+  const price=calculateIndustrialPlotPrice(target.x,target.z,target.floor||0);
+  hint.innerHTML="<strong>🔒 잠금 · "+String.fromCharCode(65+target.z)+(target.x+1)+" 부지</strong><small>해금 가격 · "+fmt(price)+" D</small><small>벽을 클릭하거나 E 키를 눌러 해금</small>";
+ }else{
+  const opened=S.industrial?.doors?.factoryGateOpen===true;
+  hint.innerHTML="<strong>공장 정문 · "+(opened?"열림":"닫힘")+"</strong><small>클릭 또는 E 키로 "+(opened?"닫기":"열기")+"</small>";
+ }
+ hint.hidden=false;hint.classList.add("visible");hint.style.transform="";
+ const frame=$("world-frame"),rect=frame?.getBoundingClientRect();
+ if(rect&&event&&Number.isFinite(event.clientX)){
+  hint.style.left=Math.max(8,Math.min(rect.width-250,event.clientX-rect.left+16))+"px";
+  hint.style.top=Math.max(58,Math.min(rect.height-90,event.clientY-rect.top+16))+"px";
+ }else{hint.style.left="50%";hint.style.top="62%";hint.style.transform="translateX(-50%)";}
 }
 function showCrystalPreview(id){if(!RESOURCE[id]||(!id.startsWith("doronium_")&&id!=="infinity"))return;if(crystalViewer){crystalViewer.dispose();crystalViewer=null}const title=RESOURCE[id].name,body='<div class="crystal-preview-wrap"><canvas id="crystal-preview-canvas" class="crystal-preview-canvas" aria-label="'+title+' 3D 결정 모델"></canvas><div class="crystal-preview-info"><strong>'+title+'</strong><p>보유량 '+fmt(itemCount(id))+'개 · 품질 '+Math.round(quality(S,id))+' · 순도 '+Math.round(purity(S,id))+'</p><small>결정 계열마다 서로 다른 3D 형상·재질·발광 특성을 적용했습니다.</small></div></div>';showModal("도로늄 3D 결정 도감",body,[{label:"닫기",cls:"primary"}]);crystalViewer=createCrystalViewer($("crystal-preview-canvas"),id)}
 function selectTile(x,y){
@@ -1765,9 +1802,9 @@ function openIndustrialExpansion(){
   const x=index%INDUSTRIAL_GRID_SIZE,z=Math.floor(index/INDUSTRIAL_GRID_SIZE),owned=isIndustrialPlotOwned(S.industrial,x,z,floor);
   const price=calculateIndustrialPlotPrice(x,z,floor);
   const central=(x===3||x===4)&&(z===3||z===4);
-  return '<button type="button" class="industrial-plot '+(owned?"owned":"locked")+(central?" core":"")+'" data-industrial-plot="'+x+','+z+'" '+(owned?"disabled":"")+'><strong>'+String.fromCharCode(65+z)+(x+1)+'</strong><span>'+(owned?(central?"중앙 생산":"보유"):"🔒")+'</span><small>'+(owned?"소유 완료":fmt(price)+" D")+'</small></button>';
+  return '<button type="button" class="industrial-plot '+(owned?"owned":"locked")+(central?" core":"")+'" data-industrial-plot="'+x+','+z+'" '+(owned?"disabled":"")+'><strong>'+String.fromCharCode(65+z)+(x+1)+'</strong><span>'+(owned?(central?"중앙 생산":"보유"):"잠금")+'</span><small>'+(owned?"소유 완료":"해금 "+fmt(price)+" D")+'</small></button>';
  }).join("");
- showModal("공장 부지 확장 · 8×8",'<div class="industrial-expansion-summary"><strong>'+S.industrial.ownedPlots.filter(key=>key.startsWith(floor+":")).length+' / 64</strong><span>층 '+(floor+1)+' · 개별 정육면체 부지</span><span>보유 층수 '+unlockedFloors+'</span><span>보유 자금 '+fmt(S.money)+' D</span></div><div class="industrial-floor-controls">'+floorTabs+'<button type="button" class="industrial-floor-buy" data-industrial-floor-buy>+ 새 층 해금 · '+fmt(nextFloorCost)+' D</button></div><p>각 층은 독립된 8×8 부지입니다. 새 층을 해금한 뒤 그 층의 64칸도 개별 구매해야 설비를 배치할 수 있습니다.</p><div class="industrial-plot-grid">'+plots+'</div>',[{label:"닫기",cls:"primary"}]);
+ showModal("공장 부지 확장 · 8×8 대형 부지",'<div class="industrial-expansion-summary"><strong>'+S.industrial.ownedPlots.filter(key=>key.startsWith(floor+":")).length+' / 64</strong><span>층 '+(floor+1)+' · 개별 정육면체 부지</span><span>보유 층수 '+unlockedFloors+'</span><span>보유 자금 '+fmt(S.money)+' D</span></div><div class="industrial-floor-controls">'+floorTabs+'<button type="button" class="industrial-floor-buy" data-industrial-floor-buy>+ 새 층 해금 · '+fmt(nextFloorCost)+' D</button></div><p>공장 부지는 총 8×8개입니다. 부지 한 칸은 8×8 월드 타일(256m×256m) 크기이며, 잠긴 부지는 공장 벽으로 막혀 있습니다. 전략 지도에서 잠긴 벽에 마우스를 올리면 가격을 확인하고 클릭해 바로 해금할 수 있습니다. 층을 해금한 뒤 해당 층의 부지도 개별 구매하세요.</p><div class="industrial-plot-grid">'+plots+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function showModal(title,body,buttons=[]){
  activeModalActions=buttons;
@@ -1878,9 +1915,7 @@ function wireControls(){
    const plot=event.target.closest("[data-industrial-plot]");
    if(plot){
     const [x,z]=plot.dataset.industrialPlot.split(",").map(Number),floor=Math.max(0,Math.floor(Number(S.industrial.activeFloor)||0));
-    const purchase=purchaseIndustrialPlot(S.industrial,x,z,floor,S.money);
-    if(!purchase.ok){toast(purchase.reason==="INSUFFICIENT_FUNDS"?"부지 구매 자금이 부족합니다.":"이미 소유했거나 구매할 수 없는 부지입니다.","warn");return}
-    S.industrial=purchase.state;S.money=purchase.money;markSceneDirty();log("공장 부지 해금 · "+String.fromCharCode(65+z)+(x+1)+" · "+fmt(purchase.cost)+" D","good");toast("공장 부지를 해금했습니다.");markDirty();renderHud();drawWorld();openIndustrialExpansion();
+    purchaseIndustrialPlotFromWall({kind:"lockedPlot",x,z,floor});
    }
   });
  $("skill-tree").addEventListener("click",e=>{const b=e.target.closest("[data-skill]");if(b)activateSkill(b.dataset.skill)});
@@ -1943,20 +1978,22 @@ function wireControls(){
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:0,rotate:e.button===2||e.shiftKey};
  });
  card.addEventListener("pointermove",e=>{
-  if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(adventureMode()){
-   const r=card.getBoundingClientRect();hoverCell=world3d.pickTile(r.left+r.width/2,r.top+r.height/2);
-   if(lookPointer?.id===e.pointerId){
-    const dx=e.clientX-lookPointer.x,dy=e.clientY-lookPointer.y;playerMotion.yaw-=dx*.006;playerMotion.pitch=clamp(playerMotion.pitch-dy*.005,-1.25,1.12);lookPointer.x=e.clientX;lookPointer.y=e.clientY;
+   if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(adventureMode()){
+    const r=card.getBoundingClientRect();hoverCell=world3d.pickTile(r.left+r.width/2,r.top+r.height/2);
+    updateIndustrialTargetHint(world3d.pickTarget(190),e);
+    if(lookPointer?.id===e.pointerId){
+     const dx=e.clientX-lookPointer.x,dy=e.clientY-lookPointer.y;playerMotion.yaw-=dx*.006;playerMotion.pitch=clamp(playerMotion.pitch-dy*.005,-1.25,1.12);lookPointer.x=e.clientX;lookPointer.y=e.clientY;
+    }
+    return;
    }
-   return;
-  }
-  if(!pointer||pointer.id!==e.pointerId)return;
-  hoverCell=screenTile(e.clientX,e.clientY);const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;pointer.moved+=Math.abs(dx)+Math.abs(dy);
-  if(pointer.rotate)world3d.orbit(dx,dy);else world3d.pan(dx,dy);
-  pointer.lastX=e.clientX;pointer.lastY=e.clientY;drawWorld();
- });
- card.addEventListener("pointerup",e=>{
+   updateIndustrialTargetHint(world3d.pickTargetAt?.(e.clientX,e.clientY)||null,e);
+   if(!pointer||pointer.id!==e.pointerId)return;
+   hoverCell=screenTile(e.clientX,e.clientY);const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;pointer.moved+=Math.abs(dx)+Math.abs(dy);
+   if(pointer.rotate)world3d.orbit(dx,dy);else world3d.pan(dx,dy);
+   pointer.lastX=e.clientX;pointer.lastY=e.clientY;drawWorld();
+  });
+  card.addEventListener("pointerup",e=>{
   activePointers.delete(e.pointerId);
   if(adventureMode()){
    if(lookPointer?.id===e.pointerId)lookPointer=null;
@@ -1964,10 +2001,15 @@ function wireControls(){
    return;
   }
   if(!pointer||pointer.id!==e.pointerId){pointer=null;return}
-  if(pointer.moved<8&&!pointer.rotate){const t=screenTile(e.clientX,e.clientY);if(t.x>=0&&t.y>=0&&t.x<WORLD_W&&t.y<WORLD_H)selectTile(t.x,t.y)}
+  if(pointer.moved<8&&!pointer.rotate){
+    const target=world3d.pickTargetAt?.(e.clientX,e.clientY);
+    if(target?.kind==="lockedPlot")purchaseIndustrialPlotFromWall(target);
+    else if(target?.kind==="factoryDoor")toggleFactoryGate();
+    else{const t=screenTile(e.clientX,e.clientY);if(t.x>=0&&t.y>=0&&t.x<WORLD_W&&t.y<WORLD_H)selectTile(t.x,t.y)}
+   }
   pointer=null;
  });
- card.addEventListener("pointerleave",()=>{if(!adventureMode())hoverCell=null;drawWorld()});
+ card.addEventListener("pointerleave",()=>{if(!adventureMode())hoverCell=null;updateIndustrialTargetHint(null);drawWorld()});
  card.addEventListener("pointercancel",e=>{activePointers.delete(e.pointerId);if(pointer?.id===e.pointerId)pointer=null;if(lookPointer?.id===e.pointerId)lookPointer=null;mineHeld=false});
  card.addEventListener("wheel",e=>{e.preventDefault();if(adventureMode())setZoom(camera.zoom+(e.deltaY<0?.06:-.06));else setZoom(camera.zoom+(e.deltaY<0?.06:-.06))},{passive:false});
  document.addEventListener("mousemove",e=>{
@@ -2088,7 +2130,7 @@ function wireControls(){
 
 function renderQuickObjectives(){const q=getQuest();if($("active-mission-hud")){$("active-mission-hud").innerHTML=q?'<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>':'<small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><span>메인 스토리가 완료되었습니다.</span>'}if(!q){$("quick-objectives").innerHTML='<div class="objective-mini"><small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><div class="mini-progress"><i style="width:100%"></i></div></div>';return}const p=Math.min(q.max,q.progress(S));$("quick-objectives").innerHTML='<div class="objective-mini"><small>ACTIVE OBJECTIVE</small><strong>'+q.title+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>ORBIT DIRECTIVE</small><strong>'+q.desc+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>COMPLETION REWARD</small><strong>'+fmt(q.reward)+' D · 자금 보상</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div>'}
 function renderAll(){renderHud();renderBuildList();renderFactory();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
-function hydrateState(input){markSceneDirty();const incoming=input&&typeof input==="object"?input:{},base=freshState(incoming.seed),industrialWorldMigration=Number(incoming.industrial?.version||0)!==1,migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5,expandMine=Number(incoming.worldVersion||0)<WORLD_GENERATION_VERSION;
+function hydrateState(input){markSceneDirty();const incoming=input&&typeof input==="object"?input:{},base=freshState(incoming.seed),industrialWorldMigration=![1,2].includes(Number(incoming.industrial?.version||0)),migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5,expandMine=Number(incoming.worldVersion||0)<WORLD_GENERATION_VERSION;
  S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);
@@ -2526,7 +2568,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
     return {bridge:{placed:bridgePlaced,walkable:bridgeWalkable},retiredForestCareActions,meatTreeInteraction,elevator:elevatorResult,waterElevatorRejectsSolid:fluidOnly===false,transformer:{count:grid.network.transformers,connected:grid.network.connectedConsumers,disconnected:grid.network.disconnectedConsumers,near:powerRatioForBuilding(S.buildings[2],grid),far:powerRatioForBuilding(S.buildings[3],grid)}};
    }finally{S=previous;selectedBuilding=null;markSceneDirty();renderAll()}
   },
-  floorSystemTest(){
+  plotAndGateSystemTest(){
+ const initial=createIndustrialState();
+ const oldSave=normalizeIndustrialState({version:1,origin:{x:68,z:48},ownedPlots:["0:3:3","0:4:3","0:3:4","0:4:4"],producers:{dori:{harvests:2}}});
+ return {plotTileSize:INDUSTRIAL_PLOT_TILE_SIZE,estateTileSize:INDUSTRIAL_ESTATE_TILE_SIZE,origin:initial.origin,ownedCellOpen:!isIndustrialPlotCellBlocked(initial,72,52),lockedCellBlocked:isIndustrialPlotCellBlocked(initial,52,52),closedGateBlocked:isIndustrialMovementBlocked(initial,68,83,68,84),openGatePassable:!isIndustrialMovementBlocked(toggleIndustrialDoor(initial).state,68,83,68,84),migrationPreservesCore:oldSave.ownedPlots.includes("0:3:3")&&oldSave.producers.dori.harvests===2,gateDefaultClosed:initial.doors.factoryGateOpen===false};
+ },
+ toggleGateForTest(){toggleFactoryGate();return {open:S.industrial.doors.factoryGateOpen};},
+ floorSystemTest(){
    const initial=createIndustrialState(),locked=purchaseIndustrialPlot(initial,2,2,1,100000);
    const price=calculateIndustrialFloorPrice(1),unlocked=purchaseIndustrialFloor(initial,price);
    const upperPrice=calculateIndustrialPlotPrice(2,2,1),upper=purchaseIndustrialPlot(unlocked.state,2,2,1,upperPrice);
