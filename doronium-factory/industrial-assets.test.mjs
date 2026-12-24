@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 
 const packed = await readFile(new URL("./assets/industrial-equipment-mini.glb.gz.b64", import.meta.url), "utf8");
-const glb = gunzipSync(Buffer.from(packed.replace(/\\s+/g, ""), "base64"));
+const glb = gunzipSync(Buffer.from(packed.replace(/\s+/g, ""), "base64"));
 
 function parseGlb(buffer) {
   assert.equal(buffer.toString("ascii", 0, 4), "glTF", "asset must use the GLB container signature");
