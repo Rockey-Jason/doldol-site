@@ -776,14 +776,14 @@ export function createWorld3D(canvas, getState) {
     commitNodeBatches();
   }
   let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,gateColumnClearance:true};
-  let factoryVentFans=[];
+  let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     const west=(ox+plotTiles)*tileMeters,east=(ox+7*plotTiles)*tileMeters;
     const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.45)*tileMeters;
     const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
     const gateX=INDUSTRIAL_GATE.centerX*tileMeters;
     const eaveY=108,ridgeY=132,halfDepth=depth/2+10;
-    factoryVentFans=[];
+    factoryVentFans=[];factoryVentBladeMesh=null;
     const roofAngle=Math.atan2(ridgeY-eaveY,halfDepth),roofPanelDepth=Math.sqrt(halfDepth*halfDepth+(ridgeY-eaveY)**2);
     const beamBetween=(a,b,thickness,material)=>{
       const direction=new THREE.Vector3().subVectors(b,a),length=direction.length();
@@ -859,40 +859,59 @@ export function createWorld3D(canvas, getState) {
       const glass=makeBox(worldRoot,cx,ridgeY-4,cz+depth*offset,width-16,1.7,15,factoryGlassMaterial,false);
       glass.castShadow=false;
     }
-    // Five rooftop exhaust modules, each with four physically modelled rotating fan impellers.
+    // Five rooftop exhaust modules. Repeated housings and all rotor blades use instancing.
+    const ventCount=20;
+    const ventHousingGeometry=new THREE.CylinderGeometry(.5,.5,1,18);
+    const ventHousingMesh=new THREE.InstancedMesh(ventHousingGeometry,factoryFrameMaterial,ventCount);
+    const ventCapGeometry=new THREE.CylinderGeometry(.5,.5,1,16);
+    const ventCapMesh=new THREE.InstancedMesh(ventCapGeometry,factorySafetyMaterial,ventCount);
+    const bladeGeometry=new THREE.BoxGeometry(3.8,.42,1.05);
+    factoryVentBladeMesh=new THREE.InstancedMesh(bladeGeometry,factoryFrameMaterial,ventCount*5);
+    ventHousingMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    ventCapMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const ventDummy=new THREE.Object3D();
     for(let i=1;i<=5;i++){
       const x=west+width*i/6;
       makeBox(worldRoot,x,ridgeY+3,cz,28,7,24,factoryWallMaterial,false);
       makeBox(worldRoot,x,ridgeY+7,cz,23,2,19,factoryGraphiteMaterial,false);
       for(let fan=0;fan<4;fan++){
         const px=x-9+(fan%2)*18,pz=cz-7+Math.floor(fan/2)*14;
-        const housing=makeCyl(worldRoot,px,ridgeY+8,pz,4.2,2.4,factoryFrameMaterial,18);
-        housing.castShadow=true;
-        makeCyl(worldRoot,px,ridgeY+9.5,pz,3.3,.8,factorySafetyMaterial,16).castShadow=false;
-        const rotor=new THREE.Group();rotor.position.set(px,ridgeY+10.1,pz);worldRoot.add(rotor);
-        makeCyl(rotor,0,0,0,1.05,1.1,factoryGraphiteMaterial,12);
-        for(let blade=0;blade<5;blade++){
-          const angle=blade*Math.PI*2/5;
-          const impeller=makeBox(rotor,Math.cos(angle)*1.55,0,Math.sin(angle)*1.55,3.8,.42,1.05,factoryFrameMaterial,false);
-          impeller.rotation.y=-angle+.38;
-        }
-        factoryVentFans.push(rotor);
+        ventDummy.position.set(px,ridgeY+8,pz);ventDummy.rotation.set(0,0,0);ventDummy.scale.set(8.4,2.4,8.4);ventDummy.updateMatrix();ventHousingMesh.setMatrixAt(factoryVentFans.length,ventDummy.matrix);
+        ventDummy.position.set(px,ridgeY+9.5,pz);ventDummy.scale.set(6.6,.8,6.6);ventDummy.updateMatrix();ventCapMesh.setMatrixAt(factoryVentFans.length,ventDummy.matrix);
+        factoryVentFans.push({x:px,y:ridgeY+10.1,z:pz});
       }
     }
+    for(let fanIndex=0;fanIndex<factoryVentFans.length;fanIndex++){
+      const fan=factoryVentFans[fanIndex];
+      for(let blade=0;blade<5;blade++){
+        const angle=blade*Math.PI*2/5;
+        ventDummy.position.set(fan.x+Math.cos(angle)*1.55,fan.y,fan.z+Math.sin(angle)*1.55);
+        ventDummy.rotation.set(0,-angle+.38,0);ventDummy.scale.set(1,1,1);ventDummy.updateMatrix();
+        factoryVentBladeMesh.setMatrixAt(fanIndex*5+blade,ventDummy.matrix);
+      }
+    }
+    ventHousingMesh.instanceMatrix.needsUpdate=true;ventCapMesh.instanceMatrix.needsUpdate=true;factoryVentBladeMesh.instanceMatrix.needsUpdate=true;
+    worldRoot.add(ventHousingMesh,ventCapMesh,factoryVentBladeMesh);
     const lightRows=[north+depth*.27,cz,south-depth*.27];
     let roofLightCount=0;
+    const roofLightTotal=10*lightRows.length;
+    const roofLightHousingMesh=new THREE.InstancedMesh(boxGeo,factoryGraphiteMaterial,roofLightTotal);
+    const roofLightDiffuserMesh=new THREE.InstancedMesh(boxGeo,factoryLampMaterial,roofLightTotal);
+    roofLightHousingMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    roofLightDiffuserMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const roofLightDummy=new THREE.Object3D();
     for(let i=1;i<=10;i++){
       const x=west+width*i/11;
       for(let row=0;row<lightRows.length;row++){
-        const z=lightRows[row];
-        makeBox(worldRoot,x,102,z,13,2,4,factoryGraphiteMaterial,false);
-        const diffuser=makeBox(worldRoot,x,100.5,z,11,.9,3.1,factoryLampMaterial,false);
-        diffuser.castShadow=false;
+        const z=lightRows[row],index=roofLightCount++;
+        roofLightDummy.position.set(x,102,z);roofLightDummy.rotation.set(0,0,0);roofLightDummy.scale.set(13,2,4);roofLightDummy.updateMatrix();roofLightHousingMesh.setMatrixAt(index,roofLightDummy.matrix);
+        roofLightDummy.position.set(x,100.5,z);roofLightDummy.scale.set(11,.9,3.1);roofLightDummy.updateMatrix();roofLightDiffuserMesh.setMatrixAt(index,roofLightDummy.matrix);
         // Five local fill lights are sufficient; the other luminaires use emissive diffusers.
         if(highEndDevice&&row===1&&i%2===0){const light=new THREE.PointLight(0xffe5b8,.28,108,2);light.position.set(x,97,z);worldRoot.add(light);}
-        roofLightCount++;
       }
     }
+    roofLightHousingMesh.instanceMatrix.needsUpdate=true;roofLightDiffuserMesh.instanceMatrix.needsUpdate=true;
+    worldRoot.add(roofLightHousingMesh,roofLightDiffuserMesh);
     // Pipe bridge and utility rack along the north service edge.
     const rackZ=north+12,rackXs=[];
     for(let x=west+22;x<=east-20;x+=128){
@@ -1478,7 +1497,19 @@ export function createWorld3D(canvas, getState) {
     else if(activeViewMode==="map"){cameraUpdate();camera=mapCamera;scene.fog.density=Math.min(currentTierConfig.fogDensity,.00014);if(playerModel)playerModel.visible=true;firstPersonRig.visible=false;}else{scene.fog.density=currentTierConfig.fogDensity;updateGameCamera(state);}
     const t=performance.now()*.001;if(renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
     const animateDecorations=renderCount%currentTierConfig.animationStride===0;
-    if(animateDecorations&&highEndDevice&&!state.paused)factoryVentFans.forEach((fan,index)=>{fan.rotation.y=now*.001*(index%2?1.2:-1);});
+    if(animateDecorations&&highEndDevice&&!state.paused&&factoryVentBladeMesh){
+      const ventDummy=new THREE.Object3D();
+      for(let fanIndex=0;fanIndex<factoryVentFans.length;fanIndex++){
+        const fan=factoryVentFans[fanIndex],spin=now*.001*(fanIndex%2?1.2:-1);
+        for(let blade=0;blade<5;blade++){
+          const angle=blade*Math.PI*2/5;
+          ventDummy.position.set(fan.x+Math.cos(angle)*1.55,fan.y,fan.z+Math.sin(angle)*1.55);
+          ventDummy.rotation.set(0,-angle+.38+spin,0);ventDummy.scale.set(1,1,1);ventDummy.updateMatrix();
+          factoryVentBladeMesh.setMatrixAt(fanIndex*5+blade,ventDummy.matrix);
+        }
+      }
+      factoryVentBladeMesh.instanceMatrix.needsUpdate=true;
+    }
     const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
     const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
     const animationRangeSquared=animationRange*animationRange;
