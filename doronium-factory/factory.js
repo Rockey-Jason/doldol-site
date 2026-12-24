@@ -1103,7 +1103,7 @@ function restorePlayerToSafePosition({persist=true}={}){
   S.player.x=safe.x;S.player.y=safe.y;playerMotion.x=safe.x;playerMotion.z=safe.y;
  }else{
   S.player.layer="surface";
-  const safe=findNearestSafeSurfacePosition(S.player.x,S.player.y)||findNearestSafeSurfacePosition(72,52);
+  const safe=findNearestSafeSurfacePosition(S.player.x,S.player.y)||findNearestSafeSurfacePosition(INDUSTRIAL_START_POSITION.x,INDUSTRIAL_START_POSITION.z);
   if(safe){S.player.x=safe.x;S.player.y=safe.y;playerMotion.x=safe.x;playerMotion.z=safe.y;}
  }
  playerMotion.y=0;playerMotion.velocityY=0;playerMotion.grounded=true;
@@ -1165,10 +1165,10 @@ function updateAdventureHud(){
 function enterMine(){if(S.player.layer==="mine")return;clearAdventureInput();lookPointer=null;S.player.surfacePosition={x:playerMotion.x,y:playerMotion.z,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
 function exitMine(){
  if(S.player.layer!=="mine")return;
- const pos=S.player.surfacePosition||{x:72,y:52,yaw:0,pitch:-.12,viewMode:"first"};
+ const pos=S.player.surfacePosition||{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,yaw:Math.PI,pitch:-.12,viewMode:"first"};
  clearAdventureInput();lookPointer=null;
  S.player.layer="surface";S.player.surfacePosition=null;
- S.player.x=Number(pos.x)||72;S.player.y=Number(pos.y)||52;
+ S.player.x=Number(pos.x)||INDUSTRIAL_START_POSITION.x;S.player.y=Number(pos.y)||INDUSTRIAL_START_POSITION.z;
  S.player.yaw=Number(pos.yaw)||0;S.player.pitch=Number(pos.pitch??-.12);
  S.player.viewMode=pos.viewMode||"first";
  playerMotion={...playerMotion,x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:S.player.yaw,pitch:S.player.pitch};
@@ -2605,11 +2605,11 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const bridgePlot=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!bridgePlot.ok)throw new Error("Unable to purchase bridge test plot");
     S.industrial=bridgePlot.state;S.money=bridgePlot.money;
-    S.nodes["70,50"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["70,50"]=true;
+    S.nodes["54,38"]={type:"water",amount:40,max:40,cooldown:0,seed:1};S.seen["54,38"]=true;
     addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
-    const bridgePlaced=placeBuilding("catalog_wood_bridge",70,50),bridgeWalkable=isWalkable(70,50);
+    const bridgePlaced=placeBuilding("catalog_wood_bridge",54,38),bridgeWalkable=isWalkable(54,38);
     const retiredForestCareActions=typeof useTreeGrowthItem==="undefined"&&typeof updateTreeGrowth==="undefined"&&!Object.keys(S.inventory).some(id=>["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id))&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].some(id=>RESOURCE[id]);
-    const meatTree=S.nodes["66,52"];
+    const meatTree=S.nodes["56,80"];
     const meat=harvestIndustrialProducer(S.industrial,"meatTree",100);
     const meatTreeInteraction=meat.ok&&meat.item.id==="doriMeat"&&meat.item.synthetic===false&&meatTree.type==="meatTree";
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);
@@ -2638,7 +2638,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const initial=createIndustrialState(),locked=purchaseIndustrialPlot(initial,2,2,1,100000);
    const price=calculateIndustrialFloorPrice(1),unlocked=purchaseIndustrialFloor(initial,price);
    const upperPrice=calculateIndustrialPlotPrice(2,2,1),upper=purchaseIndustrialPlot(unlocked.state,2,2,1,upperPrice);
-   return {initialFloors:initial.unlockedFloors,lockedReason:locked.reason,unlockedFloors:unlocked.state.unlockedFloors,activeFloor:unlocked.state.activeFloor,upperBought:upper.ok,baseCoreOwned:isIndustrialPlotOwned(upper.state,3,3,0),upperPlotOwned:isIndustrialPlotOwned(upper.state,2,2,1)};
+   return {initialFloors:initial.unlockedFloors,lockedReason:locked.reason,unlockedFloors:unlocked.state.unlockedFloors,activeFloor:unlocked.state.activeFloor,upperBought:upper.ok,baseCoreOwned:isIndustrialPlotOwned(upper.state,4,7,0),upperPlotOwned:isIndustrialPlotOwned(upper.state,2,2,1)};
   },
   power:()=>currentPower(),
   inspect3D:()=>world3d.inspect(),
@@ -2728,15 +2728,15 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const moneyBefore=S.money,soldBefore=S.stats.sold;sellItems();
    const moneyAfterSale=S.money,soldAfterSale=S.stats.sold;
    S.player.layer="surface";S.activeTool="pickaxe";
-   const tree={type:"meatTree",amount:1,cooldown:0,seed:123};S.nodes[surfaceKey(72,52)]=tree;
-   harvestNode(72,52,tree);
-   const farm={uid:"test-dori-farm",type:"doriFarm",x:72,y:52,progress:59,condition:100,status:"IDLE"};
+   const tree={type:"meatTree",amount:1,cooldown:0,seed:123};S.nodes[surfaceKey(56,80)]=tree;
+   harvestNode(56,80,tree);
+   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:59,condition:100,status:"IDLE"};
    tickBuilding(farm,1,{ratio:1});
    S.nodes={};S.money=10000;S.research.push("logistics");
     const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");
     S.industrial=expansion.state;S.money=expansion.money;
-    const constructionPosition={x:70,y:50};
+    const constructionPosition={x:54,y:38};
     const moneyBeforeBuild=S.money,buildingsBefore=S.buildings.length;
     const reservedMaterialBuild=placeBuilding("beltAdaptive",constructionPosition.x,constructionPosition.y);
     const construction={attempted:!!constructionPosition,placed:reservedMaterialBuild,moneyBefore:moneyBeforeBuild,moneyAfter:S.money,buildingsBefore,buildingsAfter:S.buildings.length};
