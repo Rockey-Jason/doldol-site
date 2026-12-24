@@ -1,6 +1,6 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=37";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=38";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
-import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, worldToIndustrialPlot, isIndustrialPlotOwned, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=3";
+import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, worldToIndustrialPlot, isIndustrialPlotOwned, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=4";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
@@ -1033,27 +1033,33 @@ function isIndustrialCellAccessAllowed(x,z,fromX=playerMotion.x,fromZ=playerMoti
  const cx=Math.floor(Number(x)+.5),cz=Math.floor(Number(z)+.5),fromCellX=Math.floor(Number(fromX)+.5),fromCellZ=Math.floor(Number(fromZ)+.5);
  const targetPlot=industrialPlotForCell(cx,cz),fromPlot=industrialPlotForCell(fromCellX,fromCellZ);
  const fromYard=isIndustrialYardCell(fromCellX,fromCellZ),targetYard=isIndustrialYardCell(cx,cz),gateOpen=S.industrial?.mainGateOpen===true;
+ const spine=(cellX,cellZ)=>isIndustrialGateLane(cellX)&&cellZ>=Number(S.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z)&&cellZ<Number(S.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z)+INDUSTRIAL_GRID_SIZE*INDUSTRIAL_PLOT_TILE_SIZE;
+ const fromSpine=spine(fromCellX,fromCellZ),targetSpine=spine(cx,cz);
+ if(targetSpine){
+  if(fromSpine)return true;
+  if(fromYard)return gateOpen&&isIndustrialGateLane(fromX)&&isIndustrialGateLane(x);
+  if(fromPlot)return isIndustrialPlotOwned(S.industrial,fromPlot.x,fromPlot.z,floor);
+  return false;
+ }
  if(targetPlot){
   if(!isIndustrialPlotOwned(S.industrial,targetPlot.x,targetPlot.z,floor))return false;
+  if(fromSpine)return true;
   if(fromYard)return gateOpen&&isIndustrialGateLane(fromX)&&isIndustrialGateLane(x);
   if(fromPlot)return isIndustrialPlotOwned(S.industrial,fromPlot.x,fromPlot.z,floor);
   return false;
  }
  if(targetYard){
   if(fromYard)return true;
-  return !!(fromPlot&&isIndustrialPlotOwned(S.industrial,fromPlot.x,fromPlot.z,floor)&&gateOpen&&isIndustrialGateLane(fromX)&&isIndustrialGateLane(x));
+  return !!((fromPlot||fromSpine)&&gateOpen&&isIndustrialGateLane(fromX)&&isIndustrialGateLane(x));
  }
  return false;
 }
 function toggleIndustrialGate(){
  if(S.player.layer==="mine")return false;
- const isOpen=S.industrial?.mainGateOpen===true;
- if(isOpen&&isIndustrialYardCell(Math.floor(playerMotion.x+.5),Math.floor(playerMotion.z+.5))){
-  toast("문을 닫으려면 공장 안쪽으로 이동하세요.","warn");return false;
- }
- S.industrial.mainGateOpen=!isOpen;
- toast(S.industrial.mainGateOpen?"공장 출입문이 열렸습니다.":"공장 출입문이 닫혔습니다.");
- log(S.industrial.mainGateOpen?"산업단지 출입문 개방":"산업단지 출입문 폐쇄","good");
+ const opening=S.industrial?.mainGateOpen!==true;
+ S.industrial.mainGateOpen=opening;
+ toast(opening?"공장 출입문이 열렸습니다.":"공장 출입문이 닫혔습니다.");
+ log(opening?"산업단지 출입문 개방":"산업단지 출입문 폐쇄","good");
  markDirty();drawWorld();updateAdventureHud();return true;
 }
 function isWalkable(x,y,fromX=playerMotion.x,fromY=playerMotion.z){
@@ -1751,12 +1757,9 @@ function canvasSize(){const r=canvas.getBoundingClientRect();if(!r.width||!r.hei
 function tileScreen(x,y,w,h){const size=TILE*camera.zoom;return {x:(x-camera.x)*size+w/2,y:(y-camera.y)*size+h/2,size}}
 function resolveIndustrialPlotAtPointer(clientX,clientY){
  if(S.player.viewMode!=="map"||S.player.layer==="mine")return null;
- const actual=world3d.pickIndustrialPlot?.(clientX,clientY);
- if(actual&&!isIndustrialPlotOwned(S.industrial,actual.x,actual.z,actual.floor))return actual;
- const tile=screenTile(clientX,clientY);if(tile.x<0||tile.y<0)return null;
- const plot=worldToIndustrialPlot(tile.x,tile.y,S.industrial.origin);if(!plot)return null;
- const floor=activeFactoryFloor();if(isIndustrialPlotOwned(S.industrial,plot.x,plot.z,floor))return null;
- return {...plot,floor,price:calculateIndustrialPlotPrice(plot.x,plot.z,floor)};
+ const plot=world3d.pickIndustrialPlot?.(clientX,clientY);
+ if(!plot||isIndustrialPlotOwned(S.industrial,plot.x,plot.z,plot.floor))return null;
+ return plot;
 }
 function updateIndustrialPlotTooltip(plot,clientX=null,clientY=null){
  const tooltip=$("industrial-plot-tooltip"),frame=$("world-frame");hoveredIndustrialPlot=plot||null;
@@ -2208,8 +2211,25 @@ function hydrateState(input){markSceneDirty();const incoming=input&&typeof input
  reconcileSkillMilestones();
  if(migrate){const ox=38,oz=32;S.player.x=clamp(Number(incoming.player?.x??18)+ox,0,WORLD_W-1);S.player.y=clamp(Number(incoming.player?.y??14)+oz,0,WORLD_H-1);S.player.layer="surface";S.player.mineLevel=1;S.player.surfacePosition=null;for(const b of S.buildings){b.x=clamp((Number(b.x)||0)+ox,0,WORLD_W-1);b.y=clamp((Number(b.y)||0)+oz,0,WORLD_H-1);const k=surfaceKey(b.x,b.y);delete S.nodes[k];S.flattened[k]={height:terrainHeightAt(b.x,b.y)};S.foundation[k]=true}S.player.x=clamp(S.player.x,1,WORLD_W-2);S.player.y=clamp(S.player.y,1,WORLD_H-2)}
  S.simSpeed=[1,2,3].includes(S.simSpeed)?S.simSpeed:1;S.player.x=clamp(Number(S.player.x??64),0,S.player.layer==="mine"?MINE_W-1:WORLD_W-1);S.player.y=clamp(Number(S.player.y??52),0,S.player.layer==="mine"?MINE_H-1:WORLD_H-1);S.paused=!!S.paused;S.tick=Number(S.tick)||0;S.seconds=Number(S.seconds)||8*3600;S.player.viewMode=["first","third","map"].includes(S.player.viewMode)?S.player.viewMode:"first";if(S.player.layer==="mine"&&S.player.viewMode==="map")S.player.viewMode="first";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.yaw=Number(S.player.yaw)||0;S.player.pitch=clamp(Number(S.player.pitch??-.12),-1.25,1.25);S.industrial=normalizeIndustrialState(S.industrial);S.player.floor=clamp(Math.floor(Number(S.player.floor??S.industrial.activeFloor)||0),0,Math.max(0,S.industrial.unlockedFloors-1));S.industrial.activeFloor=S.player.floor;
+  const legacyPlotScale=Number(incoming.industrial?.plotTileSize||1)!==INDUSTRIAL_PLOT_TILE_SIZE;
   if(legacyPlotScale){
-   const relocation={salesShop:[77,72],mineEntrance:[69,75],harbor:[61,72]};
+   const relocation={salesShop:[77,88],mineEntrance:[69,90],harbor:[61,88]};
+   for(const [oldKey,node] of Object.entries(S.nodes||{})){
+    if(node?.type==="factoryDoor"){delete S.nodes[oldKey];delete S.seen?.[oldKey];continue;}
+    const destination=relocation[node?.type];
+    if(destination){const newKey=destination[0]+","+destination[1];S.nodes[newKey]=node;S.seen[newKey]=true;delete S.nodes[oldKey];delete S.seen?.[oldKey];}
+   }
+  }
+  const occupiedAfterScale=new Set(S.industrial.ownedPlots||[]);
+  const preserveOwnedPlot=(x,z,floor=0)=>{
+   const plot=worldToIndustrialPlot(Number(x),Number(z),S.industrial.origin);
+   if(plot)occupiedAfterScale.add(Math.max(0,Math.floor(Number(floor)||0))+":"+plot.x+":"+plot.z);
+  };
+  for(const building of S.buildings||[])preserveOwnedPlot(building.x,building.y,building.floor);
+  if(S.player.layer!=="mine")preserveOwnedPlot(S.player.x,S.player.y,S.player.floor);
+  S.industrial.ownedPlots=[...occupiedAfterScale];
+  if(legacyPlotScale){
+   const relocation={salesShop:[77,88],mineEntrance:[69,90],harbor:[61,88]};
    for(const [oldKey,node] of Object.entries(S.nodes||{})){
     if(node?.type==="factoryDoor"){delete S.nodes[oldKey];delete S.seen?.[oldKey];continue}
     const destination=relocation[node?.type];if(!destination)continue;
