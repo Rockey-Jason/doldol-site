@@ -2384,16 +2384,20 @@ if(E2E_MODE){
   setupGatePassageTest(openGate=false){
     const previousState=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
     try{
-      S=freshState();
-      S.player={...S.player,x:68,y:83,layer:"surface",viewMode:"first"};
-      playerMotion={x:68,z:83,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+      S=freshState();S.paused=false;
+      S.player={...S.player,x:68,y:83,layer:"surface",viewMode:"first",yaw:Math.PI};
+      playerMotion={x:68,z:83,y:0,velocityY:0,grounded:true,yaw:Math.PI,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
       if(openGate)S.industrial=toggleIndustrialDoor(S.industrial).state;
-      const outward=isAdventureCellFree(68,84,false);
-      playerMotion={...playerMotion,x:68,z:84};
-      S.player.x=68;S.player.y=84;
-      const inward=isAdventureCellFree(68,83,false);
+      const beforeOut=playerMotion.z;
+      const afterOut=this.move3DKeys("w",1.25);
+      const outward=afterOut.z>beforeOut+.5;
       const outsideWallBlocked=!isAdventureCellFree(90,84,false);
       const serviceRoadEndBlocked=!isAdventureCellFree(68,102,false);
+      playerMotion={...playerMotion,x:68,z:84,yaw:0,path:[],moving:false};
+      S.player.x=68;S.player.y=84;S.player.yaw=0;
+      const beforeIn=playerMotion.z;
+      const afterIn=this.move3DKeys("w",1.25);
+      const inward=afterIn.z<beforeIn-.5;
       return {openGate,outward,inward,outsideWallBlocked,serviceRoadEndBlocked};
     }finally{S=previousState;playerMotion=previousMotion;}
   },
