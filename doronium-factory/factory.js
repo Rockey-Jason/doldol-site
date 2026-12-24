@@ -2393,12 +2393,16 @@ if(E2E_MODE){
   constructionRules(){
    S=freshState();S.player={...S.player,viewMode:"map"};S.money=1000000;
    S.inventory={wood:200,stone:200,ironPlate:200,ironOre:100,coal:100,water:50};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research.push("logistics");
-   const deniedUnowned=placeBuilding("belt",75,50);
+   const deniedX=INDUSTRIAL_ORIGIN.x+2*INDUSTRIAL_PLOT_TILE_SIZE+1;
+   const deniedZ=INDUSTRIAL_ORIGIN.z+4*INDUSTRIAL_PLOT_TILE_SIZE+1;
+   const plotX=INDUSTRIAL_ORIGIN.x+2*INDUSTRIAL_PLOT_TILE_SIZE+1;
+   const plotZ=INDUSTRIAL_ORIGIN.z+2*INDUSTRIAL_PLOT_TILE_SIZE+1;
+   const deniedUnowned=placeBuilding("belt",deniedX,deniedZ);
    const purchase=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
    if(!purchase.ok)throw new Error("Unable to purchase the industrial test plot");
    S.industrial=purchase.state;S.money=purchase.money;
-   const purchasedPlotPlaced=placeBuilding("beltAdaptive",70,50);
-   const outsideEstateBuild=placeBuilding("belt",80,60);
+   const purchasedPlotPlaced=placeBuilding("beltAdaptive",plotX,plotZ);
+   const outsideEstateBuild=placeBuilding("belt",INDUSTRIAL_ORIGIN.x+INDUSTRIAL_ESTATE_TILE_SIZE+4,60);
    drawWorld();
    return {unownedPlotBlocked:deniedUnowned===false,purchasedPlotPlaced:purchasedPlotPlaced===true,outsideEstateBlocked:outsideEstateBuild===false,plotOwned:isIndustrialPlotOwned(S.industrial,2,2,0),placed:S.buildings.map(b=>b.type)};
   },
