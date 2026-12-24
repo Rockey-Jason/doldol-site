@@ -93,6 +93,7 @@ test("save normalization rejects malformed, duplicate and out-of-world drops", (
     { id: "c", itemID: "doriMeat", x: 999, z: 2 },
     { id: "d", itemID: "doriMeat", x: 2, z: 3, synthetic: true }
   ], { worldWidth: 100, worldHeight: 100 });
-  assert.deepEqual(drops.map(drop => drop.id), ["a"]);
-  assert.equal(drops[0].synthetic, false);
+  assert.deepEqual(drops.map(drop => drop.id), ["a", "d"]);
+  assert.equal(drops.every(drop => drop.synthetic === false), true,
+    "Tree fruit must always normalize to non-synthetic provenance, regardless of an incoming flag");
 });
