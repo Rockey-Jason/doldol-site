@@ -32,7 +32,7 @@ test("plot world coordinates convert by 8 tiles and round-trip", () => {
   const world = industrialPlotToWorld(2, 6);
   assert.deepEqual(world, { x: 52, z: 68 });
   assert.deepEqual(worldToIndustrialPlot(world.x + 7, world.z + 7), { x: 2, z: 6 });
-  assert.deepEqual(industrialPlotCenterToWorld(3, 3), { x: 63.5, z: 51.5 });
+  assert.deepEqual(industrialPlotCenterToWorld(3, 3), { x: 63.5, z: 47.5 });
   assert.equal(worldToIndustrialPlot(35, 20), null);
 });
 test("v1 saves migrate plot scale and origin without losing owned plots, floor progress or producer history", () => {
@@ -79,7 +79,10 @@ test("plot walls stop movement into locked land and wall-to-wall traversal", () 
   assert.equal(isIndustrialMovementBlocked(state, 52, 52, 53, 52), true);
 });
 test("south factory gate opens for passage only when its saved state is open", () => {
-  const state = createIndustrialState();
+  const initial = createIndustrialState();
+  const entrancePlot = purchaseIndustrialPlot(initial, 4, 7, 0, 100000);
+  assert.equal(entrancePlot.ok, true);
+  const state = entrancePlot.state;
   const from = { x: 68, z: 83 }, to = { x: 68, z: 84 };
   assert.equal(isIndustrialMovementBlocked(state, from.x, from.z, to.x, to.z), true);
   assert.equal(isIndustrialMovementBlocked(state, 68, 84, 68, 83), true);
