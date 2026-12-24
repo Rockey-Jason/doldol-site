@@ -856,13 +856,18 @@ try {
     return null;
   });
   assert.ok(moveChoice, "There must be at least one walkable adjacent tile for mobile movement");
+  const beforeTouchMove = await mobile.evaluate(() => {
+    const s = window.__doroniumFactoryTest.snapshot();
+    return { x: s.player.x, y: s.player.y };
+  });
   await mobile.locator(`.move-pad [data-move="${moveChoice}"]`).click();
   await mobile.waitForTimeout(500);
   const moved = await mobile.evaluate(() => {
     const s = window.__doroniumFactoryTest.snapshot();
     return { x: s.player.x, y: s.player.y };
   });
-  assert.ok(moved.x !== 72 || moved.y !== 52, "Touch movement control must move the engineer");
+  assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
+    "Touch movement control must move the engineer from the current spawn position");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");
