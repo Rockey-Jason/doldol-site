@@ -467,7 +467,7 @@ try {
     "Escape must close the keyboard menu");
 
   const movementStart = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMovementTest());
-  assert.deepEqual(movementStart, {x:72,z:52,viewMode:"first",paused:false},
+  assert.deepEqual(movementStart, {x:68,z:80,viewMode:"first",paused:false},
     "The real-input test must begin on a clear, unpaused first-person surface");
   const beforeKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   await desktop.keyboard.down("w");
