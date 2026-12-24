@@ -70,6 +70,23 @@ function createFallbackWorld(canvas) {
       const b=buildingByCell.get(key);
       if(b){ctx.fillStyle=b.status==="RUNNING"?"#247c85":"#29485c";ctx.fillRect(px+size*.13,py+size*.13,size*.74,size*.74);ctx.strokeStyle="#75d4d7";ctx.strokeRect(px+size*.13,py+size*.13,size*.74,size*.74);ctx.font=Math.max(9,size*.38)+"px sans-serif";ctx.fillStyle="#e2f1f3";ctx.fillText(({fusion:"🌌",reactor:"🔷",solar:"☀️",doriFarm:"🌳",lab:"🔬"})[b.type]||"⚙️",px+size/2,py+size*.62);}
     }
+    if(state.industrialWorldEnabled){
+      const origin=state.industrial?.origin||INDUSTRIAL_ORIGIN,owned=new Set(state.industrial?.ownedPlots||[]),plotTiles=INDUSTRIAL_PLOT_TILE_SIZE;
+      for(let pz=0;pz<INDUSTRIAL_GRID_SIZE;pz++)for(let pxIndex=0;pxIndex<INDUSTRIAL_GRID_SIZE;pxIndex++){
+        const key=Math.max(0,Math.floor(Number(state.industrial?.activeFloor)||0))+":"+pxIndex+":"+pz;
+        if(owned.has(key))continue;
+        const x0=Number(origin.x)+pxIndex*plotTiles,z0=Number(origin.z)+pz*plotTiles;
+        const sx=left+x0*size,sy=top+z0*size,w=plotTiles*size,h=plotTiles*size;
+        ctx.fillStyle="rgba(5,14,23,.42)";ctx.fillRect(sx,sy,w,h);
+        ctx.strokeStyle="#d7b66e";ctx.lineWidth=Math.max(1,zoom*1.8);ctx.strokeRect(sx+1,sy+1,w-2,h-2);
+        if(w>72&&h>42){
+          ctx.textAlign="center";ctx.fillStyle="#ffe2a2";ctx.font="bold "+Math.max(10,Math.min(16,size*.34))+"px sans-serif";
+          ctx.fillText("잠금",sx+w/2,sy+h/2-5);
+          ctx.fillStyle="#f0f4f5";ctx.font=Math.max(9,Math.min(12,size*.25))+"px sans-serif";
+          ctx.fillText(calculateIndustrialPlotPrice(pxIndex,pz,Math.max(0,Math.floor(Number(state.industrial?.activeFloor)||0))).toLocaleString("ko-KR")+" D",sx+w/2,sy+h/2+12);
+        }
+      }
+    }
     const px=left+state.player.x*size+size/2,py=top+state.player.y*size+size/2;
     ctx.beginPath();ctx.fillStyle="#f2d28a";ctx.arc(px,py,Math.max(5,size*.18),0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#071522";ctx.font="12px sans-serif";ctx.textAlign="center";ctx.fillText("👷",px,py+4);
@@ -87,8 +104,17 @@ function createFallbackWorld(canvas) {
     return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0};
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
+  function pickIndustrialPlot(clientX,clientY){
+    const cell=pickTile(clientX,clientY),state=getState(),origin=state?.industrial?.origin||INDUSTRIAL_ORIGIN;
+    if(!cell)return null;
+    const x=Math.floor((cell.x-Number(origin.x))/INDUSTRIAL_PLOT_TILE_SIZE),z=Math.floor((cell.y-Number(origin.z))/INDUSTRIAL_PLOT_TILE_SIZE);
+    if(x<0||z<0||x>=INDUSTRIAL_GRID_SIZE||z>=INDUSTRIAL_GRID_SIZE)return null;
+    const floor=Math.max(0,Math.floor(Number(state.industrial?.activeFloor)||0)),key=floor+":"+x+":"+z;
+    if((state.industrial?.ownedPlots||[]).includes(key))return null;
+    return {x,z,floor,price:calculateIndustrialPlotPrice(x,z,floor)};
+  }
   return {
-    backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null;},pickIndustrialPlot(){return null;},setGateOpen(){},
+    backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null;},pickIndustrialPlot,setGateOpen(){},
     pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},
     orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},
     setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},
