@@ -3,9 +3,9 @@
 
 export const INDUSTRIAL_GRID_SIZE = 8;
 // One plot is a 4×4 group of the original world tiles (128m × 128m).
-export const INDUSTRIAL_PLOT_TILE_SIZE = 4;
+export const INDUSTRIAL_PLOT_TILE_SIZE = 8;
 // The origin is the north-west plot boundary in world-tile coordinates.
-export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 53, z: 36 });
+export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 37, z: 20 });
 export const INDUSTRIAL_LEGACY_ORIGIN = Object.freeze({ x: 68, z: 48 });
 export const INDUSTRIAL_CORE_PLOTS = Object.freeze([
   Object.freeze({ x: 3, z: 3 }),
