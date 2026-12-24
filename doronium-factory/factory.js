@@ -2362,9 +2362,12 @@ if(E2E_MODE){
   },
   setupBoundaryTest(){
     this.setupMovementTest();
-    playerMotion.x=60.9;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=61;S.player.y=52;
+    const westPlot=purchaseIndustrialPlot(S.industrial,0,4,0,100000);
+    if(!westPlot.ok)throw new Error("Could not prepare west-edge owned test parcel");
+    S.industrial=westPlot.state;markSceneDirty();
+    playerMotion.x=36.9;playerMotion.z=52;playerMotion.yaw=Math.PI/2;S.player.x=37;S.player.y=52;
     const after=this.move3DKeys("w",2);
-    return {after,width:WORLD_W,height:WORLD_H};
+    return {after,width:WORLD_W,height:WORLD_H,westPlotOwned:isIndustrialPlotOwned(S.industrial,0,4)};
   },
   setupCameraCollisionTest(){
     this.setupMovementTest();setViewMode("third");drawWorld();
