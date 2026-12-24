@@ -309,6 +309,14 @@ try {
   const estateVisuals = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.ok(estateVisuals.lockedPlotWallMeshes > 0, "Locked plots must render physical collision walls");
   assert.equal(estateVisuals.factoryGateLeafCount, 2, "The factory entrance must render two interactive sliding door leaves");
+  const daylightFactory = estateVisuals.factoryVisualAudit;
+  assert.equal(daylightFactory.profile, "daylight-industrial", "The factory must use the daylight industrial visual profile");
+  assert.ok(daylightFactory.roofFrameCount >= 7, "The production hall must contain a real steel portal-frame roof structure");
+  assert.equal(daylightFactory.processTankCount, 2, "The production hall must include two detailed stainless process tanks");
+  assert.equal(daylightFactory.pipeRunCount, 4, "The pipe rack must render four color-coded utility lines");
+  assert.ok(daylightFactory.roofLightCount >= 20, "The production hall must install distributed industrial lighting");
+  assert.equal(daylightFactory.industrialMaterials, true, "Factory structures must use the light industrial material set");
+  assert.equal(daylightFactory.proceduralGLBCount, 0, "Procedural Three.js models must not be misreported as plugin-generated GLB assets");
   const gateMotion = await desktop.evaluate(() => window.__doroniumFactoryTest.toggleGateForTest());
   assert.equal(gateMotion.open, true, "The main sliding gate must open from an interaction");
   await desktop.waitForFunction(() => {
