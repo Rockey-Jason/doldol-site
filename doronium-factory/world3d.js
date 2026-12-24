@@ -319,6 +319,8 @@ export function createWorld3D(canvas, getState) {
   // Smooth vertex-coloured heightfield; no stacked tile cubes.
   const terrainTileMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.97,vertexColors:true,flatShading:false});
   const firstPersonRig=new THREE.Group();gameCamera.add(firstPersonRig);
+  // Keep held tools and forearms low in the frame so the factory remains the visual focus.
+  firstPersonRig.scale.setScalar(.62);firstPersonRig.position.set(0,-.1,-.55);
   makeBox(firstPersonRig,-.52,-.58,-1.05,.25,.34,.82,mat(0x315d76,.18,.72));
   makeBox(firstPersonRig,.52,-.58,-1.05,.25,.34,.82,mat(0x315d76,.18,.72));
   makeBox(firstPersonRig,.52,-.48,-.66,.22,.24,.42,mat(0x94714e,.12,.84));
