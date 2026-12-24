@@ -787,22 +787,22 @@ export function createWorld3D(canvas, getState) {
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
       return mesh;
     };
-    const floorPad=makeBox(worldRoot,cx,-.35,cz,width,1,depth,factoryConcreteMaterial,false);
+    const floorPad=makeBox(worldRoot,cx,.71,cz,width,.16,depth,factoryConcreteMaterial,false);
     floorPad.receiveShadow=true;
     // Painted logistics lanes: the main yellow route connects the gate, loading area and production aisle.
     const paintYellow=mat(0xeab735,.04,.86),paintWhite=mat(0xf4f6f2,.02,.92),paintBlue=mat(0x347c9b,.08,.85);
     const laneX=INDUSTRIAL_GATE.centerX*tileMeters;
-    makeBox(worldRoot,laneX,.22,cz,9,.16,depth-16,paintYellow,false);
-    makeBox(worldRoot,laneX-7,.18,cz,1.4,.1,depth-20,paintWhite,false);
-    makeBox(worldRoot,laneX+7,.18,cz,1.4,.1,depth-20,paintWhite,false);
+    makeBox(worldRoot,laneX,.86,cz,9,.16,depth-16,paintYellow,false);
+    makeBox(worldRoot,laneX-7,.83,cz,1.4,.1,depth-20,paintWhite,false);
+    makeBox(worldRoot,laneX+7,.83,cz,1.4,.1,depth-20,paintWhite,false);
     for(let x=west+26;x<east-8;x+=plotTiles*tileMeters){
-      makeBox(worldRoot,x,.2,north+20,1.2,.12,depth-40,paintWhite,false);
+      makeBox(worldRoot,x,.85,north+20,1.2,.12,depth-40,paintWhite,false);
     }
     // Loading apron, wheel-stop blocks and a marked receiving bay near the front opening.
-    makeBox(worldRoot,cx,.18,south-17,width*.42,.12,10,paintBlue,false);
+    makeBox(worldRoot,cx,.85,south-17,width*.42,.12,10,paintBlue,false);
     for(let i=0;i<10;i++){
       const x=cx-width*.2+i*(width*.4/9);
-      makeBox(worldRoot,x,.26,south-31,2.5,.18,14,paintYellow,false);
+      makeBox(worldRoot,x,.9,south-31,2.5,.18,14,paintYellow,false);
     }
     for(let side of [-1,1])for(let x=west+52;x<east-30;x+=256){
       const bollard=makeCyl(worldRoot,x,.1,south-7,1.4,15,factorySafetyMaterial,12);
@@ -1157,6 +1157,32 @@ export function createWorld3D(canvas, getState) {
       const p=new THREE.PointLight(color,power,62,2);p.position.set(x,y,z);g.add(p);anim.lights??=[];anim.lights.push(p);return p;
     };
     const legs=[-10,10];
+    const isConveyor=b.type==="belt"||b.type==="beltAdaptive"||String(b.type).startsWith("industrialBelt");
+    if(!isConveyor&&b.type!=="fluidPipe"&&b.type!=="fluidValve"){
+      // Standard machine skid, isolator feet, service panels and ventilation details.
+      makeBox(g,0,1.7,0,29,2.1,29,factoryGraphiteMaterial,false);
+      for(const x of [-11.5,11.5])for(const z of [-11.5,11.5]){
+        makeCyl(g,x,3,z,1.35,3.8,factoryFrameMaterial,10);
+        makeCyl(g,x,1.05,z,2.2,.65,factorySafetyMaterial,12);
+        makeBox(g,x,4.8,z,4.1,1.2,4.1,factoryGraphiteMaterial,false);
+      }
+      // Flush access door with a dark vision screen and three physical status lamps.
+      makeBox(g,-14.1,14.5,1.5,1.1,11.5,12.5,factoryFrameMaterial,false);
+      makeBox(g,-14.78,15.4,3.0,.28,5.2,8.1,factoryBlueMaterial,false);
+      makeBox(g,-14.98,15.4,3.1,.12,3.7,6.3,factoryGlassMaterial,false);
+      for(let i=0;i<3;i++){
+        const lampMat=mat([0x4fae83,0xe5b63d,0xd65d51][i],.22,.22,[0x0e4530,0x5b3c08,0x4a1111][i]);
+        makeSphere(g,-14.92,20.4-i*2.5,-3.0,.68,lampMat);
+      }
+      // Louvered ventilation grille on the opposite service side.
+      makeBox(g,14.15,13.5,-1.5,1.1,10.5,11.5,factoryGraphiteMaterial,false);
+      for(let i=0;i<7;i++)makeBox(g,14.78,10.2+i*1.1,-1.5,.3,.34,9.2,factoryFrameMaterial,false);
+      // Compact blue drive motor, coupling and cable entry.
+      makeBox(g,0,8.8,-16.4,10.5,7.6,5.4,factoryBlueMaterial,false);
+      const motor=makeCyl(g,0,9,-19.1,3.1,5.1,factoryGraphiteMaterial,16);motor.rotation.x=Math.PI/2;
+      makeCyl(g,0,9,-21.9,2.1,1.0,factorySafetyMaterial,14).rotation.x=Math.PI/2;
+      pipe(5,9,-16,-7,9,-16,.62,factoryGraphiteMaterial);
+    }
     if(b.type==="belt"||b.type==="beltAdaptive"||String(b.type).startsWith("industrialBelt")){
       const variant=b.conveyorType||({belt:"straight",beltAdaptive:"incline"}[b.type]||"straight");
       const adaptive=b.type==="beltAdaptive"||variant==="incline";
