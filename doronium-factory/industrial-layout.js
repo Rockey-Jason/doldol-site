@@ -5,18 +5,21 @@ export const INDUSTRIAL_PLOT_TILE_SIZE = 8;
 export const INDUSTRIAL_TILE_METERS = 32;
 export const INDUSTRIAL_ESTATE_TILE_SIZE = INDUSTRIAL_GRID_SIZE * INDUSTRIAL_PLOT_TILE_SIZE;
 export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 36, z: 20 });
-export const INDUSTRIAL_CORE_PLOTS = Object.freeze([
-  Object.freeze({ x: 3, z: 3 }),
-  Object.freeze({ x: 4, z: 3 }),
-  Object.freeze({ x: 3, z: 4 }),
-  Object.freeze({ x: 4, z: 4 })
-]);
+export const INDUSTRIAL_STARTER_LAYOUT_VERSION = 2;
+export const INDUSTRIAL_STARTER_PLOTS = Object.freeze(
+  Array.from({ length: 6 }, (_, index) => Object.freeze({ x: index + 1, z: 7 }))
+);
+export const INDUSTRIAL_CORE_PLOTS = INDUSTRIAL_STARTER_PLOTS;
 export const INDUSTRIAL_STARTING_FLOOR = 0;
 export const INDUSTRIAL_GATE = Object.freeze({
   side: "south",
   centerX: INDUSTRIAL_ORIGIN.x + INDUSTRIAL_ESTATE_TILE_SIZE / 2,
   outsideDepth: 18,
   halfWidth: 1.5
+});
+export const INDUSTRIAL_START_POSITION = Object.freeze({
+  x: INDUSTRIAL_GATE.centerX,
+  z: INDUSTRIAL_ORIGIN.z + INDUSTRIAL_ESTATE_TILE_SIZE - 4
 });
 
 export const INDUSTRIAL_PRODUCERS = Object.freeze({
@@ -79,6 +82,13 @@ export function isIndustrialPlotCellBlocked(industrial, worldX, worldZ, floor = 
   const level = Math.max(0, Math.floor(Number(floor) || 0));
   return level >= state.unlockedFloors || !state.ownedPlots.includes(industrialPlotKey(level, plot.x, plot.z));
 }
+export function isIndustrialServiceRoadCell(industrial, worldX, worldZ) {
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
+  const cellX = Math.floor(Number(worldX) + .5), cellZ = Math.floor(Number(worldZ) + .5);
+  const maxZ = state.origin.z + INDUSTRIAL_ESTATE_TILE_SIZE - 1;
+  return cellZ > maxZ && cellZ <= maxZ + INDUSTRIAL_GATE.outsideDepth &&
+    Math.abs(cellX - INDUSTRIAL_GATE.centerX) <= INDUSTRIAL_GATE.halfWidth + 2;
+}
 export function isIndustrialMovementBlocked(industrial, fromX, fromZ, toX, toZ, floor = 0) {
   const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
   const fromCellX = Math.floor(Number(fromX) + .5), fromCellZ = Math.floor(Number(fromZ) + .5);
@@ -97,9 +107,7 @@ export function isIndustrialMovementBlocked(industrial, fromX, fromZ, toX, toZ, 
     return !(state.doors.factoryGateOpen && (southExit || southEntry));
   }
   if (!toInside) {
-    const onServiceRoad = toCellZ > maxZ && toCellZ <= maxZ + INDUSTRIAL_GATE.outsideDepth &&
-      Math.abs(toCellX - INDUSTRIAL_GATE.centerX) <= INDUSTRIAL_GATE.halfWidth + 2;
-    return !onServiceRoad;
+    return !isIndustrialServiceRoadCell(state, toCellX, toCellZ);
   }
   return false;
 }
@@ -107,6 +115,7 @@ export function isIndustrialMovementBlocked(industrial, fromX, fromZ, toX, toZ, 
 export function createIndustrialState() {
   return {
     version: 2,
+    starterLayoutVersion: INDUSTRIAL_STARTER_LAYOUT_VERSION,
     origin: { ...INDUSTRIAL_ORIGIN },
     plotTileSize: INDUSTRIAL_PLOT_TILE_SIZE,
     gridWidth: INDUSTRIAL_GRID_SIZE,
@@ -136,6 +145,9 @@ export function normalizeIndustrialState(value) {
   const owned = Array.isArray(value.ownedPlots)
     ? value.ownedPlots.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key))
     : fresh.ownedPlots;
+  const legacyCentralOwnership = value.starterLayoutVersion !== INDUSTRIAL_STARTER_LAYOUT_VERSION &&
+    owned.some(key => ["0:3:3", "0:4:3", "0:3:4", "0:4:4"].includes(key));
+  const legacyAccessPlots = legacyCentralOwnership ? ["0:4:5", "0:4:6"] : [];
   const maxOwnedFloor = owned.reduce((max, key) => Math.max(max, Number(key.split(":")[0]) || 0), 0);
   const unlockedFloors = Math.max(1, Math.floor(Number(value.unlockedFloors) || 1), maxOwnedFloor + 1);
   const producers = {};
@@ -150,13 +162,14 @@ export function normalizeIndustrialState(value) {
     ...fresh,
     ...value,
     version: 2,
+    starterLayoutVersion: INDUSTRIAL_STARTER_LAYOUT_VERSION,
     origin,
     plotTileSize: INDUSTRIAL_PLOT_TILE_SIZE,
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
     activeFloor: Math.min(unlockedFloors - 1, Math.max(0, Math.floor(Number(value.activeFloor) || 0))),
     unlockedFloors,
-    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned.filter(key => (Number(key.split(":")[0]) || 0) < unlockedFloors)])],
+    ownedPlots: [...new Set([...fresh.ownedPlots, ...legacyAccessPlots, ...owned.filter(key => (Number(key.split(":")[0]) || 0) < unlockedFloors)])],
     doors: { ...fresh.doors, ...(value.doors || {}), factoryGateOpen: value.doors?.factoryGateOpen === true },
     producers
   };
