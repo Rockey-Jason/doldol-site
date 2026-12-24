@@ -424,6 +424,8 @@ export function createWorld3D(canvas, getState) {
   const meatFruitStemMaterial = new THREE.MeshStandardMaterial({color:0x805b35,roughness:.7});
   const meatFruitRingMaterial = new THREE.MeshBasicMaterial({color:0xf3c66d,transparent:true,opacity:.62,depthWrite:false});
   const meatFruitSparkleMaterial = new THREE.MeshBasicMaterial({color:0xffedc4,transparent:true,opacity:.86});
+  const meatFruitSparkleGeometry = new THREE.SphereGeometry(.72,12,10);
+  const meatFruitRingGeometry = new THREE.TorusGeometry(8.6,.34,8,40);
   const meatFruitMarbleGeometry = new THREE.TubeGeometry(
     new THREE.CatmullRomCurve3([new THREE.Vector3(-.78,.06,.55),new THREE.Vector3(-.38,.22,.82),new THREE.Vector3(.05,.12,.92),new THREE.Vector3(.52,.22,.62)]),
     20,.045,6,false
@@ -1453,10 +1455,10 @@ export function createWorld3D(canvas, getState) {
       const stem=new THREE.Mesh(meatFruitStemGeometry,meatFruitStemMaterial);
       stem.position.set(0,14.2,0);stem.rotation.z=-.08;model.add(stem);
       for(const [x,y,z] of [[-4,10,4.4],[3.9,9.5,4.0]]){
-        const glint=new THREE.Mesh(new THREE.SphereGeometry(.72,12,10),meatFruitSparkleMaterial);
+        const glint=new THREE.Mesh(meatFruitSparkleGeometry,meatFruitSparkleMaterial);
         glint.position.set(x,y,z);model.add(glint);
       }
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(8.6,.34,8,40),meatFruitRingMaterial);
+      const ring=new THREE.Mesh(meatFruitRingGeometry,meatFruitRingMaterial);
       ring.rotation.x=Math.PI/2;ring.position.y=1.25;group.add(ring);
       group.userData={
         targetKind:{kind:"groundDrop",dropId:String(drop.id)},
