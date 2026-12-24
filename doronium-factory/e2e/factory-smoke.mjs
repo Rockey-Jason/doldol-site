@@ -135,7 +135,7 @@ try {
   const backend = await boot(desktop);
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop-initial.png"), fullPage: true });
   await desktop.evaluate(() => window.__doroniumFactoryTest.setViewMode("map"));
-  await desktop.waitForTimeout(450);
+  await desktop.waitForTimeout(1200);
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-estate-overview.png"), fullPage: true });
   await desktop.evaluate(() => window.__doroniumFactoryTest.setViewMode("first"));
   assert.equal(backend, "webgl", "Desktop must create the real WebGL renderer (not the fallback)");
