@@ -40,7 +40,7 @@ test("every catalog machine has a dedicated color identity for its vector icon",
 
 test("strategic view selects the orthographic estate camera and centers it on the 8x8 plots", async () => {
   const world = await read("./world3d.js");
-  assert.match(world, /else if\(activeViewMode==="map"\)\{camera=mapCamera;/);
+  assert.match(world, /else if\(activeViewMode==="map"\)\{cameraUpdate\(\);camera=mapCamera;/);
   assert.match(world, /setViewMode\(mode\)\{activeViewMode=mode==="map"\?"map"/);
   assert.match(world, /camera=mapCamera;cameraUpdate\(\)/);
   assert.match(world, /const estateCenterX=INDUSTRIAL_ORIGIN\.x\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
