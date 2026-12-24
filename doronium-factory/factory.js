@@ -2600,13 +2600,26 @@ move:(dx,dy)=>movePlayer(dx,dy),
   industrialSourcesTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="pickaxe";
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="pickaxe";S.seconds=120;
     const waterBefore=itemCount("water");
     const doriNode=S.nodes["48,80"],treeNode=S.nodes["56,80"];
+    S.industrial.producers.meatTree.nextDropAt=S.seconds+STEP;
+    harvestNode(48,80,doriNode);
+    harvestNode(56,80,treeNode);
+    const firstFur=itemCount("doriFur"),beforeDirectMeat=itemCount("doriMeat");
+    tick(STEP);
+    const drop=S.groundDrops[0]||null;
     harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
-    const firstFur=itemCount("doriFur"),firstMeat=itemCount("doriMeat");
-    harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
-    return {doriFur:firstFur,doriMeat:firstMeat,repeatDoriBlocked:itemCount("doriFur")===firstFur,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:S.industrial.producers.meatTree.cooldownUntil};
+    return {
+      doriFur:firstFur,doriMeat:itemCount("doriMeat"),meatTreeDrops:S.groundDrops.length,
+      meatDropSpawned:!!drop,meatDropNonSynthetic:drop?.synthetic===false,
+      noDirectInventoryHarvest:beforeDirectMeat===0&&itemCount("doriMeat")===0,
+      repeatDoriBlocked:itemCount("doriFur")===firstFur,
+      repeatTreeBlocked:S.groundDrops.length===1&&itemCount("doriMeat")===0,
+      furSynthetic:synthetic(S,"doriFur"),waterBefore,waterAfter:itemCount("water"),
+      doriCooldown:S.industrial.producers.dori.cooldownUntil,
+      meatNextDropAt:S.industrial.producers.meatTree.nextDropAt
+    };
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   audit:()=>({
