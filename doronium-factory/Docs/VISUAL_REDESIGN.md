@@ -13,7 +13,7 @@
 - Rebuilt the seven navigation tabs as a seven-column row; the prior five-column definition forced the seven buttons into an unsuitable grid.
 - Added explicit mobile and narrow-screen rules, visible keyboard focus, and reduced-motion overrides.
 - Updated the in-game branding and default region copy to identify the industrial estate rather than the retired planetary-survival framing.
-- Corrected the strategic-view camera switch so it selects the orthographic map camera (instead of the third-person camera) and consistently centers on the 8×8 plot estate.
+- Corrected the strategic-view camera switch so it selects the orthographic map camera (instead of the third-person camera), consistently centers on the 8×8 plot estate, and uses a tighter 900-unit camera distance / 600-unit map span calibrated to the compact industrial campus.
 
 ### 3D industrial presentation
 - Balanced the ambient, key and fill lighting and adjusted the fog color/density for a clearer industrial campus view.
