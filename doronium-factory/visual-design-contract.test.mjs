@@ -8,9 +8,11 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
   const html = await read("./index.html");
   assert.match(html, /factory\.css\?v=26/);
   assert.match(html, /academy\.css\?v=1/);
-  assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=5/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
   assert.match(html, /id="industrial-target-hint"/);
+  assert.match(html, /id="hud-ground-meat-drops"/);
+  assert.match(html, /class="top-stat meat-drop-stat"/);
 });
 
 test("the seven existing navigation panels fit the seven-column tab system", async () => {
