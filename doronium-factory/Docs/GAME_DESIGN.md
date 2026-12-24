@@ -45,3 +45,9 @@ Player health, hunger, thirst, eating, drinking, starvation/dehydration damage, 
 - The simulation is authoritative; rendering must not mutate inventory, rewards, machine production or saves.
 - Save migration must retain compatible inventory/quality/reservation data and must not claim compatibility for unknown canonical Doronium IDs.
 - Desktop and mobile browsers remain supported. Native builds and multiplayer are future work, not delivered functionality.
+
+## 2026-12-24 — South-perimeter starter frontage
+- Fresh estates begin with six contiguous owned plots along the south perimeter (grid x=1..6, z=7), not the center.
+- The main gate is centered on that six-plot frontage; the default player spawn is immediately inside it.
+- All other plots remain individually purchasable and physically enclosed by unlock walls.
+- Legacy saves retain central ownership, buildings, player position and producer history. Existing central-start saves also receive a narrow two-plot access spine to the perimeter gate.
