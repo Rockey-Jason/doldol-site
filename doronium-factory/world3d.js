@@ -6,6 +6,160 @@ let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
 
+
+let industrialAssetDocumentPromise=null;
+const industrialFamilyPrototypePromises=new Map();
+
+async function readIndustrialAssetDocument(){
+  if(!industrialAssetDocumentPromise){
+    industrialAssetDocumentPromise=(async()=>{
+      const assetUrl=new URL("./assets/industrial-equipment-mini.glb.gz.b64?v=1",import.meta.url).href;
+      const response=await fetch(assetUrl,{cache:"force-cache"});
+      if(!response.ok)throw new Error("Industrial GLB asset request failed: "+response.status);
+      const encoded=(await response.text()).replace(/\s+/g,"");
+      if(!encoded)throw new Error("Industrial GLB asset is empty");
+      const binary=atob(encoded),compressed=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)compressed[i]=binary.charCodeAt(i);
+      if(typeof DecompressionStream==="undefined")throw new Error("Gzip decompression is unavailable in this browser");
+      const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const buffer=await new Response(stream).arrayBuffer();
+      const view=new DataView(buffer);
+      if(view.getUint32(0,true)!==0x46546c67)throw new Error("Industrial asset has an invalid GLB signature");
+      if(view.getUint32(4,true)!==2)throw new Error("Only glTF 2.0 assets are supported");
+      const declaredLength=view.getUint32(8,true);
+      if(declaredLength>buffer.byteLength||declaredLength<20)throw new Error("Industrial GLB length is invalid");
+      let cursor=12,document=null,binaryChunk=null;
+      while(cursor+8<=declaredLength){
+        const chunkLength=view.getUint32(cursor,true),chunkType=view.getUint32(cursor+4,true);
+        cursor+=8;
+        if(cursor+chunkLength>declaredLength)throw new Error("Industrial GLB chunk exceeds the file boundary");
+        if(chunkType===0x4e4f534a){
+          document=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,cursor,chunkLength)).trim());
+        }else if(chunkType===0x004e4942){
+          binaryChunk=new Uint8Array(buffer,cursor,chunkLength);
+        }
+        cursor+=chunkLength;
+      }
+      if(!document||!binaryChunk)throw new Error("Industrial GLB is missing its JSON or binary chunk");
+      return {document,binaryChunk};
+    })().catch(error=>{
+      industrialAssetDocumentPromise=null;
+      throw error;
+    });
+  }
+  return industrialAssetDocumentPromise;
+}
+
+function readIndustrialAccessor(document,binaryChunk,index){
+  const accessor=document.accessors?.[index];
+  if(!accessor||accessor.sparse)throw new Error("Unsupported sparse or missing GLB accessor");
+  const view=document.bufferViews?.[accessor.bufferView];
+  if(!view||view.buffer!==0)throw new Error("Industrial GLB accessor references an unsupported buffer");
+  const componentInfo={
+    5121:{bytes:1,read:(data,offset)=>data.getUint8(offset),ArrayType:Uint8Array},
+    5123:{bytes:2,read:(data,offset)=>data.getUint16(offset,true),ArrayType:Uint16Array},
+    5125:{bytes:4,read:(data,offset)=>data.getUint32(offset,true),ArrayType:Uint32Array},
+    5126:{bytes:4,read:(data,offset)=>data.getFloat32(offset,true),ArrayType:Float32Array}
+  }[accessor.componentType];
+  const componentCount={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[accessor.type];
+  if(!componentInfo||!componentCount)throw new Error("Industrial GLB accessor type is unsupported");
+  const stride=view.byteStride||componentInfo.bytes*componentCount;
+  const start=(view.byteOffset||0)+(accessor.byteOffset||0);
+  const required=start+Math.max(0,accessor.count-1)*stride+componentInfo.bytes*componentCount;
+  if(required>binaryChunk.byteLength)throw new Error("Industrial GLB accessor exceeds its binary buffer");
+  const data=new DataView(binaryChunk.buffer,binaryChunk.byteOffset,binaryChunk.byteLength);
+  const output=new componentInfo.ArrayType(accessor.count*componentCount);
+  for(let row=0;row<accessor.count;row++){
+    for(let col=0;col<componentCount;col++){
+      output[row*componentCount+col]=componentInfo.read(data,start+row*stride+col*componentInfo.bytes);
+    }
+  }
+  return {array:output,itemSize:componentCount,count:accessor.count};
+}
+
+function createIndustrialGLBMaterial(document,index,cache){
+  if(cache.has(index))return cache.get(index);
+  const definition=document.materials?.[index]||{};
+  const pbr=definition.pbrMetallicRoughness||{};
+  const factor=pbr.baseColorFactor||[.72,.78,.8,1];
+  const material=new THREE.MeshStandardMaterial({
+    color:new THREE.Color(factor[0],factor[1],factor[2]),
+    metalness:clamp(Number(pbr.metallicFactor)||0,0,1),
+    roughness:clamp(pbr.roughnessFactor??.55,.04,1),
+    opacity:clamp(factor[3]??1,0,1),
+    transparent:definition.alphaMode==="BLEND"||(factor[3]??1)<.999,
+    depthWrite:definition.alphaMode!=="BLEND",
+    side:definition.doubleSided?THREE.DoubleSide:THREE.FrontSide
+  });
+  cache.set(index,material);
+  return material;
+}
+
+function buildIndustrialGLBPrototype(document,binaryChunk,family){
+  const root=new THREE.Group();
+  root.name="doronium-glb-"+family;
+  const materialCache=new Map();
+  let meshCount=0;
+  for(const node of document.nodes||[]){
+    if(typeof node.name!=="string"||!node.name.startsWith(family+"_")||!Number.isInteger(node.mesh))continue;
+    const nodeGroup=new THREE.Group();
+    nodeGroup.name=node.name;
+    if(Array.isArray(node.matrix)){
+      const matrix=new THREE.Matrix4().fromArray(node.matrix);
+      matrix.decompose(nodeGroup.position,nodeGroup.quaternion,nodeGroup.scale);
+    }else{
+      if(Array.isArray(node.translation))nodeGroup.position.fromArray(node.translation);
+      if(Array.isArray(node.rotation))nodeGroup.quaternion.fromArray(node.rotation);
+      if(Array.isArray(node.scale))nodeGroup.scale.fromArray(node.scale);
+    }
+    const definition=document.meshes?.[node.mesh];
+    for(const primitive of definition?.primitives||[]){
+      if(primitive.mode!==undefined&&primitive.mode!==4)throw new Error("Only triangle-list industrial meshes are supported");
+      const position=readIndustrialAccessor(document,binaryChunk,primitive.attributes?.POSITION);
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute("position",new THREE.BufferAttribute(position.array,3));
+      if(primitive.attributes?.NORMAL!==undefined){
+        const normal=readIndustrialAccessor(document,binaryChunk,primitive.attributes.NORMAL);
+        geometry.setAttribute("normal",new THREE.BufferAttribute(normal.array,3));
+      }
+      if(primitive.attributes?.TEXCOORD_0!==undefined){
+        const uv=readIndustrialAccessor(document,binaryChunk,primitive.attributes.TEXCOORD_0);
+        geometry.setAttribute("uv",new THREE.BufferAttribute(uv.array,2));
+      }
+      if(primitive.indices!==undefined){
+        const indices=readIndustrialAccessor(document,binaryChunk,primitive.indices);
+        geometry.setIndex(new THREE.BufferAttribute(indices.array,1));
+      }
+      if(!geometry.getAttribute("normal"))geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      const material=createIndustrialGLBMaterial(document,primitive.material,materialCache);
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.castShadow=true;
+      mesh.receiveShadow=true;
+      nodeGroup.add(mesh);
+      meshCount++;
+    }
+    if(nodeGroup.children.length)root.add(nodeGroup);
+  }
+  if(!meshCount)throw new Error("Industrial GLB does not contain the requested family: "+family);
+  root.userData.meshCount=meshCount;
+  return root;
+}
+
+function loadIndustrialGLBPrototype(family){
+  if(!industrialFamilyPrototypePromises.has(family)){
+    const promise=readIndustrialAssetDocument().then(({document,binaryChunk})=>
+      buildIndustrialGLBPrototype(document,binaryChunk,family)
+    ).catch(error=>{
+      industrialFamilyPrototypePromises.delete(family);
+      throw error;
+    });
+    industrialFamilyPrototypePromises.set(family,promise);
+  }
+  return industrialFamilyPrototypePromises.get(family);
+}
+
+
 function readDeviceFacts(canvas) {
   const rect = canvas?.getBoundingClientRect?.() || { width: 1280, height: 720 };
   const nav = typeof navigator !== "undefined" ? navigator : {};
@@ -807,9 +961,11 @@ export function createWorld3D(canvas, getState) {
     }
     commitNodeBatches();
   }
-  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,gateColumnClearance:true};
+  let factoryBuildEpoch=0;
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
   let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
+    factoryVisualAudit.glbAssetLoadedCount=0;factoryVisualAudit.glbAssetFailedCount=0;
     const west=(ox+plotTiles)*tileMeters,east=(ox+7*plotTiles)*tileMeters;
     const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.45)*tileMeters;
     const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
@@ -1007,6 +1163,26 @@ export function createWorld3D(canvas, getState) {
       makeBox(tank,0,7,0,32,2,32,factoryFrameMaterial,false);
       if(highEndDevice){const lamp=new THREE.PointLight(0xd5f2ff,.16,58,2);lamp.position.set(0,54,0);tank.add(lamp);}
     }
+    // Full-size imported GLB equipment is loaded independently; the detailed native
+    // Three.js versions remain visible until each corresponding model is ready.
+    const assetEpoch=factoryBuildEpoch;
+    // The vertical stainless tanks retain their detailed native geometry; only
+    // the enclosed production cell and packaging conveyor use imported GLB families.
+    const productionX=west+width*.26,packagingX=west+width*.74,equipmentZ=north+depth*.66;
+    const productionFallback=new THREE.Group();productionFallback.position.set(productionX,0,equipmentZ);worldRoot.add(productionFallback);
+    makeBox(productionFallback,0,3,0,27,6,19,factoryGraphiteMaterial,false);
+    makeBox(productionFallback,0,12,0,23,12,17,factoryWallMaterial,false);
+    makeBox(productionFallback,0,12,9,13,7,1.2,factoryGlassMaterial,false);
+    makeBox(productionFallback,-11,9,0,2,18,18,factorySafetyMaterial,false);
+    makeBox(productionFallback,11,9,0,2,18,18,factorySafetyMaterial,false);
+    const packagingFallback=new THREE.Group();packagingFallback.position.set(packagingX,0,equipmentZ);worldRoot.add(packagingFallback);
+    makeBox(packagingFallback,0,2,0,35,4,12,factoryGraphiteMaterial,false);
+    makeBox(packagingFallback,0,4,0,34,1,9,mat(0x252d31,.08,.86),false);
+    for(const z of [-7,7])makeBox(packagingFallback,0,8,z,35,2,1.1,factorySafetyMaterial,false);
+    makeBox(packagingFallback,-10,10,0,11,10,12,factoryWallMaterial,false);
+    makeBox(packagingFallback,9,8,0,8,7,8,factoryBlueMaterial,false);
+    attachIndustrialGLB("production",productionX,equipmentZ,1.85,productionFallback,assetEpoch);
+    attachIndustrialGLB("packaging",packagingX,equipmentZ,1.8,packagingFallback,assetEpoch);
     // A compact pump skid at the end of the pipe rack.
     const pumpX=east-36,pumpZ=north+depth*.5;
     const pump=new THREE.Group();pump.position.set(pumpX,0,pumpZ);worldRoot.add(pump);
@@ -1027,8 +1203,43 @@ export function createWorld3D(canvas, getState) {
       for(const y of [40,58,76])queueCampusBox(x,y,backZ+.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial);
     }
     flushCampusBoxBatches();
-    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,pbrMetalTextures:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
+    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:factoryVisualAudit.glbAssetLoadedCount||0,glbAssetFailedCount:factoryVisualAudit.glbAssetFailedCount||0,pluginGeneratedGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,pbrMetalTextures:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
   }
+
+  function attachIndustrialGLB(family,x,z,scale,fallbackGroup,epoch){
+    const holder=new THREE.Group();
+    holder.name="doronium-glb-instance-"+family;
+    holder.position.set(x,0,z);
+    holder.scale.setScalar(scale);
+    holder.visible=false;
+    worldRoot.add(holder);
+    loadIndustrialGLBPrototype(family).then(prototype=>{
+      if(epoch!==factoryBuildEpoch||holder.parent!==worldRoot)return;
+      const instance=prototype.clone(true);
+      // worldRoot rebuilds dispose scene-owned resources. Give every GLB
+      // placement independent geometry/material resources so the cached
+      // immutable prototype remains safe for later scene rebuilds.
+      instance.traverse(object=>{
+        if(!object.isMesh)return;
+        object.geometry=object.geometry.clone();
+        object.material=Array.isArray(object.material)
+          ?object.material.map(material=>material.clone())
+          :object.material.clone();
+      });
+      instance.visible=true;
+      holder.add(instance);
+      holder.visible=true;
+      if(fallbackGroup)fallbackGroup.visible=false;
+      factoryVisualAudit.glbAssetLoadedCount=(factoryVisualAudit.glbAssetLoadedCount||0)+1;
+    }).catch(error=>{
+      if(epoch!==factoryBuildEpoch||holder.parent!==worldRoot)return;
+      holder.visible=false;
+      if(fallbackGroup)fallbackGroup.visible=true;
+      factoryVisualAudit.glbAssetFailedCount=(factoryVisualAudit.glbAssetFailedCount||0)+1;
+      console.warn("Doronium industrial GLB family fallback:",family,error);
+    });
+  }
+
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
     const size=INDUSTRIAL_GRID_SIZE,plotTiles=INDUSTRIAL_PLOT_TILE_SIZE,tileMeters=INDUSTRIAL_TILE_METERS;
@@ -1197,6 +1408,7 @@ export function createWorld3D(canvas, getState) {
     }
   }
   function rebuild(state){
+    factoryBuildEpoch++;
     clear(worldRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);terrainChunks.length=0;nodeGroupsByKey.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
     if(state.industrialWorldEnabled)buildIndustrialEstate(state);
     else{
