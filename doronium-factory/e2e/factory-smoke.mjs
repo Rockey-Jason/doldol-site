@@ -133,6 +133,7 @@ try {
   desktop.setDefaultTimeout(120000);
   capture(desktop, "desktop");
   const backend = await boot(desktop);
+  await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop-initial.png"), fullPage: true });
   assert.equal(backend, "webgl", "Desktop must create the real WebGL renderer (not the fallback)");
   assert.equal(await desktop.locator("#eat-button").count(),0,"The industrial game must not expose an eating action");
   assert.equal(await desktop.locator("#drink-button").count(),0,"The industrial game must not expose a drinking action");
@@ -769,6 +770,7 @@ try {
   const mobile = await mobileContext.newPage();
   capture(mobile, "mobile-emulation");
   const mobileBackend = await boot(mobile);
+  await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-initial.png"), fullPage: true });
   assert.equal(mobileBackend, "webgl", "Mobile-emulation browser must initialize WebGL");
   const mobileProfile = await mobile.evaluate(() => window.__doroniumFactoryTest.inspectPerformance());
   assert.equal(mobileProfile.deviceProfile.compactDevice, true,
