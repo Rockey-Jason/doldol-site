@@ -777,8 +777,9 @@ export function createWorld3D(canvas, getState) {
   let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,concreteFloor:true,proceduralGLBCount:0};
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     const west=(ox+plotTiles)*tileMeters,east=(ox+7*plotTiles)*tileMeters;
-    const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.12)*tileMeters;
+    const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.45)*tileMeters;
     const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
+    const gateX=INDUSTRIAL_GATE.centerX*tileMeters;
     const eaveY=108,ridgeY=132,halfDepth=depth/2+10;
     const roofAngle=Math.atan2(ridgeY-eaveY,halfDepth),roofPanelDepth=Math.sqrt(halfDepth*halfDepth+(ridgeY-eaveY)**2);
     const beamBetween=(a,b,thickness,material)=>{
@@ -811,7 +812,13 @@ export function createWorld3D(canvas, getState) {
     }
     // A wide, open-sided steel portal hall. The open bays preserve all supplier and player routes.
     const columnPositions=[];
-    for(let i=0;i<=6;i++)columnPositions.push(west+20+((width-40)/6)*i);
+    for(let i=0;i<=6;i++){
+      const x=west+20+((width-40)/6)*i;
+      // Keep the central loading gate completely clear of vertical portal columns.
+      if(Math.abs(x-gateX)>112)columnPositions.push(x);
+    }
+    columnPositions.push(gateX-112,gateX+112);
+    columnPositions.sort((a,b)=>a-b);
     const frontZ=south-9,backZ=north+9,roofFrames=[];
     for(const x of columnPositions){
       for(const z of [frontZ,backZ]){
