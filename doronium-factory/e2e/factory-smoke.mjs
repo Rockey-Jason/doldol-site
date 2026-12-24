@@ -312,6 +312,8 @@ try {
   const daylightFactory = estateVisuals.factoryVisualAudit;
   assert.equal(daylightFactory.profile, "daylight-industrial", "The factory must use the daylight industrial visual profile");
   assert.ok(daylightFactory.roofFrameCount >= 7, "The production hall must contain a real steel portal-frame roof structure");
+  assert.ok(daylightFactory.batchedStructureGroups <= 12, "The factory hall structure must be grouped into a small number of GPU batches");
+  assert.ok(daylightFactory.batchedStructureParts >= 80, "Most structural members must be instanced rather than submitted as individual draw calls");
   assert.equal(daylightFactory.processTankCount, 2, "The production hall must include two detailed stainless process tanks");
   assert.equal(daylightFactory.pipeRunCount, 4, "The pipe rack must render four color-coded utility lines");
   assert.ok(daylightFactory.roofLightCount >= 20, "The production hall must install distributed industrial lighting");
@@ -459,7 +461,7 @@ try {
   assert.ok(rendererAudit.scene.nodeBatchDrawCalls <= 12, "Trees, Dori trees and water should be rendered in a small number of instanced batches");
   assert.ok(rendererAudit.scene.nodeBatchInstances > 0, "Visible surface resources must be present in instanced batches");
   assert.equal(rendererAudit.scene.terrainChunkCount, 1, "The factory floor should render as one large ground platform");
-  assert.ok(rendererAudit.performance.drawCalls < 180, "The initial scene should avoid excessive WebGL draw calls");
+  assert.ok(rendererAudit.performance.drawCalls < 180, "The initial scene should avoid excessive WebGL draw calls (actual: " + rendererAudit.performance.drawCalls + ")");
   assert.equal(rendererAudit.scene.terrainGeometryType, "PlaneGeometry", "The industrial estate must use a single purpose-built floor platform");
   assert.equal(rendererAudit.scene.terrainSurfaceModel, "", "The old outdoor heightfield is no longer part of the active industrial yard");
   assert.equal(rendererAudit.scene.terrainVertexCount, 4, "The fixed platform geometry must avoid unnecessary outdoor terrain subdivisions");
