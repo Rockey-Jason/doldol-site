@@ -45,6 +45,8 @@ test("strategic view selects the orthographic estate camera and centers it on th
   assert.match(world, /camera=mapCamera;cameraUpdate\(\)/);
   assert.match(world, /const span=600\/zoom/);
   assert.match(world, /const distance=900,horizontal=Math\.cos\(pitch\)\*distance/);
+  assert.match(world, /scene\.fog\.density=Math\.min\(currentTierConfig\.fogDensity,\.00014\)/);
+  assert.match(world, /else\{scene\.fog\.density=currentTierConfig\.fogDensity;updateGameCamera\(state\);\}/);
   assert.match(world, /const estateCenterX=INDUSTRIAL_ORIGIN\.x\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
   assert.match(world, /const estateCenterZ=INDUSTRIAL_ORIGIN\.z\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
 });
