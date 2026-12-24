@@ -38,6 +38,15 @@ test("every catalog machine has a dedicated color identity for its vector icon",
   for (const id of ids) assert.ok(art.includes(`${id}:[`), `missing machine style: ${id}`);
 });
 
+test("strategic view selects the orthographic estate camera and centers it on the 8x8 plots", async () => {
+  const world = await read("./world3d.js");
+  assert.match(world, /else if\(activeViewMode==="map"\)\{camera=mapCamera;/);
+  assert.match(world, /setViewMode\(mode\)\{activeViewMode=mode==="map"\?"map"/);
+  assert.match(world, /camera=mapCamera;cameraUpdate\(\)/);
+  assert.match(world, /const estateCenterX=INDUSTRIAL_ORIGIN\.x\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
+  assert.match(world, /const estateCenterZ=INDUSTRIAL_ORIGIN\.z\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
+});
+
 test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {
   const world = await read("./world3d.js");
   assert.match(world, /const roadPaint=\[\]/);
