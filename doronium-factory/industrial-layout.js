@@ -126,7 +126,7 @@ export function createIndustrialState() {
     doors: { factoryGateOpen: false },
     producers: {
       dori: { cooldownUntil: 0, harvests: 0 },
-      meatTree: { cooldownUntil: 0, harvests: 0, nextDropAt: 0, dropsSpawned: 0 }
+      meatTree: { cooldownUntil: 0, harvests: 0, nextDropAt: 0, pendingDropAt: 0, dropsSpawned: 0 }
     },
     sales: { unpackaged: true, packagedStages: [1, 2, 3] }
   };
@@ -157,6 +157,7 @@ export function normalizeIndustrialState(value) {
       cooldownUntil: Math.max(0, Number(source.cooldownUntil) || 0),
       harvests: Math.max(0, Math.floor(Number(source.harvests) || 0)),
       nextDropAt: Number.isFinite(Number(source.nextDropAt)) ? Math.max(0, Number(source.nextDropAt)) : 0,
+      pendingDropAt: Number.isFinite(Number(source.pendingDropAt)) ? Math.max(0, Number(source.pendingDropAt)) : 0,
       dropsSpawned: Math.max(0, Math.floor(Number(source.dropsSpawned) || 0))
     };
   }
