@@ -52,6 +52,22 @@ test("catch-up creates due drops but never exceeds the tree capacity", () => {
   assert.equal(nodes["56,80"].nextMeatDropAt, 100 + MEAT_TREE_DROP_INTERVAL_SECONDS * 21);
 });
 
+test("full ground storage advances and persists its next production deadline", () => {
+  const drops = Array.from({ length: MEAT_TREE_DROP_CAPACITY }, (_, index) => ({
+    id: "meat:56,80:" + (index + 1), itemID: "doriMeat", qty: 1, x: 56, z: 80,
+    createdAt: 0, quality: 90, purity: 90, synthetic: false
+  }));
+  const nodes = fixture({ nextMeatDropAt: 100, meatDrops: drops });
+  const first = advanceMeatTreeProduction(nodes, 100);
+  assert.equal(first.count, 0);
+  assert.equal(nodes["56,80"].meatDrops.length, MEAT_TREE_DROP_CAPACITY);
+  assert.equal(nodes["56,80"].nextMeatDropAt, 160);
+  assert.equal(advanceMeatTreeProduction(nodes, 101).count, 0);
+  assert.equal(nodes["56,80"].nextMeatDropAt, 160);
+  nodes["56,80"].meatDrops.pop();
+  assert.equal(advanceMeatTreeProduction(nodes, 159).count, 0);
+  assert.equal(advanceMeatTreeProduction(nodes, 160).count, 1);
+});
 test("drop ids and positions remain deterministic for the same tree seed", () => {
   const left = fixture({ nextMeatDropAt: 60 });
   const right = fixture({ nextMeatDropAt: 60 });
