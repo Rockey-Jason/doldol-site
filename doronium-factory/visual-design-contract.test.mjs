@@ -30,6 +30,14 @@ test("visual stylesheet includes accessible focus, responsive and reduced-motion
   assert.match(css, /:focus-visible/);
 });
 
+test("every catalog machine has a dedicated color identity for its vector icon", async () => {
+  const art = await read("./factory-item-art.js");
+  const catalog = await read("./catalog.js");
+  const ids = [...new Set([...catalog.matchAll(/^\\s*\\["(machine_[^"]+)"/gm)].map(match => match[1]))];
+  assert.equal(ids.length, 52);
+  for (const id of ids) assert.ok(art.includes(`${id}:[`), `missing machine style: ${id}`);
+});
+
 test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {
   const world = await read("./world3d.js");
   assert.match(world, /const roadPaint=\[\]/);
