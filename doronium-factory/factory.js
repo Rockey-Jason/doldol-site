@@ -2557,7 +2557,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    }finally{S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   meatTreeDropFlowTest(){
-   const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
+   const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,originalPicker=world3d.pickTarget;
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
     playerMotion={...playerMotion,x:56,z:80,y:0,path:[],moving:false};
@@ -2569,8 +2569,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const visual=world3d.inspect(),drop=tree.meatDrops[0];
     const savedTree=JSON.parse(JSON.stringify(tree));
     const persisted=!!findMeatDropById({"56,80":savedTree},drop?.id);
+    world3d.pickTarget=()=>({kind:"meatDrop",dropId:drop.id});
+    playerMotion.x=drop.x+8;playerMotion.z=drop.z;S.player.x=playerMotion.x;S.player.y=playerMotion.z;
+    adventureKeys.add("e");performAdventureAction();adventureKeys.delete("e");
+    const rangeRejected=itemCount("doriMeat")===0&&tree.meatDrops.some(item=>item.id===drop.id);
     playerMotion.x=drop.x;playerMotion.z=drop.z;S.player.x=drop.x;S.player.y=drop.z;
-    const collected=drop?collectMeatDrop(drop.id):false;
+    adventureKeys.add("e");performAdventureAction();adventureKeys.delete("e");
+    const collected=itemCount("doriMeat")===1&&tree.meatDrops.length===0;
     const inventoryCount=itemCount("doriMeat"),gathered=S.stats.gathered.doriMeat||0,producedCount=S.stats.produced.doriMeat||0;
     const remaining=tree.meatDrops.length;
     const secondSchedule=tree.nextMeatDropAt;
@@ -2580,8 +2585,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     tickBuilding(farm,.1,{ratio:1});
     const automaticOutput=farm.output?.id==="doriMeat"&&farm.output?.qty===1;
     const automaticDropRemoved=!tree.meatDrops.some(item=>item.id===automatedSpawn.spawned[0]?.drop.id);
-    return {earlySpawn:early.count,spawned:produced.count,pickupMeshCount:visual.groundMeatPickupCount,pickupIDs:visual.groundMeatPickupIDs,persisted,collected,inventoryCount,gathered,producedCount,remaining,automatedSpawn:automatedSpawn.count,automaticOutput,automaticDropRemoved,runtimeValid:validateRuntimeState(S).valid};
-   }finally{S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
+    return {earlySpawn:early.count,spawned:produced.count,pickupMeshCount:visual.groundMeatPickupCount,pickupIDs:visual.groundMeatPickupIDs,persisted,rangeRejected,collected,inventoryCount,gathered,producedCount,remaining,automatedSpawn:automatedSpawn.count,automaticOutput,automaticDropRemoved,runtimeValid:validateRuntimeState(S).valid};
+   }finally{world3d.pickTarget=originalPicker;adventureKeys.delete("e");S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   industrialSourcesTest(){
    const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
