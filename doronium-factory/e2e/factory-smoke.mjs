@@ -324,7 +324,7 @@ try {
   assert.equal(floorSystem.unlockedFloors, 2, "Purchasing the next floor must unlock a new 8x8 layer");
   assert.equal(floorSystem.activeFloor, 1, "The purchased floor must become active");
   assert.equal(floorSystem.upperBought, true, "Upper-floor plots must be purchased individually");
-  assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the starter core");
+  assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the six-plot starter frontage");
   assert.equal(floorSystem.upperPlotOwned, true, "Plot ownership must be scoped to its floor");
   assert.deepEqual(audit.industrialNodeTypes, ["harbor","meatTree","mineEntrance","salesShop","wildDori"], "The starter strip must provide Dori, the meat tree, sales shop, harbor and mine access; the gate is part of the perimeter wall");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
