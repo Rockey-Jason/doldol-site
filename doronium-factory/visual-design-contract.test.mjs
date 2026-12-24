@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
+
+test("industrial visual layer is loaded after the base and academy styles", async () => {
+  const html = await read("./index.html");
+  assert.match(html, /factory\.css\?v=26/);
+  assert.match(html, /academy\.css\?v=1/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=1/);
+  assert.match(html, /id="game-root" class="industrial-skin"/);
+});
+
+test("the seven existing navigation panels fit the seven-column tab system", async () => {
+  const html = await read("./index.html");
+  const nav = html.match(/<nav class="main-tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || "";
+  assert.equal((nav.match(/class="main-tab(?:\s|")/g) || []).length, 7);
+  for (const panel of ["build", "factory", "inventory", "catalog", "research", "mission", "academy"]) {
+    assert.ok(nav.includes(`data-panel="${panel}"`), `missing navigation tab: ${panel}`);
+  }
+});
+
+test("visual stylesheet includes accessible focus, responsive and reduced-motion rules", async () => {
+  const css = await read("./industrial-visual-upgrade.css");
+  assert.match(css, /\.main-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(7,/s);
+  assert.match(css, /@media\s*\(max-width:\s*760px\)/);
+  assert.match(css, /@media\s*\(max-width:\s*420px\)/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(css, /:focus-visible/);
+});
+
+test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {
+  const world = await read("./world3d.js");
+  assert.match(world, /const roadPaint=\[\]/);
+  assert.match(world, /new THREE\.LineSegments\(roadPaintGeometry/);
+  assert.match(world, /const collectionRig=new THREE\.Group\(\)/);
+  assert.match(world, /collectionRing/);
+});
