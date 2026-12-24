@@ -44,8 +44,6 @@ const MACHINE_STYLE = Object.freeze({
   machine_packager_1:["#e7c77f","#775b37","#fff3cd"],
   machine_packager_2:["#e7c77f","#775b37","#fff3cd"],
   machine_packager_3:["#e7c77f","#775b37","#fff3cd"],
-  machine_storage:["#e7c77f","#775b37","#fff3cd"],
-  machine_conveyor:["#8bdce5","#285f72","#e7ffff"],
   machine_maglev_conveyor:["#8bdce5","#285f72","#e7ffff"],
   machine_rapid_cooler:["#9de7ef","#3b7886","#eaffff"],
   machine_dori_harvester:["#bdc9d1","#4b5c6a","#f0f7fa"],
@@ -76,7 +74,6 @@ const MACHINE_STYLE = Object.freeze({
   machine_quality_checker:["#c5b5ff","#564b91","#f0eaff"],
   machine_auto_quality_checker:["#c5b5ff","#564b91","#f0eaff"],
   machine_doronium_compressor:["#ffc17d","#914a31","#fff0cf"],
-  machine_doronium_fusion:["#c5b5ff","#564b91","#f0eaff"],
   machine_resource_copier:["#c5b5ff","#564b91","#f0eaff"],
   machine_item_copier:["#c5b5ff","#564b91","#f0eaff"],
   machine_harvester:["#e9a1a9","#833f4a","#fff0d7"]
