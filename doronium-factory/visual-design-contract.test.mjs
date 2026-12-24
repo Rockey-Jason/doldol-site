@@ -43,6 +43,8 @@ test("strategic view selects the orthographic estate camera and centers it on th
   assert.match(world, /else if\(activeViewMode==="map"\)\{cameraUpdate\(\);camera=mapCamera;/);
   assert.match(world, /setViewMode\(mode\)\{activeViewMode=mode==="map"\?"map"/);
   assert.match(world, /camera=mapCamera;cameraUpdate\(\)/);
+  assert.match(world, /const span=600\/zoom/);
+  assert.match(world, /const distance=900,horizontal=Math\.cos\(pitch\)\*distance/);
   assert.match(world, /const estateCenterX=INDUSTRIAL_ORIGIN\.x\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
   assert.match(world, /const estateCenterZ=INDUSTRIAL_ORIGIN\.z\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
 });
