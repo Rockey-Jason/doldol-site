@@ -285,6 +285,18 @@ try {
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
   assert.equal(audit.industrialOwnedPlotCount, 4, "The central four starting plots must be owned");
   assert.equal(audit.industrialFloorCount, 1, "A fresh industrial estate must begin with one unlocked floor");
+  const plotAndGate = await desktop.evaluate(() => window.__doroniumFactoryTest.plotAndGateSystemTest());
+  assert.equal(plotAndGate.plotTileSize, 8, "Each industrial plot must occupy an 8x8 world-tile footprint");
+  assert.equal(plotAndGate.estateTileSize, 64, "The 8x8 parcel estate must span 64 world tiles in each direction");
+  assert.equal(plotAndGate.ownedCellOpen, true, "The central starting factory must remain traversable after save migration");
+  assert.equal(plotAndGate.lockedCellBlocked, true, "A locked parcel must reject movement");
+  assert.equal(plotAndGate.closedGateBlocked, true, "The closed main gate must block passage");
+  assert.equal(plotAndGate.openGatePassable, true, "Opening the gate must permit passage through its threshold");
+  assert.equal(plotAndGate.migrationPreservesCore, true, "Version-one saves must retain their central starter plots and producer progress");
+  assert.equal(plotAndGate.gateDefaultClosed, true, "Fresh factory saves must begin with the gate closed");
+  const estateVisuals = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
+  assert.ok(estateVisuals.lockedPlotWallMeshes > 0, "Locked plots must render physical collision walls");
+  assert.equal(estateVisuals.factoryGateLeafCount, 2, "The factory entrance must render two interactive sliding door leaves");
   const floorSystem = await desktop.evaluate(() => window.__doroniumFactoryTest.floorSystemTest());
   assert.equal(floorSystem.initialFloors, 1, "A fresh factory starts with one floor");
   assert.equal(floorSystem.lockedReason, "FLOOR_LOCKED", "An upper floor must be purchased before its plots can be unlocked");
@@ -501,7 +513,7 @@ try {
   assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
-  assert.ok(worldBoundary.after.x >= 60.3 && worldBoundary.after.x < 60.6,
+  assert.ok(worldBoundary.after.x >= 36.3 && worldBoundary.after.x < 36.6 && worldBoundary.westPlotOwned,
     "Movement must remain inside the west world boundary without escaping the map");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
@@ -680,6 +692,8 @@ try {
   assert.equal(restoredSave.money, saveProbe.money, "Currency must survive a full page reload");
   assert.equal(restoredSave.player.x, saveProbe.x, "Player X position must survive a full page reload");
   assert.equal(restoredSave.player.y, saveProbe.y, "Player Y position must survive a full page reload");
+  assert.equal(saveProbe.ownedPlot, true, "The persistence fixture must begin with its large parcel owned");
+  assert.equal(restoredSave.industrial.ownedPlots.includes("0:5:5"), true, "Purchased plot ownership must survive a full page reload");
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");

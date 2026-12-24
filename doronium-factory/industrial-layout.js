@@ -1,8 +1,10 @@
-/* Doronium Factory — fixed industrial estate, plot ownership and producer rules.
+/* Doronium Factory — 8×8 large industrial plots, ownership, gate and producer rules.
    Pure simulation data: no renderer, DOM, storage or network dependencies. */
-
 export const INDUSTRIAL_GRID_SIZE = 8;
-export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 68, z: 48 });
+export const INDUSTRIAL_PLOT_TILE_SIZE = 8;
+export const INDUSTRIAL_TILE_METERS = 32;
+export const INDUSTRIAL_ESTATE_TILE_SIZE = INDUSTRIAL_GRID_SIZE * INDUSTRIAL_PLOT_TILE_SIZE;
+export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 36, z: 20 });
 export const INDUSTRIAL_CORE_PLOTS = Object.freeze([
   Object.freeze({ x: 3, z: 3 }),
   Object.freeze({ x: 4, z: 3 }),
@@ -10,24 +12,16 @@ export const INDUSTRIAL_CORE_PLOTS = Object.freeze([
   Object.freeze({ x: 4, z: 4 })
 ]);
 export const INDUSTRIAL_STARTING_FLOOR = 0;
+export const INDUSTRIAL_GATE = Object.freeze({
+  side: "south",
+  centerX: INDUSTRIAL_ORIGIN.x + INDUSTRIAL_ESTATE_TILE_SIZE / 2,
+  outsideDepth: 18,
+  halfWidth: 1.5
+});
 
 export const INDUSTRIAL_PRODUCERS = Object.freeze({
-  dori: Object.freeze({
-    id: "dori",
-    label: "돌이",
-    output: "doriFur",
-    cooldownSeconds: 45,
-    quality: 92,
-    purity: 96
-  }),
-  meatTree: Object.freeze({
-    id: "meatTree",
-    label: "고기가 자라는 나무",
-    output: "doriMeat",
-    cooldownSeconds: 60,
-    quality: 90,
-    purity: 90
-  })
+  dori: Object.freeze({ id: "dori", label: "돌이", output: "doriFur", cooldownSeconds: 45, quality: 92, purity: 96 }),
+  meatTree: Object.freeze({ id: "meatTree", label: "고기가 자라는 나무", output: "doriMeat", cooldownSeconds: 60, quality: 90, purity: 90 })
 });
 
 export const INDUSTRIAL_CONVEYORS = Object.freeze({
@@ -48,33 +42,79 @@ export const INDUSTRIAL_CONVEYORS = Object.freeze({
 export function industrialPlotKey(floor, x, z) {
   return `${Math.max(0, Math.floor(Number(floor) || 0))}:${Math.floor(Number(x))}:${Math.floor(Number(z))}`;
 }
-
 export function isIndustrialPlotInBounds(x, z) {
   const px = Number(x), pz = Number(z);
-  return Number.isInteger(px) && Number.isInteger(pz) &&
-    px >= 0 && pz >= 0 && px < INDUSTRIAL_GRID_SIZE && pz < INDUSTRIAL_GRID_SIZE;
+  return Number.isInteger(px) && Number.isInteger(pz) && px >= 0 && pz >= 0 && px < INDUSTRIAL_GRID_SIZE && pz < INDUSTRIAL_GRID_SIZE;
 }
-
 export function worldToIndustrialPlot(worldX, worldZ, origin = INDUSTRIAL_ORIGIN) {
-  const x = Math.floor(Number(worldX) - Number(origin.x));
-  const z = Math.floor(Number(worldZ) - Number(origin.z));
+  const x = Math.floor((Number(worldX) - Number(origin.x)) / INDUSTRIAL_PLOT_TILE_SIZE);
+  const z = Math.floor((Number(worldZ) - Number(origin.z)) / INDUSTRIAL_PLOT_TILE_SIZE);
   return isIndustrialPlotInBounds(x, z) ? { x, z } : null;
 }
-
 export function industrialPlotToWorld(x, z, origin = INDUSTRIAL_ORIGIN) {
   if (!isIndustrialPlotInBounds(x, z)) return null;
-  return { x: Number(origin.x) + Number(x), z: Number(origin.z) + Number(z) };
+  return { x: Number(origin.x) + Number(x) * INDUSTRIAL_PLOT_TILE_SIZE, z: Number(origin.z) + Number(z) * INDUSTRIAL_PLOT_TILE_SIZE };
+}
+export function industrialPlotCenterToWorld(x, z, origin = INDUSTRIAL_ORIGIN) {
+  const topLeft = industrialPlotToWorld(x, z, origin);
+  return topLeft ? { x: topLeft.x + (INDUSTRIAL_PLOT_TILE_SIZE - 1) / 2, z: topLeft.z + (INDUSTRIAL_PLOT_TILE_SIZE - 1) / 2 } : null;
+}
+export function isIndustrialCellInsideEstate(x, z, origin = INDUSTRIAL_ORIGIN) {
+  const px = Number(x), pz = Number(z);
+  return Number.isFinite(px) && Number.isFinite(pz) &&
+    px >= origin.x && pz >= origin.z &&
+    px < origin.x + INDUSTRIAL_ESTATE_TILE_SIZE &&
+    pz < origin.z + INDUSTRIAL_ESTATE_TILE_SIZE;
+}
+export function isIndustrialPlotOwned(industrial, x, z, floor = 0) {
+  if (!isIndustrialPlotInBounds(x, z)) return false;
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
+  const level = Math.max(0, Math.floor(Number(floor) || 0));
+  return level < state.unlockedFloors && state.ownedPlots.includes(industrialPlotKey(level, x, z));
+}
+export function isIndustrialPlotCellBlocked(industrial, worldX, worldZ, floor = 0) {
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
+  const plot = worldToIndustrialPlot(worldX, worldZ, state.origin);
+  if (!plot) return false;
+  const level = Math.max(0, Math.floor(Number(floor) || 0));
+  return level >= state.unlockedFloors || !state.ownedPlots.includes(industrialPlotKey(level, plot.x, plot.z));
+}
+export function isIndustrialMovementBlocked(industrial, fromX, fromZ, toX, toZ, floor = 0) {
+  const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
+  const fromCellX = Math.floor(Number(fromX) + .5), fromCellZ = Math.floor(Number(fromZ) + .5);
+  const toCellX = Math.floor(Number(toX) + .5), toCellZ = Math.floor(Number(toZ) + .5);
+  const origin = state.origin;
+  const maxX = origin.x + INDUSTRIAL_ESTATE_TILE_SIZE - 1;
+  const maxZ = origin.z + INDUSTRIAL_ESTATE_TILE_SIZE - 1;
+  const fromInside = isIndustrialCellInsideEstate(fromCellX, fromCellZ, origin);
+  const toInside = isIndustrialCellInsideEstate(toCellX, toCellZ, origin);
+  if (toInside && isIndustrialPlotCellBlocked(state, toCellX, toCellZ, floor)) return true;
+  if (fromInside !== toInside) {
+    const southExit = fromInside && toCellZ > maxZ && fromCellZ === maxZ &&
+      toCellX === fromCellX && Math.abs(toCellX - INDUSTRIAL_GATE.centerX) <= INDUSTRIAL_GATE.halfWidth;
+    const southEntry = !fromInside && toInside && fromCellZ > maxZ && toCellZ === maxZ &&
+      toCellX === fromCellX && Math.abs(toCellX - INDUSTRIAL_GATE.centerX) <= INDUSTRIAL_GATE.halfWidth;
+    return !(state.doors.factoryGateOpen && (southExit || southEntry));
+  }
+  if (!toInside) {
+    const onServiceRoad = toCellZ > maxZ && toCellZ <= maxZ + INDUSTRIAL_GATE.outsideDepth &&
+      Math.abs(toCellX - INDUSTRIAL_GATE.centerX) <= INDUSTRIAL_GATE.halfWidth + 2;
+    return !onServiceRoad;
+  }
+  return false;
 }
 
 export function createIndustrialState() {
   return {
-    version: 1,
+    version: 2,
     origin: { ...INDUSTRIAL_ORIGIN },
+    plotTileSize: INDUSTRIAL_PLOT_TILE_SIZE,
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
     activeFloor: INDUSTRIAL_STARTING_FLOOR,
     unlockedFloors: 1,
     ownedPlots: INDUSTRIAL_CORE_PLOTS.map(plot => industrialPlotKey(0, plot.x, plot.z)),
+    doors: { factoryGateOpen: false },
     producers: {
       dori: { cooldownUntil: 0, harvests: 0 },
       meatTree: { cooldownUntil: 0, harvests: 0 }
@@ -82,18 +122,22 @@ export function createIndustrialState() {
     sales: { unpackaged: true, packagedStages: [1, 2, 3] }
   };
 }
-
 export function normalizeIndustrialState(value) {
   const fresh = createIndustrialState();
   if (!value || typeof value !== "object") return fresh;
-  const origin = value.origin && Number.isFinite(Number(value.origin.x)) && Number.isFinite(Number(value.origin.z))
-    ? { x: Math.floor(Number(value.origin.x)), z: Math.floor(Number(value.origin.z)) }
-    : fresh.origin;
+  // Version-one saves used one world tile per plot. Keep plot ownership IDs and
+  // building/player world coordinates; remap only the estate origin/plot scale.
+  const migrated = Number(value.version || 1) < 2 || Number(value.plotTileSize || 1) < INDUSTRIAL_PLOT_TILE_SIZE;
+  const origin = migrated
+    ? { ...INDUSTRIAL_ORIGIN }
+    : value.origin && Number.isFinite(Number(value.origin.x)) && Number.isFinite(Number(value.origin.z))
+      ? { x: Math.floor(Number(value.origin.x)), z: Math.floor(Number(value.origin.z)) }
+      : fresh.origin;
   const owned = Array.isArray(value.ownedPlots)
     ? value.ownedPlots.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key))
     : fresh.ownedPlots;
-  const maxOwnedFloor = owned.reduce((max,key)=>Math.max(max,Number(key.split(":")[0])||0),0);
-  const unlockedFloors = Math.max(1,Math.floor(Number(value.unlockedFloors)||1),maxOwnedFloor+1);
+  const maxOwnedFloor = owned.reduce((max, key) => Math.max(max, Number(key.split(":")[0]) || 0), 0);
+  const unlockedFloors = Math.max(1, Math.floor(Number(value.unlockedFloors) || 1), maxOwnedFloor + 1);
   const producers = {};
   for (const id of Object.keys(INDUSTRIAL_PRODUCERS)) {
     const source = value.producers?.[id] || {};
@@ -105,22 +149,22 @@ export function normalizeIndustrialState(value) {
   return {
     ...fresh,
     ...value,
-    version: 1,
+    version: 2,
     origin,
+    plotTileSize: INDUSTRIAL_PLOT_TILE_SIZE,
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
-    activeFloor: Math.min(unlockedFloors-1,Math.max(0,Math.floor(Number(value.activeFloor)||0))),
+    activeFloor: Math.min(unlockedFloors - 1, Math.max(0, Math.floor(Number(value.activeFloor) || 0))),
     unlockedFloors,
-    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned.filter(key=>(Number(key.split(":")[0])||0)<unlockedFloors)])],
+    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned.filter(key => (Number(key.split(":")[0]) || 0) < unlockedFloors)])],
+    doors: { ...fresh.doors, ...(value.doors || {}), factoryGateOpen: value.doors?.factoryGateOpen === true },
     producers
   };
 }
-
 export function calculateIndustrialFloorPrice(nextFloorIndex, basePrice = 12000) {
   const floor = Math.max(1, Math.floor(Number(nextFloorIndex) || 1));
   return Math.ceil((Math.max(1, Number(basePrice) || 12000) + (floor - 1) * 14000) / 100) * 100;
 }
-
 export function purchaseIndustrialFloor(industrial, money, basePrice = 12000) {
   const state = normalizeIndustrialState(industrial);
   const floor = state.unlockedFloors;
@@ -131,21 +175,12 @@ export function purchaseIndustrialFloor(industrial, money, basePrice = 12000) {
   state.activeFloor = floor;
   return { ok: true, reason: "PURCHASED", floor, cost, state, money: balance - cost };
 }
-
-export function isIndustrialPlotOwned(industrial, x, z, floor = 0) {
-  if (!isIndustrialPlotInBounds(x, z)) return false;
-  const state = normalizeIndustrialState(industrial);
-  const level = Math.max(0,Math.floor(Number(floor)||0));
-  return level < state.unlockedFloors && state.ownedPlots.includes(industrialPlotKey(level, x, z));
-}
-
 export function calculateIndustrialPlotPrice(x, z, floor = 0, basePrice = 500) {
   if (!isIndustrialPlotInBounds(x, z)) return Infinity;
   const distance = Math.abs(Number(x) - 3.5) + Math.abs(Number(z) - 3.5);
   const level = Math.max(0, Math.floor(Number(floor) || 0));
   return Math.ceil((Math.max(1, Number(basePrice) || 500) + distance * 90 + level * 350) / 10) * 10;
 }
-
 export function purchaseIndustrialPlot(industrial, x, z, floor, money, basePrice = 500) {
   const state = normalizeIndustrialState(industrial);
   const level = Math.max(0, Math.floor(Number(floor) || 0));
@@ -159,12 +194,16 @@ export function purchaseIndustrialPlot(industrial, x, z, floor, money, basePrice
   state.ownedPlots.push(key);
   return { ok: true, reason: "PURCHASED", cost, state, money: balance - cost };
 }
-
 export function canBuildOnIndustrialPlot(industrial, worldX, worldZ, floor = 0) {
   const plot = worldToIndustrialPlot(worldX, worldZ, industrial?.origin || INDUSTRIAL_ORIGIN);
   return !!plot && isIndustrialPlotOwned(industrial, plot.x, plot.z, floor);
 }
-
+export function toggleIndustrialDoor(industrial, doorId = "factoryGate") {
+  const state = normalizeIndustrialState(industrial);
+  if (doorId !== "factoryGate") return { ok: false, reason: "UNKNOWN_DOOR", state };
+  state.doors.factoryGateOpen = !state.doors.factoryGateOpen;
+  return { ok: true, state, isOpen: state.doors.factoryGateOpen };
+}
 export function harvestIndustrialProducer(industrial, producerId, nowSeconds) {
   const state = normalizeIndustrialState(industrial);
   const definition = INDUSTRIAL_PRODUCERS[producerId];
@@ -176,9 +215,5 @@ export function harvestIndustrialProducer(industrial, producerId, nowSeconds) {
   }
   producer.cooldownUntil = now + definition.cooldownSeconds;
   producer.harvests += 1;
-  return {
-    ok: true,
-    state,
-    item: { id: definition.output, qty: 1, quality: definition.quality, purity: definition.purity, synthetic: false }
-  };
+  return { ok: true, state, item: { id: definition.output, qty: 1, quality: definition.quality, purity: definition.purity, synthetic: false } };
 }

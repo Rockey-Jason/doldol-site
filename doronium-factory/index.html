@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#061321">
-<meta name="description" content="8×8 산업단지를 확장하고 Dori 원료 생산부터 도로늄 제조, 자동화 물류, 3단계 포장과 항구 출하까지 운영하는 3D 공장 자동화 게임.">
+<meta name="description" content="8×8 대형 공장 부지를 확장하고, 벽과 상호작용 가능한 정문이 있는 3D 도로늄 자동화 공장을 운영하세요.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="./factory.css?v=26">
 <link rel="stylesheet" href="./academy.css?v=1">
-<link rel="stylesheet" href="./industrial-visual-upgrade.css?v=1">
+<link rel="stylesheet" href="./industrial-visual-upgrade.css?v=2">
 
 <!-- Search engine metadata -->
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -71,7 +71,7 @@
         </div>
         <div id="active-mission-hud" class="active-mission-hud"></div>
         <div id="mission-alert" class="mission-alert" aria-live="polite"></div>
-        <canvas id="world-canvas" tabindex="0" aria-label="실시간 3D 공장 월드"></canvas><div class="world-vignette"></div>
+        <canvas id="world-canvas" tabindex="0" aria-label="실시간 3D 공장 월드"></canvas><div id="industrial-target-hint" class="industrial-target-hint" hidden role="status" aria-live="polite"></div><div class="world-vignette"></div>
         <div class="world-coordinate" id="world-coordinate">INDUSTRIAL GRID / X: 0 · Y: 0</div><div class="world-clock"><span id="day-icon">☀</span><span id="world-clock-text">DAY 01 · 08:00</span><b id="weather-label">맑음</b></div>
         <div class="world-alerts" id="world-alerts"></div>
         <div class="adventure-hud" id="adventure-hud">
@@ -230,7 +230,7 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=104"></script>
+<script type="module" src="./factory.js?v=105"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>

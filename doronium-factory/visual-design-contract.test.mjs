@@ -8,8 +8,9 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
   const html = await read("./index.html");
   assert.match(html, /factory\.css\?v=26/);
   assert.match(html, /academy\.css\?v=1/);
-  assert.match(html, /industrial-visual-upgrade\.css\?v=1/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=2/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
+  assert.match(html, /id="industrial-target-hint"/);
 });
 
 test("the seven existing navigation panels fit the seven-column tab system", async () => {
@@ -21,13 +22,14 @@ test("the seven existing navigation panels fit the seven-column tab system", asy
   }
 });
 
-test("visual stylesheet includes accessible focus, responsive and reduced-motion rules", async () => {
+test("visual stylesheet includes accessible focus, responsive, reduced-motion and contextual wall hints", async () => {
   const css = await read("./industrial-visual-upgrade.css");
   assert.match(css, /\.main-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(7,/s);
   assert.match(css, /@media\s*\(max-width:\s*760px\)/);
   assert.match(css, /@media\s*\(max-width:\s*420px\)/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(css, /:focus-visible/);
+  assert.match(css, /industrial-target-hint/);
 });
 
 test("every catalog machine has a dedicated color identity for its vector icon", async () => {
@@ -38,17 +40,35 @@ test("every catalog machine has a dedicated color identity for its vector icon",
   for (const id of ids) assert.ok(art.includes(`${id}:[`), `missing machine style: ${id}`);
 });
 
-test("strategic view selects the orthographic estate camera and centers it on the 8x8 plots", async () => {
+test("strategic map frames the expanded 8x8 estate", async () => {
   const world = await read("./world3d.js");
   assert.match(world, /else if\(activeViewMode==="map"\)\{cameraUpdate\(\);camera=mapCamera;/);
   assert.match(world, /setViewMode\(mode\)\{activeViewMode=mode==="map"\?"map"/);
   assert.match(world, /camera=mapCamera;cameraUpdate\(\)/);
-  assert.match(world, /const span=600\/zoom/);
-  assert.match(world, /const distance=900,horizontal=Math\.cos\(pitch\)\*distance/);
+  assert.match(world, /const span=2350\/zoom/);
+  assert.match(world, /const distance=2600,horizontal=Math\.cos\(pitch\)\*distance/);
   assert.match(world, /scene\.fog\.density=Math\.min\(currentTierConfig\.fogDensity,\.00014\)/);
   assert.match(world, /else\{scene\.fog\.density=currentTierConfig\.fogDensity;updateGameCamera\(state\);\}/);
-  assert.match(world, /const estateCenterX=INDUSTRIAL_ORIGIN\.x\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
-  assert.match(world, /const estateCenterZ=INDUSTRIAL_ORIGIN\.z\+\(INDUSTRIAL_GRID_SIZE-1\)\/2/);
+  assert.match(world, /const estateCenterX=INDUSTRIAL_ORIGIN\.x\+\(INDUSTRIAL_ESTATE_TILE_SIZE-1\)\/2/);
+  assert.match(world, /const estateCenterZ=INDUSTRIAL_ORIGIN\.z\+\(INDUSTRIAL_ESTATE_TILE_SIZE-1\)\/2/);
+});
+
+test("locked plots render price-labelled instanced walls and the factory entrance has targetable sliding doors", async () => {
+  const world = await read("./world3d.js");
+  const factory = await read("./factory.js");
+  const html = await read("./index.html");
+  assert.match(world, /INDUSTRIAL_PLOT_TILE_SIZE/);
+  assert.match(world, /lockedSegments/);
+  assert.match(world, /lockedWallHitMeshes/);
+  assert.match(world, /calculateIndustrialPlotPrice/);
+  assert.match(world, /factoryGateLeaves/);
+  assert.match(world, /pickTargetAt/);
+  assert.match(factory, /isIndustrialMovementBlocked/);
+  assert.match(factory, /toggleFactoryGate/);
+  assert.match(factory, /purchaseIndustrialPlotFromWall/);
+  assert.match(factory, /industrial-layout\.js\?v=3/);
+  assert.match(factory, /world3d\.js\?v=37/);
+  assert.match(html, /industrial-target-hint/);
 });
 
 test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {

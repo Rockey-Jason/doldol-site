@@ -706,3 +706,58 @@
   #game-root.industrial-skin .action-button:hover,
   #game-root.industrial-skin .tool-btn:hover{transform:none}
 }
+
+
+/* In-world parcel interaction: appears only while a locked wall or the gate is targeted. */
+#game-root.industrial-skin .industrial-target-hint{
+  position:absolute;
+  z-index:34;
+  min-width:190px;
+  max-width:min(270px,calc(100% - 20px));
+  padding:11px 14px;
+  border:1px solid rgba(224,190,119,.78);
+  border-radius:12px;
+  background:linear-gradient(145deg,rgba(9,25,41,.97),rgba(14,40,57,.95));
+  color:#f7f4e9;
+  box-shadow:0 14px 38px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(12px);
+  pointer-events:none;
+  opacity:0;
+  transform:translateY(5px);
+  transition:opacity .14s ease,transform .14s ease;
+  font-size:12px;
+  line-height:1.45;
+}
+#game-root.industrial-skin .industrial-target-hint.visible{
+  opacity:1;
+  transform:translateY(0);
+}
+#game-root.industrial-skin .industrial-target-hint[hidden]{display:none}
+#game-root.industrial-skin .industrial-target-hint strong{
+  display:block;
+  color:#f4d38a;
+  font-size:13px;
+  letter-spacing:.01em;
+  margin-bottom:3px;
+}
+#game-root.industrial-skin .industrial-target-hint small{
+  display:block;
+  color:#d6e1e8;
+  font-size:11px;
+}
+#game-root.industrial-skin .industrial-plot.locked{
+  border-color:rgba(205,177,118,.48);
+  background:linear-gradient(155deg,rgba(31,48,61,.96),rgba(10,24,37,.98));
+}
+#game-root.industrial-skin .industrial-plot.locked span{
+  color:#f2d18d;
+  font-weight:800;
+  letter-spacing:.04em;
+}
+#game-root.industrial-skin .industrial-plot.locked small{
+  color:#d9e3e9;
+  font-variant-numeric:tabular-nums;
+}
+@media(prefers-reduced-motion:reduce){
+  #game-root.industrial-skin .industrial-target-hint{transition:none}
+}

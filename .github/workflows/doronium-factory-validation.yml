@@ -149,9 +149,9 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=104' doronium-factory/index.html
+          grep -q 'factory.js?v=105' doronium-factory/index.html
           grep -q 'factory.css?v=26' doronium-factory/index.html
-          grep -q 'industrial-visual-upgrade.css?v=1' doronium-factory/index.html
+          grep -q 'industrial-visual-upgrade.css?v=2' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
@@ -189,6 +189,12 @@ jobs:
           grep -q 'function startFusion' doronium-factory/factory.js
           grep -q 'function recipeHasSyntheticInput' doronium-factory/factory.js
           grep -q 'function updatePlayerMotion' doronium-factory/factory.js
+          grep -q 'isIndustrialMovementBlocked' doronium-factory/factory.js
+          grep -q 'toggleFactoryGate' doronium-factory/factory.js
+          grep -q 'purchaseIndustrialPlotFromWall' doronium-factory/factory.js
+          grep -q 'INDUSTRIAL_PLOT_TILE_SIZE = 8' doronium-factory/industrial-layout.js
+          grep -q 'lockedSegments' doronium-factory/world3d.js
+          grep -q 'factoryGateLeaves' doronium-factory/world3d.js
           grep -q 'const renderInterval=Math.max(1000/60' doronium-factory/factory.js
           grep -q 'frameRenderAccumulator>=renderInterval' doronium-factory/factory.js
           grep -q 'function createNodeBatches' doronium-factory/world3d.js
@@ -209,7 +215,8 @@ jobs:
           ! grep -q 'survival-card' doronium-factory/index.html
           ! grep -q 'eat-button' doronium-factory/index.html
           ! grep -q 'drink-button' doronium-factory/index.html
-          grep -q 'industrial-layout.js?v=2' doronium-factory/factory.js
+          grep -q 'industrial-layout.js?v=3' doronium-factory/factory.js
+          grep -q 'industrial-layout.js?v=3' doronium-factory/world3d.js
           grep -q 'factory-item-art.js?v=2' doronium-factory/factory.js
           grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
           ! grep -q 'function finishPlanetary' doronium-factory/factory.js
@@ -222,6 +229,8 @@ jobs:
           grep -q 'id="adventure-crosshair"' doronium-factory/index.html
           grep -q 'function updateGameCamera' doronium-factory/world3d.js
           grep -q 'function pickTarget' doronium-factory/world3d.js
+          grep -q 'function pickTargetAt' doronium-factory/world3d.js
+          grep -q 'industrial-target-hint' doronium-factory/index.html
           grep -q 'const gameCamera = new THREE.PerspectiveCamera' doronium-factory/world3d.js
           grep -q 'function crystalGeometry' doronium-factory/world3d.js
           grep -q 'DORONIUM_CRYSTAL_MODEL_SHAPES' doronium-factory/world3d.js
