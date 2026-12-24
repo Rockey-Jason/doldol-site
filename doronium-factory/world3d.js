@@ -28,7 +28,9 @@ function createFallbackWorld(canvas) {
   const deviceProfile = analyzeDeviceProfile(readDeviceFacts(canvas));
   const governor = createAdaptivePerformanceGovernor(deviceProfile);
   let currentTier = governor.currentTier();
-  let cx=64, cy=52, zoom=1, width=1, height=1;
+  const estateCenterX=INDUSTRIAL_ORIGIN.x+(INDUSTRIAL_GRID_SIZE-1)/2;
+  const estateCenterZ=INDUSTRIAL_ORIGIN.z+(INDUSTRIAL_GRID_SIZE-1)/2;
+  let cx=estateCenterX, cy=estateCenterZ, zoom=1, width=1, height=1;
   let buildingSource=null, buildingRevision=-1, buildingByCell=new Map();
   let renderedFrames=0, renderWindowStart=performance.now(), measuredRenderFps=0;
   let lastRenderTime=0;
@@ -236,7 +238,9 @@ export function createWorld3D(canvas, getState) {
   const gameCamera = new THREE.PerspectiveCamera(74,1,.1,1450);
   scene.add(gameCamera);
   let camera=mapCamera, activeViewMode="map";
-  const target = new THREE.Vector3(64*32,terrainHeightAt(64,52),52*32);
+  const estateCenterX=INDUSTRIAL_ORIGIN.x+(INDUSTRIAL_GRID_SIZE-1)/2;
+  const estateCenterZ=INDUSTRIAL_ORIGIN.z+(INDUSTRIAL_GRID_SIZE-1)/2;
+  const target = new THREE.Vector3(estateCenterX*32,terrainHeightAt(estateCenterX,estateCenterZ),estateCenterZ*32);
   let zoom = 1, width = 1, height = 1, lastSignature = "", yaw = 0.68, pitch = 0.73;
   const raycaster = new THREE.Raycaster();
   const cameraCollisionRaycaster = new THREE.Raycaster();
