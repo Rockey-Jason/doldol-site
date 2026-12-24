@@ -228,8 +228,8 @@ jobs:
           ! grep -q 'survival-card' doronium-factory/index.html
           ! grep -q 'eat-button' doronium-factory/index.html
           ! grep -q 'drink-button' doronium-factory/index.html
-          grep -q 'industrial-layout.js?v=4' doronium-factory/factory.js
-          grep -q 'industrial-layout.js?v=4' doronium-factory/world3d.js
+          grep -q 'industrial-layout.js?v=5' doronium-factory/factory.js
+          grep -q 'industrial-layout.js?v=5' doronium-factory/world3d.js
           grep -q 'factory-item-art.js?v=2' doronium-factory/factory.js
           grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
           grep -q 'attachIndustrialGLB' doronium-factory/world3d.js
