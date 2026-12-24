@@ -143,7 +143,8 @@ try {
   assert.equal(meatTreeFlow.pickupMeshCount, 1, "The spawned food must have a real 3D pickup model in the WebGL scene");
   assert.ok(meatTreeFlow.pickupIDs.length === 1, "The pickup model must be keyed to the saved drop identity");
   assert.equal(meatTreeFlow.persisted, true, "A ground drop must survive node-state serialization before collection");
-  assert.equal(meatTreeFlow.collected, true, "A player standing on the drop must collect it through the interaction action");
+  assert.equal(meatTreeFlow.rangeRejected, true, "The interaction must reject a pickup outside the player collection radius");
+  assert.equal(meatTreeFlow.collected, true, "A player standing on the drop must collect it through the actual E-key action path");
   assert.equal(meatTreeFlow.inventoryCount, 1, "Collecting the physical drop must add exactly one item to inventory");
   assert.equal(meatTreeFlow.gathered, 1, "Player collection must update the gathered-resource ledger");
   assert.equal(meatTreeFlow.producedCount, 1, "Tree production must be accounted before manual collection");
