@@ -692,6 +692,8 @@ try {
   assert.equal(restoredSave.money, saveProbe.money, "Currency must survive a full page reload");
   assert.equal(restoredSave.player.x, saveProbe.x, "Player X position must survive a full page reload");
   assert.equal(restoredSave.player.y, saveProbe.y, "Player Y position must survive a full page reload");
+  assert.equal(saveProbe.ownedPlot, true, "The persistence fixture must begin with its large parcel owned");
+  assert.equal(restoredSave.industrial.ownedPlots.includes("0:5:5"), true, "Purchased plot ownership must survive a full page reload");
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
