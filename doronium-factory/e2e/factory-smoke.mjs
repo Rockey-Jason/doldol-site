@@ -694,10 +694,10 @@ try {
   assert.deepEqual(reservationGuards.machineInput, {}, "Machine supply must not copy reserved ingredients into its input buffer");
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
-  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 3 }, "The meat-growing tree must produce Dori Meat without consuming water");
-  assert.deepEqual(reservationGuards.farm, { status: "GROWING", progress: 59, meat: 3 }, "The automated harvester must wait for the tree cooldown without consuming water");
-  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 3, blue: 100 }, "Water remains untouched while the tree produces one new meat item");
-  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 1, blue: 0 }, "Reserved meat remains locked while newly produced meat is available");
+  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 2, dropsSpawned: 1 }, "The tree must create one physical meat drop without adding to inventory or using water");
+  assert.deepEqual(reservationGuards.farm, { status: "RUNNING", progress: 0, meat: 2, output: 1, physicalDropRemoved: true }, "The powered harvester must take the physical drop into its output buffer");
+  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "Tree production must preserve water and locked inventory stock");
+  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "Reserved meat stays locked while the new item is held in the building output buffer");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");
   assert.equal(reservationGuards.construction.attempted, true, "A clear building site must be found for the reserved-material test");
   assert.equal(reservationGuards.construction.placed, false, "Reserved materials must not pay for a new building");
