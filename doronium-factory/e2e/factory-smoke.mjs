@@ -315,6 +315,8 @@ try {
   assert.equal(daylightFactory.processTankCount, 2, "The production hall must include two detailed stainless process tanks");
   assert.equal(daylightFactory.pipeRunCount, 4, "The pipe rack must render four color-coded utility lines");
   assert.ok(daylightFactory.roofLightCount >= 20, "The production hall must install distributed industrial lighting");
+  assert.equal(daylightFactory.roofFanCount, 20, "All five roof ventilator modules must contain four rotating impellers");
+  assert.equal(daylightFactory.gateColumnClearance, true, "The steel portal frame must preserve a completely unobstructed main gate");
   assert.equal(daylightFactory.industrialMaterials, true, "Factory structures must use the light industrial material set");
   assert.equal(daylightFactory.proceduralGLBCount, 0, "Procedural Three.js models must not be misreported as plugin-generated GLB assets");
   const gateMotion = await desktop.evaluate(() => window.__doroniumFactoryTest.toggleGateForTest());
