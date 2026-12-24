@@ -1146,13 +1146,13 @@ export function createWorld3D(canvas, getState) {
     for(let x=west+22;x<=east-20;x+=128){
       rackXs.push(x);
       for(const z of [rackZ-8,rackZ+8]){
-        queueCampusBox(x,22,z,3,44,3,factoryFrameMaterial);
-        queueCampusBox(x,43,z,12,2.4,12,factoryGraphiteMaterial);
+        queueCampusBox(x,33,z,3,66,3,factoryFrameMaterial);
+        queueCampusBox(x,68,z,12,2.4,12,factoryGraphiteMaterial);
       }
     }
     const pipeColors=[0x2586b0,0xe5b332,0x6e8f7c,0xc56a45];
     for(let row=0;row<4;row++){
-      const y=31+row*4.3,material=mat(pipeColors[row],.64,.32);
+      const y=54+row*4.3,material=mat(pipeColors[row],.64,.32);
       const pipeMesh=makeCyl(worldRoot,cx,y,rackZ,1.15,width-40,material,14);pipeMesh.rotation.z=Math.PI/2;
       for(const x of rackXs)makeCyl(worldRoot,x,y,rackZ,2.1,1.2,factoryGraphiteMaterial,10);
     }
@@ -1220,7 +1220,7 @@ export function createWorld3D(canvas, getState) {
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(172,43),factorySignMaterial);
     sign.position.set(cx,82,frontZ+3);sign.rotation.y=Math.PI;sign.castShadow=false;worldRoot.add(sign);
     // Low wall panels and clerestory glazing form a real warehouse silhouette without blocking entry.
-    for(const x of [west+width*.16,west+width*.5,west+width*.84]){
+    for(const x of [west+width*.16,west+width*.84]){
       queueCampusBox(x,48,backZ-3,Math.min(150,width*.12),72,5,factoryWallMaterial);
       for(const y of [40,58,76])queueCampusBox(x,y,backZ+.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial);
     }
