@@ -628,6 +628,7 @@
     border-radius:12px;
   }
   #game-root.industrial-skin .top-resource-strip{gap:4px;padding:0}
+  #game-root.industrial-skin .top-resource-strip .top-stat:nth-child(n+3){display:flex!important;}
   #game-root.industrial-skin .top-stat{
     min-width:58px;
     gap:4px;
