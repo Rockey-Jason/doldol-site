@@ -19,6 +19,7 @@
 - Added painted center markings to the service-yard haul roads in a single line batch to avoid dozens of new draw calls.
 - Added four estate-perimeter beacons, with supplementary point lights restricted to high-end device profiles.
 - Added four service-yard lamp structures; their supplementary point lights are also device-gated.
+- Kept all four core resource HUD metrics available on touch-size layouts by compacting the metric cards rather than hiding the power and technology indicators.
 - Added a collection plinth, service ring and supports around the meat-growing tree so it reads as a dedicated production supplier rather than generic scenery.
 
 ## Preserved
