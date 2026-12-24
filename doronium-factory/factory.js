@@ -1045,8 +1045,8 @@ function isAdventureCellFree(x,z,allowCurrentCell=true){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
  if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(cx,cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
- if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialPlotCellBlocked(S.industrial,cx,cz,activeFactoryFloor()))return false;
  if(allowCurrentCell&&cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
+ if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialPlotCellBlocked(S.industrial,cx,cz,activeFactoryFloor()))return false;
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||Number(node.amount)<=0);
 }
 function findNearestSafeSurfacePosition(x,y){
@@ -2017,6 +2017,7 @@ function wireControls(){
   if(adventureMode()){
    playerMotion.yaw-=e.movementX*.0028;
    playerMotion.pitch=clamp(playerMotion.pitch-e.movementY*.0025,-1.25,1.12);
+   updateIndustrialTargetHint(world3d.pickTarget(190));
   }else world3d.orbit(e.movementX,e.movementY);
  });
  document.addEventListener("pointerlockchange",()=>{const locked=document.pointerLockElement===card;card.classList.toggle("pointer-locked",locked);document.documentElement.classList.toggle("factory-pointer-locked",locked)});
