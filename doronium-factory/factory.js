@@ -2377,6 +2377,8 @@ if(E2E_MODE){
     tick(STEP);
     const initialDrop=S.groundDrops?.[0]||null;
     if(!initialDrop)throw new Error("The meat tree did not spawn its timed floor drop");
+    drawWorld();
+    const modelCountAfterSpawn=world3d.inspect().groundDropCount;
     hydrateState(structuredClone(S));
     const dropPersisted=S.groundDrops.some(drop=>drop.id===initialDrop.id);
     const drop=S.groundDrops.find(row=>row.id===initialDrop.id);
@@ -2398,6 +2400,7 @@ if(E2E_MODE){
       nonSynthetic:stack?.synthetic===false,
       custodyRecorded:custodyEvents.some(event=>event.reason==="RESOURCE_ACQUISITION"&&event.fromOwner==="MEAT_TREE_DROP:"+drop.id),
       duplicateRejected:duplicate===false,
+      modelCountAfterSpawn,
       modelCount:world3d.inspect().groundDropCount,
       runtimeValid:validateRuntimeState(S).valid
     };
