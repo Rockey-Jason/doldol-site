@@ -99,7 +99,7 @@ export function advanceMeatTreeProduction(nodes, nowSeconds = 0) {
     if (drops.length >= MEAT_TREE_DROP_CAPACITY && nextAt <= now) {
       nextAt = now + MEAT_TREE_DROP_INTERVAL_SECONDS;
     }
-    if (created) {
+    if (created || nextAt !== Number(node.nextMeatDropAt)) {
       node.meatDropCounter = counter;
       node.nextMeatDropAt = nextAt;
     }
