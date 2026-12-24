@@ -472,14 +472,17 @@ try {
   await desktop.locator("#modal-x").click();
   const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
   assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
-  assert.equal(producers.doriMeat,1,"The meat-growing tree must produce one Dori Meat item");
+  assert.equal(producers.doriMeat,0,"The meat tree must not place meat straight into inventory");
+  assert.equal(producers.meatTreeDrops,1,"The scheduled meat-tree output must appear as one physical floor drop");
+  assert.equal(producers.meatDropSpawned,true,"The timed producer must create a visible ground-drop record");
+  assert.equal(producers.meatDropNonSynthetic,true,"Tree fruit must retain non-synthetic provenance on the floor");
+  assert.equal(producers.noDirectInventoryHarvest,true,"Tree interaction must not bypass the physical collection step");
   assert.equal(producers.furSynthetic,false,"Dori fur must remain non-synthetic");
-  assert.equal(producers.meatSynthetic,false,"Tree-produced meat must remain non-synthetic");
   assert.equal(producers.waterAfter,producers.waterBefore,"Neither producer may consume water");
   assert.equal(producers.repeatDoriBlocked,true,"Dori fur must be protected by a saved producer cooldown");
-  assert.equal(producers.repeatTreeBlocked,true,"Meat-tree output must be protected by its saved cooldown");
+  assert.equal(producers.repeatTreeBlocked,true,"The tree must not spawn a duplicate drop before its next interval");
   assert.ok(producers.doriCooldown>0,"Dori cooldown must be persisted in the industrial save state");
-  assert.ok(producers.meatCooldown>0,"Meat-tree cooldown must be persisted in the industrial save state");
+  assert.ok(producers.meatNextDropAt>120,"The next meat-tree drop time must be persisted after the first item is spawned");
   const rendererAudit = await desktop.evaluate(() => ({
     scene: window.__doroniumFactoryTest.inspect3D(),
     performance: window.__doroniumFactoryTest.inspectPerformance()
