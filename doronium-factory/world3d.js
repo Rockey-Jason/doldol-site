@@ -774,6 +774,170 @@ export function createWorld3D(canvas, getState) {
     }
     commitNodeBatches();
   }
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,concreteFloor:true,proceduralGLBCount:0};
+  function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
+    const west=(ox+plotTiles)*tileMeters,east=(ox+7*plotTiles)*tileMeters;
+    const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.12)*tileMeters;
+    const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
+    const eaveY=108,ridgeY=132,halfDepth=depth/2+10;
+    const roofAngle=Math.atan2(ridgeY-eaveY,halfDepth),roofPanelDepth=Math.sqrt(halfDepth*halfDepth+(ridgeY-eaveY)**2);
+    const beamBetween=(a,b,thickness,material)=>{
+      const direction=new THREE.Vector3().subVectors(b,a),length=direction.length();
+      const mesh=makeBox(worldRoot,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,thickness,length,thickness,material,false);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+      return mesh;
+    };
+    const floorPad=makeBox(worldRoot,cx,-.35,cz,width,1,depth,factoryConcreteMaterial,false);
+    floorPad.receiveShadow=true;
+    // Painted logistics lanes: the main yellow route connects the gate, loading area and production aisle.
+    const paintYellow=mat(0xeab735,.04,.86),paintWhite=mat(0xf4f6f2,.02,.92),paintBlue=mat(0x347c9b,.08,.85);
+    const laneX=INDUSTRIAL_GATE.centerX*tileMeters;
+    makeBox(worldRoot,laneX,.22,cz,9,.16,depth-16,paintYellow,false);
+    makeBox(worldRoot,laneX-7,.18,cz,1.4,.1,depth-20,paintWhite,false);
+    makeBox(worldRoot,laneX+7,.18,cz,1.4,.1,depth-20,paintWhite,false);
+    for(let x=west+26;x<east-8;x+=plotTiles*tileMeters){
+      makeBox(worldRoot,x,.2,north+20,1.2,.12,depth-40,paintWhite,false);
+    }
+    // Loading apron, wheel-stop blocks and a marked receiving bay near the front opening.
+    makeBox(worldRoot,cx,.18,south-17,width*.42,.12,10,paintBlue,false);
+    for(let i=0;i<10;i++){
+      const x=cx-width*.2+i*(width*.4/9);
+      makeBox(worldRoot,x,.26,south-31,2.5,.18,14,paintYellow,false);
+    }
+    for(let side of [-1,1])for(let x=west+52;x<east-30;x+=256){
+      const bollard=makeCyl(worldRoot,x,.1,south-7,1.4,15,factorySafetyMaterial,12);
+      const cap=makeCyl(worldRoot,x,8,south-7,1.5,1.4,factoryGraphiteMaterial,12);
+      bollard.castShadow=true;cap.castShadow=true;
+    }
+    // A wide, open-sided steel portal hall. The open bays preserve all supplier and player routes.
+    const columnPositions=[];
+    for(let i=0;i<=6;i++)columnPositions.push(west+20+((width-40)/6)*i);
+    const frontZ=south-9,backZ=north+9,roofFrames=[];
+    for(const x of columnPositions){
+      for(const z of [frontZ,backZ]){
+        makeBox(worldRoot,x,eaveY/2,z,5.4,eaveY,5.4,factoryFrameMaterial,false);
+        makeBox(worldRoot,x,2.2,z,15,3.2,15,factoryGraphiteMaterial,false);
+        makeBox(worldRoot,x,5.1,z,11,3.1,11,factorySafetyMaterial,false);
+        makeBox(worldRoot,x,eaveY-9,z,8,2.2,8,factorySafetyMaterial,false);
+      }
+      const left={x,y:eaveY,z:frontZ},right={x,y:eaveY,z:backZ},ridge={x,y:ridgeY,z:cz},bottom={x,y:91,z:cz};
+      beamBetween(left,ridge,2.8,factoryFrameMaterial);
+      beamBetween(ridge,right,2.8,factoryFrameMaterial);
+      beamBetween(left,bottom,2.1,factoryUnderRoofMaterial);
+      beamBetween(bottom,right,2.1,factoryUnderRoofMaterial);
+      beamBetween({x,y:91,z:frontZ},{x,y:eaveY,z:frontZ},1.8,factoryFrameMaterial);
+      beamBetween({x,y:91,z:backZ},{x,y:eaveY,z:backZ},1.8,factoryFrameMaterial);
+      beamBetween({x,y:91,z:frontZ},{x,y:ridgeY,z:cz},1.3,factoryUnderRoofMaterial);
+      beamBetween({x,y:91,z:backZ},{x,y:ridgeY,z:cz},1.3,factoryUnderRoofMaterial);
+      roofFrames.push(x);
+    }
+    // Continuous eave girders, ridge beam and a bright standing-seam insulated roof.
+    for(const z of [frontZ,backZ])makeBox(worldRoot,cx,eaveY,z,width+28,5.4,5.4,factoryFrameMaterial,false);
+    makeBox(worldRoot,cx,ridgeY,cz,width+28,5,6,factoryFrameMaterial,false);
+    const northRoof=makeBox(worldRoot,cx,(eaveY+ridgeY)/2,cz-depth/4,width+32,3.6,roofPanelDepth,factoryRoofMaterial,false);
+    const southRoof=makeBox(worldRoot,cx,(eaveY+ridgeY)/2,cz+depth/4,width+32,3.6,roofPanelDepth,factoryRoofMaterial,false);
+    northRoof.rotation.x=-roofAngle;southRoof.rotation.x=roofAngle;
+    for(let i=0;i<8;i++){
+      const z=north+(i+.55)*(depth/8);
+      const y= i<4 ? eaveY+((z-north)/depth)*(ridgeY-eaveY) : ridgeY-((z-cz)/depth)*(ridgeY-eaveY);
+      const rib=makeBox(worldRoot,cx,y+1.8,z,width+30,.9,1.5,factoryUnderRoofMaterial,false);
+      rib.castShadow=false;
+    }
+    // Translucent skylight ribbons give the production floor soft daylight.
+    for(const offset of [-.22,.22]){
+      const glass=makeBox(worldRoot,cx,ridgeY-4,cz+depth*offset,width-16,1.7,15,factoryGlassMaterial,false);
+      glass.castShadow=false;
+    }
+    // Roof ventilators, filter housings and service lights are evenly spaced for the whole hall.
+    for(let i=1;i<=5;i++){
+      const x=west+width*i/6;
+      makeBox(worldRoot,x,ridgeY+3,cz,28,7,24,factoryWallMaterial,false);
+      makeBox(worldRoot,x,ridgeY+7,cz,23,2,19,factoryGraphiteMaterial,false);
+      for(let fan=0;fan<4;fan++){
+        const px=x-9+(fan%2)*18,pz=cz-7+Math.floor(fan/2)*14;
+        const housing=makeCyl(worldRoot,px,ridgeY+8,pz,4.2,2.4,factoryFrameMaterial,18);
+        housing.castShadow=true;
+        const cap=makeCyl(worldRoot,px,ridgeY+9.5,pz,3.3,.8,factorySafetyMaterial,16);
+        cap.castShadow=false;
+      }
+    }
+    const lightRows=[north+depth*.27,cz,south-depth*.27];
+    let roofLightCount=0;
+    for(let i=1;i<=10;i++){
+      const x=west+width*i/11;
+      for(const z of lightRows){
+        makeBox(worldRoot,x,102,z,13,2,4,factoryGraphiteMaterial,false);
+        const diffuser=makeBox(worldRoot,x,100.5,z,11,.9,3.1,mat(0xfff0c4,.02,.22,0x504020),false);
+        diffuser.castShadow=false;
+        if(highEndDevice){const light=new THREE.PointLight(0xffe5b8,.32,120,2);light.position.set(x,97,z);worldRoot.add(light);}
+        roofLightCount++;
+      }
+    }
+    // Pipe bridge and utility rack along the north service edge.
+    const rackZ=north+12,rackXs=[];
+    for(let x=west+22;x<=east-20;x+=128){
+      rackXs.push(x);
+      for(const z of [rackZ-8,rackZ+8]){
+        makeBox(worldRoot,x,22,z,3,44,3,factoryFrameMaterial,false);
+        makeBox(worldRoot,x,43,z,12,2.4,12,factoryGraphiteMaterial,false);
+      }
+    }
+    const pipeColors=[0x2586b0,0xe5b332,0x6e8f7c,0xc56a45];
+    for(let row=0;row<4;row++){
+      const y=31+row*4.3,material=mat(pipeColors[row],.64,.32);
+      const pipeMesh=makeCyl(worldRoot,cx,y,rackZ,1.15,width-40,material,14);pipeMesh.rotation.z=Math.PI/2;
+      for(const x of rackXs)makeCyl(worldRoot,x,y,rackZ,2.1,1.2,factoryGraphiteMaterial,10);
+    }
+    // Two real-world style process tanks with stiffeners, gauge faces, ladders and pipe connections.
+    const tankPositions=[[west+width*.76,north+depth*.5],[west+width*.86,north+depth*.5]];
+    for(let index=0;index<tankPositions.length;index++){
+      const [x,z]=tankPositions[index],tank=new THREE.Group();tank.position.set(x,0,z);worldRoot.add(tank);
+      makeCyl(tank,0,30,0,13,55,factoryWallMaterial,28);
+      makeCyl(tank,0,3,0,13.4,3.4,factoryGraphiteMaterial,28);
+      makeCyl(tank,0,58,0,13.4,2,factoryFrameMaterial,28);
+      const dome=new THREE.Mesh(new THREE.SphereGeometry(13,24,12,0,Math.PI*2,0,Math.PI/2),factoryRoofMaterial);
+      dome.position.y=58.6;dome.castShadow=true;dome.receiveShadow=true;tank.add(dome);
+      for(const y of [12,28,44]){const band=new THREE.Mesh(new THREE.TorusGeometry(12.9,.55,8,36),factoryFrameMaterial);band.rotation.x=Math.PI/2;band.position.y=y;tank.add(band);}
+      for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+        const lx=Math.cos(a)*9.5,lz=Math.sin(a)*9.5;
+        makeBox(tank,lx,14,lz,2.2,25,2.2,factoryGraphiteMaterial,false);
+      }
+      // External ladder and elevated handrail.
+      makeBox(tank,-12,27,4.2,1.3,48,1.3,factorySafetyMaterial,false);
+      makeBox(tank,-8.8,27,4.2,1.1,48,1.1,factoryFrameMaterial,false);
+      for(let rung=5;rung<54;rung+=5)makeBox(tank,-10.4,rung,4.2,5.4,1,1.1,factoryFrameMaterial,false);
+      makeBox(tank,0,69,0,23,2.2,23,factorySafetyMaterial,false);
+      makeCyl(tank,0,74,0,2.1,8,factoryFrameMaterial,12);
+      // Sight glass, analog pressure gauge and sanitary nozzles.
+      makeBox(tank,10,31,9.8,2.4,19,1.5,factoryBlueMaterial,false);
+      makeCyl(tank,11,43,9.9,3.6,1.5,factoryGraphiteMaterial,20);
+      makeSphere(tank,11,43,10.8,2.6,factoryGlassMaterial);
+      const inlet=makeCyl(tank,15,18,0,2.2,14,factorySafetyMaterial,12);inlet.rotation.z=Math.PI/2;
+      const outlet=makeCyl(tank,-15,11,0,2.5,15,factoryBlueMaterial,12);outlet.rotation.z=Math.PI/2;
+      makeBox(tank,0,7,0,32,2,32,factoryFrameMaterial,false);
+      if(highEndDevice){const lamp=new THREE.PointLight(0xd5f2ff,.16,58,2);lamp.position.set(0,54,0);tank.add(lamp);}
+    }
+    // A compact pump skid at the end of the pipe rack.
+    const pumpX=east-36,pumpZ=north+depth*.5;
+    const pump=new THREE.Group();pump.position.set(pumpX,0,pumpZ);worldRoot.add(pump);
+    makeBox(pump,0,3,0,40,5,28,factoryGraphiteMaterial,false);
+    makeBox(pump,-8,13,0,16,17,17,factoryBlueMaterial);
+    makeCyl(pump,3,13,0,7.5,16,factoryWallMaterial,20);
+    makeCyl(pump,3,22,0,5,2.2,factorySafetyMaterial,16);
+    const pumpWheel=new THREE.Mesh(new THREE.TorusGeometry(7,1,8,28),factoryFrameMaterial);pumpWheel.rotation.x=Math.PI/2;pumpWheel.position.set(3,13,0);pump.add(pumpWheel);
+    makeCyl(pump,16,11,0,2.2,11,factorySafetyMaterial,12).rotation.z=Math.PI/2;
+    makeCyl(pump,-17,11,0,2.2,11,factoryBlueMaterial,12).rotation.z=Math.PI/2;
+    for(const x of [-16,16])for(const z of [-10,10])makeCyl(pump,x,5,z,2.2,4,factoryFrameMaterial,10);
+    // Clean modern wayfinding and industrial signage at the open front of the hall.
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(172,43),factorySignMaterial);
+    sign.position.set(cx,82,frontZ+3);sign.rotation.y=Math.PI;sign.castShadow=false;worldRoot.add(sign);
+    // Low wall panels and clerestory glazing form a real warehouse silhouette without blocking entry.
+    for(const x of [west+width*.16,west+width*.5,west+width*.84]){
+      makeBox(worldRoot,x,48,backZ-3,Math.min(150,width*.12),72,5,factoryWallMaterial,false);
+      for(const y of [40,58,76])makeBox(worldRoot,x, y,backZ+0.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial,false);
+    }
+    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true};
+  }
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
     const size=INDUSTRIAL_GRID_SIZE,plotTiles=INDUSTRIAL_PLOT_TILE_SIZE,tileMeters=INDUSTRIAL_TILE_METERS;
