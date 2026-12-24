@@ -59,11 +59,11 @@ test("catch-up spawning is capped, deterministic and preserves the next schedule
 test("a blocked spawn retries shortly without discarding the accumulated production time", () => {
   const state = fixture(60);
   const blocked = spawnTimedMeatDrops({
-    ...state, nowSeconds: 120, findSpawnTile: () => null
+    ...state, nowSeconds: 60, findSpawnTile: () => null
   });
   assert.equal(blocked.spawned.length, 0);
   assert.equal(blocked.blocked, true);
-  assert.equal(blocked.nextDropAt, 120 + MEAT_TREE_DROP_RETRY_SECONDS);
+  assert.equal(blocked.nextDropAt, 60 + MEAT_TREE_DROP_RETRY_SECONDS);
   const resumed = spawnTimedMeatDrops({
     ...state, nowSeconds: blocked.nextDropAt, findSpawnTile: () => state.tile
   });
