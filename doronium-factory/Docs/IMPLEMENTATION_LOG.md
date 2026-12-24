@@ -197,6 +197,6 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 
 ## 2026-12-24 — Industrial GLB model integration
 - Authored a compact glTF 2.0 asset pack with three separate equipment families and seven metallic/roughness PBR materials; the static asset is gzip-compressed and stored as base64 text.
-- Integrated two tank instances, an enclosed production cell and a carton packaging line into the daylight industrial hall.
+- Integrated an enclosed production cell and a carton packaging line into the daylight industrial hall. The existing stainless process tanks remain native detailed Three.js models.
 - The GLB parser validates the container, reads accessors and PBR materials, computes missing vertex normals, and loads models asynchronously. Existing native Three.js models remain as fallbacks until successful loads complete.
-- Asset integrity tests and browser regression assertions cover all four instances. These are locally authored assets, not plugin-generated models.
+- Asset integrity tests cover the complete three-family GLB pack; browser regression assertions verify both imported instances. These are locally authored assets, not plugin-generated models.
