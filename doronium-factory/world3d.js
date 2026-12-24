@@ -1220,7 +1220,7 @@ export function createWorld3D(canvas, getState) {
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(172,43),factorySignMaterial);
     sign.position.set(cx,82,frontZ+3);sign.rotation.y=Math.PI;sign.castShadow=false;worldRoot.add(sign);
     // Low wall panels and clerestory glazing form a real warehouse silhouette without blocking entry.
-    for(const x of [west+width*.16,west+width*.84]){
+    for(const x of [west+width*.16,west+width*.5,west+width*.84]){
       queueCampusBox(x,48,backZ-3,Math.min(150,width*.12),72,5,factoryWallMaterial);
       for(const y of [40,58,76])queueCampusBox(x,y,backZ+.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial);
     }
