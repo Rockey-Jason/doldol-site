@@ -542,7 +542,8 @@ function renderMeatTreeStatus(){
  const drops=Array.isArray(tree.meatDrops)?tree.meatDrops.length:0;
  const nextAt=Math.max(0,Number(tree.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS);
  const remaining=Math.max(0,Math.ceil(nextAt-S.seconds));
- const progress=clamp(1-(nextAt-S.seconds)/MEAT_TREE_DROP_INTERVAL_SECONDS,0,1);
+ const productionInterval=Number(tree.meatDropCounter)>0?MEAT_TREE_DROP_INTERVAL_SECONDS:MEAT_TREE_INITIAL_DROP_DELAY_SECONDS;
+ const progress=clamp(1-(nextAt-S.seconds)/productionInterval,0,1);
  $("meat-tree-status-count").textContent=drops+" / "+MEAT_TREE_DROP_CAPACITY+"개 바닥에 생성됨";
  $("meat-tree-status-next").textContent=drops>0?"가까이 다가가 E 키로 수집 · 창고 "+fmt(itemCount("doriMeat"))+"개":remaining+"초 뒤 다음 돌이고기 생성";
  $("meat-tree-status-progress").style.width=Math.round(progress*100)+"%";
