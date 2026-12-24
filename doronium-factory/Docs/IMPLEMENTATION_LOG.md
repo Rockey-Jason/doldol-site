@@ -182,4 +182,10 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 - Added service-road traversal and pathfinding edge checks so the perimeter gate connects inside and outside in both directions.
 - Added upper/lower tracks, reinforced sliding leaves, rollers, safety trim and reduced-motion-aware eased motion.
 - Legacy saves retain central parcels and supplier progress, with a two-plot route to the new entrance.
-- Automated validation and production deployment remain pending; this entry does not claim completion.
+
+## 2026-12-24 — Daylight industrial visual system
+- Rebuilt the visible factory presentation with a bright daylight scene, neutral industrial PBR materials and readable safety markings.
+- Added concrete production floor, structural steel portal frames, gable roof, skylights, roof ventilators, distributed roof lighting, process tanks, service pipe racks and pump skid.
+- Added consistent machine-base, control-panel, motor and maintenance details while retaining machine placement and animation systems.
+- Actual plugin GLB generation was attempted with the connected fal Hunyuan 3D model but was rejected before submission because the linked account had exhausted its credits. No generated GLB is included and no credit cost was incurred.
+- This implementation is native procedural Three.js geometry. Full external 3D asset generation is a separate pending enhancement.

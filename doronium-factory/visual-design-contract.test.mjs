@@ -8,7 +8,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
   const html = await read("./index.html");
   assert.match(html, /factory\.css\?v=26/);
   assert.match(html, /academy\.css\?v=1/);
-  assert.match(html, /industrial-visual-upgrade\.css\?v=3/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
   assert.match(html, /id="industrial-target-hint"/);
 });
@@ -62,12 +62,18 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(world, /lockedWallHitMeshes/);
   assert.match(world, /calculateIndustrialPlotPrice/);
   assert.match(world, /factoryGateLeaves/);
+  assert.match(world, /function buildFactoryCampus/);
+  assert.match(world, /factoryConcreteMaterial/);
+  assert.match(world, /processTankCount/);
+  assert.match(world, /factorySafetyMaterial/);
+  assert.match(world, /factoryGlassMaterial/);
+  assert.match(world, /daylight-industrial/);
   assert.match(world, /pickTargetAt/);
   assert.match(factory, /isIndustrialMovementBlocked/);
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=38/);
+  assert.match(factory, /world3d\.js\?v=39/);
   assert.match(html, /industrial-target-hint/);
 });
 
