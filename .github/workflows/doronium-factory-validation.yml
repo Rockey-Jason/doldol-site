@@ -149,9 +149,9 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=105' doronium-factory/index.html
+          grep -q 'factory.js?v=106' doronium-factory/index.html
           grep -q 'factory.css?v=26' doronium-factory/index.html
-          grep -q 'industrial-visual-upgrade.css?v=2' doronium-factory/index.html
+          grep -q 'industrial-visual-upgrade.css?v=3' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
@@ -215,8 +215,8 @@ jobs:
           ! grep -q 'survival-card' doronium-factory/index.html
           ! grep -q 'eat-button' doronium-factory/index.html
           ! grep -q 'drink-button' doronium-factory/index.html
-          grep -q 'industrial-layout.js?v=3' doronium-factory/factory.js
-          grep -q 'industrial-layout.js?v=3' doronium-factory/world3d.js
+          grep -q 'industrial-layout.js?v=4' doronium-factory/factory.js
+          grep -q 'industrial-layout.js?v=4' doronium-factory/world3d.js
           grep -q 'factory-item-art.js?v=2' doronium-factory/factory.js
           grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
           ! grep -q 'function finishPlanetary' doronium-factory/factory.js
