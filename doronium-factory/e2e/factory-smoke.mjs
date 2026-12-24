@@ -417,6 +417,7 @@ try {
   const meatDropLoop = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeDropInteractionTest());
   assert.equal(meatDropLoop.spawned, true, "The meat tree must spawn a physical drop on its scheduled simulation tick");
   assert.equal(meatDropLoop.dropPersisted, true, "A dropped meat fruit must survive save hydration");
+  assert.equal(meatDropLoop.modelCountAfterSpawn, 1, "The fruit must appear as a visible 3D floor object after it spawns");
   assert.equal(meatDropLoop.dropRemoved, true, "Collecting the meat fruit must remove the floor object");
   assert.equal(meatDropLoop.inventoryAdded, 1, "Collecting one fruit must add exactly one doriMeat item");
   assert.equal(meatDropLoop.gathered, 1, "Physical fruit collection must update gathered statistics");
