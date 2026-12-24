@@ -38,9 +38,11 @@ export function spawnTimedMeatDrops({ industrial, groundDrops, nowSeconds, findS
     return { drops, spawned: [], blocked: false, initialized: false };
   }
 
-  let nextDropAt = finite(producer.nextDropAt, 0);
+  let nextDropAt = Math.max(0, finite(producer.nextDropAt, 0));
+  let pendingDropAt = Math.max(0, finite(producer.pendingDropAt, 0));
   if (nextDropAt <= 0) {
     producer.nextDropAt = now + MEAT_TREE_DROP_INTERVAL_SECONDS;
+    producer.pendingDropAt = 0;
     return { drops, spawned: [], blocked: false, initialized: true, nextDropAt: producer.nextDropAt };
   }
 
@@ -51,13 +53,15 @@ export function spawnTimedMeatDrops({ industrial, groundDrops, nowSeconds, findS
   let sequence = Math.max(0, integer(producer.dropsSpawned, 0));
   const spawned = [];
   while (now + 1e-9 >= nextDropAt && drops.length < maxDrops) {
+    const scheduledAt = pendingDropAt > 0 ? pendingDropAt : nextDropAt;
     const tile = findSpawnTile({ sequence, drops });
     if (!tile || !Number.isInteger(Number(tile.x)) || !Number.isInteger(Number(tile.z))) {
+      producer.pendingDropAt = scheduledAt;
       producer.nextDropAt = now + MEAT_TREE_DROP_RETRY_SECONDS;
       return { drops, spawned, blocked: true, initialized: false, nextDropAt: producer.nextDropAt };
     }
     sequence += 1;
-    const createdAt = nextDropAt;
+    const createdAt = scheduledAt;
     const drop = {
       id: "meat-" + sequence.toString(36) + "-" + Math.floor(createdAt).toString(36),
       itemID: GROUND_DROP_ITEM_ID,
@@ -71,9 +75,11 @@ export function spawnTimedMeatDrops({ industrial, groundDrops, nowSeconds, findS
     };
     drops.push(drop);
     spawned.push(drop);
-    nextDropAt += MEAT_TREE_DROP_INTERVAL_SECONDS;
+    pendingDropAt = 0;
+    nextDropAt = scheduledAt + MEAT_TREE_DROP_INTERVAL_SECONDS;
   }
   producer.dropsSpawned = sequence;
+  producer.pendingDropAt = pendingDropAt;
   producer.nextDropAt = nextDropAt;
   return { drops, spawned, blocked: false, initialized: false, nextDropAt };
 }
