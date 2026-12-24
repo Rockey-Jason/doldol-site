@@ -144,3 +144,23 @@ test("Dori and the meat tree yield their correct non-synthetic resources", () =>
   assert.equal(meat.item.id, "doriMeat");
   assert.equal(meat.item.synthetic, false);
 });
+
+
+test("meat-tree producer schedule defaults and legacy normalization are persistent and bounded", () => {
+  const fresh = createIndustrialState();
+  assert.deepEqual(fresh.producers.meatTree, {
+    cooldownUntil: 0, harvests: 0, nextDropAt: 0, pendingDropAt: 0, dropsSpawned: 0
+  });
+  const normalized = normalizeIndustrialState({
+    ...fresh,
+    producers: {
+      meatTree: { nextDropAt: "180", pendingDropAt: "60", dropsSpawned: -5, harvests: 3 },
+      dori: { cooldownUntil: 30, harvests: 2 }
+    }
+  });
+  assert.equal(normalized.producers.meatTree.nextDropAt, 180);
+  assert.equal(normalized.producers.meatTree.pendingDropAt, 60);
+  assert.equal(normalized.producers.meatTree.dropsSpawned, 0);
+  assert.equal(normalized.producers.meatTree.harvests, 3);
+  assert.deepEqual(normalized.producers.dori, { cooldownUntil: 30, harvests: 2, nextDropAt: 0, pendingDropAt: 0, dropsSpawned: 0 });
+});
