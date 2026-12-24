@@ -820,9 +820,9 @@ export function createWorld3D(canvas, getState) {
       // Keep the central loading gate completely clear of vertical portal columns.
       if(Math.abs(x-gateX)>112)columnPositions.push(x);
     }
-    columnPositions.push(gateX-112,gateX+112);
+    columnPositions.push(gateX-150,gateX+150);
     columnPositions.sort((a,b)=>a-b);
-    const gateColumnClearance=columnPositions.every(x=>Math.abs(x-gateX)>112);
+    const gateColumnClearance=columnPositions.every(x=>Math.abs(x-gateX)>=150);
     const frontZ=south-9,backZ=north+9,roofFrames=[];
     for(const x of columnPositions){
       for(const z of [frontZ,backZ]){
@@ -888,7 +888,7 @@ export function createWorld3D(canvas, getState) {
         makeBox(worldRoot,x,102,z,13,2,4,factoryGraphiteMaterial,false);
         const diffuser=makeBox(worldRoot,x,100.5,z,11,.9,3.1,factoryLampMaterial,false);
         diffuser.castShadow=false;
-        // Six local fill lights are sufficient; the other luminaires use emissive diffusers.
+        // Five local fill lights are sufficient; the other luminaires use emissive diffusers.
         if(highEndDevice&&row===1&&i%2===0){const light=new THREE.PointLight(0xffe5b8,.28,108,2);light.position.set(x,97,z);worldRoot.add(light);}
         roofLightCount++;
       }
