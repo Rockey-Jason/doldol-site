@@ -81,8 +81,8 @@ test("plot walls stop movement into locked land and wall-to-wall traversal", () 
   const state = createIndustrialState();
   assert.equal(isIndustrialMovementBlocked(state, 68, 80, 69, 80), false);
   assert.equal(isIndustrialMovementBlocked(state, 68, 80, 67, 80), false);
-  assert.equal(isIndustrialMovementBlocked(state, 51, 80, 52, 80), true);
-  assert.equal(isIndustrialMovementBlocked(state, 52, 80, 53, 80), true);
+  assert.equal(isIndustrialMovementBlocked(state, 91, 80, 92, 80), true);
+  assert.equal(isIndustrialMovementBlocked(state, 92, 80, 93, 80), true);
 });
 test("south perimeter gate joins the six starter plots to a bidirectional service road", () => {
   const state = createIndustrialState();
