@@ -51,3 +51,10 @@ Player health, hunger, thirst, eating, drinking, starvation/dehydration damage, 
 - The main gate is centered on that six-plot frontage; the default player spawn is immediately inside it.
 - All other plots remain individually purchasable and physically enclosed by unlock walls.
 - Legacy saves retain central ownership, buildings, player position and producer history. Existing central-start saves also receive a narrow two-plot access spine to the perimeter gate.
+
+## 2026-12-24 — Daylight industrial visual system
+- WebGL scene uses a bright daylight sky/fog model, neutral hemisphere fill, warm directional sunlight and a galvanized-steel, white-coat, industrial-blue, graphite and safety-yellow material palette.
+- Added a six-plot concrete production floor with painted walkways, loading apron, safety bollards and perimeter-facing loading frontage.
+- Added a portal-frame steel production hall with gable roof, skylight ribbons, ventilators, service lighting, four-color utility pipe rack, two detailed stainless process tanks and a pump skid.
+- Added machine skids, adjustable feet, service control panels, indicator lamps, ventilation louvers and drive-motor detail to industrial machinery.
+- Plugin-generated GLB assets are not included in this release: fal Hunyuan 3D submissions were rejected before generation because the connected account had exhausted its credits; no generation cost was incurred. Current models are native procedural Three.js geometry.
