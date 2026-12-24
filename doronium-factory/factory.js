@@ -2675,13 +2675,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
    S=freshState();S.player={...S.player,x:68,y:51,viewMode:"map",layer:"surface"};S.seconds=8*3600;S.money=100000000;
    S.inventory={ironOre:50000,coal:30000};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);S.research=[];
    S.stats={gathered:{},built:{},produced:{},sold:0,energyProduced:0};
-   for(const plot of [{x:2,z:2},{x:2,z:3}]){
+   for(const plot of [{x:4,z:3},{x:4,z:4}]){
     const purchase=purchaseIndustrialPlot(S.industrial,plot.x,plot.z,0,S.money);
     if(!purchase.ok)throw new Error("Unable to prepare the purchased industrial soak-test plots");
     S.industrial=purchase.state;S.money=purchase.money;
    }
    selectedBuild=null;selectedBuilding=null;
-   // Open a deterministic service-yard corridor into purchased starter/expansion plots.
+   // Open a deterministic service-yard corridor inside the purchased test frontage.
    for(let x=67;x<=73;x++){delete S.nodes[x+",51"];S.seen[x+",51"]=true;}
    for(let z=49;z<=53;z++){delete S.nodes["69,"+z];S.seen["69,"+z]=true;}
    S.buildings=[
