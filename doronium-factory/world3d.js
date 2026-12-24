@@ -887,6 +887,7 @@ export function createWorld3D(canvas, getState) {
     factoryVentBladeMesh=new THREE.InstancedMesh(bladeGeometry,factoryFrameMaterial,ventCount*5);
     ventHousingMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     ventCapMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    factoryVentBladeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const ventDummy=new THREE.Object3D();
     for(let i=1;i<=5;i++){
       const x=west+width*i/6;
