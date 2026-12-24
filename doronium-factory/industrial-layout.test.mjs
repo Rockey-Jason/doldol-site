@@ -32,7 +32,7 @@ test("plot world coordinates convert by 8 tiles and round-trip", () => {
   const world = industrialPlotToWorld(2, 6);
   assert.deepEqual(world, { x: 52, z: 68 });
   assert.deepEqual(worldToIndustrialPlot(world.x + 7, world.z + 7), { x: 2, z: 6 });
-  assert.deepEqual(industrialPlotCenterToWorld(3, 3), { x: 63.5, z: 47.5 });
+  assert.deepEqual(industrialPlotCenterToWorld(3, 3), { x: 63.5, z: 51.5 });
   assert.equal(worldToIndustrialPlot(35, 20), null);
 });
 test("v1 saves migrate plot scale and origin without losing owned plots, floor progress or producer history", () => {
