@@ -783,30 +783,50 @@ export function createWorld3D(canvas, getState) {
     const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
     const gateX=INDUSTRIAL_GATE.centerX*tileMeters;
     const eaveY=108,ridgeY=132,halfDepth=depth/2+10;
+    // Batch static hall components by material to keep the full campus under the WebGL draw-call budget.
+    const campusBoxBatches=new Map(),campusBoxDummy=new THREE.Object3D();
+    let batchedStructureGroups=0,batchedStructureParts=0;
+    const queueCampusBox=(x,y,z,sx,sy,sz,material,quaternion=null)=>{
+      let matrices=campusBoxBatches.get(material);
+      if(!matrices){matrices=[];campusBoxBatches.set(material,matrices);}
+      campusBoxDummy.position.set(x,y,z);campusBoxDummy.scale.set(sx,sy,sz);
+      if(quaternion)campusBoxDummy.quaternion.copy(quaternion);else campusBoxDummy.quaternion.identity();
+      campusBoxDummy.updateMatrix();matrices.push(campusBoxDummy.matrix.clone());
+    };
+    const flushCampusBoxBatches=()=>{
+      for(const [material,matrices] of campusBoxBatches){
+        if(!matrices.length)continue;
+        const mesh=new THREE.InstancedMesh(boxGeo,material,matrices.length);
+        mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+        mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;
+        mesh.computeBoundingSphere();worldRoot.add(mesh);
+        batchedStructureGroups++;batchedStructureParts+=matrices.length;
+      }
+    };
     factoryVentFans=[];factoryVentBladeMesh=null;
     const roofAngle=Math.atan2(ridgeY-eaveY,halfDepth),roofPanelDepth=Math.sqrt(halfDepth*halfDepth+(ridgeY-eaveY)**2);
     const beamBetween=(a,b,thickness,material)=>{
       const direction=new THREE.Vector3().subVectors(b,a),length=direction.length();
-      const mesh=makeBox(worldRoot,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,thickness,length,thickness,material,false);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
-      return mesh;
+      const quaternion=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+      queueCampusBox((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,thickness,length,thickness,material,quaternion);
     };
     const floorPad=makeBox(worldRoot,cx,.71,cz,width,.16,depth,factoryConcreteMaterial,false);
     floorPad.receiveShadow=true;
     // Painted logistics lanes: the main yellow route connects the gate, loading area and production aisle.
     const paintYellow=mat(0xeab735,.04,.86),paintWhite=mat(0xf4f6f2,.02,.92),paintBlue=mat(0x347c9b,.08,.85);
     const laneX=INDUSTRIAL_GATE.centerX*tileMeters;
-    makeBox(worldRoot,laneX,.86,cz,9,.16,depth-16,paintYellow,false);
-    makeBox(worldRoot,laneX-7,.83,cz,1.4,.1,depth-20,paintWhite,false);
-    makeBox(worldRoot,laneX+7,.83,cz,1.4,.1,depth-20,paintWhite,false);
+    queueCampusBox(laneX,.86,cz,9,.16,depth-16,paintYellow);
+    queueCampusBox(laneX-7,.83,cz,1.4,.1,depth-20,paintWhite);
+    queueCampusBox(laneX+7,.83,cz,1.4,.1,depth-20,paintWhite);
     for(let x=west+26;x<east-8;x+=plotTiles*tileMeters){
-      makeBox(worldRoot,x,.85,north+20,1.2,.12,depth-40,paintWhite,false);
+      queueCampusBox(x,.85,north+20,1.2,.12,depth-40,paintWhite);
     }
     // Loading apron, wheel-stop blocks and a marked receiving bay near the front opening.
-    makeBox(worldRoot,cx,.85,south-17,width*.42,.12,10,paintBlue,false);
+    queueCampusBox(cx,.85,south-17,width*.42,.12,10,paintBlue);
     for(let i=0;i<10;i++){
       const x=cx-width*.2+i*(width*.4/9);
-      makeBox(worldRoot,x,.9,south-31,2.5,.18,14,paintYellow,false);
+      queueCampusBox(x,.9,south-31,2.5,.18,14,paintYellow);
     }
     for(let side of [-1,1])for(let x=west+52;x<east-30;x+=256){
       const bollard=makeCyl(worldRoot,x,.1,south-7,1.4,15,factorySafetyMaterial,12);
@@ -826,10 +846,10 @@ export function createWorld3D(canvas, getState) {
     const frontZ=south-9,backZ=north+9,roofFrames=[];
     for(const x of columnPositions){
       for(const z of [frontZ,backZ]){
-        makeBox(worldRoot,x,eaveY/2,z,5.4,eaveY,5.4,factoryFrameMaterial,false);
-        makeBox(worldRoot,x,2.2,z,15,3.2,15,factoryGraphiteMaterial,false);
-        makeBox(worldRoot,x,5.1,z,11,3.1,11,factorySafetyMaterial,false);
-        makeBox(worldRoot,x,eaveY-9,z,8,2.2,8,factorySafetyMaterial,false);
+        queueCampusBox(x,eaveY/2,z,5.4,eaveY,5.4,factoryFrameMaterial);
+        queueCampusBox(x,2.2,z,15,3.2,15,factoryGraphiteMaterial);
+        queueCampusBox(x,5.1,z,11,3.1,11,factorySafetyMaterial);
+        queueCampusBox(x,eaveY-9,z,8,2.2,8,factorySafetyMaterial);
       }
       const left={x,y:eaveY,z:frontZ},right={x,y:eaveY,z:backZ},ridge={x,y:ridgeY,z:cz},bottom={x,y:91,z:cz};
       beamBetween(left,ridge,2.8,factoryFrameMaterial);
@@ -843,21 +863,19 @@ export function createWorld3D(canvas, getState) {
       roofFrames.push(x);
     }
     // Continuous eave girders, ridge beam and a bright standing-seam insulated roof.
-    for(const z of [frontZ,backZ])makeBox(worldRoot,cx,eaveY,z,width+28,5.4,5.4,factoryFrameMaterial,false);
-    makeBox(worldRoot,cx,ridgeY,cz,width+28,5,6,factoryFrameMaterial,false);
+    for(const z of [frontZ,backZ])queueCampusBox(cx,eaveY,z,width+28,5.4,5.4,factoryFrameMaterial);
+    queueCampusBox(cx,ridgeY,cz,width+28,5,6,factoryFrameMaterial);
     const northRoof=makeBox(worldRoot,cx,(eaveY+ridgeY)/2,cz-depth/4,width+32,3.6,roofPanelDepth,factoryRoofMaterial,false);
     const southRoof=makeBox(worldRoot,cx,(eaveY+ridgeY)/2,cz+depth/4,width+32,3.6,roofPanelDepth,factoryRoofMaterial,false);
     northRoof.rotation.x=-roofAngle;southRoof.rotation.x=roofAngle;
     for(let i=0;i<8;i++){
       const z=north+(i+.55)*(depth/8);
       const y= i<4 ? eaveY+((z-north)/depth)*(ridgeY-eaveY) : ridgeY-((z-cz)/depth)*(ridgeY-eaveY);
-      const rib=makeBox(worldRoot,cx,y+1.8,z,width+30,.9,1.5,factoryUnderRoofMaterial,false);
-      rib.castShadow=false;
+      queueCampusBox(cx,y+1.8,z,width+30,.9,1.5,factoryUnderRoofMaterial);
     }
     // Translucent skylight ribbons give the production floor soft daylight.
     for(const offset of [-.22,.22]){
-      const glass=makeBox(worldRoot,cx,ridgeY-4,cz+depth*offset,width-16,1.7,15,factoryGlassMaterial,false);
-      glass.castShadow=false;
+      queueCampusBox(cx,ridgeY-4,cz+depth*offset,width-16,1.7,15,factoryGlassMaterial);
     }
     // Five rooftop exhaust modules. Repeated housings and all rotor blades use instancing.
     const ventCount=20;
@@ -872,8 +890,8 @@ export function createWorld3D(canvas, getState) {
     const ventDummy=new THREE.Object3D();
     for(let i=1;i<=5;i++){
       const x=west+width*i/6;
-      makeBox(worldRoot,x,ridgeY+3,cz,28,7,24,factoryWallMaterial,false);
-      makeBox(worldRoot,x,ridgeY+7,cz,23,2,19,factoryGraphiteMaterial,false);
+      queueCampusBox(x,ridgeY+3,cz,28,7,24,factoryWallMaterial);
+      queueCampusBox(x,ridgeY+7,cz,23,2,19,factoryGraphiteMaterial);
       for(let fan=0;fan<4;fan++){
         const px=x-9+(fan%2)*18,pz=cz-7+Math.floor(fan/2)*14;
         ventDummy.position.set(px,ridgeY+8,pz);ventDummy.rotation.set(0,0,0);ventDummy.scale.set(8.4,2.4,8.4);ventDummy.updateMatrix();ventHousingMesh.setMatrixAt(factoryVentFans.length,ventDummy.matrix);
@@ -917,8 +935,8 @@ export function createWorld3D(canvas, getState) {
     for(let x=west+22;x<=east-20;x+=128){
       rackXs.push(x);
       for(const z of [rackZ-8,rackZ+8]){
-        makeBox(worldRoot,x,22,z,3,44,3,factoryFrameMaterial,false);
-        makeBox(worldRoot,x,43,z,12,2.4,12,factoryGraphiteMaterial,false);
+        queueCampusBox(x,22,z,3,44,3,factoryFrameMaterial);
+        queueCampusBox(x,43,z,12,2.4,12,factoryGraphiteMaterial);
       }
     }
     const pipeColors=[0x2586b0,0xe5b332,0x6e8f7c,0xc56a45];
@@ -972,10 +990,11 @@ export function createWorld3D(canvas, getState) {
     sign.position.set(cx,82,frontZ+3);sign.rotation.y=Math.PI;sign.castShadow=false;worldRoot.add(sign);
     // Low wall panels and clerestory glazing form a real warehouse silhouette without blocking entry.
     for(const x of [west+width*.16,west+width*.5,west+width*.84]){
-      makeBox(worldRoot,x,48,backZ-3,Math.min(150,width*.12),72,5,factoryWallMaterial,false);
-      for(const y of [40,58,76])makeBox(worldRoot,x, y,backZ+0.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial,false);
+      queueCampusBox(x,48,backZ-3,Math.min(150,width*.12),72,5,factoryWallMaterial);
+      for(const y of [40,58,76])queueCampusBox(x,y,backZ+.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial);
     }
-    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
+    flushCampusBoxBatches();
+    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
   }
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
