@@ -962,7 +962,7 @@ export function createWorld3D(canvas, getState) {
     commitNodeBatches();
   }
   let factoryBuildEpoch=0;
-  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:3,handcraftedGLBAssetInstances:4,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
   let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     factoryVisualAudit.glbAssetLoadedCount=0;factoryVisualAudit.glbAssetFailedCount=0;
@@ -1135,9 +1135,9 @@ export function createWorld3D(canvas, getState) {
       for(const x of rackXs)makeCyl(worldRoot,x,y,rackZ,2.1,1.2,factoryGraphiteMaterial,10);
     }
     // Two real-world style process tanks with stiffeners, gauge faces, ladders and pipe connections.
-    const tankPositions=[[west+width*.70,north+depth*.24],[west+width*.80,north+depth*.24]],tankFallbacks=[];
+    const tankPositions=[[west+width*.70,north+depth*.24],[west+width*.80,north+depth*.24]];
     for(let index=0;index<tankPositions.length;index++){
-      const [x,z]=tankPositions[index],tank=new THREE.Group();tank.position.set(x,0,z);worldRoot.add(tank);tankFallbacks.push(tank);
+      const [x,z]=tankPositions[index],tank=new THREE.Group();tank.position.set(x,0,z);worldRoot.add(tank);
       makeCyl(tank,0,30,0,13,55,factoryStainlessMaterial,36);
       makeCyl(tank,0,3,0,13.4,3.4,factoryGraphiteMaterial,36);
       makeCyl(tank,0,58,0,13.4,2,factoryStainlessMaterial,36);
@@ -1166,10 +1166,8 @@ export function createWorld3D(canvas, getState) {
     // Full-size imported GLB equipment is loaded independently; the detailed native
     // Three.js versions remain visible until each corresponding model is ready.
     const assetEpoch=factoryBuildEpoch;
-    for(let index=0;index<tankPositions.length;index++){
-      const [tankX,tankZ]=tankPositions[index];
-      attachIndustrialGLB("tank",tankX,tankZ,2.6,tankFallbacks[index],assetEpoch);
-    }
+    // The vertical stainless tanks retain their detailed native geometry; only
+    // the enclosed production cell and packaging conveyor use imported GLB families.
     const productionX=west+width*.26,packagingX=west+width*.74,equipmentZ=north+depth*.66;
     const productionFallback=new THREE.Group();productionFallback.position.set(productionX,0,equipmentZ);worldRoot.add(productionFallback);
     makeBox(productionFallback,0,3,0,27,6,19,factoryGraphiteMaterial,false);
@@ -1218,6 +1216,16 @@ export function createWorld3D(canvas, getState) {
     loadIndustrialGLBPrototype(family).then(prototype=>{
       if(epoch!==factoryBuildEpoch||holder.parent!==worldRoot)return;
       const instance=prototype.clone(true);
+      // worldRoot rebuilds dispose scene-owned resources. Give every GLB
+      // placement independent geometry/material resources so the cached
+      // immutable prototype remains safe for later scene rebuilds.
+      instance.traverse(object=>{
+        if(!object.isMesh)return;
+        object.geometry=object.geometry.clone();
+        object.material=Array.isArray(object.material)
+          ?object.material.map(material=>material.clone())
+          :object.material.clone();
+      });
       instance.visible=true;
       holder.add(instance);
       holder.visible=true;
