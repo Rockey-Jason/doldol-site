@@ -343,6 +343,7 @@ export function createWorld3D(canvas, getState) {
   const factoryWallMaterial=mat(0xe2e8e8,.12,.82),factoryFrameMaterial=mat(0x9caeb3,.72,.34);
   const factoryBlueMaterial=mat(0x276a88,.38,.42),factoryGraphiteMaterial=mat(0x46545a,.46,.55);
   const factorySafetyMaterial=mat(0xf5c13a,.34,.46),factoryGlassMaterial=new THREE.MeshPhysicalMaterial({color:0xb6e2ec,metalness:.05,roughness:.18,transparent:true,opacity:.36,transmission:.3,side:THREE.DoubleSide,depthWrite:false});
+  const factoryLampMaterial=mat(0xfff0cf,.03,.28,0xffd894);factoryLampMaterial.emissiveIntensity=.68;
   const factorySignCanvas=document.createElement("canvas");factorySignCanvas.width=1024;factorySignCanvas.height=256;
   const factorySignContext=factorySignCanvas.getContext("2d");factorySignContext.fillStyle="#f5f7f6";factorySignContext.fillRect(0,0,1024,256);
   factorySignContext.fillStyle="#1e333b";factorySignContext.font="700 72px Arial,sans-serif";factorySignContext.textAlign="center";factorySignContext.fillText("DORONIUM WORKS",512,118);
@@ -350,7 +351,7 @@ export function createWorld3D(canvas, getState) {
   factorySignContext.fillStyle="#edb83e";factorySignContext.fillRect(0,0,1024,16);factorySignContext.fillRect(0,240,1024,16);
   const factorySignTexture=new THREE.CanvasTexture(factorySignCanvas);factorySignTexture.colorSpace=THREE.SRGBColorSpace;
   const factorySignMaterial=new THREE.MeshBasicMaterial({map:factorySignTexture,side:THREE.DoubleSide});
-  [factoryConcreteMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
+  [factoryConcreteMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
   const waterMaterial=new THREE.MeshStandardMaterial({color:0x0b6382,transparent:true,opacity:.68,roughness:.2,metalness:.15});
   const waterBlockGeometry=new THREE.PlaneGeometry(31.5,31.5);waterBlockGeometry.rotateX(-Math.PI/2);
   const rippleGeometry=new THREE.PlaneGeometry(8,1.2);rippleGeometry.rotateX(-Math.PI/2);
@@ -774,13 +775,15 @@ export function createWorld3D(canvas, getState) {
     }
     commitNodeBatches();
   }
-  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,concreteFloor:true,proceduralGLBCount:0};
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,gateColumnClearance:true};
+  let factoryVentFans=[];
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     const west=(ox+plotTiles)*tileMeters,east=(ox+7*plotTiles)*tileMeters;
     const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.45)*tileMeters;
     const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
     const gateX=INDUSTRIAL_GATE.centerX*tileMeters;
     const eaveY=108,ridgeY=132,halfDepth=depth/2+10;
+    factoryVentFans=[];
     const roofAngle=Math.atan2(ridgeY-eaveY,halfDepth),roofPanelDepth=Math.sqrt(halfDepth*halfDepth+(ridgeY-eaveY)**2);
     const beamBetween=(a,b,thickness,material)=>{
       const direction=new THREE.Vector3().subVectors(b,a),length=direction.length();
@@ -819,6 +822,7 @@ export function createWorld3D(canvas, getState) {
     }
     columnPositions.push(gateX-112,gateX+112);
     columnPositions.sort((a,b)=>a-b);
+    const gateColumnClearance=columnPositions.every(x=>Math.abs(x-gateX)>112);
     const frontZ=south-9,backZ=north+9,roofFrames=[];
     for(const x of columnPositions){
       for(const z of [frontZ,backZ]){
@@ -855,7 +859,7 @@ export function createWorld3D(canvas, getState) {
       const glass=makeBox(worldRoot,cx,ridgeY-4,cz+depth*offset,width-16,1.7,15,factoryGlassMaterial,false);
       glass.castShadow=false;
     }
-    // Roof ventilators, filter housings and service lights are evenly spaced for the whole hall.
+    // Five rooftop exhaust modules, each with four physically modelled rotating fan impellers.
     for(let i=1;i<=5;i++){
       const x=west+width*i/6;
       makeBox(worldRoot,x,ridgeY+3,cz,28,7,24,factoryWallMaterial,false);
@@ -864,19 +868,28 @@ export function createWorld3D(canvas, getState) {
         const px=x-9+(fan%2)*18,pz=cz-7+Math.floor(fan/2)*14;
         const housing=makeCyl(worldRoot,px,ridgeY+8,pz,4.2,2.4,factoryFrameMaterial,18);
         housing.castShadow=true;
-        const cap=makeCyl(worldRoot,px,ridgeY+9.5,pz,3.3,.8,factorySafetyMaterial,16);
-        cap.castShadow=false;
+        makeCyl(worldRoot,px,ridgeY+9.5,pz,3.3,.8,factorySafetyMaterial,16).castShadow=false;
+        const rotor=new THREE.Group();rotor.position.set(px,ridgeY+10.1,pz);worldRoot.add(rotor);
+        makeCyl(rotor,0,0,0,1.05,1.1,factoryGraphiteMaterial,12);
+        for(let blade=0;blade<5;blade++){
+          const angle=blade*Math.PI*2/5;
+          const impeller=makeBox(rotor,Math.cos(angle)*1.55,0,Math.sin(angle)*1.55,3.8,.42,1.05,factoryFrameMaterial,false);
+          impeller.rotation.y=-angle+.38;
+        }
+        factoryVentFans.push(rotor);
       }
     }
     const lightRows=[north+depth*.27,cz,south-depth*.27];
     let roofLightCount=0;
     for(let i=1;i<=10;i++){
       const x=west+width*i/11;
-      for(const z of lightRows){
+      for(let row=0;row<lightRows.length;row++){
+        const z=lightRows[row];
         makeBox(worldRoot,x,102,z,13,2,4,factoryGraphiteMaterial,false);
-        const diffuser=makeBox(worldRoot,x,100.5,z,11,.9,3.1,mat(0xfff0c4,.02,.22,0x504020),false);
+        const diffuser=makeBox(worldRoot,x,100.5,z,11,.9,3.1,factoryLampMaterial,false);
         diffuser.castShadow=false;
-        if(highEndDevice){const light=new THREE.PointLight(0xffe5b8,.32,120,2);light.position.set(x,97,z);worldRoot.add(light);}
+        // Six local fill lights are sufficient; the other luminaires use emissive diffusers.
+        if(highEndDevice&&row===1&&i%2===0){const light=new THREE.PointLight(0xffe5b8,.28,108,2);light.position.set(x,97,z);worldRoot.add(light);}
         roofLightCount++;
       }
     }
@@ -943,7 +956,7 @@ export function createWorld3D(canvas, getState) {
       makeBox(worldRoot,x,48,backZ-3,Math.min(150,width*.12),72,5,factoryWallMaterial,false);
       for(const y of [40,58,76])makeBox(worldRoot,x, y,backZ+0.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial,false);
     }
-    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
+    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
   }
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
@@ -1465,6 +1478,7 @@ export function createWorld3D(canvas, getState) {
     else if(activeViewMode==="map"){cameraUpdate();camera=mapCamera;scene.fog.density=Math.min(currentTierConfig.fogDensity,.00014);if(playerModel)playerModel.visible=true;firstPersonRig.visible=false;}else{scene.fog.density=currentTierConfig.fogDensity;updateGameCamera(state);}
     const t=performance.now()*.001;if(renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
     const animateDecorations=renderCount%currentTierConfig.animationStride===0;
+    if(animateDecorations&&highEndDevice&&!state.paused)factoryVentFans.forEach((fan,index)=>{fan.rotation.y=now*.001*(index%2?1.2:-1);});
     const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
     const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
     const animationRangeSquared=animationRange*animationRange;
