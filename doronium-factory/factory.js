@@ -2845,11 +2845,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
    $("sell-resource").value="doronium_blue";$("sell-amount").value="100";
    const moneyBefore=S.money,soldBefore=S.stats.sold;sellItems();
    const moneyAfterSale=S.money,soldAfterSale=S.stats.sold;
-   S.player.layer="surface";S.activeTool="pickaxe";
-   const tree={type:"meatTree",amount:1,cooldown:0,seed:123};S.nodes[surfaceKey(56,80)]=tree;
-   harvestNode(56,80,tree);
-   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:59,condition:100,status:"IDLE"};
-   tickBuilding(farm,1,{ratio:1});
+   S.player.layer="surface";S.activeTool="pickaxe";S.paused=false;S.victory=false;
+   const tree={type:"meatTree",amount:999999,cooldown:0,seed:123};S.nodes[surfaceKey(56,80)]=tree;
+   S.industrial.producers.meatTree.nextDropAt=S.seconds+1;
+   tick(1);
+   const physicalDrop=S.groundDrops[0]||null;
+   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:1.95,condition:100,status:"IDLE"};
+   tickBuilding(farm,.1,{ratio:1});
    S.nodes={};S.money=10000;S.research.push("logistics");
     const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");
@@ -2860,8 +2862,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const construction={attempted:!!constructionPosition,placed:reservedMaterialBuild,moneyBefore:moneyBeforeBuild,moneyAfter:S.money,buildingsBefore,buildingsAfter:S.buildings.length};
    const reservationResults={
     machineInput:{...machine.input},moneyBefore,moneyAfter:moneyAfterSale,soldBefore,soldAfter:soldAfterSale,
-    tree:{cooldown:tree.cooldown,meat:itemCount("doriMeat")},
-    farm:{status:farm.status,progress:farm.progress,meat:itemCount("doriMeat")},
+    tree:{cooldown:Math.max(0,Math.round(S.industrial.producers.meatTree.nextDropAt-S.seconds)),meat:itemCount("doriMeat"),dropsSpawned:S.industrial.producers.meatTree.dropsSpawned},
+    farm:{status:farm.status,progress:farm.progress,meat:itemCount("doriMeat"),output:farm.output?.qty||0,physicalDropRemoved:!S.groundDrops.some(drop=>drop.id===physicalDrop?.id)},
     stock:{water:itemCount("water"),doriMeat:itemCount("doriMeat"),blue:itemCount("doronium_blue")},
     available:{water:availableItemCount(S,"water"),doriMeat:availableItemCount(S,"doriMeat"),blue:availableItemCount(S,"doronium_blue")},
     runtimeValid:validateRuntimeState(S).valid
