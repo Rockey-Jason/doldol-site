@@ -8,7 +8,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
   const html = await read("./index.html");
   assert.match(html, /factory\.css\?v=26/);
   assert.match(html, /academy\.css\?v=1/);
-  assert.match(html, /industrial-visual-upgrade\.css\?v=2/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=3/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
   assert.match(html, /id="industrial-target-hint"/);
 });
