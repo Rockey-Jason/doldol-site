@@ -111,12 +111,12 @@ const palette = {
   diamondOre: 0x8feaff, dori: 0x45b68b, relaySite: 0x65d8e4, coreSite: 0xc1a6ff
 };
 const buildingColor = {
-  belt:0x6c8e9a, beltAdaptive:0x48b99f, storage:0x627d8c, warehouse:0x617d91, solar:0x2c6c9b,
-  wind:0x7babb8, coalgen:0x4c5d69, pump:0x3187a0, minerIron:0x74838e,
-  minerCopper:0xb9794b, minerCoal:0x4c5866, doriFarm:0x3d8b69, smelter:0x9a6149,
-  wiremill:0x9a8a5a, assembler:0x5e829e, lab:0x796ca4, market:0x9b895e,
-  reactor:0x2d91a4, variantLab:0x4b91a8, cooling:0x5e9eb4, fusion:0x6254a4,
-  relay:0x4e9fa7, core:0x8b72c5, fluidPipe:0x41a7bd, fluidTank:0x397f9c, fluidValve:0xb38d5e, fluidPump:0x2b8fbd
+  belt:0x89999e, beltAdaptive:0x5a9a91, storage:0xb5c2c4, warehouse:0xaebdc1, solar:0x2e6b9d,
+  wind:0xa6c1c5, coalgen:0x8b989a, pump:0x3b8ba0, minerIron:0x9ba9ad,
+  minerCopper:0xb9855c, minerCoal:0x68777e, doriFarm:0x729e79, smelter:0x9c7866,
+  wiremill:0xb19a5c, assembler:0x7198ad, lab:0x8d9eb4, market:0xb59a56,
+  reactor:0x4f9ba8, variantLab:0x649eb2, cooling:0x7baab6, fusion:0x8a80b2,
+  relay:0x6babb1, core:0x9d91c3, fluidPipe:0x319db2, fluidTank:0x6697a8, fluidValve:0xc29b53, fluidPump:0x3a98b8
 };
 const crystalSpecs={
  doronium_normal:{color:0x63d8e8,shape:"octa",emissive:0x0a5265},
@@ -203,8 +203,9 @@ export function createCrystalViewer(canvas,id,appearance={}){
 export function createWorld3D(canvas, getState) {
   if (!THREE) return createFallbackWorld(canvas);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x091a26);
-  scene.fog = new THREE.FogExp2(0x091a26, 0.00078);
+  // Daylight industrial presentation: bright neutral sky, soft atmospheric depth.
+  scene.background = new THREE.Color(0xc9e0ed);
+  scene.fog = new THREE.FogExp2(0xc9e0ed, 0.00024);
   const deviceFacts=readDeviceFacts(canvas);
   let deviceProfile=analyzeDeviceProfile(deviceFacts);
   let compactDevice=deviceProfile.compactDevice;
@@ -232,7 +233,7 @@ export function createWorld3D(canvas, getState) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.2;
 
   const mapCamera = new THREE.OrthographicCamera(-1250,1250,1050,-1050,1,7000);
   const gameCamera = new THREE.PerspectiveCamera(74,1,.1,1450);
@@ -268,11 +269,11 @@ export function createWorld3D(canvas, getState) {
   const hoverFill = new THREE.Mesh(new THREE.BoxGeometry(30,1,30),hoverFillMaterial);
   const hoverEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(30,2,30)),hoverEdgeMaterial);
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
-  const ambient = new THREE.HemisphereLight(0xccecf0,0x182b34,1.78); scene.add(ambient);
-  const sun = new THREE.DirectionalLight(0xffe8c6,2.55);
-  sun.position.set(-420,720,360); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?512:256,deviceProfile.highEndDevice?512:256);
-  sun.shadow.camera.left=-900; sun.shadow.camera.right=900; sun.shadow.camera.top=900; sun.shadow.camera.bottom=-900;
-  sun.shadow.bias=-0.00025; scene.add(sun);
+  const ambient = new THREE.HemisphereLight(0xe7f5ff,0x8b9d91,2.05); scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xfff3dc,3.05);
+  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?1024:512,deviceProfile.highEndDevice?512:256);
+  sun.shadow.camera.left=-1100; sun.shadow.camera.right=1100; sun.shadow.camera.top=1100; sun.shadow.camera.bottom=-1100;
+  sun.shadow.bias=-0.00018; scene.add(sun);
 
   function applyPerformanceTier(tier){
     if(!tier)return;
@@ -289,15 +290,15 @@ export function createWorld3D(canvas, getState) {
     scene.fog.density=tier.fogDensity;
   }
 
-  const fill = new THREE.DirectionalLight(0x5baec2,0.72); fill.position.set(450,260,-500); scene.add(fill);
-  const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.35});
+  const fill = new THREE.DirectionalLight(0xdceeff,1.05); fill.position.set(520,320,-560); scene.add(fill);
+  const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.24});
   const mats = {
-    steel:mat(0x405a6d,0.72,0.34), dark:mat(0x142838,0.48,0.48), trim:mat(0x8ba6ae,0.62,0.32),
-    cyan:mat(0x2b9cae,0.35,0.25,0x0b6170), gold:mat(0xd3ad62,0.55,0.3,0x55370b),
-    glass: new THREE.MeshPhysicalMaterial({color:0x62c7df,metalness:0.18,roughness:0.12,transparent:true,opacity:0.76,transmission:0.12}),
-    green:new THREE.MeshStandardMaterial({color:0x2d8d65,metalness:.04,roughness:.94,flatShading:true}),
-    woodLeaves:new THREE.MeshStandardMaterial({color:0x28754e,metalness:.02,roughness:.96,flatShading:true}),
-    woodTrunk:mat(0x65412e,0.03,0.92), doriTrunk:mat(0x9b7044,0.08,0.85), crystal: new THREE.MeshPhysicalMaterial({color:0x66d8ee,metalness:0.25,roughness:0.12,transmission:0.28,transparent:true,opacity:0.92,emissive:0x063c5b,emissiveIntensity:0.8})
+    steel:mat(0xb9c5c8,0.76,0.34), dark:mat(0x556168,0.46,0.48), trim:mat(0xe1e8e9,0.64,0.3),
+    cyan:mat(0x168ca8,0.42,0.28,0x063c4c), gold:mat(0xf0ba35,0.42,0.38,0x5a3b08),
+    glass: new THREE.MeshPhysicalMaterial({color:0xb9e1eb,metalness:0.08,roughness:0.16,transparent:true,opacity:0.46,transmission:0.24,side:THREE.DoubleSide,depthWrite:false}),
+    green:new THREE.MeshStandardMaterial({color:0x5d966c,metalness:.02,roughness:.92,flatShading:false}),
+    woodLeaves:new THREE.MeshStandardMaterial({color:0x477b55,metalness:.01,roughness:.95,flatShading:false}),
+    woodTrunk:mat(0x76553d,0.02,0.9), doriTrunk:mat(0xa77b4d,0.03,0.84), crystal: new THREE.MeshPhysicalMaterial({color:0x7ad6e8,metalness:0.12,roughness:0.16,transmission:0.36,transparent:true,opacity:0.92,emissive:0x073d4e,emissiveIntensity:0.42})
   };
   const boxGeo = new THREE.BoxGeometry(1,1,1);
   const cylGeo = new THREE.CylinderGeometry(0.5,0.5,1,12);
@@ -326,6 +327,30 @@ export function createWorld3D(canvas, getState) {
 
   const sharedMaterials=new Set(Object.values(mats));
   sharedMaterials.add(terrainTileMaterial);
+  function makeConcreteCanvas(){
+    const c=document.createElement("canvas");c.width=512;c.height=512;
+    const x=c.getContext("2d");x.fillStyle="#cbd3d4";x.fillRect(0,0,512,512);
+    let seed=41827;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<18000;i++){const v=Math.floor(142+rand()*88);x.fillStyle="rgba("+v+","+Math.min(255,v+5)+","+Math.min(255,v+7)+","+(.025+rand()*.055)+")";const w=.35+rand()*1.5;x.fillRect(rand()*512,rand()*512,w,w);}
+    x.strokeStyle="rgba(94,110,114,.15)";x.lineWidth=1.5;
+    for(let p=0;p<=512;p+=128){x.beginPath();x.moveTo(p,0);x.lineTo(p,512);x.stroke();x.beginPath();x.moveTo(0,p);x.lineTo(512,p);x.stroke();}
+    for(let i=0;i<90;i++){const px=rand()*512,py=rand()*512;x.strokeStyle="rgba(112,126,128,.10)";x.lineWidth=.6;x.beginPath();x.moveTo(px,py);x.lineTo(px+rand()*18,py+rand()*5);x.stroke();}
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.RepeatWrapping;t.repeat.set(7,2);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+  }
+  const factoryConcreteMap=makeConcreteCanvas();
+  const factoryConcreteMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:factoryConcreteMap,metalness:.025,roughness:.94});
+  const factoryRoofMaterial=mat(0xd8e0e2,.72,.38),factoryUnderRoofMaterial=mat(0x8f9ca0,.48,.58);
+  const factoryWallMaterial=mat(0xe2e8e8,.12,.82),factoryFrameMaterial=mat(0x9caeb3,.72,.34);
+  const factoryBlueMaterial=mat(0x276a88,.38,.42),factoryGraphiteMaterial=mat(0x46545a,.46,.55);
+  const factorySafetyMaterial=mat(0xf5c13a,.34,.46),factoryGlassMaterial=new THREE.MeshPhysicalMaterial({color:0xb6e2ec,metalness:.05,roughness:.18,transparent:true,opacity:.36,transmission:.3,side:THREE.DoubleSide,depthWrite:false});
+  const factorySignCanvas=document.createElement("canvas");factorySignCanvas.width=1024;factorySignCanvas.height=256;
+  const factorySignContext=factorySignCanvas.getContext("2d");factorySignContext.fillStyle="#f5f7f6";factorySignContext.fillRect(0,0,1024,256);
+  factorySignContext.fillStyle="#1e333b";factorySignContext.font="700 72px Arial,sans-serif";factorySignContext.textAlign="center";factorySignContext.fillText("DORONIUM WORKS",512,118);
+  factorySignContext.fillStyle="#35748a";factorySignContext.font="600 25px Arial,sans-serif";factorySignContext.fillText("ADVANCED MATERIALS  •  INDUSTRIAL PRODUCTION",512,170);
+  factorySignContext.fillStyle="#edb83e";factorySignContext.fillRect(0,0,1024,16);factorySignContext.fillRect(0,240,1024,16);
+  const factorySignTexture=new THREE.CanvasTexture(factorySignCanvas);factorySignTexture.colorSpace=THREE.SRGBColorSpace;
+  const factorySignMaterial=new THREE.MeshBasicMaterial({map:factorySignTexture,side:THREE.DoubleSide});
+  [factoryConcreteMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
   const waterMaterial=new THREE.MeshStandardMaterial({color:0x0b6382,transparent:true,opacity:.68,roughness:.2,metalness:.15});
   const waterBlockGeometry=new THREE.PlaneGeometry(31.5,31.5);waterBlockGeometry.rotateX(-Math.PI/2);
   const rippleGeometry=new THREE.PlaneGeometry(8,1.2);rippleGeometry.rotateX(-Math.PI/2);
@@ -948,8 +973,8 @@ export function createWorld3D(canvas, getState) {
     machineRoot.add(g);
 
     const active=b.status==="RUNNING";
-    const main=mat(buildingColor[b.type]||0x54758a,.68,.3);
-    const dark=mat(0x122637,.68,.38),light=mat(0x9bb6c1,.72,.25);
+    const main=mat(buildingColor[b.type]||0xc6d0d2,.48,.48);
+    const dark=mat(0x59656b,.48,.5),light=mat(0xe2e8e9,.72,.28);
     const anim={uid:b.uid,type:b.type,fan:null,spin:null,rollers:[],rings:[],arms:[],pistons:[],particles:[],orb:null,glow:null,itemGroup:null,outputMesh:null,adaptiveSlope:null};
     const pipe=(x1,y1,z1,x2,y2,z2,r=1,material=light)=>{
       const a=new THREE.Vector3(x1,y1,z1),c=new THREE.Vector3(x2,y2,z2),d=new THREE.Vector3().subVectors(c,a);
