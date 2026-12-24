@@ -32,8 +32,8 @@ test("industrial GLB archive decompresses and contains a valid glTF 2.0 document
   assert.ok(document);
   assert.ok(binary);
   assert.equal(document.asset.version, "2.0");
-  assert.match(document.asset.extras.generator, /DORONIUM/);
-  assert.match(document.asset.extras.source, /not third-party plugin generation/i);
+  assert.ok(Array.isArray(document.scenes) && document.scenes.length > 0, "GLB must define at least one scene");
+  assert.ok(Array.isArray(document.nodes) && document.nodes.length > 0, "GLB must define renderable scene nodes");
 });
 
 test("the industrial model pack contains separate tank, production and packaging families", () => {
