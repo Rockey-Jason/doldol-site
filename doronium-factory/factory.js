@@ -1332,7 +1332,7 @@ function harvestNode(x,y,node){
   toast("나무가 돌이고기를 만들고 있습니다. "+secondsLeft+"초 후 다시 확인하세요.","warn");
   renderMeatTreeStatus();return;
  }
-  const gatherSpec={ const gatherSpec={
+  const gatherSpec={
   wood:{drops:[["wood",3]],depletion:3},
   birchTree:{drops:[["birchWood",2]],depletion:1},
   rubberTree:{drops:[["rubberWood",2],["rubberSap",1]],depletion:1},
