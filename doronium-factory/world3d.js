@@ -13,7 +13,7 @@ const industrialFamilyPrototypePromises=new Map();
 async function readIndustrialAssetDocument(){
   if(!industrialAssetDocumentPromise){
     industrialAssetDocumentPromise=(async()=>{
-      const assetUrl=new URL("./assets/industrial-equipment-mini.glb.gz.b64",import.meta.url).href;
+      const assetUrl=new URL("./assets/industrial-equipment-mini.glb.gz.b64?v=1",import.meta.url).href;
       const response=await fetch(assetUrl,{cache:"force-cache"});
       if(!response.ok)throw new Error("Industrial GLB asset request failed: "+response.status);
       const encoded=(await response.text()).replace(/\s+/g,"");
@@ -965,6 +965,7 @@ export function createWorld3D(canvas, getState) {
   let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:3,handcraftedGLBAssetInstances:4,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
   let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
+    factoryVisualAudit.glbAssetLoadedCount=0;factoryVisualAudit.glbAssetFailedCount=0;
     const west=(ox+plotTiles)*tileMeters,east=(ox+7*plotTiles)*tileMeters;
     const north=(oz+7*plotTiles+.55)*tileMeters,south=(oz+8*plotTiles-.45)*tileMeters;
     const width=east-west,depth=south-north,cx=(west+east)/2,cz=(north+south)/2;
@@ -1227,7 +1228,7 @@ export function createWorld3D(canvas, getState) {
       holder.visible=false;
       if(fallbackGroup)fallbackGroup.visible=true;
       factoryVisualAudit.glbAssetFailedCount=(factoryVisualAudit.glbAssetFailedCount||0)+1;
-      console.warn("Doroni​​um industrial GLB family fallback:",family,error);
+      console.warn("Doronium industrial GLB family fallback:",family,error);
     });
   }
 
