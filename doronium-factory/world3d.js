@@ -431,7 +431,7 @@ export function createWorld3D(canvas, getState) {
     gameCamera.updateMatrixWorld(true);
     if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";
   }
-  let lockedWallHitMeshes=[],gateHitMesh=null;
+  let lockedWallHitMeshes=[],gateHitMesh=null,factoryGateLeaves=[];
   function resolveTargetHits(hits,maxDistance=Infinity){
     for(const hit of hits){
       if(hit.distance>maxDistance)continue;
