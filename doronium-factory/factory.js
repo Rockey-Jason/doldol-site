@@ -1072,7 +1072,12 @@ function isAdventureCellFree(x,z,allowCurrentCell=true){
  if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(cx,cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
  if(allowCurrentCell&&cx===Math.floor(playerMotion.x+.5)&&cz===Math.floor(playerMotion.z+.5))return true;
- if(S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialPlotCellBlocked(S.industrial,cx,cz,activeFactoryFloor()))return false;
+ if(S.industrialWorldEnabled&&S.player.layer!=="mine"){
+  const inside=isIndustrialCellInsideEstate(cx,cz,S.industrial?.origin||INDUSTRIAL_ORIGIN);
+  if(inside?isIndustrialPlotCellBlocked(S.industrial,cx,cz,activeFactoryFloor()):!isIndustrialServiceRoadCell(S.industrial,cx,cz))return false;
+  const fromX=Math.floor(playerMotion.x+.5),fromZ=Math.floor(playerMotion.z+.5);
+  if((fromX!==cx||fromZ!==cz)&&isIndustrialMovementBlocked(S.industrial,fromX,fromZ,cx,cz,activeFactoryFloor()))return false;
+ }
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||Number(node.amount)<=0);
 }
 function findNearestSafeSurfacePosition(x,y){
@@ -2375,6 +2380,22 @@ if(E2E_MODE){
     updatePlayerMotion(seconds);
     for(const key of values)adventureKeys.delete(key);
     return {x:playerMotion.x,z:playerMotion.z};
+  },
+  setupGatePassageTest(openGate=false){
+    const previousState=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+    try{
+      S=freshState();
+      S.player={...S.player,x:68,y:83,layer:"surface",viewMode:"first"};
+      playerMotion={x:68,z:83,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+      if(openGate)S.industrial=toggleIndustrialDoor(S.industrial).state;
+      const outward=isAdventureCellFree(68,84,false);
+      playerMotion={...playerMotion,x:68,z:84};
+      S.player.x=68;S.player.y=84;
+      const inward=isAdventureCellFree(68,83,false);
+      const outsideWallBlocked=!isAdventureCellFree(90,84,false);
+      const serviceRoadEndBlocked=!isAdventureCellFree(68,102,false);
+      return {openGate,outward,inward,outsideWallBlocked,serviceRoadEndBlocked};
+    }finally{S=previousState;playerMotion=previousMotion;}
   },
   setupBlockedSpawnTest(){
     this.setupMovementTest();
