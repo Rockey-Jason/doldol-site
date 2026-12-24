@@ -414,6 +414,18 @@ try {
   assert.equal(expandedSystems.transformer.count, 1, "A transformer must register in the factory grid");
   assert.ok(expandedSystems.transformer.near > 0, "A nearby machine must receive power through a connected transformer");
   assert.equal(expandedSystems.transformer.far, 0, "A remote machine outside the grid must be disconnected");
+  const meatDropLoop = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeDropInteractionTest());
+  assert.equal(meatDropLoop.spawned, true, "The meat tree must spawn a physical drop on its scheduled simulation tick");
+  assert.equal(meatDropLoop.dropPersisted, true, "A dropped meat fruit must survive save hydration");
+  assert.equal(meatDropLoop.dropRemoved, true, "Collecting the meat fruit must remove the floor object");
+  assert.equal(meatDropLoop.inventoryAdded, 1, "Collecting one fruit must add exactly one doriMeat item");
+  assert.equal(meatDropLoop.gathered, 1, "Physical fruit collection must update gathered statistics");
+  assert.equal(meatDropLoop.produced, 1, "Physical fruit collection must update production statistics exactly once");
+  assert.equal(meatDropLoop.nonSynthetic, true, "The tree fruit must enter inventory as non-synthetic material");
+  assert.equal(meatDropLoop.custodyRecorded, true, "The fruit pickup must record the ground-drop to inventory ownership transfer");
+  assert.equal(meatDropLoop.duplicateRejected, true, "A collected fruit must not be collected twice");
+  assert.equal(meatDropLoop.modelCount, 0, "The 3D ground fruit must disappear after collection");
+  assert.equal(meatDropLoop.runtimeValid, true, "The fruit collection transaction must preserve inventory runtime invariants");
   const fluidNetwork = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidNetworkTest());
   assert.ok(fluidNetwork.fractional.firstTickRemainder > 0 && fluidNetwork.fractional.firstTickRemainder < 1, "Fractional litres must remain in the saved machine fluid buffer until a complete recipe unit is available");
   assert.equal(fluidNetwork.fractional.restoredRemainder, fluidNetwork.fractional.firstTickRemainder, "Fractional machine fluid buffers must survive save hydration");
