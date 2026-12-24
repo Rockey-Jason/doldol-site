@@ -1326,3 +1326,39 @@
   background:#e5f2e9;
   color:#478467;
 }
+
+
+/* Timed meat-tree fruit: a small but unmistakable premium resource signal. */
+#game-root.industrial-skin .top-stat.meat-drop-stat{
+  border-color:rgba(224,133,116,.34);
+  background:linear-gradient(145deg,rgba(75,39,46,.8),rgba(30,30,45,.88));
+  box-shadow:inset 0 1px rgba(255,255,255,.06),0 0 18px rgba(218,105,98,.06);
+}
+#game-root.industrial-skin .stat-icon.meat{
+  color:#ffd5c8;
+  border-color:rgba(235,147,133,.32);
+  background:linear-gradient(145deg,#70404b,#3e2938);
+  text-shadow:0 0 9px rgba(255,172,154,.55);
+}
+#game-root.industrial-skin .top-stat.meat-drop-stat strong{
+  color:#ffe0d3;
+  font-variant-numeric:tabular-nums;
+}
+#game-root.industrial-skin .target-label[data-target-kind="groundDrop"]{
+  border-color:rgba(241,183,128,.68);
+  background:linear-gradient(125deg,rgba(64,37,42,.94),rgba(11,29,43,.95));
+  color:#ffe5d7;
+  box-shadow:0 0 22px rgba(242,155,111,.18),0 8px 22px rgba(0,0,0,.25);
+}
+#game-root.industrial-skin .target-label[data-target-kind="groundDrop"]::before{
+  content:"●";
+  margin-right:7px;
+  color:#f4b778;
+  text-shadow:0 0 10px rgba(255,197,139,.9);
+}
+@media(max-width:760px){
+  #game-root.industrial-skin .top-stat.meat-drop-stat{min-width:58px}
+}
+@media(max-width:420px){
+  #game-root.industrial-skin .top-stat.meat-drop-stat{min-width:52px}
+}

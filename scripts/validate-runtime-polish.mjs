@@ -197,9 +197,13 @@ assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
 assert.ok(factoryIndex.includes('href="./factory.css?v=26"'),
   "The updated factory stylesheet must use a fresh cache version.");
+assert.ok(factory.includes("function spawnScheduledMeatTreeDrops") && factory.includes("function collectGroundDropByID"),
+  "Meat-tree fruit must spawn into the world and be collected as a physical ground drop.");
+assert.ok(factoryIndex.includes('id="hud-ground-meat-drops"'),
+  "The meat-drop counter must be visible in the industrial HUD.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=109"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=111"'),
   "The updated factory controller must use the current cache version.");
 
 assert.ok(factory.includes("function renderDeliveryContracts") && factory.includes("deliveryInsurancePremium"),

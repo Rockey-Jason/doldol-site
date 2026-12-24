@@ -200,3 +200,19 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 - Integrated an enclosed production cell and a carton packaging line into the daylight industrial hall. The existing stainless process tanks remain native detailed Three.js models.
 - The GLB parser validates the container, reads accessors and PBR materials, computes missing vertex normals, and loads models asynchronously. Existing native Three.js models remain as fallbacks until successful loads complete.
 - Asset integrity tests cover the complete three-family GLB pack; browser regression assertions verify both imported instances. These are locally authored assets, not plugin-generated models.
+
+
+## 2026-12-25 — Physical meat-tree fruit production
+- Added a deterministic timed floor-drop runtime: 60-second production interval, 5-second blocked-tile retry, eight-drop cap, and save-safe pending schedule handling.
+- Added groundDrops to the factory save state and strict normalization for IDs, item type, world bounds, quantities, quality and purity.
+- Added map-tile and first/third-person E-key collection with proximity validation, item-stack creation, gathered/produced stats, custody lineage and duplicate-pickup protection.
+- Added an animated PBR 3D fruit model and fallback-map icon; optimized repeated objects to share geometry and materials.
+- Rewired powered Dori harvesters to pick up floor fruit and transfer it into machine output buffers, rather than producing doriMeat directly from the tree.
+- Added pure-runtime tests, producer-save normalization tests and a Playwright browser flow that exercises spawn, rendered-model presence, save hydration, E-key collection, inventory update and object removal.
+
+
+## 2026-12-25 — Production aisle opening view and overhead pipe routing
+- Moved the four utility pipe runs and their support rack above the main walking sightline while keeping the same four process lines and service-edge route.
+- New games now start looking diagonally along the internal production aisle toward the process tanks and packaging equipment, rather than facing the solid rear wall panel.
+- Saved player camera orientations are not changed; the new direction applies only to fresh starts.
+- Updated renderer, entry script and service-worker cache versions, and aligned E2E assertions with the new opening pose.

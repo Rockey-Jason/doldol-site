@@ -66,6 +66,9 @@ jobs:
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/fluid-runtime.test.mjs
+          node --check doronium-factory/ground-drop-runtime.js
+          node --check doronium-factory/ground-drop-runtime.test.mjs
+          node --test doronium-factory/ground-drop-runtime.test.mjs
           node --check doronium-factory/industrial-layout.js
           node --check doronium-factory/industrial-layout.test.mjs
           node --check doronium-factory/factory-item-art.js
@@ -84,6 +87,8 @@ jobs:
           node --check doronium-factory/fluid-runtime.test.mjs
       - name: Check required game files and runtime contracts
         run: |
+          test -s doronium-factory/ground-drop-runtime.js
+          test -s doronium-factory/ground-drop-runtime.test.mjs
           test -s doronium-factory/industrial-layout.js
           test -s doronium-factory/industrial-layout.test.mjs
           test -s doronium-factory/factory-item-art.js
@@ -153,11 +158,15 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=109' doronium-factory/index.html
+          grep -q 'factory.js?v=111' doronium-factory/index.html
           grep -q 'factory.css?v=26' doronium-factory/index.html
-          grep -q 'industrial-visual-upgrade.css?v=4' doronium-factory/index.html
+          grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
+          grep -q 'spawnScheduledMeatTreeDrops' doronium-factory/factory.js
+          grep -q 'collectGroundDropByID' doronium-factory/factory.js
+          grep -q 'groundDropRoot' doronium-factory/world3d.js
+          grep -q 'hud-ground-meat-drops' doronium-factory/index.html
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'function renderDeliveryContracts' doronium-factory/factory.js
           grep -q 'delivery-contract-list' doronium-factory/index.html
@@ -219,8 +228,8 @@ jobs:
           ! grep -q 'survival-card' doronium-factory/index.html
           ! grep -q 'eat-button' doronium-factory/index.html
           ! grep -q 'drink-button' doronium-factory/index.html
-          grep -q 'industrial-layout.js?v=4' doronium-factory/factory.js
-          grep -q 'industrial-layout.js?v=4' doronium-factory/world3d.js
+          grep -q 'industrial-layout.js?v=5' doronium-factory/factory.js
+          grep -q 'industrial-layout.js?v=5' doronium-factory/world3d.js
           grep -q 'factory-item-art.js?v=2' doronium-factory/factory.js
           grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
           grep -q 'attachIndustrialGLB' doronium-factory/world3d.js

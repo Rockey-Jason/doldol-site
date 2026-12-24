@@ -1,10 +1,11 @@
-const CACHE_NAME = "doldol-site-pwa-v103-home-doronium-handcrafted-glb-20261224";
+const CACHE_NAME = "doldol-site-pwa-v106-home-doronium-production-aisle-camera-20261225";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
   scopedUrl("./"),
   scopedUrl("index.html"),
   scopedUrl("doronium-factory/assets/industrial-equipment-mini.glb.gz.b64?v=1"),
+  scopedUrl("doronium-factory/ground-drop-runtime.js?v=1"),
   scopedUrl("dori-membership.html"),
   scopedUrl("dori-codex.html"),
   scopedUrl("dori-profile.html"),

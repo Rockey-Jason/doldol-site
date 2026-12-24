@@ -1,6 +1,7 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=40";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=43";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
-import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_START_POSITION, isIndustrialCellInsideEstate, isIndustrialServiceRoadCell, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=4";
+import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_START_POSITION, isIndustrialCellInsideEstate, isIndustrialServiceRoadCell, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=5";
+import { normalizeGroundDrops, spawnTimedMeatDrops, collectGroundDrop, MAX_GROUND_DROPS } from "./ground-drop-runtime.js?v=1";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
@@ -452,7 +453,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:-1.1,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},groundDrops:[],buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -591,7 +592,7 @@ function questCheck(){
  if(!finalMission)setTimeout(()=>notifyNewMission(getQuest()),650);
 }
 function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory()}
-function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";
+function renderHud(){const p=currentPower();if($("hud-ground-meat-drops"))$("hud-ground-meat-drops").textContent=fmt((S.groundDrops||[]).length)+"개";$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=S.activeTool==="axe"?"도끼 장착":"곡괭이 장착";
 }
 function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?'<span class="build-cost-item">'+renderIndustrialItemIcon(b.catalogItemId,22)+'<small>'+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요")+'</small></span>':Object.entries(b.materials||{}).map(([id,n])=>'<span class="build-cost-item">'+renderIndustrialItemIcon(id,20)+'<small>×'+fmt(n)+'</small></span>').join("");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+renderIndustrialItemIcon(b.catalogItemId||("machine_"+b.id),36)+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
@@ -1159,7 +1160,7 @@ function updatePlayerMotion(dt){
 function updateAdventureHud(){
  const target=world3d.pickTarget(190);adventureTarget=target;
  const geology=S.player.layer==="mine"?mineGeologyForLevel(S.player.mineLevel):null;
- const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
+ const label=$("target-label");if(label){const targetText=target?(target.kind==="groundDrop"?"돌이고기 · E 키로 수집":target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.dataset.targetKind=target?.kind||"";label.classList.toggle("target-found",!!target)}
  const mode=S.player.viewMode;$("view-first")?.classList.toggle("active",mode==="first");$("view-third")?.classList.toggle("active",mode==="third");$("view-map")?.classList.toggle("active",mode==="map");
 }
 function enterMine(){if(S.player.layer==="mine")return;clearAdventureInput();lookPointer=null;S.player.surfacePosition={x:playerMotion.x,y:playerMotion.z,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
@@ -1181,6 +1182,8 @@ function selectTool(tool){if(tool!=="pickaxe"){toast("산업 공장에서는 도
 function performAdventureAction(){
  if(!adventureMode()||S.paused)return;
  const target=world3d.pickTarget(190);
+ if(target?.kind==="groundDrop"){collectGroundDropByID(target.dropId);return}
+ if(!target&&collectNearestGroundDrop())return;
  if(target?.kind==="mineEntrance"){enterMine();return}
  if(target?.kind==="mineExit"){exitMine();return}
  if(target?.kind==="mineDescend"){descendMine();return}
@@ -1254,10 +1257,67 @@ function selectTile(x,y){
  if(S.player.layer==="mine")return;
  const building=buildingAt(x,y);
  if(building){selectedBuild=null;selectedBuilding=building.uid;changePanel("factory");renderBuildList();renderMachineDetails();approachTile(x,y);drawWorld();openBuildingManagement(building);return}
+ const floorDrop=(S.groundDrops||[]).find(drop=>drop.x===x&&drop.z===y);
+ if(floorDrop){collectGroundDropByID(floorDrop.id);return}
  if(selectedBuild){if(placeBuilding(selectedBuild,x,y))approachTile(x,y);return}
  const node=tileNode(x,y);
+ if(node?.type==="meatTree"){harvestNode(x,y,node);return}
  if(node){approachTile(x,y,()=>{const current=tileNode(x,y);if(current)harvestNode(x,y,current)});return}
  selectedBuilding=null;renderMachineDetails();movePlayerTo(x,y);
+}
+function findMeatTreeSpawnTile({sequence=0,drops=S.groundDrops||[]}={}){
+ const treeEntry=Object.entries(S.nodes||{}).find(([,node])=>node?.type==="meatTree");
+ if(!treeEntry)return null;
+ const [treeX,treeZ]=treeEntry[0].split(",").map(Number);
+ const offsets=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+ const occupied=new Set((drops||[]).map(drop=>Math.floor(Number(drop.x))+","+Math.floor(Number(drop.z))));
+ for(let index=0;index<offsets.length;index++){
+  const offset=offsets[(Math.max(0,Math.floor(Number(sequence)||0))+index)%offsets.length];
+  const x=treeX+offset[0],z=treeZ+offset[1],key=x+","+z;
+  if(occupied.has(key)||!canBuildOnIndustrialPlot(S.industrial,x,z,0)||buildingAt(x,z,0))continue;
+  const node=S.nodes?.[key];if(node&&Number(node.amount)>0)continue;
+  return {x,z};
+ }
+ return null;
+}
+function spawnScheduledMeatTreeDrops(){
+ const producer=S.industrial?.producers?.meatTree,previousNext=Number(producer?.nextDropAt)||0;
+ const result=spawnTimedMeatDrops({
+  industrial:S.industrial,groundDrops:S.groundDrops||[],nowSeconds:S.seconds,
+  findSpawnTile:context=>findMeatTreeSpawnTile(context),maxDrops:MAX_GROUND_DROPS
+ });
+ if(result.spawned.length){
+  S.groundDrops=[...result.drops];
+  for(const drop of result.spawned)log("고기가 자라는 나무에서 돌이고기 낙하 · "+drop.id,"good");
+  if(!E2E_MODE)toast(result.spawned.length===1?"돌이고기 1개가 나무 아래에 떨어졌습니다.":"돌이고기 "+result.spawned.length+"개가 나무 아래에 떨어졌습니다.");
+  markDirty();return result;
+ }
+ if(result.initialized||Number(result.nextDropAt||0)!==previousNext)markDirty();
+ return result;
+}
+function collectGroundDropByID(dropID){
+ if(S.player.layer!=="surface")return false;
+ const drop=(S.groundDrops||[]).find(row=>row?.id===dropID);
+ if(!drop)return false;
+ const distance=Math.hypot(playerMotion.x-Number(drop.x),playerMotion.z-Number(drop.z));
+ if(distance>3.1){
+  toast("돌이고기에 더 가까이 다가가야 수집할 수 있습니다.","warn");return false;
+ }
+ const result=collectGroundDrop(S.groundDrops,dropID);
+ if(!result.ok)return false;
+ S.groundDrops=result.drops;
+ addItem(result.drop.itemID,result.drop.qty,{quality:result.drop.quality,purity:result.drop.purity,synthetic:false},true,"MEAT_TREE_DROP:"+result.drop.id);
+ S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+result.drop.qty;
+ log("바닥 돌이고기 수집 · "+result.drop.qty+"개 · 비합성","good");
+ toast("돌이고기 +"+fmt(result.drop.qty)+" · 수집 완료");
+ playTone(760,.12,"sine");questCheck();markDirty();renderInventory();renderHud();drawWorld();
+ return true;
+}
+function collectNearestGroundDrop(maxDistance=2.1){
+ if(S.player.layer!=="surface"||!(S.groundDrops||[]).length)return false;
+ const nearest=S.groundDrops.map(drop=>({drop,distance:Math.hypot(playerMotion.x-Number(drop.x),playerMotion.z-Number(drop.z))}))
+  .sort((a,b)=>a.distance-b.distance)[0];
+ return nearest&&nearest.distance<=maxDistance?collectGroundDropByID(nearest.drop.id):false;
 }
 function harvestNode(x,y,node){
  if(node?.type==="wildDori"){
@@ -1275,16 +1335,12 @@ function harvestNode(x,y,node){
  if(S.player.layer!=="surface"){toast("지하 광물은 광산 채굴 도구로 채취하세요.");return}
  if(node.amount<=0){toast("이 자원은 고갈되었습니다.","warn");return}
   if(node.type==="meatTree"){
-  const harvested=harvestIndustrialProducer(S.industrial,"meatTree",S.seconds);
-  if(!harvested.ok){toast("고기가 자라는 나무가 열매를 다시 키우고 있습니다. "+Math.ceil(harvested.remainingSeconds||0)+"초 남음","warn");return}
-  S.industrial=harvested.state;
-  startNodeCooldown(x,y,node,60);
-  addItem(harvested.item.id,harvested.item.qty,{quality:harvested.item.quality,purity:harvested.item.purity,synthetic:false});
-  S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+1;
-  S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1;
-  log("고기가 자라는 나무 수확 · 돌이고기 확보 · 비합성");
-  toast("돌이고기 +1");
-  playTone(760,.12,"sine");questCheck();renderAll();drawWorld();return;
+  const nextAt=Number(S.industrial?.producers?.meatTree?.nextDropAt)||S.seconds+60;
+  const remaining=Math.max(0,nextAt-S.seconds);
+  toast(remaining>0
+    ? "돌이고기는 나무에서 자라 일정 시간이 지나면 바닥에 떨어집니다. 약 "+Math.ceil(remaining)+"초 후 확인하세요."
+    : "나무 주변 바닥에 떨어진 돌이고기를 가까이 가서 E 키로 수집하세요.");
+  return;
  }
  const gatherSpec={
   wood:{drops:[["wood",3]],depletion:3},
@@ -1449,7 +1505,7 @@ function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.typ
  if(b.output){b.status="PAUSED_OUTPUT";return}
  if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){b.progress=0;node.amount=Math.max(0,node.amount-1);const id=d.resource;createOutput(b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false});}return}
  if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){b.progress=0;node.amount=Math.max(0,node.amount-3);createOutput(b,"water",3,{quality:100,purity:100,synthetic:false})}return}
- if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}if(node.cooldown>0){b.status="GROWING";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=60){const harvest=harvestIndustrialProducer(S.industrial,"meatTree",S.seconds);if(!harvest.ok){b.status="GROWING";b.progress=59;return}S.industrial=harvest.state;startNodeCooldown(target.x,target.y,node,60);b.progress=0;if(createOutput(b,"doriMeat",1,{quality:S.research.includes("bio")?95:92,purity:90,synthetic:false}))S.stats.produced.doriMeat=(S.stats.produced.doriMeat||0)+1}return}
+ if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){if(ratio<.8){b.status="PAUSED_POWER";return}const target=findNearbyDoriNode(b.x,b.y),node=target?.node;if(!node){b.status="NO_INPUT";return}const drop=(S.groundDrops||[]).filter(row=>row.itemID==="doriMeat"&&Math.hypot(row.x-b.x,row.z-b.y)<=3.2).sort((a,c)=>a.createdAt-c.createdAt)[0];if(!drop){b.status="GROWING";b.progress=0;return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=2){const collected=collectGroundDrop(S.groundDrops,drop.id);if(collected.ok){S.groundDrops=collected.drops;b.progress=0;recordCustody(drop.itemID,drop.qty,"MEAT_TREE_DROP:"+drop.id,"MACHINE_PROCESS:"+String(b.uid||b.type),"AUTOMATED_GROUND_PICKUP",{quality:drop.quality,purity:drop.purity,synthetic:false});S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+drop.qty;createOutput(b,drop.itemID,drop.qty,{quality:drop.quality,purity:drop.purity,synthetic:false});markDirty()}}return}
  if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio,failureCandidates);return}
 }
 function recipeHasSyntheticInput(b,r){
@@ -1745,7 +1801,7 @@ function tick(dt){
  const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[]};
  runCanonicalTick(context,{
   STATE_READ(){S.seconds+=dt;S.tick++;ensureCooldownIndex();for(const key of activeCooldownKeys){const node=S.nodes?.[key];if(!node||!(node.cooldown>0)){activeCooldownKeys.delete(key);continue}node.cooldown=Math.max(0,node.cooldown-dt);if(node.cooldown<=0)activeCooldownKeys.delete(key)}},
-  PRODUCTION_STATE(){for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
+  PRODUCTION_STATE(){spawnScheduledMeatTreeDrops();for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
   POWER_RESOLVE(){context.power=currentPower(dt,true)},
   PRODUCTION_PROGRESS(){tickFluids(dt,context.power||currentPower());for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower(),context.failureCandidates)},
   FAILURE_CHECK(){for(const candidate of context.failureCandidates){const machine=S.buildings.find(row=>String(row.uid||row.type)===candidate.machineID);if(!machine)continue;machine.tick=S.tick;const hazard=calculateFailureHazard(candidate.profile,candidate.risks,candidate.deltaSeconds);const event=rollMachineFailure(S.runtime,machine,candidate.profile,hazard);if(event)context.pendingFailures.push(event)}},
@@ -2036,6 +2092,7 @@ function wireControls(){
     const target=world3d.pickTargetAt?.(e.clientX,e.clientY);
     if(target?.kind==="lockedPlot")purchaseIndustrialPlotFromWall(target);
     else if(target?.kind==="factoryDoor")toggleFactoryGate();
+    else if(target?.kind==="groundDrop")collectGroundDropByID(target.dropId);
     else{const t=screenTile(e.clientX,e.clientY);if(t.x>=0&&t.y>=0&&t.x<WORLD_W&&t.y<WORLD_H)selectTile(t.x,t.y)}
    }
   pointer=null;
@@ -2163,7 +2220,7 @@ function wireControls(){
 function renderQuickObjectives(){const q=getQuest();if($("active-mission-hud")){$("active-mission-hud").innerHTML=q?'<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>':'<small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><span>메인 스토리가 완료되었습니다.</span>'}if(!q){$("quick-objectives").innerHTML='<div class="objective-mini"><small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><div class="mini-progress"><i style="width:100%"></i></div></div>';return}const p=Math.min(q.max,q.progress(S));$("quick-objectives").innerHTML='<div class="objective-mini"><small>ACTIVE OBJECTIVE</small><strong>'+q.title+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>ORBIT DIRECTIVE</small><strong>'+q.desc+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>COMPLETION REWARD</small><strong>'+fmt(q.reward)+' D · 자금 보상</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div>'}
 function renderAll(){renderHud();renderBuildList();renderFactory();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
 function hydrateState(input){markSceneDirty();const incoming=input&&typeof input==="object"?input:{},base=freshState(incoming.seed),industrialWorldMigration=![1,2].includes(Number(incoming.industrial?.version||0)),migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5,expandMine=Number(incoming.worldVersion||0)<WORLD_GENERATION_VERSION;
- S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
+ S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},groundDrops:normalizeGroundDrops(incoming.groundDrops,{worldWidth:WORLD_W,worldHeight:WORLD_H}),tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);
  const retiredLegacyItemIDs=["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","bread","steak","woodSword","ironSword","steelSword","titaniumSword","obsidianSword","doroniumSword","woodAxe","ironAxe","steelAxe","doroniumAxe","oldAxe","woodShovel","ironShovel","steelShovel","doroniumShovel","bow","woodArrow","ironArrow","doroniumArrow","ironHelmet","titaniumHelmet","doroniumHelmet","ironChestplate","titaniumChestplate","doroniumChestplate","ironLeggings","titaniumLeggings","doroniumLeggings","ironBoots","titaniumBoots","doroniumBoots","woodShield","ironShield","titaniumShield","doroniumShield"];
@@ -2310,6 +2367,50 @@ function boot(){
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  meatTreeDropInteractionTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousPick=world3d.pickTarget;
+   const previousSelection={selectedBuilding,selectedBuild,activePanel,camera:{...camera}};
+   try{
+    S=freshState();S.paused=false;S.victory=false;S.seconds=120;
+    S.industrial.producers.meatTree.nextDropAt=S.seconds+STEP;
+    playerMotion={...playerMotion,x:68,z:80,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.12};
+    tick(STEP);
+    const initialDrop=S.groundDrops?.[0]||null;
+    if(!initialDrop)throw new Error("The meat tree did not spawn its timed floor drop");
+    drawWorld();
+    const modelCountAfterSpawn=world3d.inspect().groundDropCount;
+    hydrateState(structuredClone(S));
+    const dropPersisted=S.groundDrops.some(drop=>drop.id===initialDrop.id);
+    const drop=S.groundDrops.find(row=>row.id===initialDrop.id);
+    S.player.x=drop.x;S.player.y=drop.z;S.player.layer="surface";
+    playerMotion={...playerMotion,x:drop.x,z:drop.z,y:0,velocityY:0,grounded:true,path:[],moving:false};
+    const before=itemCount("doriMeat");
+    world3d.pickTarget=()=>({kind:"groundDrop",dropId:drop.id});
+    performAdventureAction();
+    world3d.pickTarget=previousPick;
+    const stack=[...S.runtime.itemStacks].reverse().find(row=>row.itemID==="doriMeat");
+    const custodyEvents=S.runtime.custodyLedger?.events||[];
+    const duplicate=collectGroundDropByID(drop.id);
+    return {
+      spawned:true,dropPersisted,
+      dropRemoved:!S.groundDrops.some(row=>row.id===drop.id),
+      inventoryAdded:itemCount("doriMeat")-before,
+      gathered:S.stats.gathered.doriMeat||0,
+      produced:S.stats.produced.doriMeat||0,
+      nonSynthetic:stack?.synthetic===false,
+      custodyRecorded:custodyEvents.some(event=>event.reason==="RESOURCE_ACQUISITION"&&event.fromOwner==="MEAT_TREE_DROP:"+drop.id),
+      duplicateRejected:duplicate===false,
+      modelCountAfterSpawn,
+      modelCount:world3d.inspect().groundDropCount,
+      runtimeValid:validateRuntimeState(S).valid
+    };
+   }finally{
+    world3d.pickTarget=previousPick;S=previous;
+    playerMotion=previousMotion;selectedBuilding=previousSelection.selectedBuilding;selectedBuild=previousSelection.selectedBuild;
+    activePanel=previousSelection.activePanel;camera=previousSelection.camera;
+    markSceneDirty();renderAll();
+   }
+  },
   setupMergerBackpressureTest(){
     if(mergerTestPreviousState)throw new Error("Merger regression fixture is already active");
     mergerTestPreviousState=S;
@@ -2499,13 +2600,26 @@ move:(dx,dy)=>movePlayer(dx,dy),
   industrialSourcesTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="pickaxe";
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="pickaxe";S.seconds=120;
     const waterBefore=itemCount("water");
     const doriNode=S.nodes["48,80"],treeNode=S.nodes["56,80"];
+    S.industrial.producers.meatTree.nextDropAt=S.seconds+STEP;
+    harvestNode(48,80,doriNode);
+    harvestNode(56,80,treeNode);
+    const firstFur=itemCount("doriFur"),beforeDirectMeat=itemCount("doriMeat");
+    tick(STEP);
+    const drop=S.groundDrops[0]||null;
     harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
-    const firstFur=itemCount("doriFur"),firstMeat=itemCount("doriMeat");
-    harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
-    return {doriFur:firstFur,doriMeat:firstMeat,repeatDoriBlocked:itemCount("doriFur")===firstFur,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:S.industrial.producers.meatTree.cooldownUntil};
+    return {
+      doriFur:firstFur,doriMeat:itemCount("doriMeat"),meatTreeDrops:S.groundDrops.length,
+      meatDropSpawned:!!drop,meatDropNonSynthetic:drop?.synthetic===false,
+      noDirectInventoryHarvest:beforeDirectMeat===0&&itemCount("doriMeat")===0,
+      repeatDoriBlocked:itemCount("doriFur")===firstFur,
+      repeatTreeBlocked:S.groundDrops.length===1&&itemCount("doriMeat")===0,
+      furSynthetic:synthetic(S,"doriFur"),waterBefore,waterAfter:itemCount("water"),
+      doriCooldown:S.industrial.producers.dori.cooldownUntil,
+      meatNextDropAt:S.industrial.producers.meatTree.nextDropAt
+    };
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   audit:()=>({
@@ -2731,11 +2845,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
    $("sell-resource").value="doronium_blue";$("sell-amount").value="100";
    const moneyBefore=S.money,soldBefore=S.stats.sold;sellItems();
    const moneyAfterSale=S.money,soldAfterSale=S.stats.sold;
-   S.player.layer="surface";S.activeTool="pickaxe";
-   const tree={type:"meatTree",amount:1,cooldown:0,seed:123};S.nodes[surfaceKey(56,80)]=tree;
-   harvestNode(56,80,tree);
-   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:59,condition:100,status:"IDLE"};
-   tickBuilding(farm,1,{ratio:1});
+   S.player.layer="surface";S.activeTool="pickaxe";S.paused=false;S.victory=false;
+   const tree={type:"meatTree",amount:999999,cooldown:0,seed:123};S.nodes[surfaceKey(56,80)]=tree;
+   S.industrial.producers.meatTree.nextDropAt=S.seconds+1;
+   tick(1);
+   const physicalDrop=S.groundDrops[0]||null;
+   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:1.95,condition:100,status:"IDLE"};
+   tickBuilding(farm,.1,{ratio:1});
    S.nodes={};S.money=10000;S.research.push("logistics");
     const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");
@@ -2746,8 +2862,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const construction={attempted:!!constructionPosition,placed:reservedMaterialBuild,moneyBefore:moneyBeforeBuild,moneyAfter:S.money,buildingsBefore,buildingsAfter:S.buildings.length};
    const reservationResults={
     machineInput:{...machine.input},moneyBefore,moneyAfter:moneyAfterSale,soldBefore,soldAfter:soldAfterSale,
-    tree:{cooldown:tree.cooldown,meat:itemCount("doriMeat")},
-    farm:{status:farm.status,progress:farm.progress,meat:itemCount("doriMeat")},
+    tree:{cooldown:Math.max(0,Math.round(S.industrial.producers.meatTree.nextDropAt-S.seconds)),meat:itemCount("doriMeat"),dropsSpawned:S.industrial.producers.meatTree.dropsSpawned},
+    farm:{status:farm.status,progress:farm.progress,meat:itemCount("doriMeat"),output:farm.output?.qty||0,physicalDropRemoved:!S.groundDrops.some(drop=>drop.id===physicalDrop?.id)},
     stock:{water:itemCount("water"),doriMeat:itemCount("doriMeat"),blue:itemCount("doronium_blue")},
     available:{water:availableItemCount(S,"water"),doriMeat:availableItemCount(S,"doriMeat"),blue:availableItemCount(S,"doronium_blue")},
     runtimeValid:validateRuntimeState(S).valid

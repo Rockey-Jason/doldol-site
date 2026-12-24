@@ -134,9 +134,9 @@ try {
   capture(desktop, "desktop");
   const backend = await boot(desktop);
   const initialSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().player);
-  assert.equal(initialSpawn.yaw, 0, "A new game must face into the production hall instead of looking out through the gate");
+  assert.equal(initialSpawn.yaw, -1.1, "A new game must face diagonally down the internal production aisle toward the process equipment");
   const initialCameraPose = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
-  assert.equal(initialCameraPose.yaw, 0, "The live first-person camera must begin oriented toward the factory interior");
+  assert.equal(initialCameraPose.yaw, -1.1, "The live first-person camera must align with the production aisle instead of the rear wall");
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop-initial.png"), fullPage: true });
   await desktop.evaluate(() => window.__doroniumFactoryTest.setViewMode("map"));
   await desktop.waitForTimeout(1200);
@@ -414,6 +414,19 @@ try {
   assert.equal(expandedSystems.transformer.count, 1, "A transformer must register in the factory grid");
   assert.ok(expandedSystems.transformer.near > 0, "A nearby machine must receive power through a connected transformer");
   assert.equal(expandedSystems.transformer.far, 0, "A remote machine outside the grid must be disconnected");
+  const meatDropLoop = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeDropInteractionTest());
+  assert.equal(meatDropLoop.spawned, true, "The meat tree must spawn a physical drop on its scheduled simulation tick");
+  assert.equal(meatDropLoop.dropPersisted, true, "A dropped meat fruit must survive save hydration");
+  assert.equal(meatDropLoop.modelCountAfterSpawn, 1, "The fruit must appear as a visible 3D floor object after it spawns");
+  assert.equal(meatDropLoop.dropRemoved, true, "Collecting the meat fruit must remove the floor object");
+  assert.equal(meatDropLoop.inventoryAdded, 1, "Collecting one fruit must add exactly one doriMeat item");
+  assert.equal(meatDropLoop.gathered, 1, "Physical fruit collection must update gathered statistics");
+  assert.equal(meatDropLoop.produced, 1, "Physical fruit collection must update production statistics exactly once");
+  assert.equal(meatDropLoop.nonSynthetic, true, "The tree fruit must enter inventory as non-synthetic material");
+  assert.equal(meatDropLoop.custodyRecorded, true, "The fruit pickup must record the ground-drop to inventory ownership transfer");
+  assert.equal(meatDropLoop.duplicateRejected, true, "A collected fruit must not be collected twice");
+  assert.equal(meatDropLoop.modelCount, 0, "The 3D ground fruit must disappear after collection");
+  assert.equal(meatDropLoop.runtimeValid, true, "The fruit collection transaction must preserve inventory runtime invariants");
   const fluidNetwork = await desktop.evaluate(() => window.__doroniumFactoryTest.fluidNetworkTest());
   assert.ok(fluidNetwork.fractional.firstTickRemainder > 0 && fluidNetwork.fractional.firstTickRemainder < 1, "Fractional litres must remain in the saved machine fluid buffer until a complete recipe unit is available");
   assert.equal(fluidNetwork.fractional.restoredRemainder, fluidNetwork.fractional.firstTickRemainder, "Fractional machine fluid buffers must survive save hydration");
@@ -459,14 +472,17 @@ try {
   await desktop.locator("#modal-x").click();
   const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
   assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
-  assert.equal(producers.doriMeat,1,"The meat-growing tree must produce one Dori Meat item");
+  assert.equal(producers.doriMeat,0,"The meat tree must not place meat straight into inventory");
+  assert.equal(producers.meatTreeDrops,1,"The scheduled meat-tree output must appear as one physical floor drop");
+  assert.equal(producers.meatDropSpawned,true,"The timed producer must create a visible ground-drop record");
+  assert.equal(producers.meatDropNonSynthetic,true,"Tree fruit must retain non-synthetic provenance on the floor");
+  assert.equal(producers.noDirectInventoryHarvest,true,"Tree interaction must not bypass the physical collection step");
   assert.equal(producers.furSynthetic,false,"Dori fur must remain non-synthetic");
-  assert.equal(producers.meatSynthetic,false,"Tree-produced meat must remain non-synthetic");
   assert.equal(producers.waterAfter,producers.waterBefore,"Neither producer may consume water");
   assert.equal(producers.repeatDoriBlocked,true,"Dori fur must be protected by a saved producer cooldown");
-  assert.equal(producers.repeatTreeBlocked,true,"Meat-tree output must be protected by its saved cooldown");
+  assert.equal(producers.repeatTreeBlocked,true,"The tree must not spawn a duplicate drop before its next interval");
   assert.ok(producers.doriCooldown>0,"Dori cooldown must be persisted in the industrial save state");
-  assert.ok(producers.meatCooldown>0,"Meat-tree cooldown must be persisted in the industrial save state");
+  assert.ok(producers.meatNextDropAt>120,"The next meat-tree drop time must be persisted after the first item is spawned");
   const rendererAudit = await desktop.evaluate(() => ({
     scene: window.__doroniumFactoryTest.inspect3D(),
     performance: window.__doroniumFactoryTest.inspectPerformance()
@@ -678,10 +694,10 @@ try {
   assert.deepEqual(reservationGuards.machineInput, {}, "Machine supply must not copy reserved ingredients into its input buffer");
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
-  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 3 }, "The meat-growing tree must produce Dori Meat without consuming water");
-  assert.deepEqual(reservationGuards.farm, { status: "GROWING", progress: 59, meat: 3 }, "The automated harvester must wait for the tree cooldown without consuming water");
-  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 3, blue: 100 }, "Water remains untouched while the tree produces one new meat item");
-  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 1, blue: 0 }, "Reserved meat remains locked while newly produced meat is available");
+  assert.deepEqual(reservationGuards.tree, { cooldown: 60, meat: 2, dropsSpawned: 1 }, "The tree must create one physical meat drop without adding to inventory or using water");
+  assert.deepEqual(reservationGuards.farm, { status: "RUNNING", progress: 0, meat: 2, output: 1, physicalDropRemoved: true }, "The powered harvester must take the physical drop into its output buffer");
+  assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "Tree production must preserve water and locked inventory stock");
+  assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "Reserved meat stays locked while the new item is held in the building output buffer");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");
   assert.equal(reservationGuards.construction.attempted, true, "A clear building site must be found for the reserved-material test");
   assert.equal(reservationGuards.construction.placed, false, "Reserved materials must not pay for a new building");
