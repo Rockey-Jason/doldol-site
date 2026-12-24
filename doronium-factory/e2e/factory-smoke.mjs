@@ -513,7 +513,7 @@ try {
   assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
-  assert.ok(worldBoundary.after.x >= 60.3 && worldBoundary.after.x < 60.6,
+  assert.ok(worldBoundary.after.x >= 36.3 && worldBoundary.after.x < 36.6 && worldBoundary.westPlotOwned,
     "Movement must remain inside the west world boundary without escaping the map");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
