@@ -1,7 +1,7 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
 import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
-import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_ORIGIN } from "./industrial-layout.js?v=1";
+import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_PLOT_TILE_SIZE, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -23,13 +23,13 @@ function readDeviceFacts(canvas) {
   };
 }
 
-function createFallbackWorld(canvas) {
+function createFallbackWorld(canvas,getState) {
   const ctx = canvas.getContext("2d");
   const deviceProfile = analyzeDeviceProfile(readDeviceFacts(canvas));
   const governor = createAdaptivePerformanceGovernor(deviceProfile);
   let currentTier = governor.currentTier();
-  const estateCenterX=INDUSTRIAL_ORIGIN.x+(INDUSTRIAL_GRID_SIZE-1)/2;
-  const estateCenterZ=INDUSTRIAL_ORIGIN.z+(INDUSTRIAL_GRID_SIZE-1)/2;
+  const estateCenterX=INDUSTRIAL_ORIGIN.x+INDUSTRIAL_GRID_SIZE*INDUSTRIAL_PLOT_TILE_SIZE/2-.5;
+  const estateCenterZ=INDUSTRIAL_ORIGIN.z+INDUSTRIAL_GRID_SIZE*INDUSTRIAL_PLOT_TILE_SIZE/2-.5;
   let cx=estateCenterX, cy=estateCenterZ, zoom=1, width=1, height=1;
   let buildingSource=null, buildingRevision=-1, buildingByCell=new Map();
   let renderedFrames=0, renderWindowStart=performance.now(), measuredRenderFps=0;
@@ -70,6 +70,23 @@ function createFallbackWorld(canvas) {
       const b=buildingByCell.get(key);
       if(b){ctx.fillStyle=b.status==="RUNNING"?"#247c85":"#29485c";ctx.fillRect(px+size*.13,py+size*.13,size*.74,size*.74);ctx.strokeStyle="#75d4d7";ctx.strokeRect(px+size*.13,py+size*.13,size*.74,size*.74);ctx.font=Math.max(9,size*.38)+"px sans-serif";ctx.fillStyle="#e2f1f3";ctx.fillText(({fusion:"🌌",reactor:"🔷",solar:"☀️",doriFarm:"🌳",lab:"🔬"})[b.type]||"⚙️",px+size/2,py+size*.62);}
     }
+    if(state.industrialWorldEnabled){
+      const origin=state.industrial?.origin||INDUSTRIAL_ORIGIN,owned=new Set(state.industrial?.ownedPlots||[]),plotTiles=INDUSTRIAL_PLOT_TILE_SIZE;
+      for(let pz=0;pz<INDUSTRIAL_GRID_SIZE;pz++)for(let pxIndex=0;pxIndex<INDUSTRIAL_GRID_SIZE;pxIndex++){
+        const key=Math.max(0,Math.floor(Number(state.industrial?.activeFloor)||0))+":"+pxIndex+":"+pz;
+        if(owned.has(key))continue;
+        const x0=Number(origin.x)+pxIndex*plotTiles,z0=Number(origin.z)+pz*plotTiles;
+        const sx=left+x0*size,sy=top+z0*size,w=plotTiles*size,h=plotTiles*size;
+        ctx.fillStyle="rgba(5,14,23,.42)";ctx.fillRect(sx,sy,w,h);
+        ctx.strokeStyle="#d7b66e";ctx.lineWidth=Math.max(1,zoom*1.8);ctx.strokeRect(sx+1,sy+1,w-2,h-2);
+        if(w>72&&h>42){
+          ctx.textAlign="center";ctx.fillStyle="#ffe2a2";ctx.font="bold "+Math.max(10,Math.min(16,size*.34))+"px sans-serif";
+          ctx.fillText("잠금",sx+w/2,sy+h/2-5);
+          ctx.fillStyle="#f0f4f5";ctx.font=Math.max(9,Math.min(12,size*.25))+"px sans-serif";
+          ctx.fillText(calculateIndustrialPlotPrice(pxIndex,pz,Math.max(0,Math.floor(Number(state.industrial?.activeFloor)||0))).toLocaleString("ko-KR")+" D",sx+w/2,sy+h/2+12);
+        }
+      }
+    }
     const px=left+state.player.x*size+size/2,py=top+state.player.y*size+size/2;
     ctx.beginPath();ctx.fillStyle="#f2d28a";ctx.arc(px,py,Math.max(5,size*.18),0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#071522";ctx.font="12px sans-serif";ctx.textAlign="center";ctx.fillText("👷",px,py+4);
@@ -87,8 +104,17 @@ function createFallbackWorld(canvas) {
     return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0};
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
+  function pickIndustrialPlot(clientX,clientY){
+    const cell=pickTile(clientX,clientY),state=getState(),origin=state?.industrial?.origin||INDUSTRIAL_ORIGIN;
+    if(!cell)return null;
+    const x=Math.floor((cell.x-Number(origin.x))/INDUSTRIAL_PLOT_TILE_SIZE),z=Math.floor((cell.y-Number(origin.z))/INDUSTRIAL_PLOT_TILE_SIZE);
+    if(x<0||z<0||x>=INDUSTRIAL_GRID_SIZE||z>=INDUSTRIAL_GRID_SIZE)return null;
+    const floor=Math.max(0,Math.floor(Number(state.industrial?.activeFloor)||0)),key=floor+":"+x+":"+z;
+    if((state.industrial?.ownedPlots||[]).includes(key))return null;
+    return {x,z,floor,price:calculateIndustrialPlotPrice(x,z,floor)};
+  }
   return {
-    backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null;},
+    backend:"canvas2d-fallback",render,pickTile,pickTarget(){return null;},pickIndustrialPlot,pickIndustrialPlot,setGateOpen(){},
     pan(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},
     orbit(dx,dy){cx-=dx/(34*zoom);cy-=dy/(34*zoom);},
     setZoom(v){zoom=clamp(v,.55,1.8);},center(x,y){cx=x;cy=y;},setViewMode(){},
@@ -201,7 +227,7 @@ export function createCrystalViewer(canvas,id,appearance={}){
 }
 
 export function createWorld3D(canvas, getState) {
-  if (!THREE) return createFallbackWorld(canvas);
+  if (!THREE) return createFallbackWorld(canvas,getState);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x091a26);
   scene.fog = new THREE.FogExp2(0x091a26, 0.00078);
@@ -218,7 +244,7 @@ export function createWorld3D(canvas, getState) {
   let renderWindowStart=performance.now(),renderWindowCount=0;
   let renderer;
   try { renderer = new THREE.WebGLRenderer({canvas, antialias:deviceProfile.initialTier==="high", alpha:false, powerPreference:"high-performance"}); }
-  catch (error) { console.warn("WebGL unavailable; using the compatibility renderer.", error); return createFallbackWorld(canvas); }
+  catch (error) { console.warn("WebGL unavailable; using the compatibility renderer.", error); return createFallbackWorld(canvas,getState); }
   const gpuMaxTextureSize=Number(renderer.capabilities?.maxTextureSize)||null;
   deviceProfile=analyzeDeviceProfile({...deviceFacts,maxTextureSize:gpuMaxTextureSize});
   compactDevice=deviceProfile.compactDevice;lowEndDevice=deviceProfile.lowEndDevice;highEndDevice=deviceProfile.highEndDevice;
@@ -238,8 +264,8 @@ export function createWorld3D(canvas, getState) {
   const gameCamera = new THREE.PerspectiveCamera(74,1,.1,1450);
   scene.add(gameCamera);
   let camera=mapCamera, activeViewMode="map";
-  const estateCenterX=INDUSTRIAL_ORIGIN.x+(INDUSTRIAL_GRID_SIZE-1)/2;
-  const estateCenterZ=INDUSTRIAL_ORIGIN.z+(INDUSTRIAL_GRID_SIZE-1)/2;
+  const estateCenterX=INDUSTRIAL_ORIGIN.x+INDUSTRIAL_GRID_SIZE*INDUSTRIAL_PLOT_TILE_SIZE/2-.5;
+  const estateCenterZ=INDUSTRIAL_ORIGIN.z+INDUSTRIAL_GRID_SIZE*INDUSTRIAL_PLOT_TILE_SIZE/2-.5;
   const target = new THREE.Vector3(estateCenterX*32,terrainHeightAt(estateCenterX,estateCenterZ),estateCenterZ*32);
   let zoom = 1, width = 1, height = 1, lastSignature = "", yaw = 0.68, pitch = 0.73;
   const raycaster = new THREE.Raycaster();
@@ -249,6 +275,8 @@ export function createWorld3D(canvas, getState) {
   const groundPick = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W*32,WORLD_H*32), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,colorWrite:false}));
   groundPick.rotation.x = -Math.PI/2; groundPick.position.set((WORLD_W-1)*16,-52,(WORLD_H-1)*16); scene.add(groundPick);
   const worldRoot = new THREE.Group(); scene.add(worldRoot);
+  const gateRoot = new THREE.Group(); scene.add(gateRoot);
+  let plotWallMesh=null,plotSignMeshes=[],gateLeftPivot=null,gateRightPivot=null,gateTargetOpen=false,gateOpenProgress=0;
   const terrainChunks = [];
   const machineRoot = new THREE.Group(); scene.add(machineRoot);
   let cameraCollisionBuildingByCell = new Map();
@@ -375,7 +403,7 @@ export function createWorld3D(canvas, getState) {
       anim.outputMesh.userData.baseScale=anim.outputMesh.scale.clone();
     }
   }
-  function cameraUpdate(){camera=mapCamera;const span=600/zoom;mapCamera.left=-span*width/height/2;mapCamera.right=span*width/height/2;mapCamera.top=span/2;mapCamera.bottom=-span/2;mapCamera.updateProjectionMatrix();const distance=900,horizontal=Math.cos(pitch)*distance;mapCamera.position.set(target.x+Math.sin(yaw)*horizontal,Math.sin(pitch)*distance,target.z+Math.cos(yaw)*horizontal);mapCamera.lookAt(target.x,terrainHeightAt(target.x/32,target.z/32),target.z);}
+  function cameraUpdate(){camera=mapCamera;const span=2500/zoom;mapCamera.left=-span*width/height/2;mapCamera.right=span*width/height/2;mapCamera.top=span/2;mapCamera.bottom=-span/2;mapCamera.updateProjectionMatrix();const distance=2900,horizontal=Math.cos(pitch)*distance;mapCamera.position.set(target.x+Math.sin(yaw)*horizontal,Math.sin(pitch)*distance,target.z+Math.cos(yaw)*horizontal);mapCamera.lookAt(target.x,terrainHeightAt(target.x/32,target.z/32),target.z);}
   function updateGameCamera(state){
     const motion=state.playerMotion||{x:state.player.x,z:state.player.y,yaw:0,pitch:-.12,y:0};
     const px=motion.x*32,pz=motion.z*32,py=(state.player?.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,Math.floor(motion.x+.5),Math.floor(motion.z+.5))+Math.max(0,Math.floor(Number(state.player?.floor)||0))*38)+(Number(motion.y)||0),yaw=Number(motion.yaw)||0,pitch=Number(motion.pitch??-.12);
@@ -435,7 +463,7 @@ export function createWorld3D(canvas, getState) {
     raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
     const roots=stateLayerForPicking==="mine"
       ?mineRoot.children
-      :[...(nodeHitMesh&&nodeHitMesh.count?[nodeHitMesh]:[]),...nodeGroupsByKey.values(),...machineRoot.children];
+      :[...(nodeHitMesh&&nodeHitMesh.count?[nodeHitMesh]:[]),...nodeGroupsByKey.values(),...machineRoot.children,...gateRoot.children];
     const hits=raycaster.intersectObjects(roots,true);
     for(const hit of hits){
       if(hit.distance>maxDistance)continue;
@@ -445,7 +473,7 @@ export function createWorld3D(canvas, getState) {
         continue;
       }
       let root=hit.object;
-      while(root&&root.parent!==nodeRoot&&root.parent!==machineRoot&&root.parent!==mineRoot)root=root.parent;
+      while(root&&root.parent!==nodeRoot&&root.parent!==machineRoot&&root.parent!==mineRoot&&root.parent!==gateRoot)root=root.parent;
       if(!root?.userData?.targetKind)continue;
       return {...root.userData.targetKind,...root.userData.cell,distance:hit.distance};
     }
@@ -735,130 +763,179 @@ export function createWorld3D(canvas, getState) {
     commitNodeBatches();
   }
   function buildIndustrialEstate(state){
-    const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z),size=INDUSTRIAL_GRID_SIZE;
-    const centerX=(ox+(size-1)/2)*32,centerZ=(oz+(size-1)/2)*32;
-    const floorCount=Math.max(1,Math.floor(Number(state.industrial?.unlockedFloors)||1));
-    const floorHeight=38;
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,820),mat(0x253b47,.28,.82));
-    ground.rotation.x=-Math.PI/2;ground.position.set(centerX,-1.4,centerZ+115);ground.receiveShadow=true;worldRoot.add(ground);terrainChunks.push(ground);
-    makeBox(worldRoot,centerX,-3.2,centerZ,size*32+22,3.2,size*32+22,mat(0x101f2b,.72,.42),false);
-    const owned=new Set(state.industrial?.ownedPlots||[]);
-    const floorY=0;
-    const tileGeometry=new THREE.BoxGeometry(30.8,1.25,30.8);
-    const tileMaterial=mat(0xffffff,.42,.68);
-    const tileInstances=new THREE.InstancedMesh(tileGeometry,tileMaterial,size*size*floorCount);
-    tileInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    const tileMatrix=new THREE.Matrix4(),tileColor=new THREE.Color();
-    let tileIndex=0;
+    const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x);
+    const oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
+    const size=INDUSTRIAL_GRID_SIZE,plotTiles=INDUSTRIAL_PLOT_TILE_SIZE,tileMeters=32;
+    const estateTiles=size*plotTiles,estateMeters=estateTiles*tileMeters,plotMeters=plotTiles*tileMeters;
+    const centerX=(ox+estateTiles/2-.5)*tileMeters,centerZ=(oz+estateTiles/2-.5)*tileMeters;
+    const floorCount=Math.max(1,Math.floor(Number(state.industrial?.unlockedFloors)||1)),floorHeight=38;
+    const wallHeight=36,wallDepth=4,owned=new Set(state.industrial?.ownedPlots||[]);
+    const floorBase=floor=>floor*floorHeight;
+    const tileCenter=(x,z)=>({x:(ox+x*plotTiles+(plotTiles-1)/2)*tileMeters,z:(oz+z*plotTiles+(plotTiles-1)/2)*tileMeters});
+
+    // One purchased plot is a 4×4 group of the original 32m world tiles.
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(estateMeters+420,estateMeters+760),mats.ground);
+    ground.rotation.x=-Math.PI/2;ground.position.set(centerX,-1.4,centerZ+150);ground.receiveShadow=true;
+    worldRoot.add(ground);terrainChunks.push(ground);
+    makeBox(worldRoot,centerX,-3.2,centerZ,estateMeters+22,3.2,estateMeters+22,mats.foundation,false);
+
+    const tileGeometry=new THREE.BoxGeometry(plotMeters-1.2,1.25,plotMeters-1.2);
+    const tiles=new THREE.InstancedMesh(tileGeometry,new THREE.MeshStandardMaterial({color:0x637a86,metalness:.64,roughness:.43}),size*size*floorCount);
+    const matrix=new THREE.Matrix4(),quaternion=new THREE.Quaternion(),scale=new THREE.Vector3(1,1,1);
+    let index=0;
     for(let floor=0;floor<floorCount;floor++)for(let z=0;z<size;z++)for(let x=0;x<size;x++){
-      const key=floor+":"+x+":"+z,isOwned=owned.has(key),isCore=(x===3||x===4)&&(z===3||z===4),wx=(ox+x)*32,wz=(oz+z)*32;
-      tileMatrix.makeTranslation(wx,floor*floorHeight,wz);
-      tileInstances.setMatrixAt(tileIndex,tileMatrix);
-      tileColor.setHex(isOwned?(isCore?0x465d69:0x304a5a):0x172c38);
-      tileInstances.setColorAt(tileIndex,tileColor);
-      tileIndex++;
+      const key=floor+":"+x+":"+z,isOwned=owned.has(key),isCore=x>=3&&x<=4&&z>=3&&z<=4,p=tileCenter(x,z);
+      matrix.makeTranslation(p.x,floorBase(floor),p.z);tiles.setMatrixAt(index,matrix);
+      tiles.setColorAt(index,new THREE.Color(isOwned?(isCore?0x667b82:0x526b78):0x182c3b));index++;
     }
-    tileInstances.instanceMatrix.needsUpdate=true;
-    if(tileInstances.instanceColor)tileInstances.instanceColor.needsUpdate=true;
-    tileInstances.computeBoundingSphere();
-    worldRoot.add(tileInstances);
-    // All 18 grid guides are one line draw call, rather than 64 individual outline meshes.
-    const gridPositions=[];
+    tiles.instanceMatrix.needsUpdate=true;if(tiles.instanceColor)tiles.instanceColor.needsUpdate=true;
+    tiles.receiveShadow=true;worldRoot.add(tiles);
+
+    const gridLines=[];
     for(let floor=0;floor<floorCount;floor++){
-      const gridY=floor*floorHeight+.72;
-      for(let x=0;x<=size;x++){
-        const px=(ox-.5+x)*32;
-        gridPositions.push(px,gridY,(oz-.5)*32,px,gridY,(oz+size-.5)*32);
-      }
-      for(let z=0;z<=size;z++){
-        const pz=(oz-.5+z)*32;
-        gridPositions.push((ox-.5)*32,gridY,pz,(ox+size-.5)*32,gridY,pz);
+      const y=floorBase(floor)+.9;
+      for(let n=0;n<=size;n++){
+        const x=(ox+n*plotTiles-.5)*tileMeters,z=(oz+n*plotTiles-.5)*tileMeters;
+        gridLines.push(x,y,(oz-.5)*tileMeters,x,y,(oz+estateTiles-.5)*tileMeters);
+        gridLines.push((ox-.5)*tileMeters,y,z,(ox+estateTiles-.5)*tileMeters,y,z);
       }
     }
     const gridGeometry=new THREE.BufferGeometry();
-    gridGeometry.setAttribute("position",new THREE.Float32BufferAttribute(gridPositions,3));
-    worldRoot.add(new THREE.LineSegments(gridGeometry,new THREE.LineBasicMaterial({color:0x638497,transparent:true,opacity:.62})));
-    // The four starter plots receive a separate gold outline as one draw call.
-    const coreX0=(ox+2.5)*32,coreX1=(ox+4.5)*32,coreZ0=(oz+2.5)*32,coreZ1=(oz+4.5)*32;
-    const corePositions=[];
-    for(let floor=0;floor<floorCount;floor++){
-      const coreY=floor*floorHeight+.78;
-      corePositions.push(coreX0,coreY,coreZ0,coreX1,coreY,coreZ0,
-        coreX1,coreY,coreZ0,coreX1,coreY,coreZ1,
-        coreX1,coreY,coreZ1,coreX0,coreY,coreZ1,
-        coreX0,coreY,coreZ1,coreX0,coreY,coreZ0);
-    }
+    gridGeometry.setAttribute("position",new THREE.Float32BufferAttribute(gridLines,3));
+    worldRoot.add(new THREE.LineSegments(gridGeometry,new THREE.LineBasicMaterial({color:0x7eb3b8,transparent:true,opacity:.45})));
+
+    const coreWest=(ox+3*plotTiles-.5)*tileMeters,coreEast=(ox+5*plotTiles-.5)*tileMeters;
+    const coreNorth=(oz+3*plotTiles-.5)*tileMeters,coreSouth=(oz+5*plotTiles-.5)*tileMeters;
+    const coreEdges=[coreWest,2,coreNorth,coreEast,2,coreNorth,coreEast,2,coreNorth,coreEast,2,coreSouth,
+      coreEast,2,coreSouth,coreWest,2,coreSouth,coreWest,2,coreSouth,coreWest,2,coreNorth];
     const coreGeometry=new THREE.BufferGeometry();
-    coreGeometry.setAttribute("position",new THREE.Float32BufferAttribute(corePositions,3));
-    worldRoot.add(new THREE.LineSegments(coreGeometry,new THREE.LineBasicMaterial({color:0xe2b65f,transparent:true,opacity:.9})));
-    if(floorCount>1){
-      const support=mat(0x647e8b,.72,.32),brace=mat(0x9eb2b8,.68,.28);
-      for(const [x,z] of [[ox-.36,oz-.36],[ox+size-.64,oz-.36],[ox-.36,oz+size-.64],[ox+size-.64,oz+size-.64]]){
-        makeBox(worldRoot,x*32,(floorCount-1)*floorHeight/2,z*32,4,(floorCount-1)*floorHeight,4,support,false);
-        for(let floor=1;floor<floorCount;floor++)makeBox(worldRoot,x*32,floor*floorHeight-2,z*32,6,2,6,brace,false);
+    coreGeometry.setAttribute("position",new THREE.Float32BufferAttribute(coreEdges,3));
+    worldRoot.add(new THREE.LineSegments(coreGeometry,new THREE.LineBasicMaterial({color:0xe9c77e,transparent:true,opacity:.95})));
+
+    // Locked boundaries are instanced and shared-edge deduplicated to stay GPU friendly.
+    const wallEdges=[],wallKeys=new Set();
+    const spineCenterMeters=(ox+estateTiles/2-.5)*tileMeters,spineHalfWidth=32;
+    const addWallEdge=(edge,y,target)=>{if(wallKeys.has(edge.key))return;wallKeys.add(edge.key);wallEdges.push({...edge,y,target});};
+    for(let floor=0;floor<floorCount;floor++)for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+      if(owned.has(floor+":"+x+":"+z))continue;
+      const p=tileCenter(x,z),west=(ox+x*plotTiles-.5)*tileMeters,east=(ox+(x+1)*plotTiles-.5)*tileMeters;
+      const north=(oz+z*plotTiles-.5)*tileMeters,south=(oz+(z+1)*plotTiles-.5)*tileMeters,y=floorBase(floor)+wallHeight/2;
+      const target={x,z,floor,price:calculateIndustrialPlotPrice(x,z,floor)};
+      for(const edge of [
+        {key:floor+":z:"+z+":"+x,x:p.x,z:north,rotation:0},
+        {key:floor+":z:"+(z+1)+":"+x,x:p.x,z:south,rotation:0},
+        {key:floor+":x:"+x+":"+z,x:west,z:p.z,rotation:Math.PI/2},
+        {key:floor+":x:"+(x+1)+":"+z,x:east,z:p.z,rotation:Math.PI/2}
+      ]){
+        // The shared two-tile service spine joins the starter production core to the south gate.
+        if(edge.rotation===Math.PI/2&&Math.abs(edge.x-spineCenterMeters)<.01)continue;
+        if(edge.rotation===0){
+          const left=edge.x-plotMeters/2,right=edge.x+plotMeters/2,gapLeft=spineCenterMeters-spineHalfWidth,gapRight=spineCenterMeters+spineHalfWidth;
+          if(right<=gapLeft||left>=gapRight){addWallEdge(edge,y,target);continue;}
+          if(gapLeft-left>3)addWallEdge({...edge,key:edge.key+":L",x:(left+gapLeft)/2,length:gapLeft-left},y,target);
+          if(right-gapRight>3)addWallEdge({...edge,key:edge.key+":R",x:(gapRight+right)/2,length:right-gapRight},y,target);
+        }else addWallEdge(edge,y,target);
       }
     }
-    const wall=mat(0x263e50,.72,.34),wallTrim=mat(0x8da8b5,.7,.28),sign=mat(0x173d53,.55,.25,0x0a314a);
-    const north=(oz-.5)*32,south=(oz+size-.5)*32,west=(ox-.5)*32,east=(ox+size-.5)*32,gateX=(ox+3.5)*32;
-    makeBox(worldRoot,centerX,18,north,size*32+30,36,5,wall,false);
-    makeBox(worldRoot,west,18,centerZ,5,36,size*32+30,wall,false);
-    makeBox(worldRoot,east,18,centerZ,5,36,size*32+30,wall,false);
-    makeBox(worldRoot,(gateX+west+16)/2,18,south,gateX-west-16,36,5,wall,false);
-    makeBox(worldRoot,(east+gateX-16)/2,18,south,east-gateX-16,36,5,wall,false);
-    makeBox(worldRoot,gateX,35,south,39,3,7,wallTrim,false);
-    makeBox(worldRoot,gateX-12,17,south,2.2,34,3.2,wallTrim,false);
-    makeBox(worldRoot,gateX+12,17,south,2.2,34,3.2,wallTrim,false);
-    makeBox(worldRoot,centerX,43,north+4,104,13,3,sign,false);
-    makeBox(worldRoot,centerX,43,north+6,76,1.4,1,mats.gold,false);
-    const road=mat(0x465963,.16,.88);
-    makeBox(worldRoot,gateX,0,south+110,18,1,225,road,false);
-    makeBox(worldRoot,gateX+128,0,south+65,270,1,15,road,false);
-    makeBox(worldRoot,gateX-128,0,south+65,270,1,15,road,false);
-    makeBox(worldRoot,gateX,0,south+235,16,1,110,road,false);
+    const wallGeometry=new THREE.BoxGeometry(plotMeters,wallHeight,wallDepth);
+    plotWallMesh=new THREE.InstancedMesh(wallGeometry,new THREE.MeshStandardMaterial({color:0x2b4354,metalness:.78,roughness:.34}),Math.max(1,wallEdges.length));
+    plotWallMesh.userData.plotTargets=[];
+    const rotationAxis=new THREE.Vector3(0,1,0);
+    wallEdges.forEach((edge,i)=>{
+      quaternion.setFromAxisAngle(rotationAxis,edge.rotation);
+      const edgeScale=edge.length?new THREE.Vector3(edge.length/plotMeters,1,1):scale;
+      matrix.compose(new THREE.Vector3(edge.x,edge.y,edge.z),quaternion,edgeScale);
+      plotWallMesh.setMatrixAt(i,matrix);plotWallMesh.userData.plotTargets[i]=edge.target;
+    });
+    plotWallMesh.count=wallEdges.length;plotWallMesh.instanceMatrix.needsUpdate=true;
+    if(wallEdges.length){plotWallMesh.computeBoundingSphere();plotWallMesh.castShadow=false;plotWallMesh.receiveShadow=false;worldRoot.add(plotWallMesh);}
+    else plotWallMesh=null;
 
-    // Painted logistics lanes are one lightweight line batch, not dozens of meshes.
+    // Wall-mounted atlas signs show each locked plot's state and exact unlock price.
+    plotSignMeshes=[];
+    for(let floor=0;floor<floorCount;floor++){
+      const atlas=document.createElement("canvas"),cell=128;atlas.width=cell*size;atlas.height=cell*size;
+      const context=atlas.getContext("2d"),vertices=[],uvs=[],indices=[],targets=[];
+      for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+        if(owned.has(floor+":"+x+":"+z))continue;
+        const left=x*cell,top=z*cell,price=calculateIndustrialPlotPrice(x,z,floor);
+        context.fillStyle="rgba(8,22,33,.94)";context.fillRect(left+7,top+8,cell-14,cell-16);
+        context.strokeStyle="#e7c47a";context.lineWidth=4;context.strokeRect(left+9,top+10,cell-18,cell-20);
+        context.textAlign="center";context.textBaseline="middle";
+        context.fillStyle="#ffe2a2";context.font="bold 29px sans-serif";context.fillText("잠금",left+cell/2,top+43);
+        context.fillStyle="#eff5f6";context.font="bold 17px sans-serif";context.fillText(price.toLocaleString("ko-KR")+" D",left+cell/2,top+82);
+        const p=tileCenter(x,z),south=(oz+(z+1)*plotTiles-.5)*tileMeters+wallDepth/2+.15;
+        const signWidth=plotMeters*.43,signHeight=22,signY=floorBase(floor)+wallHeight*.58,base=vertices.length/3;
+        const u0=x/size,u1=(x+1)/size,v0=1-(z+1)/size,v1=1-z/size;
+        vertices.push(p.x-signWidth/2,signY-signHeight/2,south,p.x+signWidth/2,signY-signHeight/2,south,
+          p.x+signWidth/2,signY+signHeight/2,south,p.x-signWidth/2,signY+signHeight/2,south);
+        uvs.push(u0,v1,u1,v1,u1,v0,u0,v0);indices.push(base,base+1,base+2,base,base+2,base+3);
+        targets.push({x,z,floor,price});
+      }
+      if(!targets.length)continue;
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+      geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
+      geometry.setIndex(indices);geometry.computeVertexNormals();
+      const texture=new THREE.CanvasTexture(atlas);texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      const signs=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+      signs.userData.plotTargets=targets;worldRoot.add(signs);plotSignMeshes.push(signs);
+    }
+
+    const north=(oz-.5)*tileMeters,south=(oz+estateTiles-.5)*tileMeters,west=(ox-.5)*tileMeters,east=(ox+estateTiles-.5)*tileMeters;
+    const gateX=(ox+estateTiles/2-.5)*tileMeters,gateWidth=64,gateHalf=gateWidth/2;
+    const wall=mat(0x263c4b,.82,.32),wallTrim=mat(0xc9a767,.76,.25),road=mat(0x202e38,.15,.92);
+    makeBox(worldRoot,centerX,21,north,estateMeters,42,12,wall,false);
+    makeBox(worldRoot,spineCenterMeters,21,north,spineHalfWidth*2,42,12,wall,false);
+    makeBox(worldRoot,west,21,centerZ,12,42,estateMeters,wall,false);
+    makeBox(worldRoot,east,21,centerZ,12,42,estateMeters,wall,false);
+    makeBox(worldRoot,(west+gateX-gateHalf)/2,21,south,gateX-gateHalf-west,42,12,wall,false);
+    makeBox(worldRoot,(gateX+gateHalf+east)/2,21,south,east-gateX-gateHalf,42,12,wall,false);
+    for(const [x,z] of [[west,north],[east,north],[west,south],[east,south]]){
+      makeBox(worldRoot,x,23,z,15,46,15,wallTrim,false);makeBox(worldRoot,x,46,z,18,3,18,mats.gold,false);
+    }
+    makeBox(worldRoot,gateX,42,south,gateWidth+10,4,14,wallTrim,false);
+    makeBox(worldRoot,gateX,4,south,gateWidth+10,5,14,mats.dark,false);
+
+    gateRoot.clear();gateLeftPivot=new THREE.Group();gateRightPivot=new THREE.Group();
+    gateLeftPivot.position.set(gateX-gateHalf,0,south);gateRightPivot.position.set(gateX+gateHalf,0,south);
+    gateRoot.add(gateLeftPivot,gateRightPivot);
+    for(const [pivot,offset] of [[gateLeftPivot,gateHalf/2],[gateRightPivot,-gateHalf/2]]){
+      makeBox(pivot,offset,18,0,gateHalf,34,4,wall,false);
+      makeBox(pivot,offset,34,0,gateHalf,2.4,4,wallTrim,false);makeBox(pivot,offset,3,0,gateHalf,2.4,4,wallTrim,false);
+      makeBox(pivot,offset,18,2.2,5,24,1.2,mats.gold,false);makeBox(pivot,offset,18,-2.2,5,24,1.2,mats.gold,false);
+    }
+    const gateHit=new THREE.Mesh(new THREE.BoxGeometry(gateWidth,38,9),new THREE.MeshBasicMaterial({transparent:true,opacity:0.001,depthWrite:false,side:THREE.DoubleSide}));
+    gateHit.position.set(gateX,19,south);gateHit.userData.targetKind={kind:"factoryDoor"};gateRoot.add(gateHit);
+    gateTargetOpen=state.industrial?.mainGateOpen===true;gateOpenProgress=gateTargetOpen?1:0;
+    gateLeftPivot.rotation.y=gateTargetOpen?-Math.PI/2:0;gateRightPivot.rotation.y=gateTargetOpen?Math.PI/2:0;
+
+    const yardStart=south+12;
+    makeBox(worldRoot,gateX,0,yardStart+155,300,1,360,road,false);
+    makeBox(worldRoot,gateX-188,0,yardStart+76,76,1,150,road,false);
+    makeBox(worldRoot,gateX+188,0,yardStart+76,76,1,150,road,false);
     const roadPaint=[];
-    for(let z=south+10;z<=south+210;z+=28){
-      roadPaint.push(gateX,.66,z,gateX,.66,z+12);
-    }
+    for(let z=yardStart+12;z<=yardStart+360;z+=28)roadPaint.push(gateX,.66,z,gateX,.66,z+12);
     for(const direction of [-1,1]){
-      const start=direction<0?gateX-244:gateX+24;
-      const end=direction<0?gateX-24:gateX+244;
-      for(let x=start;x<=end;x+=28)roadPaint.push(x,.66,south+65,x+12,.66,south+65);
+      const startX=direction<0?gateX-144:gateX+96,endX=direction<0?gateX-96:gateX+144;
+      for(let x=startX;x<=endX;x+=28)roadPaint.push(x,.66,yardStart+76,x+12,.66,yardStart+76);
     }
-    const roadPaintGeometry=new THREE.BufferGeometry();
-    roadPaintGeometry.setAttribute("position",new THREE.Float32BufferAttribute(roadPaint,3));
+    const roadPaintGeometry=new THREE.BufferGeometry();roadPaintGeometry.setAttribute("position",new THREE.Float32BufferAttribute(roadPaint,3));
     worldRoot.add(new THREE.LineSegments(roadPaintGeometry,new THREE.LineBasicMaterial({color:0xd8c58e,transparent:true,opacity:.72})));
 
-    // Four illuminated perimeter beacons make the purchasable estate readable at a glance.
     for(const [x,z] of [[west+8,north+8],[east-8,north+8],[west+8,south-8],[east-8,south-8]]){
-      makeCyl(worldRoot,x,4,z,1.5,8,wallTrim,10);
-      makeCyl(worldRoot,x,8.5,z,2.2,1.2,mats.cyan,10);
-      if(highEndDevice){
-        const beacon=new THREE.PointLight(0x6bd9dd,.28,42,2);
-        beacon.position.set(x,10,z);
-        worldRoot.add(beacon);
-      }
+      makeCyl(worldRoot,x,4,z,2.1,8,wallTrim,10);makeCyl(worldRoot,x,8.5,z,3,1.2,mats.cyan,10);
+      if(highEndDevice){const beacon=new THREE.PointLight(0x6bd9dd,.28,64,2);beacon.position.set(x,10,z);worldRoot.add(beacon);}
     }
-
-    // Service-yard lamps add scale and depth while keeping lighting cost device-aware.
-    for(const [x,z] of [[gateX-82,south+44],[gateX+82,south+44],[gateX-82,south+186],[gateX+82,south+186]]){
-      makeCyl(worldRoot,x,15,z,.9,30,wallTrim,8);
-      makeBox(worldRoot,x,30,z,5,1.2,5,mats.dark,false);
-      makeBox(worldRoot,x,28.8,z,4.3,.55,4.3,mats.gold,false);
-      if(highEndDevice){
-        const areaLamp=new THREE.PointLight(0xd9c18a,.34,66,2);
-        areaLamp.position.set(x,28,z);
-        worldRoot.add(areaLamp);
-      }
-    }
-    for(const x of [gateX-100,gateX+100]){
-      makeCyl(worldRoot,x,22,south+70,1.5,44,wallTrim,10);
-      makeBox(worldRoot,x,45,south+70,10,2,10,mats.gold,false);
+    for(const [x,z] of [[gateX-96,yardStart+48],[gateX+96,yardStart+48],[gateX-96,yardStart+258],[gateX+96,yardStart+258]]){
+      makeCyl(worldRoot,x,15,z,1.2,30,wallTrim,8);makeBox(worldRoot,x,30,z,6,1.2,6,mats.dark,false);
+      makeBox(worldRoot,x,28.8,z,5.3,.55,5.3,mats.gold,false);
+      if(highEndDevice){const lamp=new THREE.PointLight(0xd9c18a,.34,80,2);lamp.position.set(x,28,z);worldRoot.add(lamp);}
     }
   }
   function rebuild(state){
-    clear(worldRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);terrainChunks.length=0;nodeGroupsByKey.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
+    clear(worldRoot);clear(gateRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);plotWallMesh=null;plotSignMeshes=[];gateLeftPivot=null;gateRightPivot=null;terrainChunks.length=0;nodeGroupsByKey.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
     if(state.industrialWorldEnabled)buildIndustrialEstate(state);
     else{
       const chunkSize=32;
@@ -1168,7 +1245,13 @@ export function createWorld3D(canvas, getState) {
     const selectedMachine=!inMine&&state.selectedBuilding?(state.buildings||[]).find(b=>b.uid===state.selectedBuilding):null;
     selectionRoot.visible=!!selectedMachine;
     if(selectedMachine)selectionRoot.position.set(selectedMachine.x*32,surfaceY(state,selectedMachine.x,selectedMachine.y)+3,selectedMachine.y*32);
-    worldRoot.visible=!inMine;machineRoot.visible=!inMine;nodeRoot.visible=!inMine;mineRoot.visible=inMine;markerRoot.visible=true;
+    worldRoot.visible=!inMine;gateRoot.visible=!inMine;machineRoot.visible=!inMine;nodeRoot.visible=!inMine;mineRoot.visible=inMine;markerRoot.visible=true;
+    const gateTarget=state.industrial?.mainGateOpen===true?1:0;
+    if(gateLeftPivot&&gateRightPivot){
+      gateOpenProgress+=(gateTarget-gateOpenProgress)*.22;
+      if(Math.abs(gateTarget-gateOpenProgress)<.002)gateOpenProgress=gateTarget;
+      gateLeftPivot.rotation.y=-Math.PI/2*gateOpenProgress;gateRightPivot.rotation.y=Math.PI/2*gateOpenProgress;
+    }
     const hover=state.hoverCell,showHover=!inMine&&!!hover&&!!(state.selectedBuild||state.selectedLandTool);hoverRoot.visible=showHover;
     if(showHover){const h=surfaceY(state,hover.x,hover.y);hoverRoot.position.set(hover.x*32,h+2.2,hover.y*32);const color=state.canBuildPreview?0x6de4bb:0xf2a46e;hoverFillMaterial.color.setHex(color);hoverEdgeMaterial.color.setHex(color);}
     if(inMine){activeViewMode=state.player?.viewMode==="third"?"third":"first";updateGameCamera(state);if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";}
@@ -1260,5 +1343,25 @@ export function createWorld3D(canvas, getState) {
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   applyPerformanceTier(currentTierConfig);
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pickIndustrialPlot(clientX,clientY){
+      if(activeViewMode!=="map"||!plotWallMesh&&!plotSignMeshes.length)return null;
+      const rect=canvas.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2(((clientX-rect.left)/Math.max(1,rect.width))*2-1,-((clientY-rect.top)/Math.max(1,rect.height))*2+1),camera);
+      const roots=[...(plotWallMesh?[plotWallMesh]:[]),...plotSignMeshes];
+      for(const hit of raycaster.intersectObjects(roots,false)){
+        if(hit.object===plotWallMesh){
+          const target=plotWallMesh.userData.plotTargets?.[hit.instanceId];if(target)return {...target};
+        }else{
+          const target=hit.object.userData.plotTargets?.[Math.floor((hit.faceIndex||0)/2)];if(target)return {...target};
+        }
+      }
+      return null;
+    },projectIndustrialPlotWallForTest(x,z,floor=0){
+      if(activeViewMode!=="map")return null;
+      const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z),tileMeters=32,plotTiles=INDUSTRIAL_PLOT_TILE_SIZE;
+      const worldX=(ox+Number(x)*plotTiles+(plotTiles-1)/2)*tileMeters;
+      const worldZ=(oz+(Number(z)+1)*plotTiles-.5)*tileMeters+2.15,worldY=Math.max(0,Number(floor)||0)*38+20.88;
+      const point=new THREE.Vector3(worldX,worldY,worldZ).project(camera),rect=canvas.getBoundingClientRect();
+      return {x:rect.left+(point.x+1)*.5*rect.width,y:rect.top+(1-point.y)*.5*rect.height,depth:point.z};
+    },setGateOpen(open){gateTargetOpen=!!open;},pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,plotWallInstances:plotWallMesh?.count||0,plotSignCount:plotSignMeshes.length,gateOpen:gateTargetOpen,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
 }

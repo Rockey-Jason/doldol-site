@@ -6,7 +6,7 @@ import {
   worldToIndustrialPlot, industrialPlotToWorld, isIndustrialPlotOwned,
   calculateIndustrialPlotPrice, purchaseIndustrialPlot, calculateIndustrialFloorPrice, purchaseIndustrialFloor, canBuildOnIndustrialPlot,
   harvestIndustrialProducer
-} from "./industrial-layout.js";
+, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN} from "./industrial-layout.js";
 
 test("industrial estate is exactly an 8 by 8 horizontal grid", () => {
   assert.equal(INDUSTRIAL_GRID_SIZE, 8);
@@ -27,9 +27,9 @@ test("starting estate owns only the central four plots", () => {
 
 test("world and plot coordinates round-trip against the fixed origin", () => {
   const world = industrialPlotToWorld(2, 6);
-  assert.deepEqual(world, { x: 70, z: 54 });
+  assert.deepEqual(world, { x: 56.5, z: 71.5 });
   assert.deepEqual(worldToIndustrialPlot(world.x, world.z), { x: 2, z: 6 });
-  assert.equal(worldToIndustrialPlot(67, 48), null);
+  assert.deepEqual(worldToIndustrialPlot(67, 48), { x: 3, z: 3 });
 });
 
 test("plot purchases are individual, balance-safe and idempotent", () => {
@@ -49,7 +49,7 @@ test("plot purchases are individual, balance-safe and idempotent", () => {
 test("build permission is restricted to purchased factory plots", () => {
   const state = createIndustrialState();
   assert.equal(canBuildOnIndustrialPlot(state, 71, 51), true);
-  assert.equal(canBuildOnIndustrialPlot(state, 68, 48), false);
+  assert.equal(canBuildOnIndustrialPlot(state, 68, 48), true);
 });
 
 test("Dori and the meat tree independently yield their correct non-synthetic resources", () => {
@@ -105,8 +105,19 @@ test("legacy or partial industrial state is normalized without losing purchased 
     activeFloor: 2,
     producers: { dori: { harvests: 3 } }
   });
-  assert.equal(normalized.ownedPlots.includes("0:0:0"), true);
+  assert.equal(normalized.ownedPlots.includes("0:3:3"), true);
   assert.equal(normalized.ownedPlots.filter(key => key === "0:0:0").length, 1);
   assert.equal(normalized.activeFloor, 2);
   assert.equal(normalized.producers.dori.harvests, 3);
+});
+
+test("a plot is the size of the previous full factory and legacy ownership is migrated", () => {
+  assert.equal(INDUSTRIAL_GRID_SIZE, 8);
+  assert.equal(INDUSTRIAL_PLOT_TILE_SIZE, 8);
+  assert.deepEqual(INDUSTRIAL_ORIGIN, {x:37,z:20});
+  assert.equal(INDUSTRIAL_PLOT_TILE_SIZE*32,256);
+  const center=industrialPlotToWorld(2,6);
+  assert.deepEqual(center,{x:56.5,z:71.5});
+  assert.deepEqual(worldToIndustrialPlot(center.x,center.z),{x:2,z:6});
+  assert.equal(worldToIndustrialPlot(36,20),null);
 });

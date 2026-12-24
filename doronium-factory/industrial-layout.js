@@ -2,7 +2,11 @@
    Pure simulation data: no renderer, DOM, storage or network dependencies. */
 
 export const INDUSTRIAL_GRID_SIZE = 8;
-export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 68, z: 48 });
+// One plot is a 4×4 group of the original world tiles (128m × 128m).
+export const INDUSTRIAL_PLOT_TILE_SIZE = 8;
+// The origin is the north-west plot boundary in world-tile coordinates.
+export const INDUSTRIAL_ORIGIN = Object.freeze({ x: 37, z: 20 });
+export const INDUSTRIAL_LEGACY_ORIGIN = Object.freeze({ x: 68, z: 48 });
 export const INDUSTRIAL_CORE_PLOTS = Object.freeze([
   Object.freeze({ x: 3, z: 3 }),
   Object.freeze({ x: 4, z: 3 }),
@@ -56,20 +60,26 @@ export function isIndustrialPlotInBounds(x, z) {
 }
 
 export function worldToIndustrialPlot(worldX, worldZ, origin = INDUSTRIAL_ORIGIN) {
-  const x = Math.floor(Number(worldX) - Number(origin.x));
-  const z = Math.floor(Number(worldZ) - Number(origin.z));
+  const x = Math.floor((Number(worldX) - Number(origin.x)) / INDUSTRIAL_PLOT_TILE_SIZE);
+  const z = Math.floor((Number(worldZ) - Number(origin.z)) / INDUSTRIAL_PLOT_TILE_SIZE);
   return isIndustrialPlotInBounds(x, z) ? { x, z } : null;
 }
 
 export function industrialPlotToWorld(x, z, origin = INDUSTRIAL_ORIGIN) {
   if (!isIndustrialPlotInBounds(x, z)) return null;
-  return { x: Number(origin.x) + Number(x), z: Number(origin.z) + Number(z) };
+  const centerOffset = (INDUSTRIAL_PLOT_TILE_SIZE - 1) / 2;
+  return {
+    x: Number(origin.x) + Number(x) * INDUSTRIAL_PLOT_TILE_SIZE + centerOffset,
+    z: Number(origin.z) + Number(z) * INDUSTRIAL_PLOT_TILE_SIZE + centerOffset
+  };
 }
 
 export function createIndustrialState() {
   return {
-    version: 1,
+    version: 2,
+    plotTileSize: INDUSTRIAL_PLOT_TILE_SIZE,
     origin: { ...INDUSTRIAL_ORIGIN },
+    mainGateOpen: false,
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
     activeFloor: INDUSTRIAL_STARTING_FLOOR,
@@ -86,14 +96,38 @@ export function createIndustrialState() {
 export function normalizeIndustrialState(value) {
   const fresh = createIndustrialState();
   if (!value || typeof value !== "object") return fresh;
-  const origin = value.origin && Number.isFinite(Number(value.origin.x)) && Number.isFinite(Number(value.origin.z))
-    ? { x: Math.floor(Number(value.origin.x)), z: Math.floor(Number(value.origin.z)) }
-    : fresh.origin;
-  const owned = Array.isArray(value.ownedPlots)
+
+  const savedScale = Math.floor(Number(value.plotTileSize) || 1);
+  const legacyScale = savedScale !== INDUSTRIAL_PLOT_TILE_SIZE;
+  const savedOrigin = value.origin && Number.isFinite(Number(value.origin.x)) && Number.isFinite(Number(value.origin.z))
+    ? { x: Number(value.origin.x), z: Number(value.origin.z) }
+    : { ...INDUSTRIAL_LEGACY_ORIGIN };
+  const origin = legacyScale
+    ? { ...INDUSTRIAL_ORIGIN }
+    : { x: Number(savedOrigin.x), z: Number(savedOrigin.z) };
+
+  const sourceOwned = Array.isArray(value.ownedPlots)
     ? value.ownedPlots.filter(key => typeof key === "string" && /^\d+:\d+:\d+$/.test(key))
     : fresh.ownedPlots;
-  const maxOwnedFloor = owned.reduce((max,key)=>Math.max(max,Number(key.split(":")[0])||0),0);
-  const unlockedFloors = Math.max(1,Math.floor(Number(value.unlockedFloors)||1),maxOwnedFloor+1);
+  const sourceFloors = sourceOwned.reduce((max,key)=>Math.max(max,Number(key.split(":")[0])||0),0);
+  const unlockedFloors = Math.max(1,Math.floor(Number(value.unlockedFloors)||1),sourceFloors+1);
+  const owned = [];
+  for (const key of sourceOwned) {
+    const [floor, oldX, oldZ] = key.split(":").map(Number);
+    if (floor >= unlockedFloors || !Number.isInteger(oldX) || !Number.isInteger(oldZ)) continue;
+    if (legacyScale) {
+      // Preserve the real-world location of each legacy plot center when
+      // compressing the old 1×1 plot grid into the new 4×4 plot grid.
+      const worldX = savedOrigin.x + oldX;
+      const worldZ = savedOrigin.z + oldZ;
+      const mappedX = Math.floor((worldX - INDUSTRIAL_ORIGIN.x) / INDUSTRIAL_PLOT_TILE_SIZE);
+      const mappedZ = Math.floor((worldZ - INDUSTRIAL_ORIGIN.z) / INDUSTRIAL_PLOT_TILE_SIZE);
+      if (isIndustrialPlotInBounds(mappedX, mappedZ)) owned.push(industrialPlotKey(floor, mappedX, mappedZ));
+    } else if (isIndustrialPlotInBounds(oldX, oldZ)) {
+      owned.push(industrialPlotKey(floor, oldX, oldZ));
+    }
+  }
+
   const producers = {};
   for (const id of Object.keys(INDUSTRIAL_PRODUCERS)) {
     const source = value.producers?.[id] || {};
@@ -105,13 +139,15 @@ export function normalizeIndustrialState(value) {
   return {
     ...fresh,
     ...value,
-    version: 1,
+    version: 2,
+    plotTileSize: INDUSTRIAL_PLOT_TILE_SIZE,
     origin,
+    mainGateOpen: value.mainGateOpen === true,
     gridWidth: INDUSTRIAL_GRID_SIZE,
     gridDepth: INDUSTRIAL_GRID_SIZE,
-    activeFloor: Math.min(unlockedFloors-1,Math.max(0,Math.floor(Number(value.activeFloor)||0))),
+    activeFloor: Math.min(unlockedFloors - 1, Math.max(0, Math.floor(Number(value.activeFloor) || 0))),
     unlockedFloors,
-    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned.filter(key=>(Number(key.split(":")[0])||0)<unlockedFloors)])],
+    ownedPlots: [...new Set([...fresh.ownedPlots, ...owned])],
     producers
   };
 }

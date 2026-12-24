@@ -706,3 +706,23 @@
   #game-root.industrial-skin .action-button:hover,
   #game-root.industrial-skin .tool-btn:hover{transform:none}
 }
+
+/* Locked plot hover card — informational only, so the map remains fully clickable. */
+#game-root.industrial-skin .world-frame{position:relative}
+#game-root.industrial-skin .industrial-plot-tooltip{
+  position:absolute;z-index:12;min-width:190px;max-width:228px;padding:10px 13px;
+  border:1px solid rgba(232,194,122,.62);border-radius:12px;
+  background:rgba(6,19,31,.96);color:#edf5f7;
+  box-shadow:0 16px 34px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.07);
+  pointer-events:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  font-size:11px;line-height:1.45;transform:translateZ(0);
+}
+#game-root.industrial-skin .industrial-plot-tooltip[hidden]{display:none!important}
+#game-root.industrial-skin .industrial-plot-tooltip strong,
+#game-root.industrial-skin .industrial-plot-tooltip span,
+#game-root.industrial-skin .industrial-plot-tooltip small{display:block}
+#game-root.industrial-skin .industrial-plot-tooltip strong{margin-bottom:4px;color:#ffe2a2;font-size:12px}
+#game-root.industrial-skin .industrial-plot-tooltip span{color:#d6e6eb}
+#game-root.industrial-skin .industrial-plot-tooltip b{color:#fff;font-variant-numeric:tabular-nums}
+#game-root.industrial-skin .industrial-plot-tooltip small{margin-top:3px;color:#9cb5c2;font-size:9px}
+@media(max-width:760px){#game-root.industrial-skin .industrial-plot-tooltip{min-width:160px;max-width:194px;padding:8px 10px;font-size:10px}}

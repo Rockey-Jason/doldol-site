@@ -293,7 +293,7 @@ try {
   assert.equal(floorSystem.upperBought, true, "Upper-floor plots must be purchased individually");
   assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the starter core");
   assert.equal(floorSystem.upperPlotOwned, true, "Plot ownership must be scoped to its floor");
-  assert.deepEqual(audit.industrialNodeTypes, ["factoryDoor","harbor","meatTree","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
+  assert.deepEqual(audit.industrialNodeTypes, ["harbor","meatTree","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
   assert.equal(audit.mineLevels, 5, "The mine must expose five depth levels");
   assert.equal(audit.worldGenerationVersion, 6, "The seeded geology generator must be versioned in the save state");
@@ -501,8 +501,41 @@ try {
   assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
-  assert.ok(worldBoundary.after.x >= 60.3 && worldBoundary.after.x < 60.6,
+  assert.ok(worldBoundary.after.x >= 37.3 && worldBoundary.after.x < 37.6,
     "Movement must remain inside the west world boundary without escaping the map");
+
+
+  const gateInteraction = await desktop.evaluate(() => window.__doroniumFactoryTest.setupGateInteractionTest());
+  assert.equal(gateInteraction.blockedWhenClosed, true, "The closed gate must block movement into the yard");
+  assert.equal(gateInteraction.opened, true, "The gate interaction must open the door");
+  assert.equal(gateInteraction.passWhenOpen, true, "The opened gate must allow passage");
+  assert.equal(gateInteraction.closed, true, "The gate interaction must close the door");
+  assert.equal(gateInteraction.blockedAfterClose, true, "The closed gate must block movement again");
+  assert.equal(gateInteraction.mainGateOpen, false);
+
+  const plotWallSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.setupPlotWallTest());
+  assert.equal(plotWallSetup.alreadyOwned, false);
+  assert.ok(plotWallSetup.plotPrice > 0);
+  const plotWallPoint = await desktop.evaluate(() => window.__doroniumFactoryTest.projectPlotWall());
+  const canvasBounds = await desktop.locator("#world-canvas").boundingBox();
+  assert.ok(plotWallPoint && canvasBounds &&
+    plotWallPoint.x >= canvasBounds.x && plotWallPoint.x <= canvasBounds.x + canvasBounds.width &&
+    plotWallPoint.y >= canvasBounds.y && plotWallPoint.y <= canvasBounds.y + canvasBounds.height,
+    "A locked plot wall must be inside the current strategic view");
+  await desktop.mouse.move(plotWallPoint.x, plotWallPoint.y);
+  const plotTooltip = desktop.locator("#industrial-plot-tooltip");
+  await plotTooltip.waitFor({state:"visible",timeout:5000});
+  const plotTooltipText = await plotTooltip.textContent();
+  assert.match(plotTooltipText,/잠금/);
+  assert.match(plotTooltipText,/해금 가격/);
+  const moneyBeforeUnlock = plotWallSetup.beforeMoney;
+  await desktop.mouse.click(plotWallPoint.x,plotWallPoint.y);
+  const wallUnlock = await desktop.evaluate(() => {
+    const state=window.__doroniumFactoryTest.snapshot();
+    return {owned:state.industrial.ownedPlots.includes("0:2:2"),money:state.money};
+  });
+  assert.equal(wallUnlock.owned,true,"Clicking the wall must unlock the exact plot");
+  assert.ok(wallUnlock.money<moneyBeforeUnlock,"The wall purchase must debit the existing balance");
 
   await desktop.evaluate(() => window.__doroniumFactoryTest.setupMiningTest());
   const miningBefore = await desktop.evaluate(() => ({ stone: window.__doroniumFactoryTest.snapshot().inventory.stone || 0 }));
