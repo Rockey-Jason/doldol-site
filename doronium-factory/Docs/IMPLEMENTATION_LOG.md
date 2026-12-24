@@ -175,3 +175,11 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 - Created the whole-game master plan and the product decision register, and refreshed architecture, roadmap, game-design, testing, performance and known-issue documents.
 - No runtime, save schema, item IDs, world coordinates or production/economy values were changed in this documentation pass.
 - The overall v4.5.0 project remains Partial/Conflict; the next implementation phase is blocked on the authoritative specification and the P0 product decisions listed in `Docs/PRODUCT_DECISIONS.md`.
+
+## 2026-12-24 — South perimeter starter frontage and animated gate
+- Changed fresh estates from four central starter parcels to six contiguous south-edge parcels.
+- Moved first-run spawn and supplier/shop/mine/harbor nodes into the playable frontage; removed the duplicate interior door prop.
+- Added service-road traversal and pathfinding edge checks so the perimeter gate connects inside and outside in both directions.
+- Added upper/lower tracks, reinforced sliding leaves, rollers, safety trim and reduced-motion-aware eased motion.
+- Legacy saves retain central parcels and supplier progress, with a two-plot route to the new entrance.
+- Automated validation and production deployment remain pending; this entry does not claim completion.

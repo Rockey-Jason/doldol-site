@@ -283,29 +283,50 @@ try {
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
-  assert.equal(audit.industrialOwnedPlotCount, 4, "The central four starting plots must be owned");
+  assert.equal(audit.industrialOwnedPlotCount, 6, "A fresh estate must own exactly six south-perimeter plots");
+  assert.equal(audit.industrialStarterPlotCount, 6, "The starter strip must contain six adjacent parcels");
+  assert.equal(audit.industrialStarterLayoutVersion, 2, "The perimeter starter layout must be versioned");
   assert.equal(audit.industrialFloorCount, 1, "A fresh industrial estate must begin with one unlocked floor");
   const plotAndGate = await desktop.evaluate(() => window.__doroniumFactoryTest.plotAndGateSystemTest());
   assert.equal(plotAndGate.plotTileSize, 8, "Each industrial plot must occupy an 8x8 world-tile footprint");
   assert.equal(plotAndGate.estateTileSize, 64, "The 8x8 parcel estate must span 64 world tiles in each direction");
-  assert.equal(plotAndGate.ownedCellOpen, true, "The central starting factory must remain traversable after save migration");
+  assert.equal(plotAndGate.starterPlotCount, 6, "The fresh starter estate must expose six edge parcels");
+  assert.equal(plotAndGate.starterEdgeOwned, true, "The perimeter strip must include the gate-facing parcel");
+  assert.equal(plotAndGate.ownedCellOpen, true, "The starting strip must be traversable");
   assert.equal(plotAndGate.lockedCellBlocked, true, "A locked parcel must reject movement");
   assert.equal(plotAndGate.closedGateBlocked, true, "The closed main gate must block passage");
   assert.equal(plotAndGate.openGatePassable, true, "Opening the gate must permit passage through its threshold");
-  assert.equal(plotAndGate.migrationPreservesCore, true, "Version-one saves must retain their central starter plots and producer progress");
+  assert.equal(plotAndGate.migrationPreservesCore, true, "Legacy central ownership and producer progress must be preserved with an access spine");
   assert.equal(plotAndGate.gateDefaultClosed, true, "Fresh factory saves must begin with the gate closed");
+  const closedDirectPassage = await desktop.evaluate(() => window.__doroniumFactoryTest.setupGatePassageTest(false));
+  assert.equal(closedDirectPassage.outward, false, "WASD collision must block direct movement through a closed gate");
+  assert.equal(closedDirectPassage.inward, false, "WASD collision must block direct re-entry through a closed gate");
+  const openDirectPassage = await desktop.evaluate(() => window.__doroniumFactoryTest.setupGatePassageTest(true));
+  assert.equal(openDirectPassage.outward, true, "WASD collision must allow direct movement out through an open gate");
+  assert.equal(openDirectPassage.inward, true, "WASD collision must allow direct movement back inside through an open gate");
+  assert.equal(openDirectPassage.outsideWallBlocked, true, "Direct movement must not bypass other perimeter walls");
+  assert.equal(openDirectPassage.serviceRoadEndBlocked, true, "Direct movement must stay within the exterior service road");
   const estateVisuals = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.ok(estateVisuals.lockedPlotWallMeshes > 0, "Locked plots must render physical collision walls");
   assert.equal(estateVisuals.factoryGateLeafCount, 2, "The factory entrance must render two interactive sliding door leaves");
+  const gateMotion = await desktop.evaluate(() => window.__doroniumFactoryTest.toggleGateForTest());
+  assert.equal(gateMotion.open, true, "The main sliding gate must open from an interaction");
+  await desktop.waitForFunction(() => {
+    const progress = window.__doroniumFactoryTest.inspect3D().factoryGateProgress;
+    return progress > 0.12 && progress < 0.92;
+  }, { timeout: 4000 });
+  const gateMidMotion = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D().factoryGateProgress);
+  assert.ok(gateMidMotion > 0 && gateMidMotion < 1, "The sliding leaves must animate through intermediate positions");
+  await desktop.waitForFunction(() => window.__doroniumFactoryTest.inspect3D().factoryGateProgress >= 0.99, { timeout: 4000 });
   const floorSystem = await desktop.evaluate(() => window.__doroniumFactoryTest.floorSystemTest());
   assert.equal(floorSystem.initialFloors, 1, "A fresh factory starts with one floor");
   assert.equal(floorSystem.lockedReason, "FLOOR_LOCKED", "An upper floor must be purchased before its plots can be unlocked");
   assert.equal(floorSystem.unlockedFloors, 2, "Purchasing the next floor must unlock a new 8x8 layer");
   assert.equal(floorSystem.activeFloor, 1, "The purchased floor must become active");
   assert.equal(floorSystem.upperBought, true, "Upper-floor plots must be purchased individually");
-  assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the starter core");
+  assert.equal(floorSystem.baseCoreOwned, true, "Upper-floor purchases must preserve the six-plot starter frontage");
   assert.equal(floorSystem.upperPlotOwned, true, "Plot ownership must be scoped to its floor");
-  assert.deepEqual(audit.industrialNodeTypes, ["factoryDoor","harbor","meatTree","mineEntrance","salesShop","wildDori"], "The industrial yard must start with Dori, the meat tree, gate, sales shop, harbor and mine access only");
+  assert.deepEqual(audit.industrialNodeTypes, ["harbor","meatTree","mineEntrance","salesShop","wildDori"], "The starter strip must provide Dori, the meat tree, sales shop, harbor and mine access; the gate is part of the perimeter wall");
   assert.equal(audit.worldHeight, 160, "The world must be expanded to 160 tiles high");
   assert.equal(audit.mineLevels, 5, "The mine must expose five depth levels");
   assert.equal(audit.worldGenerationVersion, 6, "The seeded geology generator must be versioned in the save state");
@@ -409,7 +430,7 @@ try {
   await desktop.locator('[data-industrial-plot="2,2"]').click();
   const boughtPlot = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().industrial.ownedPlots.includes("0:2:2"));
   assert.equal(boughtPlot,true,"Purchasing a factory plot must update and save industrial ownership");
-  assert.equal(await desktop.locator(".industrial-plot.owned").count(),5,"The expansion map must refresh immediately after a successful purchase");
+  assert.equal(await desktop.locator(".industrial-plot.owned").count(),7,"The six starter parcels plus the newly purchased parcel must be shown as owned");
   await desktop.locator("#modal-x").click();
   const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
   assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
@@ -446,7 +467,7 @@ try {
     "Escape must close the keyboard menu");
 
   const movementStart = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMovementTest());
-  assert.deepEqual(movementStart, {x:72,z:52,viewMode:"first",paused:false},
+  assert.deepEqual(movementStart, {x:68,z:80,viewMode:"first",paused:false},
     "The real-input test must begin on a clear, unpaused first-person surface");
   const beforeKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   await desktop.keyboard.down("w");
@@ -504,13 +525,13 @@ try {
   const blockedSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBlockedSpawnTest());
   assert.equal(blockedSpawn.changed, true, "A saved player position inside a blocking resource tile must be repaired");
   assert.equal(blockedSpawn.free, true, "Recovered player position must be a free walkable tile");
-  assert.notDeepEqual(blockedSpawn.player, {x:72,y:52}, "Safe-position recovery must not leave the engineer inside the obstruction");
+  assert.notDeepEqual(blockedSpawn.player, blockedSpawn.start, "Safe-position recovery must not leave the engineer inside the obstruction");
 
   const sweptCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMovementCollisionTest());
   assert.equal(sweptCollision.blockedTileOccupied, true, "The movement fixture must contain a blocked resource tile");
   assert.ok(sweptCollision.after.x > sweptCollision.before.x + 1, "The engineer should slide sideways along a blocked tile");
   const finalMovementCell = {x:Math.floor(sweptCollision.after.x + .5),z:Math.floor(sweptCollision.after.z + .5)};
-  assert.notDeepEqual(finalMovementCell, {x:72,z:51}, "Swept movement must never finish inside the occupied tile");
+  assert.notDeepEqual(finalMovementCell, sweptCollision.blocked, "Swept movement must never finish inside the occupied tile");
 
   const worldBoundary = await desktop.evaluate(() => window.__doroniumFactoryTest.setupBoundaryTest());
   assert.ok(worldBoundary.after.x >= 36.3 && worldBoundary.after.x < 36.6 && worldBoundary.westPlotOwned,
@@ -835,13 +856,18 @@ try {
     return null;
   });
   assert.ok(moveChoice, "There must be at least one walkable adjacent tile for mobile movement");
+  const beforeTouchMove = await mobile.evaluate(() => {
+    const s = window.__doroniumFactoryTest.snapshot();
+    return { x: s.player.x, y: s.player.y };
+  });
   await mobile.locator(`.move-pad [data-move="${moveChoice}"]`).click();
   await mobile.waitForTimeout(500);
   const moved = await mobile.evaluate(() => {
     const s = window.__doroniumFactoryTest.snapshot();
     return { x: s.player.x, y: s.player.y };
   });
-  assert.ok(moved.x !== 72 || moved.y !== 52, "Touch movement control must move the engineer");
+  assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
+    "Touch movement control must move the engineer from the current spawn position");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");

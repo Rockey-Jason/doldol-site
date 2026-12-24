@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_CORE_PLOTS,
-  INDUSTRIAL_CONVEYORS, createIndustrialState, normalizeIndustrialState, isIndustrialPlotInBounds,
-  worldToIndustrialPlot, industrialPlotToWorld, industrialPlotCenterToWorld, isIndustrialPlotOwned,
+  INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS,
+  INDUSTRIAL_START_POSITION, INDUSTRIAL_CORE_PLOTS, INDUSTRIAL_CONVEYORS, createIndustrialState,
+  normalizeIndustrialState, isIndustrialPlotInBounds, worldToIndustrialPlot, industrialPlotToWorld,
+  industrialPlotCenterToWorld, isIndustrialPlotOwned, isIndustrialServiceRoadCell,
   calculateIndustrialPlotPrice, purchaseIndustrialPlot, calculateIndustrialFloorPrice, purchaseIndustrialFloor,
   canBuildOnIndustrialPlot, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor,
   harvestIndustrialProducer
@@ -13,20 +14,22 @@ test("industrial estate remains an 8x8 parcel grid, with each parcel expanded to
   assert.equal(INDUSTRIAL_GRID_SIZE, 8);
   assert.equal(INDUSTRIAL_PLOT_TILE_SIZE, 8);
   assert.deepEqual(INDUSTRIAL_ORIGIN, { x: 36, z: 20 });
-  assert.equal(INDUSTRIAL_CORE_PLOTS.length, 4);
+  assert.equal(INDUSTRIAL_STARTER_PLOTS.length, 6);
+  assert.deepEqual(INDUSTRIAL_STARTER_PLOTS.map(plot => [plot.x, plot.z]), [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]]);
+  assert.deepEqual(INDUSTRIAL_START_POSITION, { x: 68, z: 80 });
   assert.equal(isIndustrialPlotInBounds(0, 0), true);
   assert.equal(isIndustrialPlotInBounds(7, 7), true);
   assert.equal(isIndustrialPlotInBounds(8, 7), false);
   assert.equal(isIndustrialPlotInBounds(-1, 0), false);
 });
-test("legacy world coordinates keep all four central starter parcels and suppliers", () => {
+test("fresh estates begin with six contiguous south-perimeter plots", () => {
   const state = createIndustrialState();
-  assert.deepEqual(worldToIndustrialPlot(72, 52), { x: 4, z: 4 });
-  assert.deepEqual(worldToIndustrialPlot(69, 51), { x: 4, z: 3 });
-  assert.deepEqual(worldToIndustrialPlot(66, 52), { x: 3, z: 4 });
-  assert.equal(isIndustrialPlotOwned(state, 3, 3), true);
-  assert.equal(isIndustrialPlotOwned(state, 4, 4), true);
-  assert.equal(isIndustrialPlotOwned(state, 0, 0), false);
+  assert.equal(isIndustrialPlotOwned(state, 1, 7), true);
+  assert.equal(isIndustrialPlotOwned(state, 6, 7), true);
+  assert.equal(isIndustrialPlotOwned(state, 0, 7), false);
+  assert.equal(isIndustrialPlotOwned(state, 3, 4), false);
+  assert.deepEqual(worldToIndustrialPlot(48, 80), { x: 1, z: 7 });
+  assert.deepEqual(worldToIndustrialPlot(68, 80), { x: 4, z: 7 });
 });
 test("plot world coordinates convert by 8 tiles and round-trip", () => {
   const world = industrialPlotToWorld(2, 6);
@@ -45,6 +48,9 @@ test("v1 saves migrate plot scale and origin without losing owned plots, floor p
   assert.equal(normalized.plotTileSize, 8);
   assert.equal(normalized.ownedPlots.includes("0:0:0"), true);
   assert.equal(normalized.ownedPlots.includes("2:7:7"), true);
+  assert.equal(normalized.ownedPlots.includes("0:1:7"), true);
+  assert.equal(normalized.ownedPlots.includes("0:4:5"), true);
+  assert.equal(normalized.ownedPlots.includes("0:4:6"), true);
   assert.equal(normalized.activeFloor, 2);
   assert.equal(normalized.producers.dori.harvests, 17);
   assert.equal(normalized.producers.dori.cooldownUntil, 90);
@@ -64,36 +70,36 @@ test("plot purchases are individual, balance-safe and idempotent", () => {
 });
 test("build permission covers every tile in a purchased parcel and rejects locked land", () => {
   const state = createIndustrialState();
-  assert.equal(canBuildOnIndustrialPlot(state, 72, 52), true);
-  assert.equal(canBuildOnIndustrialPlot(state, 66, 52), true);
-  assert.equal(canBuildOnIndustrialPlot(state, 68, 51), true);
+  assert.equal(canBuildOnIndustrialPlot(state, 48, 80), true);
+  assert.equal(canBuildOnIndustrialPlot(state, 68, 80), true);
+  assert.equal(canBuildOnIndustrialPlot(state, 88, 80), true);
   assert.equal(canBuildOnIndustrialPlot(state, 52, 52), false);
   assert.equal(isIndustrialPlotCellBlocked(state, 52, 52), true);
-  assert.equal(isIndustrialPlotCellBlocked(state, 72, 52), false);
+  assert.equal(isIndustrialPlotCellBlocked(state, 68, 80), false);
 });
 test("plot walls stop movement into locked land and wall-to-wall traversal", () => {
   const state = createIndustrialState();
-  assert.equal(isIndustrialMovementBlocked(state, 72, 52, 73, 52), false);
-  assert.equal(isIndustrialMovementBlocked(state, 72, 52, 68, 52), false);
-  assert.equal(isIndustrialMovementBlocked(state, 60, 52, 59, 52), true);
-  assert.equal(isIndustrialMovementBlocked(state, 52, 52, 53, 52), true);
+  assert.equal(isIndustrialMovementBlocked(state, 68, 80, 69, 80), false);
+  assert.equal(isIndustrialMovementBlocked(state, 68, 80, 67, 80), false);
+  assert.equal(isIndustrialMovementBlocked(state, 91, 80, 92, 80), true);
+  assert.equal(isIndustrialMovementBlocked(state, 92, 80, 93, 80), true);
 });
-test("south factory gate opens for passage only when its saved state is open", () => {
-  const initial = createIndustrialState();
-  const entrancePlot = purchaseIndustrialPlot(initial, 4, 7, 0, 100000);
-  assert.equal(entrancePlot.ok, true);
-  const state = entrancePlot.state;
+test("south perimeter gate joins the six starter plots to a bidirectional service road", () => {
+  const state = createIndustrialState();
   const from = { x: 68, z: 83 }, to = { x: 68, z: 84 };
+  assert.equal(isIndustrialPlotOwned(state, 4, 7), true);
   assert.equal(isIndustrialMovementBlocked(state, from.x, from.z, to.x, to.z), true);
-  assert.equal(isIndustrialMovementBlocked(state, 68, 84, 68, 83), true);
+  assert.equal(isIndustrialMovementBlocked(state, to.x, to.z, from.x, from.z), true);
   const opened = toggleIndustrialDoor(state);
   assert.equal(opened.ok, true);
   assert.equal(opened.isOpen, true);
   assert.equal(isIndustrialMovementBlocked(opened.state, from.x, from.z, to.x, to.z), false);
-  assert.equal(isIndustrialMovementBlocked(opened.state, 68, 84, 68, 83), false);
+  assert.equal(isIndustrialMovementBlocked(opened.state, to.x, to.z, from.x, from.z), false);
+  assert.equal(isIndustrialServiceRoadCell(opened.state, 68, 84), true);
+  assert.equal(isIndustrialServiceRoadCell(opened.state, 78, 84), false);
   const closed = toggleIndustrialDoor(opened.state);
   assert.equal(closed.isOpen, false);
-  assert.equal(isIndustrialMovementBlocked(closed.state, from.x, from.z, to.x, to.z), true);
+  assert.equal(isIndustrialMovementBlocked(closed.state, 68, 83, 68, 84), true);
   assert.equal(isIndustrialMovementBlocked(opened.state, 68, 83, 68, 84), false);
   assert.equal(isIndustrialMovementBlocked(opened.state, 61, 83, 61, 84), true);
 });
@@ -109,7 +115,7 @@ test("upper factory floors unlock individually and keep plot ownership separate"
   assert.equal(bought.floor, 1);
   assert.equal(bought.state.unlockedFloors, 2);
   assert.equal(bought.state.activeFloor, 1);
-  assert.equal(isIndustrialPlotOwned(bought.state, 3, 3, 0), true);
+  assert.equal(isIndustrialPlotOwned(bought.state, 1, 7, 0), true);
   assert.equal(isIndustrialPlotOwned(bought.state, 3, 3, 1), false);
   const upperPrice = calculateIndustrialPlotPrice(2, 2, 1);
   const upper = purchaseIndustrialPlot(bought.state, 2, 2, 1, upperPrice);

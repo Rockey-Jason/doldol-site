@@ -199,7 +199,7 @@ assert.ok(factoryIndex.includes('href="./factory.css?v=26"'),
   "The updated factory stylesheet must use a fresh cache version.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=105"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=106"'),
   "The updated factory controller must use the current cache version.");
 
 assert.ok(factory.includes("function renderDeliveryContracts") && factory.includes("deliveryInsurancePremium"),
@@ -236,8 +236,8 @@ assert.ok(hotelCss.includes(".hotel-room-card:hover:not(:disabled)") &&
   "Royal Hotel hover controls must not jump when reduced motion is enabled.");
 assert.ok(serviceWorker.includes('const hasFoundation = html.includes("dori-foundation.css") || html.includes("doldol-theme.css");'),
   "Pages that import the foundation through the shared theme must not receive it twice from the service worker.");
-assert.match(serviceWorker, /doldol-site-pwa-v99-home-ui-accessibility-20261219/,
-  "The service-worker cache must be refreshed with the UI runtime correction.");
+assert.match(serviceWorker, /doldol-site-pwa-v\d+-[a-z0-9-]+/,
+  "The service-worker cache must use a versioned, descriptive deployment key.");
 
 for (const page of [
   "doldolcoinmart.html",

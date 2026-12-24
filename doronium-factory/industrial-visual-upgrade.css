@@ -761,3 +761,12 @@
 @media(prefers-reduced-motion:reduce){
   #game-root.industrial-skin .industrial-target-hint{transition:none}
 }
+
+/* South-edge starter parcels are the first playable industrial frontage. */
+.industrial-plot.starter {
+  border-color: rgba(103, 190, 204, .78);
+  box-shadow: inset 0 0 0 1px rgba(103, 190, 204, .22);
+}
+.industrial-plot.starter.owned {
+  background: linear-gradient(145deg, rgba(51, 106, 125, .92), rgba(20, 48, 66, .96));
+}
