@@ -1257,10 +1257,11 @@ function selectTile(x,y){
  if(S.player.layer==="mine")return;
  const building=buildingAt(x,y);
  if(building){selectedBuild=null;selectedBuilding=building.uid;changePanel("factory");renderBuildList();renderMachineDetails();approachTile(x,y);drawWorld();openBuildingManagement(building);return}
- if(selectedBuild){if(placeBuilding(selectedBuild,x,y))approachTile(x,y);return}
  const floorDrop=(S.groundDrops||[]).find(drop=>drop.x===x&&drop.z===y);
  if(floorDrop){collectGroundDropByID(floorDrop.id);return}
+ if(selectedBuild){if(placeBuilding(selectedBuild,x,y))approachTile(x,y);return}
  const node=tileNode(x,y);
+ if(node?.type==="meatTree"){harvestNode(x,y,node);return}
  if(node){approachTile(x,y,()=>{const current=tileNode(x,y);if(current)harvestNode(x,y,current)});return}
  selectedBuilding=null;renderMachineDetails();movePlayerTo(x,y);
 }
@@ -2091,6 +2092,7 @@ function wireControls(){
     const target=world3d.pickTargetAt?.(e.clientX,e.clientY);
     if(target?.kind==="lockedPlot")purchaseIndustrialPlotFromWall(target);
     else if(target?.kind==="factoryDoor")toggleFactoryGate();
+    else if(target?.kind==="groundDrop")collectGroundDropByID(target.dropId);
     else{const t=screenTile(e.clientX,e.clientY);if(t.x>=0&&t.y>=0&&t.x<WORLD_W&&t.y<WORLD_H)selectTile(t.x,t.y)}
    }
   pointer=null;
@@ -2365,6 +2367,46 @@ function boot(){
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  meatTreeDropInteractionTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousPick=world3d.pickTarget;
+   const previousSelection={selectedBuilding,selectedBuild,activePanel,camera:{...camera}};
+   try{
+    S=freshState();S.paused=false;S.victory=false;S.seconds=120;
+    S.industrial.producers.meatTree.nextDropAt=S.seconds+STEP;
+    playerMotion={...playerMotion,x:68,z:80,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.12};
+    tick(STEP);
+    const initialDrop=S.groundDrops?.[0]||null;
+    if(!initialDrop)throw new Error("The meat tree did not spawn its timed floor drop");
+    hydrateState(structuredClone(S));
+    const dropPersisted=S.groundDrops.some(drop=>drop.id===initialDrop.id);
+    const drop=S.groundDrops.find(row=>row.id===initialDrop.id);
+    S.player.x=drop.x;S.player.y=drop.z;S.player.layer="surface";
+    playerMotion={...playerMotion,x:drop.x,z:drop.z,y:0,velocityY:0,grounded:true,path:[],moving:false};
+    const before=itemCount("doriMeat");
+    world3d.pickTarget=()=>({kind:"groundDrop",dropId:drop.id});
+    performAdventureAction();
+    world3d.pickTarget=previousPick;
+    const stack=[...S.runtime.itemStacks].reverse().find(row=>row.itemID==="doriMeat");
+    const custodyEvents=S.runtime.custodyLedger?.events||[];
+    const duplicate=collectGroundDropByID(drop.id);
+    return {
+      spawned:true,dropPersisted,
+      dropRemoved:!S.groundDrops.some(row=>row.id===drop.id),
+      inventoryAdded:itemCount("doriMeat")-before,
+      gathered:S.stats.gathered.doriMeat||0,
+      produced:S.stats.produced.doriMeat||0,
+      nonSynthetic:stack?.synthetic===false,
+      custodyRecorded:custodyEvents.some(event=>event.reason==="RESOURCE_ACQUISITION"&&event.fromOwner==="MEAT_TREE_DROP:"+drop.id),
+      duplicateRejected:duplicate===false,
+      runtimeValid:validateRuntimeState(S).valid
+    };
+   }finally{
+    world3d.pickTarget=previousPick;S=previous;
+    playerMotion=previousMotion;selectedBuilding=previousSelection.selectedBuilding;selectedBuild=previousSelection.selectedBuild;
+    activePanel=previousSelection.activePanel;camera=previousSelection.camera;
+    markSceneDirty();renderAll();
+   }
+  },
   setupMergerBackpressureTest(){
     if(mergerTestPreviousState)throw new Error("Merger regression fixture is already active");
     mergerTestPreviousState=S;
