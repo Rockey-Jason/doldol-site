@@ -203,7 +203,7 @@ assert.ok(factoryIndex.includes('id="hud-ground-meat-drops"'),
   "The meat-drop counter must be visible in the industrial HUD.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=110"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=111"'),
   "The updated factory controller must use the current cache version.");
 
 assert.ok(factory.includes("function renderDeliveryContracts") && factory.includes("deliveryInsurancePremium"),
