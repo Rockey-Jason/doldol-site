@@ -1184,7 +1184,7 @@ function updatePlayerMotion(dt){
 function updateAdventureHud(){
  const target=world3d.pickTarget(190);adventureTarget=target;
  const geology=S.player.layer==="mine"?mineGeologyForLevel(S.player.mineLevel):null;
- const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
+ const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="factoryDoor"?"공장 출입문 · E로 "+(S.industrial.mainGateOpen?"닫기":"열기"):target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
  const mode=S.player.viewMode;$("view-first")?.classList.toggle("active",mode==="first");$("view-third")?.classList.toggle("active",mode==="third");$("view-map")?.classList.toggle("active",mode==="map");
 }
 function enterMine(){if(S.player.layer==="mine")return;clearAdventureInput();lookPointer=null;S.player.surfacePosition={x:playerMotion.x,y:playerMotion.z,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
@@ -1206,7 +1206,8 @@ function selectTool(tool){if(tool!=="pickaxe"){toast("산업 공장에서는 도
 function performAdventureAction(){
  if(!adventureMode()||S.paused)return;
  const target=world3d.pickTarget(190);
- if(target?.kind==="mineEntrance"){enterMine();return}
+ if(target?.kind==="factoryDoor"){toggleIndustrialGate();return}
+  if(target?.kind==="mineEntrance"){enterMine();return}
  if(target?.kind==="mineExit"){exitMine();return}
  if(target?.kind==="mineDescend"){descendMine();return}
  if(target?.kind==="wildDori"){
@@ -1219,7 +1220,7 @@ function performAdventureAction(){
   }
   if(target?.kind==="salesShop"){openSalesShop();return}
   if(target?.kind==="harbor"){openHarborSales();return}
-  if(target?.kind==="factoryDoor"){toast("공장 출입문 · 외부 산업단지로 나갑니다.");return}
+  if(target?.kind==="factoryDoor"){toggleIndustrialGate();return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
   const node=tileNode(target.x,target.z);if(!node)return;
@@ -1258,7 +1259,7 @@ function harvestNode(x,y,node){
  }
  if(node?.type==="salesShop"){openSalesShop();return}
  if(node?.type==="harbor"){openHarborSales();return}
- if(node?.type==="factoryDoor"){toast("공장 출입문 · 외부 산업단지로 나갑니다.");return}
+ if(node?.type==="factoryDoor"){toggleIndustrialGate();return}
  if(node?.type==="mineEntrance"){enterMine();return}
  if(S.player.layer!=="surface"){toast("지하 광물은 광산 채굴 도구로 채취하세요.");return}
  if(node.amount<=0){toast("이 자원은 고갈되었습니다.","warn");return}
@@ -1748,6 +1749,40 @@ function renderEventsSafe(){try{renderEvents()}catch{}}
 function startMiningClick(x,y){const node=tileNode(x,y);if(node){harvestNode(x,y,node);return}S.player.x=x;S.player.y=y;revealAround();world3d.center(x,y);markDirty();drawWorld()}
 function canvasSize(){const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;dpr=Math.min(2,window.devicePixelRatio||1);const w=Math.floor(r.width*dpr),h=Math.floor(r.height*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.setTransform(dpr,0,0,dpr,0,0);return {w:r.width,h:r.height}}
 function tileScreen(x,y,w,h){const size=TILE*camera.zoom;return {x:(x-camera.x)*size+w/2,y:(y-camera.y)*size+h/2,size}}
+function resolveIndustrialPlotAtPointer(clientX,clientY){
+ if(S.player.viewMode!=="map"||S.player.layer==="mine")return null;
+ const actual=world3d.pickIndustrialPlot?.(clientX,clientY);
+ if(actual&&!isIndustrialPlotOwned(S.industrial,actual.x,actual.z,actual.floor))return actual;
+ const tile=screenTile(clientX,clientY);if(tile.x<0||tile.y<0)return null;
+ const plot=worldToIndustrialPlot(tile.x,tile.y,S.industrial.origin);if(!plot)return null;
+ const floor=activeFactoryFloor();if(isIndustrialPlotOwned(S.industrial,plot.x,plot.z,floor))return null;
+ return {...plot,floor,price:calculateIndustrialPlotPrice(plot.x,plot.z,floor)};
+}
+function updateIndustrialPlotTooltip(plot,clientX=null,clientY=null){
+ const tooltip=$("industrial-plot-tooltip"),frame=$("world-frame");hoveredIndustrialPlot=plot||null;
+ if(!tooltip||!frame)return;
+ if(!plot||S.player.viewMode!=="map"){tooltip.hidden=true;canvas.style.cursor="";return}
+ const floorLabel=(Number(plot.floor)||0)+1;
+ tooltip.innerHTML='<strong>🔒 잠금 · '+String.fromCharCode(65+Number(plot.z))+(Number(plot.x)+1)+'</strong><span>해금 가격 <b>'+fmt(Number(plot.price)||0)+' D</b></span><small>벽을 클릭하면 즉시 확장됩니다 · '+floorLabel+'층</small>';
+ tooltip.hidden=false;canvas.style.cursor="pointer";
+ const rect=frame.getBoundingClientRect(),left=clientX==null?16:clientX-rect.left+16,top=clientY==null?16:clientY-rect.top+16;
+ tooltip.style.left=clamp(left,8,Math.max(8,rect.width-236))+"px";
+ tooltip.style.top=clamp(top,8,Math.max(8,rect.height-92))+"px";
+}
+function purchaseIndustrialPlotAt(target){
+ if(!target)return false;
+ const floor=Math.max(0,Math.floor(Number(target.floor??S.industrial.activeFloor)||0));
+ const purchase=purchaseIndustrialPlot(S.industrial,Number(target.x),Number(target.z),floor,S.money);
+ if(!purchase.ok){
+  toast(purchase.reason==="INSUFFICIENT_FUNDS"?"부지 구매 자금이 부족합니다. 필요 금액: "+fmt(purchase.cost)+" D":"이미 소유했거나 구매할 수 없는 부지입니다.","warn");return false;
+ }
+ S.industrial=purchase.state;S.money=purchase.money;markSceneDirty();
+ const name=String.fromCharCode(65+Number(target.z))+(Number(target.x)+1);
+ log("공장 부지 해금 · "+name+" · "+fmt(purchase.cost)+" D","good");
+ toast(name+" 공장 부지를 해금했습니다.");
+ markDirty();renderHud();drawWorld();updateIndustrialPlotTooltip(null);
+ return true;
+}
 function screenTile(px,py){return world3d.pickTile(px,py)||{x:-1,y:-1,z:-1}}
 function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
 function drawTile(x,y,w,h){const p=tileScreen(x,y,w,h),s=p.size,node=tileNode(x,y),seed=(x*928371+y*192811)%17;ctx.fillStyle=seed%3===0?"#193d43":seed%3===1?"#17383c":"#183a3d";ctx.fillRect(p.x,p.y,s,s);ctx.strokeStyle="#244a4b";ctx.lineWidth=.8;ctx.strokeRect(p.x,p.y,s,s);
@@ -2007,7 +2042,8 @@ function wireControls(){
    }
    return;
   }
-  if(!pointer||pointer.id!==e.pointerId)return;
+  if(S.player.viewMode==="map")updateIndustrialPlotTooltip(resolveIndustrialPlotAtPointer(e.clientX,e.clientY),e.clientX,e.clientY);
+   if(!pointer||pointer.id!==e.pointerId)return;
   hoverCell=screenTile(e.clientX,e.clientY);const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;pointer.moved+=Math.abs(dx)+Math.abs(dy);
   if(pointer.rotate)world3d.orbit(dx,dy);else world3d.pan(dx,dy);
   pointer.lastX=e.clientX;pointer.lastY=e.clientY;drawWorld();
@@ -2020,10 +2056,14 @@ function wireControls(){
    return;
   }
   if(!pointer||pointer.id!==e.pointerId){pointer=null;return}
-  if(pointer.moved<8&&!pointer.rotate){const t=screenTile(e.clientX,e.clientY);if(t.x>=0&&t.y>=0&&t.x<WORLD_W&&t.y<WORLD_H)selectTile(t.x,t.y)}
+  if(pointer.moved<8&&!pointer.rotate){
+    const lockedPlot=resolveIndustrialPlotAtPointer(e.clientX,e.clientY);
+    if(lockedPlot){purchaseIndustrialPlotAt(lockedPlot);pointer=null;return}
+    const t=screenTile(e.clientX,e.clientY);if(t.x>=0&&t.y>=0&&t.x<WORLD_W&&t.y<WORLD_H)selectTile(t.x,t.y)
+   }
   pointer=null;
  });
- card.addEventListener("pointerleave",()=>{if(!adventureMode())hoverCell=null;drawWorld()});
+ card.addEventListener("pointerleave",()=>{if(!adventureMode())hoverCell=null;updateIndustrialPlotTooltip(null);drawWorld()});
  card.addEventListener("pointercancel",e=>{activePointers.delete(e.pointerId);if(pointer?.id===e.pointerId)pointer=null;if(lookPointer?.id===e.pointerId)lookPointer=null;mineHeld=false});
  card.addEventListener("wheel",e=>{e.preventDefault();if(adventureMode())setZoom(camera.zoom+(e.deltaY<0?.06:-.06));else setZoom(camera.zoom+(e.deltaY<0?.06:-.06))},{passive:false});
  document.addEventListener("mousemove",e=>{
