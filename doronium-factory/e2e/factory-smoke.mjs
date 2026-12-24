@@ -310,6 +310,10 @@ try {
   assert.equal(openDirectPassage.inward, true, "WASD collision must allow direct movement back inside through an open gate");
   assert.equal(openDirectPassage.outsideWallBlocked, true, "Direct movement must not bypass other perimeter walls");
   assert.equal(openDirectPassage.serviceRoadEndBlocked, true, "Direct movement must stay within the exterior service road");
+  await desktop.waitForFunction(() => {
+    const audit = window.__doroniumFactoryTest.inspect3D().factoryVisualAudit;
+    return audit.glbAssetLoadedCount >= 4 || audit.glbAssetFailedCount >= 4;
+  }, { timeout: 20000 });
   const estateVisuals = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.ok(estateVisuals.lockedPlotWallMeshes > 0, "Locked plots must render physical collision walls");
   assert.equal(estateVisuals.factoryGateLeafCount, 2, "The factory entrance must render two interactive sliding door leaves");
@@ -325,7 +329,11 @@ try {
   assert.equal(daylightFactory.gateColumnClearance, true, "The steel portal frame must preserve a completely unobstructed main gate");
   assert.equal(daylightFactory.industrialMaterials, true, "Factory structures must use the light industrial material set");
   assert.equal(daylightFactory.pbrMetalTextures, true, "The stainless equipment and galvanized roof must use generated PBR metal maps");
-  assert.equal(daylightFactory.proceduralGLBCount, 0, "Procedural Three.js models must not be misreported as plugin-generated GLB assets");
+  assert.equal(daylightFactory.handcraftedGLBAssetFamilies, 3, "Three locally authored GLB equipment families must be registered");
+  assert.equal(daylightFactory.handcraftedGLBAssetInstances, 4, "Two process tanks, one production cell and one packaging line must be placed");
+  assert.equal(daylightFactory.glbAssetLoadedCount, 4, "All four industrial GLB instances must load in the browser");
+  assert.equal(daylightFactory.glbAssetFailedCount, 0, "No industrial GLB instance may fail to load");
+  assert.equal(daylightFactory.pluginGeneratedGLBCount, 0, "Locally authored GLB assets must not be misreported as plugin-generated");
   const gateMotion = await desktop.evaluate(() => window.__doroniumFactoryTest.toggleGateForTest());
   assert.equal(gateMotion.open, true, "The main sliding gate must open from an interaction");
   await desktop.waitForFunction(() => {
