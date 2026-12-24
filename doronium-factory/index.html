@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="./factory.css?v=26">
 <link rel="stylesheet" href="./academy.css?v=1">
 <link rel="stylesheet" href="./industrial-visual-upgrade.css?v=4">
+<link rel="stylesheet" href="./meat-tree-production.css?v=1">
 
 <!-- Search engine metadata -->
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -71,6 +72,11 @@
         </div>
         <div id="active-mission-hud" class="active-mission-hud"></div>
         <div id="mission-alert" class="mission-alert" aria-live="polite"></div>
+        <section class="meat-tree-status" id="meat-tree-status" role="status" aria-live="polite">
+          <div class="meat-tree-status-icon" aria-hidden="true">🍖</div>
+          <div class="meat-tree-status-copy"><small>BIO-PRODUCTION / DORI TREE</small><strong id="meat-tree-status-count">0 / 8개 바닥에 생성됨</strong><span id="meat-tree-status-next">45초 뒤 다음 돌이고기 생성</span></div>
+          <div class="meat-tree-status-meter" aria-hidden="true"><i id="meat-tree-status-progress"></i></div>
+        </section>
         <canvas id="world-canvas" tabindex="0" aria-label="실시간 3D 공장 월드"></canvas><div id="industrial-target-hint" class="industrial-target-hint" hidden role="status" aria-live="polite"></div><div class="world-vignette"></div>
         <div class="world-coordinate" id="world-coordinate">INDUSTRIAL GRID / X: 0 · Y: 0</div><div class="world-clock"><span id="day-icon">☀</span><span id="world-clock-text">DAY 01 · 08:00</span><b id="weather-label">맑음</b></div>
         <div class="world-alerts" id="world-alerts"></div>
@@ -230,7 +236,7 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=109"></script>
+<script type="module" src="./factory.js?v=110"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
