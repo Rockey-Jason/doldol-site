@@ -2327,10 +2327,13 @@ if(E2E_MODE){
   setViewMode:(mode)=>setViewMode(mode),
   move3D(key,seconds=.3){adventureKeys.add(key);updatePlayerMotion(seconds);adventureKeys.delete(key);return {x:playerMotion.x,z:playerMotion.z,viewMode:S.player.viewMode}},
   prepareSaveReloadTest(){
-    S.money=123456;S.player.x=81;S.player.y=67;
-    playerMotion.x=81;playerMotion.z=67;
+    S.money=123456;
+    const savedPlot=purchaseIndustrialPlot(S.industrial,5,5,0,S.money);
+    if(!savedPlot.ok)throw new Error("Could not prepare the persistence test parcel");
+    S.industrial=savedPlot.state;S.money=savedPlot.money;
+    S.player.x=81;S.player.y=67;playerMotion.x=81;playerMotion.z=67;
     const savedAt=saveLocal();
-    return {saved:!!savedAt,money:S.money,x:S.player.x,y:S.player.y,ironOre:itemCount("ironOre")};
+    return {saved:!!savedAt,money:S.money,x:S.player.x,y:S.player.y,ironOre:itemCount("ironOre"),ownedPlot:isIndustrialPlotOwned(S.industrial,5,5,0)};
   },
   setupMovementTest(){
     S=freshState();S.player={...S.player,x:72,y:52,layer:"surface",mineLevel:1,viewMode:"first",yaw:0,pitch:-.12};S.paused=false;
