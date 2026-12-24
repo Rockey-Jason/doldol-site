@@ -201,8 +201,8 @@ export function createCrystalViewer(canvas,id,appearance={}){
 export function createWorld3D(canvas, getState) {
   if (!THREE) return createFallbackWorld(canvas);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x071522);
-  scene.fog = new THREE.FogExp2(0x071522, 0.00092);
+  scene.background = new THREE.Color(0x091a26);
+  scene.fog = new THREE.FogExp2(0x091a26, 0.00078);
   const deviceFacts=readDeviceFacts(canvas);
   let deviceProfile=analyzeDeviceProfile(deviceFacts);
   let compactDevice=deviceProfile.compactDevice;
@@ -264,8 +264,8 @@ export function createWorld3D(canvas, getState) {
   const hoverFill = new THREE.Mesh(new THREE.BoxGeometry(30,1,30),hoverFillMaterial);
   const hoverEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(30,2,30)),hoverEdgeMaterial);
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
-  const ambient = new THREE.HemisphereLight(0xb9e6ef,0x15242a,1.65); scene.add(ambient);
-  const sun = new THREE.DirectionalLight(0xffe4b8,2.7);
+  const ambient = new THREE.HemisphereLight(0xccecf0,0x182b34,1.78); scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xffe8c6,2.55);
   sun.position.set(-420,720,360); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?512:256,deviceProfile.highEndDevice?512:256);
   sun.shadow.camera.left=-900; sun.shadow.camera.right=900; sun.shadow.camera.top=900; sun.shadow.camera.bottom=-900;
   sun.shadow.bias=-0.00025; scene.add(sun);
@@ -285,7 +285,7 @@ export function createWorld3D(canvas, getState) {
     scene.fog.density=tier.fogDensity;
   }
 
-  const fill = new THREE.DirectionalLight(0x4a9fc1,0.8); fill.position.set(450,260,-500); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0x5baec2,0.72); fill.position.set(450,260,-500); scene.add(fill);
   const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.35});
   const mats = {
     steel:mat(0x405a6d,0.72,0.34), dark:mat(0x142838,0.48,0.48), trim:mat(0x8ba6ae,0.62,0.32),
@@ -596,6 +596,29 @@ export function createWorld3D(canvas, getState) {
         nodeInstance(nodeBatches.meatTreeFruit,worldX,y+55,worldZ,2.8,3.5,2.8,.22);
         const fruitMat=mat(0xa83e4d,.08,.42,0x521a2a);
         for(const [fx,fy,fz] of [[-10,25,-7],[8,22,-9],[11,28,4],[-7,31,9],[1,19,11],[0,35,-2]]){makePolySphere(nodeRoot,worldX+fx,y+fy,worldZ+fz,3.1,fruitMat,1,.9,1);makeCyl(nodeRoot,worldX+fx,y+fy+3.1,worldZ+fz,.42,2.2,mat(0x637b45,.02,.88),7);makeSphere(nodeRoot,worldX+fx+1,y+fy+1.2,worldZ+fz+1,.45,mats.gold); }
+
+        // The meat-growing tree is a production asset: a clean collection plinth,
+        // service ring and four low supports visually distinguish it from scenery.
+        const collectionRig=new THREE.Group();
+        collectionRig.position.set(worldX,y,worldZ);
+        nodeRoot.add(collectionRig);
+        makeCyl(collectionRig,0,1.2,0,15.2,2.4,mat(0x1d3543,.62,.42),16);
+        const collectionRing=new THREE.Mesh(new THREE.TorusGeometry(14.1,.48,8,48),mats.gold);
+        collectionRing.rotation.x=Math.PI/2;
+        collectionRing.position.y=2.5;
+        collectionRig.add(collectionRing);
+        const serviceMetal=mat(0x718d94,.62,.38);
+        for(let i=0;i<4;i++){
+          const angle=i*Math.PI/2+Math.PI/4;
+          const sx=Math.cos(angle)*12.2,sz=Math.sin(angle)*12.2;
+          makeCyl(collectionRig,sx,4.6,sz,.55,5.2,serviceMetal,8);
+        }
+        makeBox(collectionRig,0,2.8,14.2,10,1.2,2.2,mats.cyan,false);
+        if(highEndDevice){
+          const harvestLight=new THREE.PointLight(0x74d9b1,.34,48,2);
+          harvestLight.position.set(0,12,0);
+          collectionRig.add(harvestLight);
+        }
       }else if(node.type==="water"){
         nodeInstance(nodeBatches.water,worldX,y+1,worldZ,1,1,1);
         for(let i=0;i<3;i++)nodeInstance(nodeBatches.ripples,worldX+(i-1)*7,y+1.8,worldZ+(i%2?4:-4),1,1,1);
@@ -783,11 +806,48 @@ export function createWorld3D(canvas, getState) {
     makeBox(worldRoot,gateX+12,17,south,2.2,34,3.2,wallTrim,false);
     makeBox(worldRoot,centerX,43,north+4,104,13,3,sign,false);
     makeBox(worldRoot,centerX,43,north+6,76,1.4,1,mats.gold,false);
-    const road=mat(0x52616a,.12,.9);
+    const road=mat(0x465963,.16,.88);
     makeBox(worldRoot,gateX,0,south+110,18,1,225,road,false);
     makeBox(worldRoot,gateX+128,0,south+65,270,1,15,road,false);
     makeBox(worldRoot,gateX-128,0,south+65,270,1,15,road,false);
     makeBox(worldRoot,gateX,0,south+235,16,1,110,road,false);
+
+    // Painted logistics lanes are one lightweight line batch, not dozens of meshes.
+    const roadPaint=[];
+    for(let z=south+10;z<=south+210;z+=28){
+      roadPaint.push(gateX,.66,z,gateX,.66,z+12);
+    }
+    for(const direction of [-1,1]){
+      const start=direction<0?gateX-244:gateX+24;
+      const end=direction<0?gateX-24:gateX+244;
+      for(let x=start;x<=end;x+=28)roadPaint.push(x,.66,south+65,x+12,.66,south+65);
+    }
+    const roadPaintGeometry=new THREE.BufferGeometry();
+    roadPaintGeometry.setAttribute("position",new THREE.Float32BufferAttribute(roadPaint,3));
+    worldRoot.add(new THREE.LineSegments(roadPaintGeometry,new THREE.LineBasicMaterial({color:0xd8c58e,transparent:true,opacity:.72})));
+
+    // Four illuminated perimeter beacons make the purchasable estate readable at a glance.
+    for(const [x,z] of [[west+8,north+8],[east-8,north+8],[west+8,south-8],[east-8,south-8]]){
+      makeCyl(worldRoot,x,4,z,1.5,8,wallTrim,10);
+      makeCyl(worldRoot,x,8.5,z,2.2,1.2,mats.cyan,10);
+      if(highEndDevice){
+        const beacon=new THREE.PointLight(0x6bd9dd,.28,42,2);
+        beacon.position.set(x,10,z);
+        worldRoot.add(beacon);
+      }
+    }
+
+    // Service-yard lamps add scale and depth while keeping lighting cost device-aware.
+    for(const [x,z] of [[gateX-82,south+44],[gateX+82,south+44],[gateX-82,south+186],[gateX+82,south+186]]){
+      makeCyl(worldRoot,x,15,z,.9,30,wallTrim,8);
+      makeBox(worldRoot,x,30,z,5,1.2,5,mats.dark,false);
+      makeBox(worldRoot,x,28.8,z,4.3,.55,4.3,mats.gold,false);
+      if(highEndDevice){
+        const areaLamp=new THREE.PointLight(0xd9c18a,.34,66,2);
+        areaLamp.position.set(x,28,z);
+        worldRoot.add(areaLamp);
+      }
+    }
     for(const x of [gateX-100,gateX+100]){
       makeCyl(worldRoot,x,22,south+70,1.5,44,wallTrim,10);
       makeBox(worldRoot,x,45,south+70,10,2,10,mats.gold,false);
