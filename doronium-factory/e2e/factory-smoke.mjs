@@ -430,7 +430,7 @@ try {
   await desktop.locator('[data-industrial-plot="2,2"]').click();
   const boughtPlot = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().industrial.ownedPlots.includes("0:2:2"));
   assert.equal(boughtPlot,true,"Purchasing a factory plot must update and save industrial ownership");
-  assert.equal(await desktop.locator(".industrial-plot.owned").count(),5,"The expansion map must refresh immediately after a successful purchase");
+  assert.equal(await desktop.locator(".industrial-plot.owned").count(),7,"The six starter parcels plus the newly purchased parcel must be shown as owned");
   await desktop.locator("#modal-x").click();
   const producers = await desktop.evaluate(() => window.__doroniumFactoryTest.industrialSourcesTest());
   assert.equal(producers.doriFur,1,"Dori must produce one fur item when interacted with");
