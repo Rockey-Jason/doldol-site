@@ -1172,7 +1172,7 @@ export function createWorld3D(canvas, getState) {
     const hover=state.hoverCell,showHover=!inMine&&!!hover&&!!(state.selectedBuild||state.selectedLandTool);hoverRoot.visible=showHover;
     if(showHover){const h=surfaceY(state,hover.x,hover.y);hoverRoot.position.set(hover.x*32,h+2.2,hover.y*32);const color=state.canBuildPreview?0x6de4bb:0xf2a46e;hoverFillMaterial.color.setHex(color);hoverEdgeMaterial.color.setHex(color);}
     if(inMine){activeViewMode=state.player?.viewMode==="third"?"third":"first";updateGameCamera(state);if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";}
-    else if(activeViewMode==="map"){camera=mapCamera;if(playerModel)playerModel.visible=true;firstPersonRig.visible=false;}else updateGameCamera(state);
+    else if(activeViewMode==="map"){cameraUpdate();camera=mapCamera;if(playerModel)playerModel.visible=true;firstPersonRig.visible=false;}else updateGameCamera(state);
     const t=performance.now()*.001;if(renderer.shadowMap.enabled)sun.intensity=2.25+Math.sin(t*.08)*.18;
     const animateDecorations=renderCount%currentTierConfig.animationStride===0;
     const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
