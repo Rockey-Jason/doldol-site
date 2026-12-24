@@ -841,7 +841,7 @@ export function createWorld3D(canvas, getState) {
       labelCtx.fillStyle="#f0d590";labelCtx.textAlign="center";labelCtx.font="bold 38px sans-serif";labelCtx.fillText("잠금",cellX+64,cellY+57);
       labelCtx.fillStyle="#d5e4ec";labelCtx.font="bold 17px sans-serif";labelCtx.fillText(price.toLocaleString("ko-KR")+" D",cellX+64,cellY+88);
       const left=(ox+x*plotTiles)*tileMeters,right=(ox+(x+1)*plotTiles)*tileMeters,top=(oz+z*plotTiles)*tileMeters;
-      const y=floor*floorHeight+27,zz=top+4.2,w=84,h=28;
+      const y=floor*floorHeight+27,zz=top+5.4,w=84,h=28;
       signPositions.push(left+(right-left)/2-w/2,y-h/2,zz,left+(right-left)/2+w/2,y-h/2,zz,left+(right-left)/2+w/2,y+h/2,zz,left+(right-left)/2-w/2,y+h/2,zz);
       const u0=x/8,u1=(x+1)/8,v0=1-(z+1)/8,v1=1-z/8;
       signUvs.push(u0,v0,u1,v0,u1,v1,u0,v1);
