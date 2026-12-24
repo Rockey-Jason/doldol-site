@@ -2600,7 +2600,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const collected=dropID?collectMeatDrop(dropID):false;
     const firstMeat=itemCount("doriMeat");
     harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
-    return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked:itemCount("doriFur")===firstFur,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:S.industrial.producers.meatTree.cooldownUntil};
+    return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked:itemCount("doriFur")===firstFur,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   audit:()=>({
@@ -2840,8 +2840,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const construction={attempted:!!constructionPosition,placed:reservedMaterialBuild,moneyBefore:moneyBeforeBuild,moneyAfter:S.money,buildingsBefore,buildingsAfter:S.buildings.length};
    const reservationResults={
     machineInput:{...machine.input},moneyBefore,moneyAfter:moneyAfterSale,soldBefore,soldAfter:soldAfterSale,
-    tree:{cooldown:tree.cooldown,meat:itemCount("doriMeat")},
-    farm:{status:farm.status,progress:farm.progress,meat:itemCount("doriMeat")},
+    tree:{cooldown:tree.cooldown,meat:itemCount("doriMeat"),drops:tree.meatDrops.length},
+    farm:{status:farm.status,progress:farm.progress,output:farm.output?.id||null,meat:itemCount("doriMeat")},
     stock:{water:itemCount("water"),doriMeat:itemCount("doriMeat"),blue:itemCount("doronium_blue")},
     available:{water:availableItemCount(S,"water"),doriMeat:availableItemCount(S,"doriMeat"),blue:availableItemCount(S,"doronium_blue")},
     runtimeValid:validateRuntimeState(S).valid
