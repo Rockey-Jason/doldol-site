@@ -339,7 +339,37 @@ export function createWorld3D(canvas, getState) {
   }
   const factoryConcreteMap=makeConcreteCanvas();
   const factoryConcreteMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:factoryConcreteMap,metalness:.025,roughness:.94});
-  const factoryRoofMaterial=mat(0xd8e0e2,.72,.38),factoryUnderRoofMaterial=mat(0x8f9ca0,.48,.58);
+  function makeBrushedMetalMaps(){
+    const size=256,normalData=new Uint8Array(size*size*4),roughCanvas=document.createElement("canvas");
+    roughCanvas.width=size;roughCanvas.height=size;const rc=roughCanvas.getContext("2d");
+    const roughImage=rc.createImageData(size,size);let seed=91721;
+    const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    const height=new Float32Array(size*size);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const groove=Math.sin(y*.82)*.036+Math.sin(y*2.17)*.012;
+      height[y*size+x]=groove+(random()-.5)*.018;
+      const rough=Math.max(0,Math.min(255,168+Math.floor(random()*36)+(Math.sin(y*.31)*5)));
+      const q=(y*size+x)*4;roughImage.data[q]=rough;roughImage.data[q+1]=rough;roughImage.data[q+2]=rough;roughImage.data[q+3]=255;
+    }
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const left=height[y*size+((x-1+size)%size)],right=height[y*size+((x+1)%size)];
+      const up=height[((y-1+size)%size)*size+x],down=height[((y+1)%size)*size+x];
+      let nx=-(right-left)*8,ny=-(down-up)*8,nz=1.0;
+      const len=Math.hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;
+      const q=(y*size+x)*4;normalData[q]=Math.round((nx*.5+.5)*255);normalData[q+1]=Math.round((ny*.5+.5)*255);normalData[q+2]=Math.round((nz*.5+.5)*255);normalData[q+3]=255;
+    }
+    rc.putImageData(roughImage,0,0);
+    const roughMap=new THREE.CanvasTexture(roughCanvas);roughMap.wrapS=roughMap.wrapT=THREE.RepeatWrapping;roughMap.repeat.set(3,2);roughMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const normalMap=new THREE.DataTexture(normalData,size,size,THREE.RGBAFormat);normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;normalMap.repeat.set(3,2);normalMap.needsUpdate=true;normalMap.magFilter=THREE.LinearFilter;normalMap.minFilter=THREE.LinearMipmapLinearFilter;normalMap.generateMipmaps=true;
+    const brushedCanvas=document.createElement("canvas");brushedCanvas.width=size;brushedCanvas.height=size;
+    const bc=brushedCanvas.getContext("2d");const gradient=bc.createLinearGradient(0,0,0,size);gradient.addColorStop(0,"#dfe5e5");gradient.addColorStop(.48,"#aebabc");gradient.addColorStop(1,"#dce3e3");bc.fillStyle=gradient;bc.fillRect(0,0,size,size);
+    for(let i=0;i<850;i++){const y=random()*size;bc.strokeStyle="rgba(255,255,255,"+(.025+random()*.075)+")";bc.lineWidth=.35+random()*.65;bc.beginPath();bc.moveTo(0,y);bc.lineTo(size,y+(random()-.5)*1.5);bc.stroke();}
+    const colorMap=new THREE.CanvasTexture(brushedCanvas);colorMap.colorSpace=THREE.SRGBColorSpace;colorMap.wrapS=colorMap.wrapT=THREE.RepeatWrapping;colorMap.repeat.set(3,2);colorMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    return {colorMap,normalMap,roughMap};
+  }
+  const brushedMetalMaps=makeBrushedMetalMaps();
+  const factoryStainlessMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:brushedMetalMaps.colorMap,normalMap:brushedMetalMaps.normalMap,roughnessMap:brushedMetalMaps.roughMap,metalness:.88,roughness:.28,normalScale:new THREE.Vector2(.34,.18)});
+  const factoryRoofMaterial=new THREE.MeshStandardMaterial({color:0xd8e0e2,map:brushedMetalMaps.colorMap,normalMap:brushedMetalMaps.normalMap,roughnessMap:brushedMetalMaps.roughMap,metalness:.78,roughness:.38,normalScale:new THREE.Vector2(.2,.1)}),factoryUnderRoofMaterial=mat(0x8f9ca0,.48,.58);
   const factoryWallMaterial=mat(0xe2e8e8,.12,.82),factoryFrameMaterial=mat(0x9caeb3,.72,.34);
   const factoryBlueMaterial=mat(0x276a88,.38,.42),factoryGraphiteMaterial=mat(0x46545a,.46,.55);
   const factorySafetyMaterial=mat(0xf5c13a,.34,.46),factoryGlassMaterial=new THREE.MeshPhysicalMaterial({color:0xb6e2ec,metalness:.05,roughness:.18,transparent:true,opacity:.36,transmission:.3,side:THREE.DoubleSide,depthWrite:false});
@@ -351,7 +381,7 @@ export function createWorld3D(canvas, getState) {
   factorySignContext.fillStyle="#edb83e";factorySignContext.fillRect(0,0,1024,16);factorySignContext.fillRect(0,240,1024,16);
   const factorySignTexture=new THREE.CanvasTexture(factorySignCanvas);factorySignTexture.colorSpace=THREE.SRGBColorSpace;
   const factorySignMaterial=new THREE.MeshBasicMaterial({map:factorySignTexture,side:THREE.DoubleSide});
-  [factoryConcreteMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
+  [factoryConcreteMaterial,factoryStainlessMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
   const waterMaterial=new THREE.MeshStandardMaterial({color:0x0b6382,transparent:true,opacity:.68,roughness:.2,metalness:.15});
   const waterBlockGeometry=new THREE.PlaneGeometry(31.5,31.5);waterBlockGeometry.rotateX(-Math.PI/2);
   const rippleGeometry=new THREE.PlaneGeometry(8,1.2);rippleGeometry.rotateX(-Math.PI/2);
@@ -950,10 +980,10 @@ export function createWorld3D(canvas, getState) {
     const tankPositions=[[west+width*.70,north+depth*.24],[west+width*.80,north+depth*.24]];
     for(let index=0;index<tankPositions.length;index++){
       const [x,z]=tankPositions[index],tank=new THREE.Group();tank.position.set(x,0,z);worldRoot.add(tank);
-      makeCyl(tank,0,30,0,13,55,factoryWallMaterial,28);
-      makeCyl(tank,0,3,0,13.4,3.4,factoryGraphiteMaterial,28);
-      makeCyl(tank,0,58,0,13.4,2,factoryFrameMaterial,28);
-      const dome=new THREE.Mesh(new THREE.SphereGeometry(13,24,12,0,Math.PI*2,0,Math.PI/2),factoryRoofMaterial);
+      makeCyl(tank,0,30,0,13,55,factoryStainlessMaterial,36);
+      makeCyl(tank,0,3,0,13.4,3.4,factoryGraphiteMaterial,36);
+      makeCyl(tank,0,58,0,13.4,2,factoryStainlessMaterial,36);
+      const dome=new THREE.Mesh(new THREE.SphereGeometry(13,32,16,0,Math.PI*2,0,Math.PI/2),factoryStainlessMaterial);
       dome.position.y=58.6;dome.castShadow=true;dome.receiveShadow=true;tank.add(dome);
       for(const y of [12,28,44]){const band=new THREE.Mesh(new THREE.TorusGeometry(12.9,.55,8,36),factoryFrameMaterial);band.rotation.x=Math.PI/2;band.position.y=y;tank.add(band);}
       for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
@@ -995,7 +1025,7 @@ export function createWorld3D(canvas, getState) {
       for(const y of [40,58,76])queueCampusBox(x,y,backZ+.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial);
     }
     flushCampusBoxBatches();
-    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
+    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,pbrMetalTextures:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
   }
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
