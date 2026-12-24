@@ -298,6 +298,14 @@ try {
   assert.equal(plotAndGate.openGatePassable, true, "Opening the gate must permit passage through its threshold");
   assert.equal(plotAndGate.migrationPreservesCore, true, "Legacy central ownership and producer progress must be preserved with an access spine");
   assert.equal(plotAndGate.gateDefaultClosed, true, "Fresh factory saves must begin with the gate closed");
+  const closedDirectPassage = await desktop.evaluate(() => window.__doroniumFactoryTest.setupGatePassageTest(false));
+  assert.equal(closedDirectPassage.outward, false, "WASD collision must block direct movement through a closed gate");
+  assert.equal(closedDirectPassage.inward, false, "WASD collision must block direct re-entry through a closed gate");
+  const openDirectPassage = await desktop.evaluate(() => window.__doroniumFactoryTest.setupGatePassageTest(true));
+  assert.equal(openDirectPassage.outward, true, "WASD collision must allow direct movement out through an open gate");
+  assert.equal(openDirectPassage.inward, true, "WASD collision must allow direct movement back inside through an open gate");
+  assert.equal(openDirectPassage.outsideWallBlocked, true, "Direct movement must not bypass other perimeter walls");
+  assert.equal(openDirectPassage.serviceRoadEndBlocked, true, "Direct movement must stay within the exterior service road");
   const estateVisuals = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.ok(estateVisuals.lockedPlotWallMeshes > 0, "Locked plots must render physical collision walls");
   assert.equal(estateVisuals.factoryGateLeafCount, 2, "The factory entrance must render two interactive sliding door leaves");
