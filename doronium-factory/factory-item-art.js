@@ -27,6 +27,58 @@ const MACHINE_STYLE = Object.freeze({
   machine_doronium_fusion:["#b8f5ff","#4351a6","#ffffff"],
   machine_smelt:["#ffbc72","#8d3c29","#fff1cf"],
   machine_assembler:["#91dec0","#2a7667","#e0fff0"],
+  machine_compressor:["#ffc17d","#914a31","#fff0cf"],
+  machine_high_pressure_compressor:["#ffc17d","#914a31","#fff0cf"],
+  machine_ultra_compressor:["#ffc17d","#914a31","#fff0cf"],
+  machine_furnace:["#ffc17d","#914a31","#fff0cf"],
+  machine_electric_furnace:["#ffc17d","#914a31","#fff0cf"],
+  machine_doronium_furnace:["#ffc17d","#914a31","#fff0cf"],
+  machine_wiremill:["#94d6c3","#306d64","#e0fff5"],
+  machine_oil_drill:["#bdc9d1","#4b5c6a","#f0f7fa"],
+  machine_rolling_mill:["#94d6c3","#306d64","#e0fff5"],
+  machine_refinery:["#94d6c3","#306d64","#e0fff5"],
+  machine_auto_crafter:["#c5b5ff","#564b91","#f0eaff"],
+  machine_auto_miner:["#bdc9d1","#4b5c6a","#f0f7fa"],
+  machine_auto_furnace:["#ffc17d","#914a31","#fff0cf"],
+  machine_auto_electric_furnace:["#ffc17d","#914a31","#fff0cf"],
+  machine_packager_1:["#e7c77f","#775b37","#fff3cd"],
+  machine_packager_2:["#e7c77f","#775b37","#fff3cd"],
+  machine_packager_3:["#e7c77f","#775b37","#fff3cd"],
+  machine_storage:["#e7c77f","#775b37","#fff3cd"],
+  machine_conveyor:["#8bdce5","#285f72","#e7ffff"],
+  machine_maglev_conveyor:["#8bdce5","#285f72","#e7ffff"],
+  machine_rapid_cooler:["#9de7ef","#3b7886","#eaffff"],
+  machine_dori_harvester:["#bdc9d1","#4b5c6a","#f0f7fa"],
+  machine_carbon_extractor:["#bdc9d1","#4b5c6a","#f0f7fa"],
+  machine_wood_bridge:["#8bdce5","#285f72","#e7ffff"],
+  machine_iron_bridge:["#8bdce5","#285f72","#e7ffff"],
+  machine_concrete_bridge:["#8bdce5","#285f72","#e7ffff"],
+  machine_air_conditioner:["#9de7ef","#3b7886","#eaffff"],
+  machine_fan:["#9de7ef","#3b7886","#eaffff"],
+  machine_heater:["#9de7ef","#3b7886","#eaffff"],
+  machine_control_computer:["#c5b5ff","#564b91","#f0eaff"],
+  machine_solar_panel:["#f2d27e","#775b2e","#fff4ca"],
+  machine_wind_turbine:["#f2d27e","#775b2e","#fff4ca"],
+  machine_thermal_generator:["#f2d27e","#775b2e","#fff4ca"],
+  machine_doronium_generator:["#f2d27e","#775b2e","#fff4ca"],
+  machine_energy_battery:["#f2d27e","#775b2e","#fff4ca"],
+  machine_large_energy_battery:["#f2d27e","#775b2e","#fff4ca"],
+  machine_shape_converter:["#c5b5ff","#564b91","#f0eaff"],
+  machine_magnetic_inserter:["#8bdce5","#285f72","#e7ffff"],
+  machine_item_elevator:["#8bdce5","#285f72","#e7ffff"],
+  machine_water_elevator:["#8bdce5","#285f72","#e7ffff"],
+  machine_maglev_elevator:["#8bdce5","#285f72","#e7ffff"],
+  machine_sorter:["#8bdce5","#285f72","#e7ffff"],
+  machine_merger:["#8bdce5","#285f72","#e7ffff"],
+  machine_distributor:["#8bdce5","#285f72","#e7ffff"],
+  machine_transformer:["#f2d27e","#775b2e","#fff4ca"],
+  machine_shipping_center:["#8bdce5","#285f72","#e7ffff"],
+  machine_quality_checker:["#c5b5ff","#564b91","#f0eaff"],
+  machine_auto_quality_checker:["#c5b5ff","#564b91","#f0eaff"],
+  machine_doronium_compressor:["#ffc17d","#914a31","#fff0cf"],
+  machine_doronium_fusion:["#c5b5ff","#564b91","#f0eaff"],
+  machine_resource_copier:["#c5b5ff","#564b91","#f0eaff"],
+  machine_item_copier:["#c5b5ff","#564b91","#f0eaff"],
   machine_harvester:["#e9a1a9","#833f4a","#fff0d7"]
 });
 function machineIcon(id,size){
@@ -44,6 +96,26 @@ function machineIcon(id,size){
     shape='<rect x="19" y="21" width="62" height="61" rx="9" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><rect x="33" y="35" width="34" height="32" rx="4" fill="'+light+'"/><path d="M50 9 V22 M50 82 V94 M8 50 H19 M81 50 H93" stroke="'+highlight+'" stroke-width="4"/><circle cx="50" cy="51" r="7" fill="'+dark+'"/>';
   }else if(id.includes("harvester")){
     shape='<path d="M18 69 L32 42 L52 26 L75 40 L84 68Z" fill="'+light+'" stroke="'+dark+'" stroke-width="4"/><path d="M50 16 V40 M39 28 L50 16 L61 28" fill="none" stroke="'+highlight+'" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="59" r="11" fill="'+dark+'"/>';
+  }else if(id.includes("furnace")){
+    shape='<path d="M27 84 V31 H73 V84Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M36 31 L42 15 H58 L64 31" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><path d="M39 73 Q30 60 47 43 Q45 59 60 53 Q72 72 50 78Z" fill="#ffb35e"/><path d="M36 39 H64" stroke="'+highlight+'" stroke-width="2"/>';
+  }else if(id.includes("compressor")||id.includes("rolling")||id.includes("wiremill")){
+    shape='<rect x="17" y="55" width="66" height="22" rx="5" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M26 54 V34 H74 V54" fill="'+light+'" stroke="'+highlight+'" stroke-width="4"/><circle cx="35" cy="50" r="9" fill="'+dark+'" stroke="'+highlight+'" stroke-width="3"/><circle cx="65" cy="50" r="9" fill="'+dark+'" stroke="'+highlight+'" stroke-width="3"/><path d="M50 15 V34 M42 24 L50 34 L58 24" fill="none" stroke="'+highlight+'" stroke-width="4" stroke-linecap="round"/>';
+  }else if(id.includes("miner")||id.includes("drill")||id.includes("extractor")||id.includes("harvester")){
+    shape='<path d="M19 77 L29 45 H71 L81 77Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M50 13 V52 M39 26 L50 13 L61 26" fill="none" stroke="'+light+'" stroke-width="5" stroke-linecap="round"/><path d="M41 56 L50 70 L59 56" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><circle cx="50" cy="48" r="7" fill="'+highlight+'"/>';
+  }else if(id.includes("solar")){
+    shape='<path d="M15 29 L85 29 L77 73 L23 73Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M24 38 H76 M21 51 H79 M28 64 H72 M38 30 L34 72 M52 30 V72 M66 30 L70 72" stroke="'+light+'" stroke-width="3"/><path d="M50 73 V86 M34 87 H66" stroke="'+highlight+'" stroke-width="4"/>';
+  }else if(id.includes("wind")||id.includes("fan")||id.includes("cooler")||id.includes("air_conditioner")){
+    shape='<circle cx="50" cy="50" r="31" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><circle cx="50" cy="50" r="7" fill="'+highlight+'"/><path d="M50 44 C42 22 57 14 65 24 C72 34 57 42 53 48Z M56 50 C78 40 86 55 76 64 C66 72 58 57 52 53Z M47 55 C42 78 25 80 21 67 C18 53 37 51 46 48Z" fill="'+light+'" stroke="'+highlight+'" stroke-width="2"/>';
+  }else if(id.includes("battery")||id.includes("transformer")||id.includes("generator")){
+    shape='<rect x="22" y="25" width="56" height="53" rx="7" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M40 18 H60 V25 H40Z" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><path d="M55 33 L39 55 H50 L45 70 L65 47 H54Z" fill="'+light+'" stroke="'+highlight+'" stroke-width="2" stroke-linejoin="round"/><path d="M29 84 H71" stroke="'+highlight+'" stroke-width="4"/>';
+  }else if(id.includes("packager")||id.includes("shipping")){
+    shape='<path d="M15 39 L50 20 L85 39 V77 L50 92 L15 77Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M15 39 L50 58 L85 39 L50 20Z" fill="'+light+'" stroke="'+highlight+'" stroke-width="3"/><path d="M50 58 V91 M35 31 L65 48 M65 31 L35 48" stroke="'+highlight+'" stroke-width="3"/><rect x="38" y="58" width="24" height="17" rx="2" fill="#102638" stroke="'+highlight+'" stroke-width="2"/>';
+  }else if(id.includes("sorter")||id.includes("merger")||id.includes("distributor")||id.includes("elevator")||id.includes("magnetic")){
+    shape='<path d="M15 69 H40 V50 H60 V30 H85" fill="none" stroke="'+light+'" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 31 H40 V50 M60 50 H85 V69" fill="none" stroke="'+highlight+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M77 22 L87 30 L77 38 M77 61 L87 69 L77 77" fill="none" stroke="'+highlight+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+  }else if(id.includes("control")||id.includes("quality")||id.includes("copier")||id.includes("converter")||id.includes("crafter")){
+    shape='<rect x="18" y="20" width="64" height="62" rx="9" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><rect x="31" y="32" width="38" height="31" rx="3" fill="'+light+'" opacity=".88"/><path d="M39 42 H61 M39 50 H56" stroke="'+dark+'" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="72" r="3" fill="'+highlight+'"/><path d="M50 8 V20 M9 51 H18 M82 51 H91" stroke="'+highlight+'" stroke-width="4" stroke-linecap="round"/>';
+  }else if(id.includes("bridge")){
+    shape='<path d="M12 68 H88 M18 68 V39 H82 V68 M18 39 L50 19 L82 39" fill="none" stroke="'+light+'" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 41 V68 M42 31 V68 M58 31 V68 M73 41 V68" stroke="'+highlight+'" stroke-width="3"/><path d="M12 78 H88" stroke="'+dark+'" stroke-width="7"/>';
   }else{
     shape='<path d="M20 30 L50 15 L80 30 L80 76 L50 91 L20 76Z" fill="'+dark+'" stroke="'+highlight+'" stroke-width="4"/><path d="M20 30 L50 45 L80 30 L50 15Z" fill="'+light+'"/><rect x="38" y="53" width="24" height="20" rx="3" fill="#102638" stroke="'+highlight+'" stroke-width="2"/>';
   }
