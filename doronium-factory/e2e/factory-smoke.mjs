@@ -510,7 +510,7 @@ try {
   assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "The Dori meat tree must use a three-layer industrial supplier canopy");
   assert.equal(rendererAudit.scene.doriCanopyLayers, 3, "The Dori meat tree must expose three separate 3D canopy layers");
   const desktopCursor = await desktop.locator("#world-canvas").evaluate(el => getComputedStyle(el).cursor);
-  assert.equal(desktopCursor, "none", "Desktop canvas must hide the OS mouse pointer");
+  assert.equal(desktopCursor, "crosshair", "Desktop canvas must keep a visible crosshair until pointer lock is explicitly activated");
   await desktop.keyboard.press("b");
   await desktop.locator("#control-column").waitFor({ state: "visible" });
   await desktop.keyboard.press("c");
