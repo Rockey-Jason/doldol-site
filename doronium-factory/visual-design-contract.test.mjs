@@ -6,11 +6,22 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=28/);
+  assert.match(html, /factory\.css\?v=29/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
   assert.match(html, /id="industrial-target-hint"/);
+});
+
+test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
+  const css = await read("./factory.css");
+  const html = await read("./index.html");
+  assert.match(html, /factory\.css\?v=29/);
+  assert.match(css, /@media \(pointer:coarse\)/);
+  assert.match(css, /height:100dvh!important/);
+  assert.match(css, /transform:none!important/);
+  assert.doesNotMatch(css, /transform:rotate\(90deg\)!important/);
+  assert.match(css, /\.world-frame,\.world-frame\.adventure-active\{[\s\S]*?height:100%!important/);
 });
 
 test("the seven existing navigation panels fit the seven-column tab system", async () => {
