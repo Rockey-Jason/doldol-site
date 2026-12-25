@@ -830,7 +830,7 @@ function startDeliveryContract(contractId,routeId="standard",insured=false){
   tick:S.tick,routeId,insured
  });
  if(!result.ok){
-  const message=result.reason==="INSUFFICIENT_ITEMS"?"포장에 필요한 화물이나 목재가 부족합니다.":result.reason==="INSUFFICIENT_FUNDS"?"보험료가 부족합니다.":result.reason==="ALREADY_DISPATCHED"?"이미 출하했거나 배송을 완료한 계약입니다.":result.reason==="UNKNOWN_ROUTE"?"운송 경로를 확인해 주세요.":"출하 스택을 예약하지 못했습니다. 물류 예약을 확인해 주세요.";
+  const message=result.reason==="INSUFFICIENT_ITEMS"?"포장에 필요한 화물이나 목재가 부족합니다.":result.reason==="INSUFFICIENT_FUNDS"?"보험료가 부족합니다.":result.reason==="ALREADY_DISPATCHED"?"이미 출하했거나 배송을 완료한 계약입니다.":result.reason==="UNKNOWN_ROUTE"?"운송 경로를 확인해 주세요.":result.reason==="RESEARCH_REQUIRED"?"필요한 연구를 먼저 완료하세요.":result.reason==="CAMPAIGN_REQUIREMENT_LOCKED"?"전용 생산 라인을 먼저 복구해야 합니다.":"출하 스택을 예약하지 못했습니다. 물류 예약을 확인해 주세요.";
   toast(message,"warn");return result;
  }
  const contract=DELIVERY_CONTRACTS.find(row=>row.id===contractId),route=DELIVERY_ROUTES.find(row=>row.id===result.shipment.routeId);
@@ -988,17 +988,22 @@ function renderMachineDetails(){
   const connectedFluidNetworks=connectedFluidIDs.map(id=>fluidNetworkSnapshot.networks.find(network=>network.id===id)).filter(Boolean);
   const needsRepair=Number(b.condition??b.durability??100)<99.999||["PAUSED_FAILURE","BROKEN"].includes(b.status),repairCost=needsRepair?machineRepairCost(b):0;
  const repairControl=needsRepair?'<div class="machine-buffer"><span>정비 비용</span><b>'+fmt(repairCost)+' D · 정비 후 내구도 100%</b></div><button class="action-button gold-button" id="machine-repair">설비 정비 · '+fmt(repairCost)+' D</button>':"";
+ const legacyLineControl=b.type==="catalog_shape_converter"&&!S.campaign?.limitedEditionLineRepaired
+  ?'<div class="machine-buffer"><span>Legacy Batch Line 복구</span><b>융합 연구 · 2,400 D · 철판 20 · 제어 모듈 2 · 고급 회로 4</b></div><button class="action-button gold-button" id="machine-legacy-batch-repair">봉인 배치 라인 복구</button>'
+  :b.type==="catalog_shape_converter"&&S.campaign?.limitedEditionLineRepaired
+   ?'<div class="machine-buffer"><span>Legacy Batch Line</span><b>복구 완료 · 공급 상한 100개 · 시리얼 추적 활성</b></div>':"";
  const fluidNetworkInfo=connectedFluidNetworks.map(network=>'<div class="machine-buffer"><span>유체망 · '+network.id+'</span><b>'+(network.fluidID?(RESOURCE[network.fluidID]?.name||network.fluidID):"유체 미확정")+' · '+network.status+' · 파이프 '+network.pipeCount+'개 · 저장 '+Number(network.storedLiters||0).toFixed(1)+' L</b></div>').join("");
   const fluidSourceNode=b.type==="fluidPump"?tileNode(b.x,b.y):null;
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
   const fluidValveControl=b.type==="fluidValve"?'<button class="action-button secondary" id="machine-fluid-valve">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"";
 
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+fluidValveControl+'</div>';
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+fluidValveControl+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
  $("machine-remove").onclick=()=>removeBuilding(b);
  if($("machine-repair"))$("machine-repair").onclick=()=>repairMachine(b);
+ if($("machine-legacy-batch-repair"))$("machine-legacy-batch-repair").onclick=()=>repairLegacyBatchLine(b);
  if($("machine-recipe"))$("machine-recipe").onclick=()=>chooseVariant(b);
  if($("machine-fusion"))$("machine-fusion").onclick=startFusion;
  if($("machine-fusion-diagnostics"))$("machine-fusion-diagnostics").onclick=runFusionDiagnostics;
@@ -1789,6 +1794,32 @@ function repairMachine(b){
  log((buildingDef(b.type)?.name||b.type)+" 정비 완료 · 내구도 100%","good");
  toast("설비 정비 완료 · 내구도 100%");markDirty();renderAll();return true;
 }
+function repairLegacyBatchLine(b){
+ if(!b||b.type!=="catalog_shape_converter"||!S.buildings.some(row=>row.uid===b.uid))return false;
+ if(S.campaign?.limitedEditionLineRepaired===true){toast("Legacy Batch Line은 이미 복구되었습니다.");return true}
+ if(!S.research.includes("fusion")){toast("인피니티 융합 연구를 완료해야 Legacy Batch Line을 복구할 수 있습니다.","warn");return false}
+ const cost=2400,requirements={steelPlate:20,controlModule:2,advancedCircuit:4};
+ const missing=Object.entries(requirements).filter(([id,qty])=>availableItemCount(S,id)<qty);
+ if(S.money<cost||missing.length){
+  const detail=missing.map(([id,qty])=>(RESOURCE[id]?.name||id)+" "+fmt(qty-availableItemCount(S,id))+"개 부족").join(" · ");
+  toast("Legacy Batch Line 복구에 자금 2,400 D와 제어 부품이 필요합니다."+(detail?" "+detail:""),"warn");
+  return false;
+ }
+ const reservationIDs=reserveItemBatch(S,requirements,"legacy-batch-line-repair:"+String(b.uid));
+ if(!reservationIDs){toast("복구 재료를 원자적으로 예약하지 못했습니다.","warn");return false}
+ const consumed=commitItemReservations(S,reservationIDs);
+ if(!consumed){for(const reservationID of reservationIDs)releaseItemReservation(S,reservationID);toast("복구 재료 차감이 실패해 작업을 취소했습니다.","warn");return false}
+ S.money-=cost;
+ for(const stack of consumed)recordCustody(stack.itemID,stack.quantity,"INVENTORY","LEGACY_BATCH_LINE:"+String(b.uid),"LEGACY_BATCH_LINE_REPAIR",stack,[stack.runtimeID,...(stack.sourceStackIDs||[])]);
+ S.campaign.limitedEditionLineRepaired=true;
+ S.campaign.limitedEditionLineRepairRecord={machineUID:String(b.uid),tick:S.tick,gameSeconds:S.seconds,cost,materials:{...requirements}};
+ b.legacyBatchLineRepaired=true;
+ b.status="IDLE";syncLegacyInventory(S);
+ log("Legacy Batch Line 복구 완료 · 봉인 장치와 시리얼 각인 모듈 재가동","good");
+ toast("Legacy Batch Line 복구 완료 · 리미티드 에디션 계약을 진행할 수 있습니다.");
+ markDirty();renderAll();return true;
+}
+
 function tickMachine(b,dt,ratio,failureCandidates=[]){
  if(S.factoryAutomationPaused){b.status="PAUSED_CONTROL";return}
  const r=recipeFor(b);if(!r){b.status="ERROR";b.errorCode="NO_RECIPE";return}
