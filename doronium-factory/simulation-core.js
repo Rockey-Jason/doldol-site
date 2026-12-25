@@ -2,6 +2,8 @@
  * Deterministic, renderer-independent core. Legacy aggregate inventory remains
  * a compatibility projection while stack records become the source of metadata.
  */
+import { getRuntimeDoroniumID, toStorageItemID } from "./doronium-manifest.js?v=3";
+
 export const SIMULATION_STEP_SECONDS = 0.1;
 export const ITEM_STACK_LIMIT = 5000;
 export const TICK_STAGE_ORDER = Object.freeze([
@@ -15,16 +17,16 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
 const clone=value=>typeof structuredClone==="function"?structuredClone(value):JSON.parse(JSON.stringify(value));
 
 export function createRuntimeState(){
-  return {schemaVersion:5,nextStackId:1,nextReservationId:1,itemStacks:[],reservations:{},reservationHistory:[],failureRngState:0x6d2b79f5,failureRngIndex:0,nextFailureEventId:1,failureEvents:[],custodyLedger:{schemaVersion:1,nextEventID:1,totalEventCount:0,events:[]},tickStageOrder:[...TICK_STAGE_ORDER],lastTickStages:[],saveSnapshotRequested:false};
+  return {schemaVersion:6,nextStackId:1,nextReservationId:1,itemStacks:[],reservations:{},reservationHistory:[],failureRngState:0x6d2b79f5,failureRngIndex:0,nextFailureEventId:1,failureEvents:[],custodyLedger:{schemaVersion:1,nextEventID:1,totalEventCount:0,events:[]},tickStageOrder:[...TICK_STAGE_ORDER],lastTickStages:[],saveSnapshotRequested:false};
 }
 function normalizeStack(stack){
-  return {...stack,runtimeID:String(stack.runtimeID),itemID:String(stack.itemID),quantity:Math.max(0,Math.floor(Number(stack.quantity)||0)),
+  return {...stack,runtimeID:String(stack.runtimeID),itemID:toStorageItemID(stack.itemID),quantity:Math.max(0,Math.floor(Number(stack.quantity)||0)),
     quality:clamp(stack.quality??90,0,100),purity:clamp(stack.purity??90,0,100),
     synthetic:!!stack.synthetic,packaging:stack.packaging||null,createdTick:Math.max(0,Number(stack.createdTick)||0)};
 }
 export function ensureItemStacks(state){
   if(!state.runtime||typeof state.runtime!=="object")state.runtime=createRuntimeState();
-  const rt=state.runtime;rt.schemaVersion=Math.max(5,Math.floor(Number(rt.schemaVersion)||0));
+  const rt=state.runtime;rt.schemaVersion=Math.max(6,Math.floor(Number(rt.schemaVersion)||0));
   if(!Array.isArray(rt.itemStacks))rt.itemStacks=[];
   rt.itemStacks=rt.itemStacks.filter(s=>s&&s.quantity>0).map(normalizeStack);
   let maxId=0;
@@ -40,13 +42,33 @@ export function ensureItemStacks(state){
   if(!Number.isSafeInteger(rt.failureRngIndex)||rt.failureRngIndex<0)rt.failureRngIndex=0;
   if(!Number.isSafeInteger(rt.nextFailureEventId)||rt.nextFailureEventId<1)rt.nextFailureEventId=1;
   rt.nextReservationId=Math.max(1,Math.floor(Number(rt.nextReservationId)||1));
-  // One-time migration from the legacy item-count map. Never replace existing stacks.
+  for(const reservation of Object.values(rt.reservations)){
+    if(reservation&&typeof reservation==="object"&&reservation.itemID){
+      reservation.itemID=toStorageItemID(reservation.itemID);
+    }
+  }
+  // One-time migration from the legacy aggregate map. Runtime and B9 IDs are
+  // grouped before reconciliation so aliases cannot create duplicate stacks.
   if(!rt.legacyInventoryMigrated){
-    for(const [itemID,quantity] of Object.entries(state.inventory||{})){
+    const legacy=new Map();
+    for(const [rawID,rawQuantity] of Object.entries(state.inventory||{})){
+      const itemID=toStorageItemID(rawID),quantity=Math.max(0,Math.floor(Number(rawQuantity)||0));
+      if(!quantity)continue;
+      const row=legacy.get(itemID)||{quantity:0,qualityWeight:0,purityWeight:0,synthetic:false};
+      const runtimeID=getRuntimeDoroniumID(itemID)||rawID;
+      const meta=state.meta?.[rawID]||state.meta?.[runtimeID]||{};
+      row.qualityWeight+=clamp(meta.quality??90,0,100)*quantity;
+      row.purityWeight+=clamp(meta.purity??90,0,100)*quantity;
+      row.synthetic=row.synthetic||!!meta.synthetic;
+      row.quantity+=quantity;legacy.set(itemID,row);
+    }
+    for(const [itemID,row] of legacy){
       const total=rt.itemStacks.filter(s=>s.itemID===itemID).reduce((n,s)=>n+s.quantity,0);
-      const missing=Math.max(0,Math.floor(Number(quantity)||0)-total);
-      if(missing){const meta=state.meta?.[itemID]||{};rt.itemStacks.push({runtimeID:"IS-"+rt.nextStackId++,itemID,quantity:missing,
-        quality:clamp(meta.quality??90,0,100),purity:clamp(meta.purity??90,0,100),synthetic:!!meta.synthetic,packaging:null,createdTick:state.tick||0})}
+      const missing=Math.max(0,row.quantity-total);
+      if(missing)rt.itemStacks.push({runtimeID:"IS-"+rt.nextStackId++,itemID,quantity:missing,
+        quality:row.quantity?row.qualityWeight/row.quantity:90,
+        purity:row.quantity?row.purityWeight/row.quantity:90,
+        synthetic:row.synthetic,packaging:null,createdTick:state.tick||0});
     }
     rt.legacyInventoryMigrated=true;
   }
@@ -57,7 +79,7 @@ export function addItemStack(state,itemID,quantity,meta={}){
   if(!itemID||remaining<=0)return null;
   while(remaining>0){
     const qty=Math.min(ITEM_STACK_LIMIT,remaining),runtimeID="IS-"+rt.nextStackId++;
-    rt.itemStacks.push({...meta,runtimeID,itemID:String(itemID),quantity:qty,
+    rt.itemStacks.push({...meta,runtimeID,itemID:toStorageItemID(itemID),quantity:qty,
       quality:clamp(meta.quality??90,0,100),purity:clamp(meta.purity??90,0,100),
       synthetic:!!meta.synthetic,packaging:meta.packaging||null,createdTick:Math.max(0,Number(state.tick)||0)});
     if(firstID===null)firstID=runtimeID;remaining-=qty;
@@ -233,8 +255,11 @@ export function stackTotals(state){
 export function syncLegacyInventory(state){
   const rt=ensureItemStacks(state),totals={},weighted={};
   for(const s of rt.itemStacks){
-    totals[s.itemID]=(totals[s.itemID]||0)+s.quantity;
-    const w=weighted[s.itemID]||(weighted[s.itemID]={q:0,p:0,n:0,synthetic:false});
+    // Existing gameplay/catalog code still consumes the runtime alias layer;
+    // the authoritative ItemStack retains the exact B9 ITEM_DORONUM identity.
+    const id=getRuntimeDoroniumID(s.itemID)||s.itemID;
+    totals[id]=(totals[id]||0)+s.quantity;
+    const w=weighted[id]||(weighted[id]={q:0,p:0,n:0,synthetic:false});
     w.q+=s.quality*s.quantity;w.p+=s.purity*s.quantity;w.n+=s.quantity;w.synthetic=w.synthetic||s.synthetic;
   }
   state.inventory=totals;state.meta={};
