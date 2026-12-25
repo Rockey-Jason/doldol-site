@@ -1417,7 +1417,7 @@ function harvestNode(x,y,node){
   if(collectNearestMeatDrop(x,y,"player"))return;
   const secondsLeft=Math.max(0,Math.ceil((Number(node.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS)-S.seconds));
   toast("나무가 돌이고기를 만들고 있습니다. "+secondsLeft+"초 후 다시 확인하세요.","warn");
-  renderMeatTreeStatus();return;
+  renderMeatTreeStatus(adventureTarget);return;
  }
   const gatherSpec={
   wood:{drops:[["wood",3]],depletion:3},
