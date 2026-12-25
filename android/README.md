@@ -9,7 +9,7 @@
 - Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
 - Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
 - App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
-- App version: 1.0.1 (versionCode 2)
+- App version: 1.1.0 (versionCode 3)
 - Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
 ## 1. 출시용 서명키 만들기
@@ -114,3 +114,8 @@ GitHub Actions의 `doldolsite-android` artifact에 포함된 `app-debug.apk`는 
 2. 로키 캘린더 페이지에서 표시할 캘린더를 선택합니다.
 3. 홈 화면을 길게 누르고 위젯 메뉴에서 돌이사이트 디버그 앱의 로키 캘린더 또는 돌이신문 위젯을 추가합니다.
 4. 위젯의 새로고침 아이콘을 눌러 즉시 데이터를 확인합니다.
+
+
+## 로키 캘린더 홈 화면 위젯
+
+로키 캘린더 위젯은 이번 달의 6주 달력과 날짜별 일정 표시(금색 점), 아래쪽 향후 7일 일정 목록을 함께 보여줍니다. 날짜 칸을 누르면 앱의 해당 날짜가 선택된 캘린더 화면으로 이동합니다. 위젯 크기를 늘리면 아래 일정 목록에 더 많은 항목이 표시됩니다.
