@@ -1844,7 +1844,6 @@ function setZoom(z){camera.zoom=clamp(z,.55,1.8);world3d.setZoom(camera.zoom);$(
 function bindModalActionDelegation(){
  if(modalActionsBound)return;
  window.addEventListener("click",event=>{
-  if(!E2E_MODE&&!isCoarsePointer()&&event.detail!==0)return;
   const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
   const button=target?.closest?.("#modal-card [data-modal-action]")||null;
   const modalOpen=!!$("modal-overlay")?.classList.contains("show");
