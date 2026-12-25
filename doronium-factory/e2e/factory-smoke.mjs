@@ -468,6 +468,25 @@ try {
     return { width: c.width, height: c.height, visible: c.getBoundingClientRect().width > 0 };
   });
   assert.ok(preview.visible && preview.width > 0 && preview.height > 0, "3D crystal preview must render to a visible canvas");
+  await desktop.locator('[data-crystal-lod="LOD2"]').click();
+  assert.equal(await desktop.locator("#crystal-preview-canvas").getAttribute("data-crystal-lod"),"LOD2",
+    "The low-detail selector must rebuild the actual crystal geometry");
+  assert.equal(await desktop.locator('[data-crystal-lod="LOD2"]').getAttribute("aria-pressed"),"true");
+  await desktop.locator('[data-crystal-lod="LOD0"]').click();
+  const crystalCanvas=desktop.locator("#crystal-preview-canvas");
+  assert.equal(await crystalCanvas.getAttribute("data-crystal-lod"),"LOD0");
+  await crystalCanvas.focus();
+  const beforeKeyboardRotation=await crystalCanvas.getAttribute("data-crystal-rotation");
+  await crystalCanvas.press("ArrowRight");
+  const afterKeyboardRotation=await crystalCanvas.getAttribute("data-crystal-rotation");
+  assert.notEqual(afterKeyboardRotation,beforeKeyboardRotation,"Keyboard controls must rotate the live 3D crystal");
+  const crystalBox=await crystalCanvas.boundingBox();
+  await desktop.mouse.move(crystalBox.x+crystalBox.width/2,crystalBox.y+crystalBox.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(crystalBox.x+crystalBox.width/2+72,crystalBox.y+crystalBox.height/2+12);
+  await desktop.mouse.up();
+  const pointerRotation=await crystalCanvas.getAttribute("data-crystal-rotation");
+  assert.notEqual(pointerRotation,afterKeyboardRotation,"Pointer dragging must rotate the live 3D crystal");
   await desktop.locator("#modal-x").click();
   await openPanel(desktop, "catalog");
   await desktop.locator("#catalog-search").fill("도로늄");
