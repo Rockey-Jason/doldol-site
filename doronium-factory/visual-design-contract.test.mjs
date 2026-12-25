@@ -57,7 +57,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   assert.match(css, /\.machine-operating-card/);
   assert.match(presentation, /BROWNOUT_RUNNING/);
   assert.match(presentation, /PAUSED_FAILURE/);
-  assert.ok(factory.includes("industrial-machine-models.js?v=1"));
+  assert.match(world, /industrial-machine-models\\.js\\?v=1/);
   assert.match(world, /attachProfessionalMachineModel/);
   assert.match(machineModels, /catalog_quality_checker/);
   assert.match(machineModels, /catalog_doronium_fusion/);
