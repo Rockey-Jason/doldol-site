@@ -50,7 +50,8 @@ function addBeltBed(THREE, h, parent, anim, options = {}) {
     h.makeBox(parent, x, y + 1.2, 0, 1, 3.2, length, frame);
     h.makeBox(parent, x, y + 3, 0, 1.9, .45, length, h.mats.gold);
   }
-  for (let z = z0; z <= z1 + .001; z += 3) addRoller(THREE, h, parent, anim, 0, y, z, width - 1, .92);
+  const rollerStep = h.highEndDevice === false ? 6 : 3;
+  for (let z = z0; z <= z1 + .001; z += rollerStep) addRoller(THREE, h, parent, anim, 0, y, z, width - 1, .92);
 }
 
 function addScannerArch(THREE, h, parent, anim, z, automatic = false) {
@@ -62,8 +63,9 @@ function addScannerArch(THREE, h, parent, anim, z, automatic = false) {
   }
   h.makeBox(parent, 0, 31.5, z, 21, 2.8, 3.3, h.factoryFrameMaterial);
   h.makeBox(parent, 0, 29.8, z + 1.85, 17, .8, .5, h.mats.cyan);
-  for (let i = 0; i < 5; i++) {
-    const lamp = h.makeSphere(parent, -7 + i * 3.5, 27.6, z + 2, .62, i % 2 ? h.mats.cyan : h.mats.gold);
+  const sensorCount = h.highEndDevice === false ? 3 : 5;
+  for (let i = 0; i < sensorCount; i++) {
+    const lamp = h.makeSphere(parent, (i - (sensorCount - 1) / 2) * 4, 27.6, z + 2, .62, i % 2 ? h.mats.cyan : h.mats.gold);
     anim.particles.push(lamp);
   }
   if (automatic) {
@@ -79,8 +81,9 @@ function addScannerArch(THREE, h, parent, anim, z, automatic = false) {
 function addMachineDisplay(THREE, h, parent, titleMaterial = h.mats.cyan) {
   h.makeBox(parent, 0, 18, 13, 15, 9, 1.3, h.factoryGraphiteMaterial, false);
   h.makeBox(parent, 0, 18.3, 13.75, 12.4, 6.1, .24, h.factoryBlueMaterial, false);
-  for (let i = 0; i < 4; i++) {
-    h.makeBox(parent, -4.5 + i * 3, 14.5, 13.9, 1.8, .42, .12, i % 2 ? h.mats.gold : titleMaterial, false);
+  const controls = h.highEndDevice === false ? 2 : 4;
+  for (let i = 0; i < controls; i++) {
+    h.makeBox(parent, (i - (controls - 1) / 2) * 4.2, 14.5, 13.9, 1.8, .42, .12, i % 2 ? h.mats.gold : titleMaterial, false);
   }
 }
 
@@ -102,7 +105,7 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
     h.makeCyl(root, 0, 20, 0, 10.8, 26, h.factoryGraphiteMaterial, 18);
     h.makeCyl(root, 0, 20, 0, 8.6, 23, doronium ? h.factoryGlassMaterial : mats.steel, 18);
     h.makeCyl(root, 0, 33, 0, 12.5, 2.8, mats.trim, 18);
-    const ram = h.makeBox(root, 0, 38 + tier * 2, 0, 10, 5, 10, mats.gold);
+    const ram = h.makeBox(root, 0, 31 + tier, 0, 10, 5, 10, mats.gold);
     ram.userData.baseY = ram.position.y;
     anim.pistons.push(ram);
     for (const x of [-7.5, 7.5]) {
@@ -244,16 +247,16 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
   if (type === "catalog_shipping_center") {
     addBeltBed(THREE,h,root,anim,{width:23,length:22,y:8,z0:-8,z1:10});
     for(const x of [-10,10]){
-      h.makeBox(root,x,24,-11,2.8,33,3,h.factoryFrameMaterial);
+      h.makeBox(root,x,20,-11,2.8,27,3,h.factoryFrameMaterial);
       for(let y=10;y<=35;y+=5)h.makeBox(root,x,y,-11,3.3,.75,3.7,mats.gold);
     }
-    h.makeBox(root,0,41,-11,23,4,5,mats.trim);
-    h.makeBox(root,0,29,-10.9,16,20,.85,h.factoryGraphiteMaterial,false);
-    h.makeBox(root,0,29,-10.3,12.5,14,.24,h.factoryBlueMaterial,false);
+    h.makeBox(root,0,34.5,-11,23,3,5,mats.trim);
+    h.makeBox(root,0,26,-10.9,16,17,.85,h.factoryGraphiteMaterial,false);
+    h.makeBox(root,0,26,-10.3,12.5,12,.24,h.factoryBlueMaterial,false);
     const shutter=new THREE.Group();shutter.position.set(0,20,-10);root.add(shutter);anim.arms.push(shutter);
     h.makeBox(shutter,0,8,0,14,1.2,.9,mats.gold);
     for(let i=0;i<8;i++)h.makeBox(shutter,0,1+i*2.1,0,13,.5,.7,mats.trim,false);
-    h.lamp?.(0,43,-11,0x64d7ec,.4);
+    h.lamp?.(0,36,-11,0x64d7ec,.4);
     addMachineDisplay(THREE,h,root,mats.cyan);
     return true;
   }
@@ -275,12 +278,12 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
 
   if (type === "catalog_doronium_fusion") {
     for(const x of [-10,10])for(const z of [-10,10])h.pipe?.(x,7,z,x,39,z,1.3,mats.gold);
-    h.makeCyl(root,0,24,0,11,30,h.factoryGraphiteMaterial,20);
-    h.makeCyl(root,0,24,0,8.5,31,h.factoryGlassMaterial,20);
+    h.makeCyl(root,0,21,0,11,27,h.factoryGraphiteMaterial,20);
+    h.makeCyl(root,0,21,0,8.5,28,h.factoryGlassMaterial,20);
     const crystalMaterial=new THREE.MeshPhysicalMaterial({color:0x36bfe6,metalness:.12,roughness:.12,transmission:.72,transparent:true,opacity:.9,emissive:0x064c78,emissiveIntensity:.5});
     const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(5.5,1),crystalMaterial);
-    crystal.position.set(0,34,0);crystal.castShadow=true;root.add(crystal);anim.orb=crystal;
-    for(let i=0;i<7;i++)h.ring?.(10+i*.75,.45,16+i*4,i%2?mats.gold:mats.cyan);
+    crystal.position.set(0,29,0);crystal.castShadow=true;root.add(crystal);anim.orb=crystal;
+    for(let i=0;i<7;i++)h.ring?.(10+i*.75,.45,14+i*3,i%2?mats.gold:mats.cyan);
     const coil=new THREE.Group();root.add(coil);anim.spin=coil;
     for(let i=0;i<8;i++){const a=i*Math.PI/4;h.pipe?.(Math.cos(a)*12,14,Math.sin(a)*12,Math.cos(a)*12,37,Math.sin(a)*12,.85,mats.trim);}
     h.lamp?.(0,29,0,0x39cfee,.5);
@@ -303,7 +306,7 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
   if (type === "catalog_rapid_cooler") {
     h.makeCyl(root,0,20,0,10,31,mats.glass,20);
     h.makeCyl(root,0,36,0,10.5,2,mats.trim,20);
-    for(let i=0;i<12;i++){const a=i*Math.PI/6;const fin=h.makeBox(root,Math.cos(a)*9.4,20,Math.sin(a)*9.4,1.1,24,2.1,h.factoryFrameMaterial);fin.rotation.y=-a;}
+    const finCount=h.highEndDevice===false?6:12;for(let i=0;i<finCount;i++){const a=i*Math.PI*2/finCount;const fin=h.makeBox(root,Math.cos(a)*9.4,20,Math.sin(a)*9.4,1.1,24,2.1,h.factoryFrameMaterial);fin.rotation.y=-a;}
     for(const x of [-7,7])h.pipe?.(x,5,0,x,34,0,1.05,mats.cyan);
     const fan=new THREE.Group();fan.position.set(0,38,0);root.add(fan);anim.fan=fan;
     h.makeCyl(fan,0,0,0,2.1,1.3,mats.gold,12);
@@ -315,14 +318,14 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
   if (type === "catalog_item_elevator" || type === "catalog_water_elevator" || type === "catalog_maglev_elevator") {
     const maglev=type==="catalog_maglev_elevator",water=type==="catalog_water_elevator";
     h.makeBox(root,0,4,0,26,7,26,h.factoryGraphiteMaterial);
-    for(const x of [-9,9])for(const z of [-9,9])h.makeBox(root,x,25,z,2.1,41,2.1,maglev?mats.cyan:h.factoryFrameMaterial);
-    h.makeBox(root,0,45,0,23,3,23,mats.trim);
+    for(const x of [-9,9])for(const z of [-9,9])h.makeBox(root,x,18,z,2.1,31,2.1,maglev?mats.cyan:h.factoryFrameMaterial);
+    h.makeBox(root,0,34,0,23,2.4,23,mats.trim);
     const lift=new THREE.Group();lift.position.set(0,15,0);root.add(lift);anim.arms.push(lift);
     h.makeBox(lift,0,0,0,19,2.4,19,maglev?h.factoryBlueMaterial:mats.steel);
     for(const x of [-8,8])h.makeCyl(lift,x,2,0,1.8,4,water?mats.cyan:mats.gold,12);
     for(const z of [-7,7])h.makeBox(lift,0,3,z,17,1,1,mats.trim);
-    if(maglev){for(const x of [-10,10])h.makeBox(root,x,22,0,1.2,34,1.2,mats.cyan);h.lamp?.(0,34,0,0x46dff5,.5);}
-    if(water){h.makeCyl(root,0,28,0,6,16,mats.glass,16);h.pipe?.(0,35,0,0,44,0,1.2,mats.cyan);}
+    if(maglev){for(const x of [-10,10])h.makeBox(root,x,18,0,1.2,28,1.2,mats.cyan);h.lamp?.(0,34,0,0x46dff5,.5);}
+    if(water){h.makeCyl(root,0,25,0,6,14,mats.glass,16);h.pipe?.(0,31,0,0,35,0,1.2,mats.cyan);}
     return true;
   }
 
