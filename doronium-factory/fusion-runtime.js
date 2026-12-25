@@ -1,6 +1,7 @@
-/* Transactional custody for the existing 15-variant Infinity Fusion recipe.
-   The caller supplies the current game IDs; this module does not alias legacy IDs
-   to the separate canonical v4.5.0 manifest. */
+/* Transactional custody for the 15 approved Doronium variants.
+   Stack IDs remain on the current save-compatible runtime namespace; the
+   manifest maps each one to its exact B9 ITEM_DORONUM identity. */
+import { DORONIUM_CANONICAL_IDS } from "./doronium-manifest.js";
 import {
   ensureItemStacks, reserveItemBatch, releaseItemReservation,
   commitItemReservations
@@ -11,10 +12,12 @@ export const FUSION_VARIANT_COUNT = 15;
 export const FUSION_RESERVATION_OWNER = "infinity-fusion";
 
 function validManifest(itemIDs) {
-  return Array.isArray(itemIDs)
-    && itemIDs.length === FUSION_VARIANT_COUNT
-    && itemIDs.every(id => typeof id === "string" && id.length > 0)
-    && new Set(itemIDs).size === FUSION_VARIANT_COUNT;
+  if(!Array.isArray(itemIDs)||itemIDs.length!==FUSION_VARIANT_COUNT
+      ||!itemIDs.every(id=>typeof id==="string"&&id.length>0)
+      ||new Set(itemIDs).size!==FUSION_VARIANT_COUNT)return false;
+  const supplied=new Set(itemIDs);
+  return DORONIUM_CANONICAL_IDS.length===FUSION_VARIANT_COUNT
+    && DORONIUM_CANONICAL_IDS.every(id=>supplied.has(id));
 }
 
 export function validateFusionReservations(state, itemIDs, reservationIDs) {
