@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { hasProfessionalMachineModel } from "./industrial-machine-models.js";
+import { CATALOG_MACHINES } from "./catalog.js";
+
+import { hasProfessionalMachineModel, PROFESSIONAL_MACHINE_MODEL_TYPES } from "./industrial-machine-models.js";
+
+test("every dedicated model maps to a real catalog machine ID", () => {
+  const catalogIDs = new Set(CATALOG_MACHINES.map(machine => machine.id));
+  assert.ok(PROFESSIONAL_MACHINE_MODEL_TYPES.length >= 20);
+  for (const type of PROFESSIONAL_MACHINE_MODEL_TYPES) {
+    assert.ok(catalogIDs.has(type), "model ID is not present in the live catalog: " + type);
+  }
+});
 
 test("professional machine silhouettes cover the main automation families", () => {
   for (const type of [
