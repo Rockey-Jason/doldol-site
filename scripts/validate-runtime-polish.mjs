@@ -205,6 +205,10 @@ assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
 assert.ok(factory.includes('machine-presentation.js?v=1') &&
   factory.includes("resolveMachinePresentation"),
   "The machine inspector must use the shared, presentation-only machine status policy.");
+assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
+  factory.includes("lastMachineTelemetryUpdate>=500") &&
+  factory.includes("data-machine-progress-fill"),
+  "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
 assert.ok(factory.includes('world3d.js?v=43') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
