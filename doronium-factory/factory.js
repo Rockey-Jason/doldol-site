@@ -20,6 +20,7 @@ import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } fro
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { DORONIUM_EDITION_POLICIES, normalizeDoroniumEditionProductionState, checkDoroniumEditionProduction, createDoroniumEditionProductionMetadata, isDoroniumEditionSerialAvailable, commitDoroniumEditionSerial, validateDoroniumEditionProductionState } from "./doronium-edition-runtime.js?v=1";
+import { INFINITY_FUSION_FAILURE_PROFILE, calculateInfinityFusionHazard, applyFusionFailureEvent, acknowledgeFusionFailure } from "./fusion-failure-runtime.js?v=1";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -1696,13 +1697,38 @@ function updateFusion(dt,power=currentPower()){
  }
  const stage=FUSION_STAGES[job.stage];
  if(!stage){abortFusionJob("퓨전 단계 데이터가 올바르지 않아 공정을 중단했습니다.");return}
+ if(job.requiresAcknowledgement){
+  b.status=Number(b.condition??100)<=0?"BROKEN":"PAUSED_FAILURE";
+  return;
+ }
  if(b.output){b.status="PAUSED_OUTPUT";return}
  const ratio=powerRatioForBuilding(b,power);
  b.temp+=(stage.temp-b.temp)*Math.min(1,dt*.045*ratio);
  b.pressure+=(stage.pressure-b.pressure)*Math.min(1,dt*.06*ratio);
- const tempOK=Math.abs(b.temp-stage.temp)<=Math.max(50,stage.temp*.1);
- const pressureOK=Math.abs(b.pressure-stage.pressure)<=Math.max(25,stage.pressure*.1);
+ const tempTolerance=Math.max(50,stage.temp*.1),pressureTolerance=Math.max(25,stage.pressure*.1);
+ const tempOK=Math.abs(b.temp-stage.temp)<=tempTolerance;
+ const pressureOK=Math.abs(b.pressure-stage.pressure)<=pressureTolerance;
  if(ratio>=.8&&tempOK&&pressureOK){
+  b.tick=S.tick;
+  advanceFailureExposure(b,dt,true);
+  const risks=calculateFailureRisks({
+   profile:INFINITY_FUSION_FAILURE_PROFILE,
+   temperature:b.temp,targetTemperature:stage.temp,
+   safeTemperatureMin:stage.temp-tempTolerance,safeTemperatureMax:stage.temp+tempTolerance,
+   pressure:b.pressure,targetPressure:stage.pressure,
+   safePressureMin:stage.pressure-pressureTolerance,safePressureMax:stage.pressure+pressureTolerance,
+   powerRatio:ratio,condition:b.condition??100,actualLoad:ratio,nominalLoad:1
+  });
+  const hazard=calculateInfinityFusionHazard(risks,dt);
+  const failure=rollMachineFailure(S.runtime,b,INFINITY_FUSION_FAILURE_PROFILE,hazard);
+  if(failure){
+   const applied=applyFusionFailureEvent(job,b,failure);
+   if(applied.ok){
+    log("인피니티 퓨전 고장 · "+failure.grade.toUpperCase()+" · "+failure.failureEventID+" · 입력 예약은 보존되었습니다.","warn");
+    toast("퓨전 안전 정지 · "+failure.grade.toUpperCase()+" · 원료 예약 보존","warn");
+    markDirty();renderFactory();renderMachineDetails();return;
+   }
+  }
   job.progress+=dt*(ratio>=1?1:ratio);
   b.status=ratio>=1?"RUNNING":"BROWNOUT_RUNNING";
  }else b.status=ratio<.8?"PAUSED_POWER":"CALIBRATING";
@@ -1724,7 +1750,7 @@ function updateFusion(dt,power=currentPower()){
   $("orbit-dialogue").textContent="“Infinity Doronum secured. Three stabilization relays are still required.”";
   showModal("INFINITY DORONUM 생성 완료","<p>7단계 결정화 공정이 완료되었습니다. 인피니티 도로늄 정확히 1개가 퓨전 설비의 출력 버퍼에 생성되었습니다.</p><p>설비에서 출력물을 회수한 뒤 중앙 안정화 코어에 장착할 수 있습니다.</p>",[{label:"계속 진행",cls:"primary",action:closeModal}]);
  }else toast("퓨전 "+(job.stage+1)+"/7 단계로 이동합니다.");
- markDirty();renderMissions();renderFactory();renderMachineDetails();renderInventory();
+ markDirty();renderMissions();renderFactory();renderMachineDetails();
 }
 function startFusion(){
  if(S.fusionJob){toast("이미 퓨전이 진행 중입니다.");return}
