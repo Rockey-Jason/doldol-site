@@ -50,6 +50,12 @@ assert.ok(homepage.includes("js/pwa-install.js"),
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
 
+assert.ok(installScript.includes("intent://install-widgets"),
+  "Android install button must open the native app's widget setup deep link.");
+assert.ok(installScript.includes("releases/latest/download/doldolsite-android.apk"),
+  "Android install button must fall back to the signed app release APK.");
+assert.ok(installScript.includes("browser_fallback_url"),
+  "Android app intent must provide an APK download fallback.");
 assert.ok(installScript.includes('window.addEventListener("beforeinstallprompt"'),
   "The install UI must listen for the browser install prompt.");
 assert.ok(installScript.includes("promptEvent.prompt()"),
