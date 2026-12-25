@@ -1,4 +1,4 @@
-import { LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js";
+import { LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js?v=2";
 /* Doronium Factory — canonical expansion catalogue.
    Existing save IDs stay intact; this registry adds the requested materials,
    production recipes, packaging chains and placeable machine items. */
