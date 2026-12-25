@@ -26,7 +26,7 @@ export const DORONIUM_CANONICAL_VARIANTS = Object.freeze([
   manifestOrder:index+1
 })));
 
-export const DORONIUM_CANONICAL_IDS = Object.freeze(DORONIUM_CANONICAL_VARIANTS.map(item=>item.id));
+export const DORONIUM_RUNTIME_IDS = Object.freeze(DORONIUM_CANONICAL_VARIANTS.map(item=>item.id));
 
 export const DORONIUM_CANONICAL_ID_MAP = Object.freeze({
   doronium_normal:"ITEM_DORONUM_NORMAL",
@@ -46,14 +46,35 @@ export const DORONIUM_CANONICAL_ID_MAP = Object.freeze({
   doronium_limited_edition:"ITEM_DORONUM_LIMITED_EDITION"
 });
 export const DORONIUM_SPEC_CANONICAL_IDS = Object.freeze(DORONIUM_CANONICAL_VARIANTS.map(item=>DORONIUM_CANONICAL_ID_MAP[item.id]));
+export const DORONIUM_CANONICAL_IDS = DORONIUM_SPEC_CANONICAL_IDS;
+export const DORONIUM_SAVE_ALIASES = Object.freeze({
+  doronium_thermal:"doronium_thermal_crystal",
+  doronium_cold:"doronium_cold_crystal",
+  doronium_clear:"doronium_translucent",
+  doronium_special:"doronium_special_edition",
+  doronium_limited:"doronium_limited_edition"
+});
 export const DORONIUM_SPEC_ID_TO_RUNTIME_ID = Object.freeze(Object.fromEntries(
   Object.entries(DORONIUM_CANONICAL_ID_MAP).map(([runtimeID,specID])=>[specID,runtimeID])
 ));
+export function normalizeDoroniumRuntimeID(itemID){
+  const value=String(itemID??"");
+  return DORONIUM_SPEC_ID_TO_RUNTIME_ID[value]||DORONIUM_SAVE_ALIASES[value]||value;
+}
 export function getCanonicalDoroniumID(runtimeID){
-  return DORONIUM_CANONICAL_ID_MAP[String(runtimeID)]||null;
+  const value=String(runtimeID??"");
+  if(DORONIUM_SPEC_CANONICAL_IDS.includes(value))return value;
+  const normalized=normalizeDoroniumRuntimeID(value);
+  return DORONIUM_CANONICAL_ID_MAP[normalized]||null;
 }
 export function getRuntimeDoroniumID(specID){
-  return DORONIUM_SPEC_ID_TO_RUNTIME_ID[String(specID)]||null;
+  const value=String(specID??"");
+  return DORONIUM_SPEC_ID_TO_RUNTIME_ID[value]||
+    (DORONIUM_RUNTIME_IDS.includes(value)?value:(DORONIUM_SAVE_ALIASES[value]||null));
+}
+export function toStorageItemID(itemID){
+  const value=String(itemID??"");
+  return getCanonicalDoroniumID(value)||value;
 }
 
 /* These IDs were present in released legacy saves. Their precise canonical
