@@ -53,8 +53,9 @@ assert.match(serviceWorker, /const CACHE_NAME = "doldol-site-pwa-v\d+-[^"]+";/,
   "Replacing the icon must be paired with a versioned app-shell cache.");
 assert.ok(!adaptive.includes("rockeysite_icon.jpg") && !legacy.includes("rockeysite_icon.jpg"),
   "The damaged legacy JPG must never be used by Android launcher resources.");
-assert.ok(gradle.includes("versionCode 2") && gradle.includes("versionName '1.0.1'"),
-  "The corrected app must use a higher installable Android version.");
+const installedVersionCode = Number(gradle.match(/versionCode\s+(\d+)/)?.[1] || 0);
+assert.ok(installedVersionCode >= 3 && gradle.includes("versionName '1.1.0'"),
+  "The Android widget release must use a new installable app version.");
 assert.ok(gradle.includes("signingConfigs") && !gradle.includes("DOLDOL_KEYSTORE_BASE64"),
   "Release signing must read the local build environment, without embedding private signing material.");
 

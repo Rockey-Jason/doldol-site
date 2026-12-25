@@ -613,9 +613,10 @@ final class WidgetDataRepository {
 
     private static Date parseIso(String value) {
         if (value == null || value.isEmpty()) return null;
+        String normalized = value.replaceAll("([+-]\\d{2}):(\\d{2})$", "$1$2");
         String[] patterns = {
-                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
-                "yyyy-MM-dd'T'HH:mm:ssXXX",
+                "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                "yyyy-MM-dd'T'HH:mm:ssZ",
                 "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
                 "yyyy-MM-dd'T'HH:mm:ss'Z'"
         };
@@ -624,7 +625,7 @@ final class WidgetDataRepository {
                 SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.ROOT);
                 format.setLenient(false);
                 format.setTimeZone(UTC);
-                return format.parse(value);
+                return format.parse(normalized);
             } catch (Exception ignored) {
                 // Try the next standard PostgREST timestamp representation.
             }
@@ -633,7 +634,7 @@ final class WidgetDataRepository {
     }
 
     private static String formatIso(Date date) {
-        return formatDate(date, "yyyy-MM-dd'T'HH:mm:ssXXX");
+        return formatDate(date, "yyyy-MM-dd'T'HH:mm:ssZ");
     }
 
     private static String encode(String value) {
