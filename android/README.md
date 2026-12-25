@@ -14,36 +14,26 @@
 
 ## 1. Android Studio 없이 GitHub에서 서명 키 만들기
 
-서명 키는 앱 업데이트 때마다 같은 키를 사용해야 하므로 처음 한 번만 생성합니다. Android Studio, PowerShell, 프로젝트 열기가 필요하지 않습니다.
+서명 키는 앱 업데이트 때마다 동일한 키가 필요하므로 처음 한 번만 생성합니다. Android Studio, PowerShell, 프로젝트 열기, 개인용 토큰은 필요하지 않습니다.
 
-### 처음 한 번만 준비할 GitHub Secrets
+### 처음 한 번만 등록할 GitHub Secret
 
-먼저 GitHub의 fine-grained personal access token을 한 번 만듭니다.
+저장소 Settings → Secrets and variables → Actions → New repository secret에서 다음 하나만 등록합니다.
 
-1. https://github.com/settings/personal-access-tokens/new 에서 새 fine-grained token을 만듭니다.
-2. Token name은 `Doldol Android Signing Setup`으로 지정합니다.
-3. Expiration은 7 days로 설정합니다.
-4. Resource owner는 `Rockey-Jason`으로 선택합니다.
-5. Repository access는 Only select repositories로 설정하고 `doldol-site`만 선택합니다.
-6. Repository permissions에서 **Secrets: Read and write**만 허용하고 토큰을 생성합니다.
+- `DOLDOL_KEYSTORE_PASSWORD`: 비밀번호 관리자가 생성한 32자 이상의 무작위 비밀번호
 
-저장소 Settings → Secrets and variables → Actions → New repository secret에서 다음 두 개만 등록합니다.
-
-- `DOLDOL_SETUP_TOKEN`: 방금 만든 fine-grained token
-- `DOLDOL_KEYSTORE_PASSWORD`: 20자 이상의 길고 고유한 비밀번호
-
-토큰과 비밀번호는 채팅이나 코드에 붙여 넣지 않습니다. 비밀번호는 안전한 곳에 별도로 보관합니다.
+이 비밀번호는 서명 키 암호화와 APK 서명에 함께 사용됩니다. 안전한 비밀번호 관리자에 별도로 보관하고, 채팅이나 코드에 붙여 넣지 않습니다. 공개 저장소에 암호문만 보관하므로 짧거나 추측하기 쉬운 비밀번호를 사용하면 안 됩니다.
 
 ## 2. GitHub Actions에서 키 생성 실행
 
-1. 저장소의 Actions 탭을 엽니다.
+1. 이 PR이 `main`에 반영된 후 저장소의 Actions 탭을 엽니다.
 2. **Set up Doldol Android Signing Key**를 선택합니다.
 3. Run workflow를 누르고 확인 체크를 선택합니다.
-4. 실행이 성공하면 Actions가 서명 키 파일을 임시 실행 환경에서 만들고, GitHub의 암호화 API를 통해 `DOLDOL_KEYSTORE_BASE64`, `DOLDOL_KEY_ALIAS`, `DOLDOL_KEY_PASSWORD`를 자동 등록합니다.
-5. 생성된 서명 키는 Artifact나 저장소 파일로 공개되지 않습니다. 실행 후 임시 파일도 삭제합니다.
-6. 작업이 성공하면 GitHub 계정 설정에서 방금 만든 fine-grained token을 폐기합니다. 워크플로는 저장소의 `DOLDOL_SETUP_TOKEN` Secret을 자동 삭제합니다.
+4. 성공하면 Actions가 JKS를 생성하고 AES-256-GCM과 scrypt로 암호화한 `android/doldol-upload-keystore.jks.enc` 파일만 저장소에 커밋합니다.
+5. 원본 JKS는 작업이 끝나면 실행 환경에서 삭제됩니다. 암호문은 비밀번호 없이는 복호화할 수 없으며 Actions Artifact로 업로드되지 않습니다.
+6. 암호문 파일이 이미 존재하면 기존 키를 절대 덮어쓰지 않도록 작업이 중단됩니다.
 
-이미 `DOLDOL_KEYSTORE_BASE64`가 등록된 경우에는 기존 앱 서명 키를 덮어쓰지 않도록 설정 작업이 중단됩니다. **이 설정 워크플로를 다시 실행해 새 키를 만들면 안 됩니다.**
+**중요:** 이 설정 작업은 딱 한 번만 실행합니다. 기존 암호문 파일이나 서명 키를 삭제하거나 새 키로 교체하면 기존 앱 업데이트와 호환되지 않을 수 있습니다.
 
 ## 3. 자동 빌드
 
@@ -132,11 +122,4 @@ GitHub Actions의 `doldolsite-android` artifact에 포함된 `app-debug.apk`는 
 - Android 런처의 시스템 확인은 반드시 사용자가 승인해야 합니다. Android 8.0(API 26) 이상이며 현재 런처가 빠른 위젯 추가를 지원할 때 자동 요청이 가능합니다. 미지원 기기에서는 홈 화면의 위젯 메뉴를 사용해야 합니다.
 - 웹사이트 설치 버튼이 사용할 최신 APK는 `main` 브랜치에 서명 키가 설정된 상태로 Android 빌드가 성공하면 `android-v[versionName]` GitHub Release의 `doldolsite-android.apk`로 게시됩니다.
 
-정식 APK 배포 시 빌드 워크플로는 설정 작업에서 생성한 다음 Secrets를 사용합니다.
-
-- `DOLDOL_KEYSTORE_BASE64`
-- `DOLDOL_KEYSTORE_PASSWORD`
-- `DOLDOL_KEY_ALIAS`
-- `DOLDOL_KEY_PASSWORD`
-
-이 값은 GitHub Actions에서만 사용합니다. 서명 키 파일을 저장소에 커밋하거나 Actions Artifact로 업로드하지 않습니다.
+정식 APK 배포 시 빌드 워크플로는 `DOLDOL_KEYSTORE_PASSWORD` 하나로 저장소의 암호문을 복원하고 서명합니다. 원본 JKS는 저장소나 Actions Artifact에 올리지 않습니다.
