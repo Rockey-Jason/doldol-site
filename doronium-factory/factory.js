@@ -558,8 +558,8 @@ function renderMeatTreeStatus(target){
  const projected=world3d.projectWorldPoint(treeX*32,groundY+76,treeZ*32);
  if(!projected||!Number.isFinite(projected.x)||!Number.isFinite(projected.y)){root.hidden=true;return;}
  root.hidden=false;
- root.style.left=projected.x.toFixed(1)+"px";
- root.style.top=projected.y.toFixed(1)+"px";
+ root.style.left=Math.round(projected.x)+"px";
+ root.style.top=Math.round(projected.y)+"px";
  const drops=Array.isArray(tree.meatDrops)?tree.meatDrops.length:0;
  const nextAt=Math.max(0,Number(tree.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS);
  const remaining=Math.max(0,Math.ceil(nextAt-S.seconds));
