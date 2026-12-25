@@ -162,6 +162,22 @@ try {
   assert.equal(meatTreeFlow.automaticOutput, true, "A powered Dori harvester must transfer a real ground drop into its output buffer");
   assert.equal(meatTreeFlow.automaticDropRemoved, true, "The automatic harvester may remove the drop only after output storage succeeds");
   assert.equal(meatTreeFlow.runtimeValid, true, "Manual and automated pickup must preserve inventory/runtime invariants");
+  const treeHud = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeTargetHudTest());
+  assert.equal(treeHud.aimedVisible, true, "The meat-tree status must appear only when the crosshair raycast targets the tree");
+  assert.equal(treeHud.hiddenForOtherTarget, true, "The meat-tree status must hide when the crosshair targets another object");
+  assert.match(treeHud.countText, /2 \/ 8/, "The billboard must show the actual ground-drop count");
+  assert.match(treeHud.timerText, /30초/, "The billboard must show the next production countdown");
+  assert.deepEqual(treeHud.projectedAnchor, { x: 1792, y: 76, z: 2560 },
+    "The billboard must anchor above the selected tree in world coordinates");
+  assert.equal(await desktop.locator("#mission-alert, #world-alerts").count(), 0,
+    "The factory must not mount the old notification overlays");
+  const objectiveLayout = await desktop.locator("#active-mission-hud").evaluate(el => {
+    const style = getComputedStyle(el), rect = el.getBoundingClientRect();
+    return { width: rect.width, top: parseFloat(style.top), left: parseFloat(style.left) };
+  });
+  assert.ok(objectiveLayout.width <= 200, "The active objective panel must be substantially narrower");
+  assert.ok(objectiveLayout.left <= 14 && objectiveLayout.top < 90,
+    "The active objective panel must stay in the upper-left corner");
   const firstDoronium = await desktop.evaluate(() => window.__doroniumFactoryTest.doroniumTutorialProductionFlowTest());
   assert.equal(firstDoronium.fur, 0, "The real enchantment recipe must consume the naturally collected Dori fur");
   assert.equal(firstDoronium.meat, 0, "The real enchantment recipe must consume the naturally collected meat-tree drop");
