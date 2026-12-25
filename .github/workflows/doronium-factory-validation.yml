@@ -29,6 +29,8 @@ jobs:
           node --check doronium-factory/factory.js
           node --check doronium-factory/doronium-manifest.js
           node --check doronium-factory/doronium-manifest.test.mjs
+          node --check doronium-factory/doronium-edition-runtime.js
+          node --check doronium-factory/doronium-edition-runtime.test.mjs
           node --check doronium-factory/machine-presentation.js
           node --check doronium-factory/machine-presentation.test.mjs
           node --check doronium-factory/industrial-machine-models.js
@@ -71,6 +73,7 @@ jobs:
           node --test doronium-factory/machine-presentation.test.mjs
           node --test doronium-factory/industrial-machine-models.test.mjs
           node --test doronium-factory/doronium-manifest.test.mjs
+          node --test doronium-factory/doronium-edition-runtime.test.mjs
           node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
@@ -126,6 +129,8 @@ jobs:
           test -s doronium-factory/catalog.js
           test -s doronium-factory/doronium-manifest.js
           test -s doronium-factory/doronium-manifest.test.mjs
+          test -s doronium-factory/doronium-edition-runtime.js
+          test -s doronium-factory/doronium-edition-runtime.test.mjs
           test -s doronium-factory/catalog.test.mjs
           test -s doronium-factory/simulation-core.js
           test -s doronium-factory/simulation-core.test.mjs
@@ -174,6 +179,10 @@ jobs:
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
           grep -q 'factory.js?v=120' doronium-factory/index.html
           grep -q 'doronium-manifest.js?v=1' doronium-factory/world3d.js
+          grep -q 'doronium-edition-runtime.js?v=1' doronium-factory/factory.js
+          grep -q 'doroniumEditionProductionFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'special-edition-security' doronium-factory/delivery-runtime.js
+          grep -q 'limited-edition-batch' doronium-factory/delivery-runtime.js
           grep -q 'validateDoroniumManifest' doronium-factory/game-data-validation.js
           grep -q 'findPreservedLegacyDoroniumSaveIDs' doronium-factory/factory-systems.js
           grep -q 'id="doronium-tutorial"' doronium-factory/index.html
