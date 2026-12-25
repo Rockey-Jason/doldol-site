@@ -1746,7 +1746,7 @@ export function createWorld3D(canvas, getState) {
       for(const x of [-9,9])pipe(x,5,-9,x,24,-9,1,mats.trim);
       makeBox(g,0,27,0,18,5,3,mats.cyan);
     } else if(attachProfessionalMachineModel(THREE,b,g,anim,{
-      makeBox,makeCyl,makeSphere,pipe,ring,lamp,mat,mats,
+      makeBox,makeCyl,makeSphere,pipe,ring,lamp,mat,mats,highEndDevice,
       factoryFrameMaterial,factoryGraphiteMaterial,factoryGlassMaterial,factoryBlueMaterial,factorySafetyMaterial
     })) {
       // A dedicated model family was attached; its animated parts use the existing
