@@ -863,3 +863,11 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
   .active-mission-hud strong{font-size:9px}
   .active-mission-hud span{font-size:7px;line-height:1.3}
 }
+
+/* Keep the mission panel anchored to the upper-left in motion and reduced-motion modes. */
+@media(max-width:760px){
+  .active-mission-hud.mission-hud-visible{transform:translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .active-mission-hud.mission-hud-visible{animation:none;opacity:1;transform:translateY(0)}
+}
