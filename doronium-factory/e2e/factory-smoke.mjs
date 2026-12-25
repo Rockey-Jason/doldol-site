@@ -392,6 +392,15 @@ try {
   assert.equal(openDirectPassage.inward, true, "WASD collision must allow direct movement back inside through an open gate");
   assert.equal(openDirectPassage.outsideWallBlocked, true, "Direct movement must not bypass other perimeter walls");
   assert.equal(openDirectPassage.serviceRoadEndBlocked, true, "Direct movement must stay within the exterior service road");
+  const sampleEfficiency = await desktop.evaluate(() => window.__doroniumFactoryTest.researchSampleEfficiencyTest());
+  assert.equal(sampleEfficiency.skillApplied, true, "Sample Efficiency must be active only after skill unlock");
+  assert.deepEqual(sampleEfficiency.before, {circuit: 20, ironPlate: 25});
+  assert.deepEqual(sampleEfficiency.reduced, {circuit: 19, ironPlate: 24},
+    "A marked ordinary-material research must apply the 5% reduction with whole-item rounding");
+  assert.deepEqual(sampleEfficiency.beforeLore, {doronium_special_edition: 5, circuit: 30});
+  assert.deepEqual(sampleEfficiency.protectedLore, sampleEfficiency.beforeLore,
+    "Doronium and story-critical research materials must not be reduced");
+
   const machineDiagnostics = await desktop.evaluate(() => window.__doroniumFactoryTest.machineDiagnosticsTest());
   assert.equal(machineDiagnostics.safe.valid, true, "Machine diagnostic calculation must validate its risk profile");
   assert.equal(machineDiagnostics.safe.safetyFault, false, "Read-only sensors inside safe bands must be reported as safe");
