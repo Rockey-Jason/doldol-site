@@ -37,7 +37,7 @@ test("all canonical Doronium IDs have a real resource, output recipe, distinct s
     uniquePresentationProfiles:15,
     uniquePhysicalProfiles:15,
     models:15,
-    recipes:15,
+    recipes:17,
     packagedVariants:15
   });
   assert.equal(validateCatalog().valid,true);
@@ -61,7 +61,7 @@ test("canonical material targets match the specified industrial crystal window",
 });
 
 test("four old Doronium variants remain archive-only and can never enter canonical Infinity inputs",()=>{
-  assert.deepEqual(LEGACY_DORONIUM_ARCHIVE_IDS.sort(),[
+  assert.deepEqual([...LEGACY_DORONIUM_ARCHIVE_IDS].sort(),[
     "doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"
   ]);
   for(const id of LEGACY_DORONIUM_ARCHIVE_IDS){
