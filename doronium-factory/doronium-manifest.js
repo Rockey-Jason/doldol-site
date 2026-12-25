@@ -59,8 +59,10 @@ export function validateDoroniumManifest({
   const errors=[];
   const rows=DORONIUM_CANONICAL_VARIANTS;
   const ids=rows.map(row=>row.id);
-  const packages=new Set(packageTargets.map(row=>Array.isArray(row)?row[0]:row));
-  const modelSet=new Set(modelIDs);
+  const packageRows=Array.isArray(packageTargets)?packageTargets:[];
+  const modelRows=Array.isArray(modelIDs)?modelIDs:[];
+  const packages=new Set(packageRows.map(row=>Array.isArray(row)?row[0]:row));
+  const modelSet=new Set(modelRows);
   const presentationIDs=new Set();
   const physicalIDs=new Set();
 
@@ -81,7 +83,10 @@ export function validateDoroniumManifest({
     else for(const recipeID of item.recipeIDs){
       const recipe=recipes[recipeID];
       if(!recipe)errors.push("missing-recipe:"+item.id+":"+recipeID);
-      else if(recipe.output!==item.id)errors.push("recipe-output-mismatch:"+item.id+":"+recipeID);
+      else {
+        if(recipe.output!==item.id)errors.push("recipe-output-mismatch:"+item.id+":"+recipeID);
+        if(recipe.allowSyntheticInput===true||recipe.requiresNonSynthetic!==true)errors.push("synthetic-policy-not-strict:"+item.id+":"+recipeID);
+      }
     }
     if(!packages.has(item.id))errors.push("missing-three-stage-packaging:"+item.id);
     if(!Array.isArray(item.useCaseTags)||item.useCaseTags.length===0)errors.push("missing-use-case-tags:"+item.id);
