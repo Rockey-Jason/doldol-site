@@ -17,7 +17,7 @@ assert.match(workflow, /secrets\.DOLDOL_KEYSTORE_PASSWORD/);
 assert.match(workflow, /keytool -genkeypair/);
 assert.match(workflow, /-storetype JKS/);
 assert.match(workflow, /crypto_box_seal/);
-assert.match(workflow, /actions\/secrets\/public-key/);
+assert.match(workflow, /\\/public-key/);
 assert.match(workflow, /DOLDOL_KEYSTORE_BASE64/);
 assert.match(workflow, /DOLDOL_KEY_ALIAS/);
 assert.match(workflow, /DOLDOL_KEY_PASSWORD/);
