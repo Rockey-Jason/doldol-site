@@ -31,13 +31,14 @@
 3. Run workflow를 누르고 확인 체크를 선택합니다.
 4. 성공하면 Actions가 JKS를 생성하고 AES-256-GCM과 scrypt로 암호화한 `android/doldol-upload-keystore.jks.enc` 파일만 저장소에 커밋합니다.
 5. 원본 JKS는 작업이 끝나면 실행 환경에서 삭제됩니다. 암호문은 비밀번호 없이는 복호화할 수 없으며 Actions Artifact로 업로드되지 않습니다.
-6. 암호문 파일이 이미 존재하면 기존 키를 절대 덮어쓰지 않도록 작업이 중단됩니다.
+6. 키 생성이 끝나면 정식 APK/AAB 빌드와 GitHub Release 게시를 자동으로 시작하므로 별도로 빌드 workflow를 실행할 필요가 없습니다.
+7. 암호문 파일이 이미 존재하면 기존 키를 절대 덮어쓰지 않도록 설정 작업이 중단됩니다.
 
 **중요:** 이 설정 작업은 딱 한 번만 실행합니다. 기존 암호문 파일이나 서명 키를 삭제하거나 새 키로 교체하면 기존 앱 업데이트와 호환되지 않을 수 있습니다.
 
 ## 3. 자동 빌드
 
-Build Doldol Android App workflow를 실행하면:
+서명 키 설정 workflow가 Build Doldol Android App workflow를 자동 실행하면:
 
 1. GitHub Secret 비밀번호로 암호화 JKS를 임시 복원
 2. release APK/AAB 서명
