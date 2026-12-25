@@ -1760,7 +1760,7 @@ function updateFusion(dt,power=currentPower()){
  log("퓨전 단계 완료 · "+stage.name,"good");
  job.stage++;job.progress=0;
  if(job.stage>=FUSION_STAGES.length){
-  const committed=commitFusionInputs(S,VARIANTS,job.reservationIDs);
+  const committed=commitFusionInputs(S,CANONICAL_DORONIUM_IDS,job.reservationIDs);
   if(!committed.ok){abortFusionJob("퓨전 원료 확정에 실패했습니다. 출력 결정을 생성하지 않았습니다.");return}
   syncLegacyInventory(S);
   if(!createOutput(b,"infinity",1,{quality:100,purity:100,synthetic:false})){
@@ -1791,7 +1791,7 @@ function startFusion(){
   return;
  }
  showModal("인피니티 퓨전 시작","<p>정식 도로늄 15종 × 100개, 총 1,500개를 예약합니다.</p><p>7단계 목표 전력은 500 / 1,000 / 1,500 / 2,500 / 3,500 / 4,500 / 5,000 kW이며, 이상적인 순수 가동 시간은 260초입니다.</p><p>전력 안정성·압력 센서 교정·비상 냉각 진단을 통과했습니다. 모든 입력은 예약 후 공정 완료 시에만 소비됩니다.</p>",[{label:"취소",cls:"secondary"},{label:"퓨전 시작",cls:"gold",action:()=>{
-  const reserved=reserveFusionInputs(S,VARIANTS);
+  const reserved=reserveFusionInputs(S,CANONICAL_DORONIUM_IDS);
   if(!reserved.ok){
    const message=reserved.reason==="INPUT_QUALITY_OR_PROVENANCE_REJECTED"?"실제 투입 스택의 품질·순도·합성 여부 검증에 실패했습니다.":"정식 15종 원료를 각 100개씩 확보하거나 예약하는 데 실패했습니다.";
    toast(message,"warn");closeModal();return;
