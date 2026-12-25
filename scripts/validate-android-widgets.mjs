@@ -28,6 +28,12 @@ const reader = read("readingrockeynews.html");
 
 assert.ok(manifest.includes("CalendarWidgetProvider"));
 assert.ok(manifest.includes("NewsWidgetProvider"));
+assert.match(manifest, /android:name="\\.CalendarWidgetProvider"/);
+assert.match(manifest, /android:name="\\.NewsWidgetProvider"/);
+assert.match(manifest, /android:exported="true"/);
+assert.match(manifest, /android:label="로키 캘린더 위젯"/);
+assert.match(manifest, /android:label="돌이신문 위젯"/);
+assert.equal((manifest.match(/android\\.appwidget\\.action\\.APPWIDGET_UPDATE/g) || []).length, 2);
 assert.ok(manifest.includes("@xml/calendar_widget_info"));
 assert.ok(manifest.includes('android:scheme="doldolsite"'));
 assert.ok(manifest.includes('android:host="install-widgets"'));
@@ -58,8 +64,14 @@ assert.ok(calendarProvider.includes("upcomingEvents"));
 assert.ok(newsProvider.includes("readingrockeynews.html"));
 assert.ok(newsProvider.includes("?news_number="));
 assert.ok(calendarInfo.includes('android:resizeMode="horizontal|vertical"'));
+assert.ok(calendarInfo.includes('android:widgetCategory="home_screen"'));
+assert.ok(calendarInfo.includes('android:previewLayout="@layout/widget_calendar"'));
+assert.ok(calendarInfo.includes('android:description="@string/widget_calendar_description"'));
 assert.ok(calendarInfo.includes('android:minHeight="340dp"'));
 assert.ok(newsInfo.includes('android:resizeMode="horizontal|vertical"'));
+assert.ok(newsInfo.includes('android:widgetCategory="home_screen"'));
+assert.ok(newsInfo.includes('android:previewLayout="@layout/widget_news"'));
+assert.ok(newsInfo.includes('android:description="@string/widget_news_description"'));
 
 const dayCellIds = calendarLayout
   .split("@+id/calendarDay")
