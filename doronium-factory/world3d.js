@@ -350,8 +350,8 @@ export function createCrystalViewer(canvas,id,appearance={}){
   const wheel=event=>{event.preventDefault();scale=Math.max(.72,Math.min(1.4,scale*(event.deltaY>0?.92:1.08)));draw();};
   canvas.tabIndex=canvas.tabIndex>=0?canvas.tabIndex:0;canvas.style.touchAction="none";canvas.style.cursor="grab";
   canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);canvas.addEventListener("wheel",wheel,{passive:false});
-  draw();
-  return {getLOD:()=>lod,setLOD(value){lod=normalizedCrystalLOD(value);draw();return lod;},dispose(){canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",up);canvas.removeEventListener("wheel",wheel);}};
+  canvas.dataset.crystalLod=lod;draw();
+  return {getLOD:()=>lod,setLOD(value){lod=normalizedCrystalLOD(value);canvas.dataset.crystalLod=lod;draw();return lod;},dispose(){canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",up);canvas.removeEventListener("wheel",wheel);}};
  }
  let renderer;
  try{renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:lod!=="LOD2",powerPreference:"high-performance"});}
@@ -375,16 +375,16 @@ export function createCrystalViewer(canvas,id,appearance={}){
  function setLOD(value){
   const next=normalizedCrystalLOD(value);if(next===lod)return lod;
   const rotation=stone.rotation.clone(),scale=stone.scale.clone();
-  model.remove(stone);disposeNode(stone);lod=next;
+  model.remove(stone);disposeNode(stone);lod=next;canvas.dataset.crystalLod=lod;
   stone=makeCrystal(model,id,0,.72,0,1.05,{...appearance,lod});stone.rotation.copy(rotation);stone.scale.copy(scale);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lod==="LOD2"?.85:lod==="LOD1"?1:1.5));resize();return lod;
  }
  const pointerDown=event=>{dragging=true;autoSpin=false;lastX=event.clientX;lastY=event.clientY;canvas.style.cursor="grabbing";canvas.setPointerCapture?.(event.pointerId);};
- const pointerMove=event=>{if(!dragging)return;const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;model.rotation.y+=dx*.012;model.rotation.x=Math.max(-1.2,Math.min(1.2,model.rotation.x+dy*.01));};
+ const pointerMove=event=>{if(!dragging)return;const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;model.rotation.y+=dx*.012;model.rotation.x=Math.max(-1.2,Math.min(1.2,model.rotation.x+dy*.01));canvas.dataset.crystalRotation=model.rotation.y.toFixed(3);};
  const pointerUp=()=>{dragging=false;canvas.style.cursor="grab";};
  const wheel=event=>{event.preventDefault();camera.position.multiplyScalar(event.deltaY>0?1.08:.92);const distance=camera.position.length();camera.position.setLength(Math.max(4,Math.min(10,distance)));camera.lookAt(0,1,0);};
- const keyDown=event=>{if(event.key==="ArrowLeft"){model.rotation.y-=.16;event.preventDefault();}else if(event.key==="ArrowRight"){model.rotation.y+=.16;event.preventDefault();}else if(event.key==="ArrowUp"){model.rotation.x=Math.max(-1.2,model.rotation.x-.12);event.preventDefault();}else if(event.key==="ArrowDown"){model.rotation.x=Math.min(1.2,model.rotation.x+.12);event.preventDefault();}else if(event.key==="+"||event.key==="="){camera.position.multiplyScalar(.92);camera.position.setLength(Math.max(4,camera.position.length()));camera.lookAt(0,1,0);event.preventDefault();}else if(event.key==="-"){camera.position.multiplyScalar(1.08);camera.position.setLength(Math.min(10,camera.position.length()));camera.lookAt(0,1,0);event.preventDefault();}};
- canvas.tabIndex=canvas.tabIndex>=0?canvas.tabIndex:0;canvas.setAttribute("role","img");canvas.setAttribute("aria-label",String(id)+" 3D 결정 모델. 포인터를 드래그하거나 방향키로 회전할 수 있습니다.");canvas.style.touchAction="none";canvas.style.cursor="grab";
+ const keyDown=event=>{if(event.key==="ArrowLeft"){model.rotation.y-=.16;event.preventDefault();}else if(event.key==="ArrowRight"){model.rotation.y+=.16;event.preventDefault();}else if(event.key==="ArrowUp"){model.rotation.x=Math.max(-1.2,model.rotation.x-.12);event.preventDefault();}else if(event.key==="ArrowDown"){model.rotation.x=Math.min(1.2,model.rotation.x+.12);event.preventDefault();}else if(event.key==="+"||event.key==="="){camera.position.multiplyScalar(.92);camera.position.setLength(Math.max(4,camera.position.length()));camera.lookAt(0,1,0);event.preventDefault();}else if(event.key==="-"){camera.position.multiplyScalar(1.08);camera.position.setLength(Math.min(10,camera.position.length()));camera.lookAt(0,1,0);event.preventDefault();}canvas.dataset.crystalRotation=model.rotation.y.toFixed(3);};
+ canvas.tabIndex=canvas.tabIndex>=0?canvas.tabIndex:0;canvas.dataset.crystalLod=lod;canvas.dataset.crystalRotation="0";canvas.setAttribute("role","img");canvas.setAttribute("aria-label",String(id)+" 3D 결정 모델. 포인터를 드래그하거나 방향키로 회전할 수 있습니다.");canvas.style.touchAction="none";canvas.style.cursor="grab";
  canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("pointermove",pointerMove);canvas.addEventListener("pointerup",pointerUp);canvas.addEventListener("pointercancel",pointerUp);canvas.addEventListener("wheel",wheel,{passive:false});canvas.addEventListener("keydown",keyDown);
  function frame(now){if(!alive)return;const delta=Math.min(.05,Math.max(0,(now-lastFrame)/1000));lastFrame=now;const t=(now-start)/1000;if(autoSpin&&!dragging)model.rotation.y+=delta*.42;if(!reducedMotion){stone.rotation.x=.15+Math.sin(t*.7)*.08;stone.rotation.z=Math.cos(t*.6)*.06;stone.scale.copy(stone.userData.baseScale).multiplyScalar(1+Math.sin(t*1.7)*.018);rim.intensity=1.8+Math.sin(t*2)*.35;}renderer.render(scene,camera);raf=requestAnimationFrame(frame);}
  const start=performance.now();raf=requestAnimationFrame(frame);
