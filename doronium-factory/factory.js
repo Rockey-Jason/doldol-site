@@ -15,7 +15,7 @@ import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, c
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, findPreservedLegacyDoroniumSaveIDs, findUnmappedDoroniumSaveIDs, findCanonicalDoroniumIDsPendingMigration, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=7";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=3";
-import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
+import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile, resolveFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
@@ -56,13 +56,17 @@ const MACHINE_FAILURE_PROFILE = Object.freeze({
  baseFailureProbability:.002,referenceDurationSec:3600,
  loadRiskRange:Object.freeze({optimalRatio:1,criticalRatio:1.8}),
  weights:Object.freeze({temperature:1.8,pressure:1.8,powerInstability:1.2,wear:1.6,load:.6}),
- gradeDistribution:Object.freeze({minor:.65,major:.27,critical:.08}),
+ gradeDistribution:Object.freeze({minor:.70,major:.25,critical:.05}),
  outcomes:Object.freeze({
   minor:Object.freeze({conditionLoss:6,progressLossSeconds:1,forceShutdown:true}),
   major:Object.freeze({conditionLoss:20,progressLossSeconds:4,forceShutdown:true}),
   critical:Object.freeze({conditionLoss:48,progressLossSeconds:10,forceShutdown:true})
  })
 });
+function resolveMachineFailureProfile(machine,definition,recipe){
+ const requested=recipe?.failureProfileID||definition?.failureProfileID||machine?.failureProfileID||"BASIC";
+ return resolveFailureProfile(MACHINE_FAILURE_PROFILE,requested);
+}
 const $ = (id) => document.getElementById(id);
 const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
 const nonNegativeFluid=value=>Math.max(0,Number.isFinite(Number(value))?Number(value):0);
@@ -997,7 +1001,7 @@ function renderMachineDetails(){
  const wantsFaultDiagnostics=unlockedMachineSkills.has("FAULT_DIAGNOSTICS");
  const diagnosticsPowerAvailable=!powerRequired||(machinePowerRatio!==null&&machinePowerRatio!==undefined&&Number.isFinite(Number(machinePowerRatio)));
  const machineDiagnostics=(wantsProcessDiagnostics||wantsFaultDiagnostics)&&recipe&&diagnosticsPowerAvailable
-  ?analyzeMachineDiagnostics({machine:b,recipe,powerRatio:powerRequired?Number(machinePowerRatio):1,profile:MACHINE_FAILURE_PROFILE,exposureSeconds:3600})
+  ?analyzeMachineDiagnostics({machine:b,recipe,powerRatio:powerRequired?Number(machinePowerRatio):1,profile:resolveMachineFailureProfile(b,d,recipe).profile,exposureSeconds:3600})
   :null;
  const processDiagnosticsMarkup=wantsProcessDiagnostics
   ?'<section class="machine-diagnostics" aria-label="공정 센서 진단"><div class="machine-buffer"><span>공정 센서 진단</span><b>'+(machineDiagnostics?(machineDiagnostics.safetyFault?"안전 범위 이탈 감지": "정상 범위 검사 완료"): "공정 또는 전력 센서 자료 없음")+'</b></div>'+
@@ -1938,8 +1942,9 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  b.status=power.status;
  advanceFailureExposure(b,dt,true);
  if(Array.isArray(failureCandidates)){
-  const risks=calculateFailureRisks({profile:MACHINE_FAILURE_PROFILE,temperature:b.temp,targetTemperature:environment.targetTemperature,safeTemperatureMin:environment.tempMin,safeTemperatureMax:environment.tempMax,pressure:b.pressure,targetPressure:environment.targetPressure,safePressureMin:environment.pressureMin,safePressureMax:environment.pressureMax,powerRatio:ratio,condition:b.condition,actualLoad:ratio,nominalLoad:1});
-  failureCandidates.push({machineID:String(b.uid||b.type),deltaSeconds:dt,risks,profile:MACHINE_FAILURE_PROFILE});
+  const selectedFailureProfile=resolveMachineFailureProfile(b,d,r).profile;
+  const risks=calculateFailureRisks({profile:selectedFailureProfile,temperature:b.temp,targetTemperature:environment.targetTemperature,safeTemperatureMin:environment.tempMin,safeTemperatureMax:environment.tempMax,pressure:b.pressure,targetPressure:environment.targetPressure,safePressureMin:environment.pressureMin,safePressureMax:environment.pressureMax,powerRatio:ratio,condition:b.condition,actualLoad:ratio,nominalLoad:1});
+  failureCandidates.push({machineID:String(b.uid||b.type),deltaSeconds:dt,risks,profile:selectedFailureProfile});
  }
  if(b.progress<r.time)return;
  const id=b.type==="variantLab"?b.variant||"doronium_blue":r.output;
@@ -2767,6 +2772,14 @@ if(E2E_MODE){
     const duplicate=applyFusionFailureEvent(job,machine,{failureEventID:"E2E-FUSION-FAIL-1",grade:"major"});
     const acknowledged=acknowledgeFusionFailure(job,machine);
     return {optimalRisk:optimalHazard.tickProbability,applied,beforeAck,duplicate,acknowledged,afterAck:machine.status,stillReserved:job.inputCustody==="reserved"};
+  },
+  machineFailureProfileTest(){
+    const basic=resolveMachineFailureProfile({uid:"basic"},{failureProfileID:"BASIC"},{});
+    const high=resolveMachineFailureProfile({uid:"high"},{failureProfileID:"HIGH_PRESSURE"},{});
+    const ultra=resolveMachineFailureProfile({uid:"ultra"},{failureProfileID:"ULTRA"},{});
+    const infinity=resolveMachineFailureProfile({uid:"infinity"},{failureProfileID:"INFINITY"},{});
+    const fallback=resolveMachineFailureProfile({uid:"unknown"},{failureProfileID:"UNDECLARED_PROFILE"},{});
+    return {basic:basic.profile.gradeDistribution,high:high.profile.gradeDistribution,ultra:ultra.profile.gradeDistribution,infinity:infinity.profile.gradeDistribution,fallback:{id:fallback.profileID,used:fallback.fallback,grades:fallback.profile.gradeDistribution}};
   },
   machineDiagnosticsTest(){
     const safeMachine={uid:"E2E-SENSOR",temp:650,pressure:300,condition:90};
