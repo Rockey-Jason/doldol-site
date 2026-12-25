@@ -82,13 +82,14 @@ test("authoritative ITEM_DORONUM IDs are detected as unmapped without modifying 
  };
  const before=JSON.stringify(state);
  const result=migrateDoroniumSave(state);
- assert.deepEqual(result.unmappedIDs,[
+ assert.deepEqual(result.unmappedIDs,[]);
+ assert.deepEqual(result.canonicalIDsPendingMigration,[
   "ITEM_DORONUM_BLACK",
   "ITEM_DORONUM_LIMITED_EDITION",
   "ITEM_DORONUM_NORMAL",
   "ITEM_DORONUM_SPECIAL_EDITION"
  ]);
- assert.equal(JSON.stringify(state),before,"unrecognized canonical identities must be diagnosed without destructive rewriting");
+ assert.equal(JSON.stringify(state),before,"canonical identities awaiting migration must be preserved without rewriting");
 });
 
 test("fast conveyor speed multipliers are applied by the actual transfer loop",()=>{
