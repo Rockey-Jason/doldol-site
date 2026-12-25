@@ -453,7 +453,7 @@ function isCoarsePointer(){return window.matchMedia?.("(pointer:coarse)").matche
 function syncMobileLandscapeGate(){
  const gate=$("mobile-landscape-gate");
  if(!gate)return;
- const portrait=gameSessionStarted&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
+ const portrait=gameSessionStarted&&!E2E_MODE&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
  gate.hidden=!portrait;
  document.documentElement.classList.toggle("factory-mobile-portrait-gate",portrait);
 }
