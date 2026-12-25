@@ -124,4 +124,34 @@ const transactionFailed = startDeliveryShipment(transactionState, "coal-relay", 
 assert.equal(transactionFailed.reason, "TRANSACTION_FAILED");
 assert.equal(transactionState.deliveryLedger.length, 0);
 assert.equal(transactionState.money, 30, "a failed stack transaction cannot charge insurance");
+
+const specialContract=DELIVERY_CONTRACTS.find(row=>row.id==="special-edition-security");
+assert.ok(specialContract,"special edition security contract is registered");
+const specialLockedState={seed:771,money:5000,research:[],campaign:{},stats:{},deliveryClaims:[],deliveryLedger:[]};
+const specialStock=inventoryHarness({calibratedArchivePattern:1,wood:2});
+const specialResearchLocked=startDeliveryShipment(specialLockedState,specialContract.id,{...specialStock,routeId:"safe",tick:0});
+assert.equal(specialResearchLocked.reason,"RESEARCH_REQUIRED");
+assert.equal(specialStock.inventory.calibratedArchivePattern,1,"a locked contract does not consume its cargo");
+specialLockedState.research=["variant"];
+const specialDispatch=startDeliveryShipment(specialLockedState,specialContract.id,{...specialStock,routeId:"safe",tick:0});
+assert.equal(specialDispatch.ok,true);
+assert.equal(specialLockedState.campaign.specialEditionBatchUnlocked,undefined,"the security permission is not granted at dispatch");
+const specialArrival=advanceDeliveryShipments(specialLockedState,specialDispatch.shipment.arrivalTick);
+assert.equal(specialArrival[0].status,"DELIVERED");
+assert.equal(specialLockedState.campaign.specialEditionBatchUnlocked,true,"the security permission is granted only after a delivered contract");
+
+const limitedContract=DELIVERY_CONTRACTS.find(row=>row.id==="limited-edition-batch");
+assert.ok(limitedContract,"limited edition batch contract is registered");
+const limitedLockedState={seed:772,money:8000,research:["fusion"],campaign:{limitedEditionLineRepaired:false},stats:{},deliveryClaims:[],deliveryLedger:[]};
+const limitedStock=inventoryHarness({controlModule:2,advancedCircuit:8,steelPlate:12,wood:2});
+const lineLocked=startDeliveryShipment(limitedLockedState,limitedContract.id,{...limitedStock,routeId:"safe",tick:0});
+assert.equal(lineLocked.reason,"CAMPAIGN_REQUIREMENT_LOCKED");
+assert.equal(limitedStock.inventory.controlModule,2,"an unrepaired Legacy Batch Line cannot dispatch");
+limitedLockedState.campaign.limitedEditionLineRepaired=true;
+const limitedDispatch=startDeliveryShipment(limitedLockedState,limitedContract.id,{...limitedStock,routeId:"safe",tick:0});
+assert.equal(limitedDispatch.ok,true);
+const limitedArrival=advanceDeliveryShipments(limitedLockedState,limitedDispatch.shipment.arrivalTick);
+assert.equal(limitedArrival[0].status,"DELIVERED");
+assert.equal(limitedLockedState.campaign.limitedEditionContractCompleted,true,"the limited batch authorization is persisted only after delivery");
+
 console.log("PASS: Factory delivery routes, risk, insurance, transit and idempotent settlement");
