@@ -63,7 +63,6 @@ jobs:
         env:
           DOLDOL_SETUP_TOKEN: ${{ secrets.DOLDOL_SETUP_TOKEN }}
           KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-          KEYSTORE_B64: ${{ steps.generate.outputs.keystore_base64 }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
