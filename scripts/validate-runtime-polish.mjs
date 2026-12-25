@@ -207,6 +207,7 @@ assert.ok(factory.includes('machine-presentation.js?v=1') &&
   "The machine inspector must use the shared, presentation-only machine status policy.");
 assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("lastMachineTelemetryUpdate>=500") &&
+  factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
 assert.ok(factory.includes('world3d.js?v=43') &&
@@ -215,7 +216,7 @@ assert.ok(factory.includes('world3d.js?v=43') &&
   "The machine renderer must load the shared status animation and physical beacon.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=115"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=116"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
   factory.includes('orientation.lock("landscape")') &&
