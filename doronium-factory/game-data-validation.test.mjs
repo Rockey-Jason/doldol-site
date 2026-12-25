@@ -1,3 +1,5 @@
+import { DORONIUM_CANONICAL_VARIANTS } from "./doronium-manifest.js";
+import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_PACKAGE_TARGETS } from "./catalog.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateGameData } from "./game-data-validation.js";
@@ -39,4 +41,20 @@ test("validator detects duplicate IDs and research cycles",()=>{
   assert.ok(result.errors.some(x=>x.startsWith("duplicate-building-id:")));
   assert.ok(result.errors.some(x=>x.startsWith("duplicate-research-id:")));
   assert.ok(result.errors.some(x=>x.startsWith("research-cycle:")));
+});
+
+test("game data validator enforces the canonical Doronium manifest",()=>{
+  const doroniumManifest={
+    resources:CATALOG_ITEMS,
+    recipes:CATALOG_RECIPES,
+    modelIDs:DORONIUM_CANONICAL_VARIANTS.map(item=>item.id),
+    modelShapes:Object.fromEntries(DORONIUM_CANONICAL_VARIANTS.map(item=>[item.id,item.shape])),
+    packageTargets:CATALOG_PACKAGE_TARGETS
+  };
+  const valid=validateGameData({...good,doroniumManifest});
+  assert.equal(valid.valid,true,valid.errors.join("\\n"));
+  assert.equal(valid.doroniumManifest.valid,true);
+  const invalid=validateGameData({...good,doroniumManifest:{...doroniumManifest,modelIDs:[]}});
+  assert.equal(invalid.valid,false);
+  assert.ok(invalid.errors.includes("doronium-missing-3d-model:doronium_normal"));
 });
