@@ -782,3 +782,33 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .industrial-floor-buy{margin-left:auto;border-color:rgba(218,180,99,.42);color:#f3d48e;background:rgba(111,79,37,.24)}
 .industrial-floor-tab:hover,.industrial-floor-buy:hover{border-color:#e5c47e;filter:brightness(1.12)}
 @media(max-width:620px){.industrial-floor-controls{gap:5px}.industrial-floor-tab,.industrial-floor-buy{padding:7px 9px;font-size:10px}.industrial-floor-buy{margin-left:0;flex:1 1 100%}}
+
+/* Hands-on first Doronium production guide */
+.doronium-tutorial{position:absolute;z-index:12;right:14px;bottom:54px;width:min(360px,calc(100% - 28px));pointer-events:none;animation:dori-guide-in .28s cubic-bezier(.2,.8,.2,1)}
+.doronium-tutorial[hidden]{display:none}
+.doronium-tutorial-card{pointer-events:auto;padding:13px 14px;border:1px solid #b99555aa;border-radius:14px;background:linear-gradient(145deg,#132b40f5,#091a2af5 72%);box-shadow:0 16px 46px #0009,inset 0 1px #ffffff14;backdrop-filter:blur(16px)}
+.doronium-tutorial-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;border-bottom:1px solid #d5b87538;color:#dfc486;font-size:8px;letter-spacing:1.3px}
+.doronium-tutorial-header b{font-size:9px;color:#f3ddaa;letter-spacing:.5px;white-space:nowrap}
+.doronium-tutorial-content{display:flex;align-items:flex-start;gap:11px;padding:12px 0 10px}
+.doronium-tutorial-icon{width:39px;height:39px;flex:none;display:grid;place-items:center;border:1px solid #d2ac604d;border-radius:11px;background:linear-gradient(145deg,#29465b,#14283a);font-size:21px;box-shadow:inset 0 1px #ffffff18}
+.doronium-tutorial-copy{min-width:0;flex:1}
+.doronium-tutorial-copy strong{display:block;color:#f4e6c8;font-size:12px;line-height:1.4}
+.doronium-tutorial-copy p{margin:5px 0 0;color:#a9c0cf;font-size:9px;line-height:1.6}
+.doronium-tutorial-progress{height:4px;overflow:hidden;border-radius:99px;background:#1d3549}
+.doronium-tutorial-progress i{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#69c8d8,#f0cf87);box-shadow:0 0 12px #eac77788;transition:width .28s}
+.doronium-tutorial-actions{display:flex;gap:7px;margin-top:11px}
+.doronium-tutorial-actions button{min-height:31px;padding:7px 10px;border:1px solid #b8965b8c;border-radius:8px;background:linear-gradient(135deg,#e7c782,#b88943);color:#182332;font-size:9px;font-weight:800}
+.doronium-tutorial-actions button:last-child{border-color:#35546a;background:#122a3d;color:#a9c0cf}
+.doronium-tutorial.is-complete .doronium-tutorial-card{border-color:#68cdb1aa;box-shadow:0 16px 46px #0009,0 0 25px #58c8ad22}
+.doronium-tutorial.is-complete .doronium-tutorial-header{color:#9be2c7}
+@keyframes dori-guide-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:560px){
+ .doronium-tutorial{right:8px;bottom:49px;width:min(340px,calc(100% - 16px))}
+ .doronium-tutorial-card{padding:10px 11px;border-radius:12px}
+ .doronium-tutorial-content{gap:8px;padding:9px 0}
+ .doronium-tutorial-icon{width:33px;height:33px;font-size:18px}
+ .doronium-tutorial-copy strong{font-size:10px}
+ .doronium-tutorial-copy p{font-size:8px;line-height:1.5}
+ .doronium-tutorial-actions button{min-height:29px;padding:6px 8px;font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){.doronium-tutorial{animation:none}.doronium-tutorial-progress i{transition:none}}
