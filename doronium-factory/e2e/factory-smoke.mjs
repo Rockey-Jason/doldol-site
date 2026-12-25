@@ -178,6 +178,24 @@ try {
   assert.ok(objectiveLayout.width <= 200, "The active objective panel must be substantially narrower");
   assert.ok(objectiveLayout.left <= 14 && objectiveLayout.top < 90,
     "The active objective panel must stay in the upper-left corner");
+  const editionFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.doroniumEditionProductionFlowTest());
+  assert.equal(editionFlow.specialLocked, "LOCKED_CONTRACT",
+    "Special Edition production must remain locked before the security contract is delivered");
+  assert.equal(editionFlow.specialInputsPreserved, true,
+    "A locked edition recipe must not consume any input materials");
+  assert.equal(editionFlow.specialSerialCommitted, true);
+  assert.equal(editionFlow.specialOutputSerial, "SED-00001");
+  assert.equal(editionFlow.specialCounter, 1);
+  assert.equal(editionFlow.lineRepair, true,
+    "The Legacy Batch Line must be repaired through its actual machine interaction");
+  assert.equal(editionFlow.limitedContractLocked, true,
+    "Limited Edition production must remain locked until its contract is delivered");
+  assert.equal(editionFlow.limitedInputsPreserved, true);
+  assert.equal(editionFlow.limitedUnlocked, true,
+    "The Limited Edition recipe may enter WAITING_INPUT only after the campaign gates are satisfied");
+  assert.equal(editionFlow.supplyCapBlocked, true,
+    "The 101st Special Edition production job must be blocked");
+  assert.equal(editionFlow.editionValidation.valid, true);
   const firstDoronium = await desktop.evaluate(() => window.__doroniumFactoryTest.doroniumTutorialProductionFlowTest());
   assert.equal(firstDoronium.fur, 0, "The real enchantment recipe must consume the naturally collected Dori fur");
   assert.equal(firstDoronium.meat, 0, "The real enchantment recipe must consume the naturally collected meat-tree drop");
