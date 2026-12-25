@@ -268,8 +268,8 @@ addRecipe("transmitter","송신기 조립","crafting",{copperWire:8,ironPlate:5,
 
 
 /* Doronium origin story and the requested progression chain */
-addRecipe("dori_hair_enchantment","돌이 털 인챈트","crafting",{doriMeat:1,doriFur:1},"enchantedDoriMeat",1,8,null,null);
-addRecipe("basic_doronium","돌이 고기 압축","compressor",{doriMeat:1},"doronium_normal",1,18,1000,180,{requiresNonSynthetic:true});
+addRecipe("dori_hair_enchantment","돌이 털 인챈트","crafting",{doriMeat:1,doriFur:1},"enchantedDoriMeat",1,8,null,null,{requiresNonSynthetic:true});
+addRecipe("basic_doronium","인챈트 돌이고기 압축","compressor",{enchantedDoriMeat:1},"doronium_normal",1,18,180,20,{requiresNonSynthetic:true,temperatureRampPerSecond:60,pressureRampPerSecond:10});
 addRecipe("doronium_10_to_1","돌이 털 인챈트 고기 10:1 압축","doronium_compressor",{enchantedDoriMeat:10},"doronium_normal",1,24,1000,180,{requiresNonSynthetic:true});
 addRecipe("yellow_doronium","황다도로늄 합성","ultra_compressor",{doronium_normal:1,gold:2,quartz:1},"doronium_yellow",1,45,700,300,{requiresNonSynthetic:true,allowSyntheticInput:false});
 addRecipe("ultra_doronium","울트라 도로늄 합성","ultra_compressor",{doronium_normal:3,diamond:1,titaniumPlate:2},"doronium_ultra",1,90,1200,1000,{requiresNonSynthetic:true,allowSyntheticInput:false});

@@ -6,7 +6,7 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=27/);
+  assert.match(html, /factory\.css\?v=28/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);

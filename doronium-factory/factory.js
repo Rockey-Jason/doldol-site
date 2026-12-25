@@ -31,6 +31,7 @@ let gameSessionStarted = E2E_MODE;
 let savedPauseStateBeforeMenu = false;
 let pendingStoryAction = "none";
 let storyActionsBound = false;
+let doroniumTutorialCollapsed = false;
 let activeModalActions = [];
 let modalActionsBound = false;
 const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
@@ -105,12 +106,14 @@ const BUILDINGS=[
 {id:"minerCopper",name:"구리 채굴기",icon:"🟠",cat:"resource",cost:205,materials:{wood:8,stone:5,copperOre:2},desc:"구리 광맥에서 구리 광석을 자동 채굴합니다.",unlock:"mining",kind:"miner",resource:"copperOre",power:2},
 {id:"minerCoal",name:"심층 석탄 채굴기",icon:"⬛",cat:"resource",cost:240,materials:{wood:8,ironPlate:2},desc:"석탄 광맥을 자동 채굴합니다.",unlock:"mining",kind:"miner",resource:"coal",power:3},
 {id:"doriFarm",name:"돌이고기 자동 수확기",icon:"🌳",cat:"resource",cost:290,materials:{wood:8,stone:6,ironPlate:2},desc:"중앙 고기가 자라는 나무에 연결해 60초마다 돌이고기 1개를 자동 수확합니다. 식량·물·생존 수치 없이 전력만 사용합니다.",unlock:"bio",kind:"doriFarm",power:2},
+{id:"doriEnchanter",name:"돌이 인챈트 작업대",icon:"✨",cat:"process",cost:65,materials:{wood:4,stone:4},desc:"돌이고기 1개와 돌이 털 1개를 결합해 인챈트 돌이고기 1개를 만듭니다. 첫 도로늄 생산을 위한 무전력 기초 설비입니다.",unlock:null,kind:"machine",power:0,defaultRecipe:"dori_hair_enchantment"},
+{id:"starterDoroniumPress",name:"초기 도로늄 압축기",icon:"🔷",cat:"process",cost:95,materials:{wood:6,stone:4,ironOre:2},desc:"인챈트 돌이고기 1개를 저압·저온 공정으로 압축해 일반 도로늄 1개를 만듭니다. 연구나 발전기 없이 첫 생산을 시작할 수 있습니다.",unlock:null,kind:"machine",power:0,defaultRecipe:"basic_doronium"},
 {id:"smelter",name:"고온 제련로",icon:"🔥",cat:"process",cost:280,materials:{stone:10,ironOre:6},desc:"철광석 2개와 석탄 1개를 철판 1개로 제련합니다.",unlock:null,kind:"machine",power:4,recipe:"smelt"},
 {id:"wiremill",name:"전선 압연기",icon:"〰️",cat:"process",cost:250,materials:{wood:8,stone:4},desc:"구리 광석 1개를 전선 2개로 가공합니다.",unlock:null,kind:"machine",power:3,recipe:"wire"},
 {id:"assembler",name:"회로 조립기",icon:"▦",cat:"process",cost:430,materials:{ironPlate:4,wire:5},desc:"철판 1개와 전선 2개로 산업 회로를 조립합니다.",unlock:"mechanical",kind:"machine",power:5,recipe:"circuit"},
 {id:"lab",name:"기술 연구소",icon:"🔬",cat:"advanced",cost:360,materials:{ironPlate:4,wire:3},desc:"산업 회로와 자금을 사용해 신기술을 연구합니다.",unlock:null,kind:"lab",power:4},
 {id:"market",name:"산업 거래소",icon:"⚖️",cat:"logistics",cost:180,materials:{wood:8,ironPlate:2},desc:"인접한 벨트의 생산품을 자동 판매합니다. 일반 거래소 가격의 80%를 지급합니다.",unlock:null,kind:"market",power:0},
-{id:"reactor",name:"도로늄 압력 반응로",icon:"🔷",cat:"advanced",cost:1450,materials:{ironPlate:12,circuit:8,wire:6},desc:"비합성 돌이 고기 10개를 고온·고압 공명 공정으로 합성해 일반 도로늄 1개를 만듭니다.",unlock:"doronium",kind:"reactor",power:14,recipe:"doronium"},
+{id:"reactor",name:"도로늄 압력 반응로",icon:"🔷",cat:"advanced",cost:1450,materials:{ironPlate:12,circuit:8,wire:6},desc:"비합성 돌이고기 10개를 고온·고압 공명 공정으로 합성해 일반 도로늄 1개를 만듭니다.",unlock:"doronium",kind:"reactor",power:14,recipe:"doronium"},
 {id:"variantLab",name:"결정 변환 연구로",icon:"💎",cat:"advanced",cost:2600,materials:{ironPlate:20,circuit:12,quartz:8},desc:"일반 도로늄을 14가지 특수 결정 계열로 변환합니다. 설비를 선택해 제조 레시피를 설정하세요.",unlock:"variant",kind:"variant",power:18},
 {id:"cooling",name:"초전도 냉각탑",icon:"❄️",cat:"power",cost:950,materials:{ironPlate:10,circuit:4},desc:"고압 설비와 퓨전 반응로의 열을 안정화합니다.",unlock:"pressure",kind:"cooling",power:5},
 {id:"fusion",name:"인피니티 퓨전 설비",icon:"🌌",cat:"advanced",cost:12000,materials:{ironPlate:100,circuit:50,quartz:30},desc:"15종의 정식 도로늄을 각 100개씩 투입해 7단계 퓨전을 수행합니다.",unlock:"fusion",kind:"fusion",power:40},
@@ -227,16 +230,18 @@ if(!CATALOG_VALIDATION.valid)console.error("Doronium catalogue validation failed
 const DATA_VALIDATION=validateGameData({resources:RESOURCE,recipes:RECIPES,variantRecipes:VARIANT_RECIPES,buildings:BUILDINGS,research:RESEARCH});
 if(!DATA_VALIDATION.valid)console.error("Doronium Factory data validation failed",DATA_VALIDATION.errors);
 const QUESTS=[
-{id:"q1",chapter:0,title:"돌이의 생산 원료",desc:"돌이에게서 돌이 털 1개를 얻고, 고기가 자라는 나무에서 돌이고기 1개를 수확하세요.",reward:250,check:s=>(s.stats.gathered.doriFur||0)>=1&&(s.stats.gathered.doriMeat||0)>=1,progress:s=>Math.min(1,s.stats.gathered.doriFur||0)+Math.min(1,s.stats.gathered.doriMeat||0),max:2,orbit:"“원료 공급원이 확인되었습니다. 이제 실제 공장 부지를 확보하세요.”"},
-{id:"q2",chapter:0,title:"첫 번째 공장 부지",desc:"공장 확장에서 새 부지 1칸을 구매하고 산업 창고를 설치하세요.",reward:400,check:s=>(s.industrial?.ownedPlots?.length||0)>=5&&hasBuilding(s,"storage"),progress:s=>Math.min(1,Math.max(0,(s.industrial?.ownedPlots?.length||0)-4))+(hasBuilding(s,"storage")?1:0),max:2,orbit:"“첫 번째 생산 부지가 확보되었습니다. 다음은 전력과 자동화입니다.”"},
-{id:"q3",chapter:0,title:"전력과 자동화 라인",desc:"태양광 발전기를 설치하고 컨베이어와 제련로를 연결해 철판 5개를 생산하세요.",reward:650,check:s=>hasBuilding(s,"solar")&&s.buildings.some(b=>isBeltType(b.type))&&hasBuilding(s,"smelter")&&(s.stats.produced.ironPlate||0)>=5,progress:s=>Math.min(1,s.stats.built.solar||0)+Math.min(1,s.buildings.some(b=>isBeltType(b.type))?1:0)+Math.min(1,s.stats.built.smelter||0)+Math.min(5,s.stats.produced.ironPlate||0),max:8,orbit:"“전력과 물류망이 연결되었습니다. 첫 번째 완제품 생산이 확인되었습니다.”"},
-{id:"q4",chapter:1,title:"생체 에너지의 흔적",desc:"돌이고기 자동 수확기를 설치하고 돌이고기 10개를 수확하세요.",reward:900,check:s=>hasBuilding(s,"doriFarm")&&(s.stats.produced.doriMeat||0)>=10,progress:s=>Math.min(1,s.stats.built.doriFarm||0)+Math.min(10,s.stats.produced.doriMeat||0),max:11,orbit:"“분석 결과, 이 식물의 열매는 특이한 분자 에너지 구조를 가지고 있습니다.”"},
-{id:"q5",chapter:2,title:"푸른 물질의 정체",desc:"도로늄 공명 이론을 연구하고 일반 도로늄을 처음 합성하세요.",reward:1600,check:s=>s.research.includes("doronium")&&(s.stats.produced.doronium_normal||0)>=1,progress:s=>(s.research.includes("doronium")?1:0)+Math.min(1,s.stats.produced.doronium_normal||0),max:2,orbit:"“Unknown material detected. Designation: DORONUM.”"},
-{id:"q6",chapter:2,title:"결정의 다변화",desc:"결정 변환 연구로를 건설하고 특수 도로늄 3종을 제조하세요.",reward:2600,check:s=>hasBuilding(s,"variantLab")&&VARIANTS.filter(id=>id!=="doronium_normal"&&(s.stats.produced[id]||0)>0).length>=3,progress:s=>Math.min(3,VARIANTS.filter(id=>id!=="doronium_normal"&&(s.stats.produced[id]||0)>0).length)+(hasBuilding(s,"variantLab")?1:0),max:4,orbit:"“15개의 결정 공명 계열이 확인되었습니다. 최초 공장의 기록과 일치합니다.”"},
-{id:"q7",chapter:3,title:"인피니티 프로젝트",desc:"인피니티 퓨전 이론을 연구하고 퓨전 설비를 건설하세요.",reward:6000,check:s=>s.research.includes("fusion")&&hasBuilding(s,"fusion"),progress:s=>(s.research.includes("fusion")?1:0)+(hasBuilding(s,"fusion")?1:0),max:2,orbit:"“INFINITE PROJECT identified. 행성 에너지 네트워크 자료를 복구했습니다.”"},
-{id:"q8",chapter:3,title:"완벽한 재료",desc:"정식 도로늄 15종을 각각 100개씩 확보하세요. 모든 재료는 품질·순도 90 이상이어야 합니다.",reward:12000,check:s=>VARIANTS.every(id=>(s.inventory[id]||0)>=100&&quality(s,id)>=90&&purity(s,id)>=90&&!synthetic(s,id)),progress:s=>VARIANTS.filter(id=>(s.inventory[id]||0)>=100&&quality(s,id)>=90&&purity(s,id)>=90&&!synthetic(s,id)).length,max:15,orbit:"“모든 입력 결정의 순도와 품질이 기준을 통과했습니다. 퓨전을 시작할 수 있습니다.”"},
-{id:"q9",chapter:4,title:"인피니티 결정화",desc:"7단계 퓨전을 완료해 인피니티 도로늄을 제작하세요.",reward:25000,check:s=>(s.inventory.infinity||0)>=1||s.fusionDone,progress:s=>s.fusionDone?1:0,max:1,orbit:"“Infinity Doronum secured. 이제 포장·출하와 공장 확장을 완성하세요.”"},
-{id:"q10",chapter:4,title:"인피니티 산업단지",desc:"인피니티 퓨전을 완료하고 공장 부지 12칸 이상을 확보해 생산 시설을 확장하세요.",reward:100000,check:s=>s.fusionDone===true&&(s.industrial?.ownedPlots?.length||0)>=12,progress:s=>(s.fusionDone?1:0)+Math.min(1,Math.floor((s.industrial?.ownedPlots?.length||0)/12)),max:2,orbit:"“INFINITE INDUSTRY COMPLETE. 모든 생산·물류 시스템이 정상 가동 중입니다.”"}
+{id:"q1",chapter:0,title:"돌이의 생산 원료",desc:"돌이에게서 돌이 털 1개를 얻고, 고기가 자라는 나무에서 돌이고기 1개를 수확하세요.",reward:250,check:s=>(s.stats.gathered.doriFur||0)>=1&&(s.stats.gathered.doriMeat||0)>=1,progress:s=>Math.min(1,s.stats.gathered.doriFur||0)+Math.min(1,s.stats.gathered.doriMeat||0),max:2,orbit:"“원료 공급원이 확인되었습니다. 이제 인챈트 생산을 시작하세요.”"},
+{id:"q2",chapter:0,title:"첫 인챈트 원료",desc:"돌이 인챈트 작업대를 설치하고 인챈트 돌이고기 1개를 만들어 창고로 회수하세요.",reward:400,check:s=>hasBuilding(s,"doriEnchanter")&&(s.inventory.enchantedDoriMeat||0)>=1,progress:s=>Math.min(1,s.stats.built.doriEnchanter||0)+Math.min(1,s.inventory.enchantedDoriMeat||0),max:2,orbit:"“인챈트 원료가 완성되었습니다. 이제 이것을 압축해 첫 도로늄을 만드세요.”"},
+{id:"q3",chapter:0,title:"첫 번째 도로늄",desc:"초기 도로늄 압축기를 설치해 인챈트 돌이고기 1개로 일반 도로늄 1개를 만들고 창고로 회수하세요.",reward:650,check:s=>hasBuilding(s,"starterDoroniumPress")&&(s.inventory.doronium_normal||0)>=1,progress:s=>Math.min(1,s.stats.built.starterDoroniumPress||0)+Math.min(1,s.inventory.doronium_normal||0),max:2,orbit:"“일반 도로늄이 탄생했습니다. 이제 전력·물류·연구로 생산을 확장할 수 있습니다.”"},
+{id:"q4",chapter:0,title:"첫 산업 부지 확장",desc:"공장 확장에서 기존 시작 부지 외에 새 부지 1칸을 해금하고 산업 창고를 설치하세요.",reward:400,check:s=>(s.industrial?.ownedPlots?.length||0)>=7&&hasBuilding(s,"storage"),progress:s=>Math.min(1,Math.max(0,(s.industrial?.ownedPlots?.length||0)-6))+(hasBuilding(s,"storage")?1:0),max:2,orbit:"“원료와 완제품을 보관할 공간이 확보되었습니다. 다음은 전력과 제련 라인입니다.”"},
+{id:"q5",chapter:0,title:"전력과 자동화 라인",desc:"태양광 발전기와 컨베이어, 제련로를 설치하고 철판 5개를 생산하세요.",reward:650,check:s=>hasBuilding(s,"solar")&&s.buildings.some(b=>isBeltType(b.type))&&hasBuilding(s,"smelter")&&(s.stats.produced.ironPlate||0)>=5,progress:s=>Math.min(1,s.stats.built.solar||0)+Math.min(1,s.buildings.some(b=>isBeltType(b.type))?1:0)+Math.min(1,s.stats.built.smelter||0)+Math.min(5,s.stats.produced.ironPlate||0),max:8,orbit:"“전력과 물류망이 연결되었습니다. 이제 생체 원료 공급을 자동화할 수 있습니다.”"},
+{id:"q6",chapter:1,title:"생체 에너지의 흔적",desc:"연구소에서 돌이 생체 에너지 연구를 완료한 뒤 돌이고기 자동 수확기를 설치하고 돌이고기 10개를 수확하세요.",reward:900,check:s=>s.research.includes("bio")&&hasBuilding(s,"doriFarm")&&(s.stats.produced.doriMeat||0)>=10,progress:s=>Math.min(1,s.research.includes("bio")?1:0)+Math.min(1,s.stats.built.doriFarm||0)+Math.min(10,s.stats.produced.doriMeat||0),max:12,orbit:"“분석 결과, 이 식물의 열매는 특이한 분자 에너지 구조를 가지고 있습니다.”"},
+{id:"q7",chapter:2,title:"고압 도로늄 공명",desc:"도로늄 공명 이론을 연구하고 고급 도로늄 압력 반응로를 설치해 일반 도로늄을 추가 생산하세요.",reward:1600,check:s=>s.research.includes("doronium")&&hasBuilding(s,"reactor")&&(s.stats.produced.doronium_normal||0)>=2,progress:s=>(s.research.includes("doronium")?1:0)+(hasBuilding(s,"reactor")?1:0)+Math.min(1,Math.max(0,(s.stats.produced.doronium_normal||0)-1)),max:3,orbit:"“고압 공명 반응로가 가동됩니다. 이제 결정 계열을 확장할 수 있습니다.”"},
+{id:"q8",chapter:2,title:"결정의 다변화",desc:"결정 변환 연구로를 건설하고 특수 도로늄 3종을 제조하세요.",reward:2600,check:s=>hasBuilding(s,"variantLab")&&VARIANTS.filter(id=>id!=="doronium_normal"&&(s.stats.produced[id]||0)>0).length>=3,progress:s=>Math.min(3,VARIANTS.filter(id=>id!=="doronium_normal"&&(s.stats.produced[id]||0)>0).length)+(hasBuilding(s,"variantLab")?1:0),max:4,orbit:"“15개의 결정 공명 계열이 확인되었습니다. 최초 공장의 기록과 일치합니다.”"},
+{id:"q9",chapter:3,title:"인피니티 프로젝트",desc:"인피니티 퓨전 이론을 연구하고 퓨전 설비를 건설하세요.",reward:6000,check:s=>s.research.includes("fusion")&&hasBuilding(s,"fusion"),progress:s=>(s.research.includes("fusion")?1:0)+(hasBuilding(s,"fusion")?1:0),max:2,orbit:"“INFINITE PROJECT identified. 행성 에너지 네트워크 자료를 복구했습니다.”"},
+{id:"q10",chapter:3,title:"완벽한 재료",desc:"정식 도로늄 15종을 각각 100개씩 확보하세요. 모든 재료는 품질·순도 90 이상이어야 합니다.",reward:12000,check:s=>VARIANTS.every(id=>(s.inventory[id]||0)>=100&&quality(s,id)>=90&&purity(s,id)>=90&&!synthetic(s,id)),progress:s=>VARIANTS.filter(id=>(s.inventory[id]||0)>=100&&quality(s,id)>=90&&purity(s,id)>=90&&!synthetic(s,id)).length,max:15,orbit:"“모든 입력 결정의 순도와 품질이 기준을 통과했습니다. 퓨전을 시작할 수 있습니다.”"},
+{id:"q11",chapter:4,title:"인피니티 결정화",desc:"7단계 퓨전을 완료해 인피니티 도로늄을 제작하세요.",reward:25000,check:s=>(s.inventory.infinity||0)>=1||s.fusionDone,progress:s=>s.fusionDone?1:0,max:1,orbit:"“Infinity Doronium secured. 이제 포장·출하와 공장 확장을 완성하세요.”"},
+{id:"q12",chapter:4,title:"인피니티 산업단지",desc:"인피니티 퓨전을 완료하고 공장 부지 12칸 이상을 확보해 생산 시설을 확장하세요.",reward:100000,check:s=>s.fusionDone===true&&(s.industrial?.ownedPlots?.length||0)>=12,progress:s=>(s.fusionDone?1:0)+Math.min(1,Math.floor((s.industrial?.ownedPlots?.length||0)/12)),max:2,orbit:"“INFINITE INDUSTRY COMPLETE. 모든 생산·물류 시스템이 정상 가동 중입니다.”"}
 ];
 function hasBuilding(s,id){return s.buildings.some(b=>b.type===id)}
 function isBeltType(type){return type==="belt"||type==="beltAdaptive"||type==="catalog_maglev_conveyor"||Object.prototype.hasOwnProperty.call(INDUSTRIAL_BELT_BUILDINGS,type)}
@@ -245,14 +250,14 @@ function activeFactoryFloor(){return Math.max(0,Math.min((Number(S.industrial?.u
 function buildingIndexKey(x,y,floor=activeFactoryFloor()){return String(Math.max(0,Math.floor(Number(floor)||0)))+":"+surfaceKey(x,y)}
 function surfaceElevation(x,y){const v=S.flattened?.[surfaceKey(Math.floor(x+.5),Math.floor(y+.5))];return v&&Number.isFinite(v.height)?v.height:terrainHeightAt(x,y)}
 function hasFoundation(x,y){const k=surfaceKey(x,y);return !!S.flattened?.[k]&&!!S.foundation?.[k]}
-function notifyNewMission(q){if(!q||E2E_MODE)return;const el=$("mission-alert");if(!el)return;el.innerHTML='<div class="mission-alert-kicker">ORBIT · MISSION CONTROL</div><strong>신규 임무 등록</strong><span>'+q.title+'</span>';el.classList.remove("mission-alert-out","mission-alert-in");void el.offsetWidth;el.classList.add("mission-alert-in");setTimeout(()=>{el.classList.remove("mission-alert-in");el.classList.add("mission-alert-out")},1700);setTimeout(()=>el.classList.remove("mission-alert-out"),2450);setTimeout(()=>{const hud=$("active-mission-hud");if(hud){hud.innerHTML='<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>';hud.classList.remove("mission-hud-visible");void hud.offsetWidth;hud.classList.add("mission-hud-visible")}},1850)}
+function notifyNewMission(q){if(!q||E2E_MODE||isDoroniumTutorialActive())return;const el=$("mission-alert");if(!el)return;el.innerHTML='<div class="mission-alert-kicker">ORBIT · MISSION CONTROL</div><strong>신규 임무 등록</strong><span>'+q.title+'</span>';el.classList.remove("mission-alert-out","mission-alert-in");void el.offsetWidth;el.classList.add("mission-alert-in");setTimeout(()=>{el.classList.remove("mission-alert-in");el.classList.add("mission-alert-out")},1700);setTimeout(()=>el.classList.remove("mission-alert-out"),2450);setTimeout(()=>{const hud=$("active-mission-hud");if(hud){hud.innerHTML='<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>';hud.classList.remove("mission-hud-visible");void hud.offsetWidth;hud.classList.add("mission-hud-visible")}},1850)}
 let storySceneIndex=0;
 const DORONIUM_PROLOGUE=[
  {art:1,icon:"🏭",eyebrow:"THE FACTORY AWAKENS",title:"버려진 생산 기지가 다시 깨어났습니다",text:"오랫동안 멈춰 있던 산업 단지가 새로운 운영자를 기다리고 있었습니다. 설비와 전력망을 다시 연결하면 도로늄 생산을 시작할 수 있습니다.",speaker:"산업 기록",line:"“시설을 복구하고 생산 라인을 연결하세요. 이곳을 가장 정교한 공장으로 만들어 봅시다.”"},
  {art:2,icon:"🐕",eyebrow:"DORI · THE ORIGINAL SOURCE",title:"돌이가 공장의 첫 생산 파트너가 되었습니다",text:"돌이는 공장 부지 한쪽에서 사람들을 기다리고 있었습니다. 돌이에게서 얻는 특별한 털은 도로늄을 만드는 데 필요한 핵심 원료입니다.",speaker:"운영 매뉴얼",line:"돌이에게 인사하면 돌이 털을 얻을 수 있습니다. 털은 창고에 쌓이고 생산 공정에서 사용됩니다."},
  {art:3,icon:"🌳",eyebrow:"THE MEAT-GROWING TREE",title:"고기가 자라는 나무가 발견되었습니다",text:"중앙 생산 구역에는 특별한 나무가 자라고 있습니다. 일정한 시간이 지나면 나무에서 돌이고기를 수확할 수 있습니다. 물이나 생존 수치는 필요하지 않습니다.",speaker:"생산 기록",line:"고기가 자라는 나무 → 돌이고기 수확 → 원료 창고 보관."},
  {art:4,icon:"✨",eyebrow:"ENCHANTED MATERIAL",title:"돌이 털과 돌이고기를 결합합니다",text:"돌이고기와 돌이 털을 정밀하게 조합하면 인챈트 원료가 만들어집니다. 이 재료가 도로늄 제조의 첫 번째 생산 단계입니다.",speaker:"공정 설명서",line:"돌이고기 1개 + 돌이 털 1개 → 인챈트 돌이고기 1개."},
- {art:5,icon:"🔷",eyebrow:"THE FIRST DORONIUM",title:"압축 공정에서 일반 도로늄이 탄생합니다",text:"인챈트 원료를 압축 설비에 투입하고 온도와 압력을 맞추면 일반 도로늄이 만들어집니다. 생산 설비와 전력, 물류를 연결해 공정을 자동화하세요.",speaker:"연구 기록",line:"인챈트 돌이고기 10개 → 정밀 압축 → 일반 도로늄 1개."},
+ {art:5,icon:"🔷",eyebrow:"THE FIRST DORONIUM",title:"압축 공정에서 일반 도로늄이 탄생합니다",text:"인챈트 원료를 압축 설비에 투입하고 온도와 압력을 맞추면 일반 도로늄이 만들어집니다. 생산 설비와 전력, 물류를 연결해 공정을 자동화하세요.",speaker:"연구 기록",line:"첫 생산: 인챈트 돌이고기 1개 → 초기 압축기 → 일반 도로늄 1개. 고급 반응로는 비합성 돌이고기 10개를 고온·고압으로 공명 합성합니다."},
  {art:6,icon:"💎",eyebrow:"FIFTEEN CRYSTAL FAMILIES",title:"도로늄은 여러 가지 결정으로 확장됩니다",text:"일반 도로늄은 열, 냉각, 압력, 광학, 합금과 공명 공정을 거쳐 서로 다른 성질의 결정으로 변환됩니다. 각 공정에는 전용 설비와 레시피가 필요합니다.",speaker:"결정 도감",line:"15종의 도로늄 계열을 연구하고 품질과 생산 효율을 높이세요."},
  {art:7,icon:"📦",eyebrow:"AUTOMATION & SHIPPING",title:"컨테이너 벨트와 포장 설비가 공장을 연결합니다",text:"생산품을 벨트로 운송하고 저장 창고에 모은 뒤 세 단계 포장 설비를 거쳐 항구로 보낼 수 있습니다. 산업 판매소에서는 필요한 기본 자재를 확보할 수 있습니다.",speaker:"물류 운영실",line:"생산 → 운송 → 저장 → 1·2·3차 포장 → 항구 출하."},
  {art:8,icon:"♾️",eyebrow:"YOUR INFINITE INDUSTRY",title:"이제 당신만의 도로늄 공장을 완성하세요",text:"중앙 부지에서 시작해 8×8 공장 부지를 하나씩 구매하고 설비를 확장하세요. 전력과 컨베이어를 최적화하고 15종의 도로늄을 각 100개씩 모아 인피니티 퓨전에 도전하세요.",speaker:"공장 설립 선언",line:"무한히 확장되는 공장. 정밀한 자동화. 최종 목표는 인피니티 도로늄입니다."}
@@ -377,7 +382,7 @@ function startGameSession(options={}){
  S.paused=options.preservePause?!!savedPauseStateBeforeMenu:false;
  S.campaign??={};if(hasViewedStory())S.campaign.storySeenEver=true;S.campaign.started=true;markDirty();
  hasExistingSave=saveHasProgress();
- renderHud();
+ renderHud();renderQuickObjectives();
  if(!S.paused&&getQuest())setTimeout(()=>notifyNewMission(getQuest()),350);
  // Starting a session must not seize the mouse or force fullscreen. The player
  // can enter immersive camera mode later by interacting with the 3D world.
@@ -455,7 +460,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,doroniumTutorialVersion:1,doroniumTutorialComplete:false,doroniumTutorialEnchantedCollected:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -629,6 +634,70 @@ function powerRatioForBuilding(building,power){
 function weatherNow(){const day=Math.floor(S.seconds/86400);return ["Clear","Clear","Rain","Clear","Storm","Clear","Snow"][day%7]}
 function revealAround(){if(S.player.layer==="mine")return;let changed=false;const radius=11*calculateSkillBonuses(S.skills).scannerRangeMultiplier,limit=radius*radius;for(let y=-Math.ceil(radius);y<=Math.ceil(radius);y++)for(let x=-Math.ceil(radius);x<=Math.ceil(radius);x++){if(x*x+y*y>limit)continue;const xx=S.player.x+x,yy=S.player.y+y;if(xx>=0&&yy>=0&&xx<WORLD_W&&yy<WORLD_H){const key=xx+","+yy;if(!S.seen[key]){S.seen[key]=true;changed=true}}}if(biomeAt(S.player.x,S.player.y)==="crystal")claimSkillPoint("EXPLORATION_CRYSTAL_CAVERN");if(changed)markVisibilityDirty()}
 function getQuest(){return S.questIndex>=QUESTS.length?null:QUESTS[S.questIndex]}
+const DORONIUM_TUTORIAL_STEPS=[
+ {id:"dori-fur",icon:"🐕",title:"돌이에게서 돌이 털을 모으세요",description:"돌이에게 다가가 상호작용하면 도로늄의 첫 번째 원료인 돌이 털을 1개 얻을 수 있습니다.",actionLabel:"돌이 위치 보기",target:{x:48,z:80},done:()=>Number(S.stats.gathered.doriFur||0)>=1},
+ {id:"dori-meat",icon:"🌳",title:"바닥에 떨어진 돌이고기를 수집하세요",description:"고기가 자라는 나무에서 돌이고기가 생성되면, 바닥에 떨어진 고기에 가까이 다가가 상호작용하세요.",actionLabel:"고기가 자라는 나무 보기",target:{x:56,z:80},done:()=>Number(S.stats.gathered.doriMeat||0)>=1},
+ {id:"enchanter-build",icon:"✨",title:"돌이 인챈트 작업대를 설치하세요",description:"건설 메뉴의 가공 탭에서 작업대를 선택하세요. 시작 부지에 설치할 수 있고 전력이나 연구가 필요하지 않습니다.",actionLabel:"작업대 건설 메뉴 열기",buildId:"doriEnchanter",done:()=>hasBuilding(S,"doriEnchanter")},
+ {id:"enchant",icon:"🪄",title:"인챈트 돌이고기를 생산하세요",description:"창고에 돌이 털 1개와 돌이고기 1개가 있으면 작업대가 자동으로 결합합니다. 작업대의 출력물을 회수하세요.",actionLabel:"인챈트 작업대 확인",machineId:"doriEnchanter",done:()=>Number(S.stats.produced.enchantedDoriMeat||0)>=1},
+ {id:"enchant-collect",icon:"📦",title:"인챈트 원료를 창고로 회수하세요",description:"작업대에 생성된 인챈트 돌이고기 1개를 '출력 회수' 버튼으로 창고에 넣으세요.",actionLabel:"인챈트 원료 회수하기",machineId:"doriEnchanter",done:()=>!!S.campaign?.doroniumTutorialEnchantedCollected||itemCount("enchantedDoriMeat")>=1},
+ {id:"press-build",icon:"🔷",title:"초기 도로늄 압축기를 설치하세요",description:"가공 탭에서 초기 도로늄 압축기를 설치하세요. 이 설비도 시작 재료만 사용하며 발전기나 연구가 필요하지 않습니다.",actionLabel:"초기 압축기 건설 메뉴 열기",buildId:"starterDoroniumPress",done:()=>hasBuilding(S,"starterDoroniumPress")},
+ {id:"doronium",icon:"⚗️",title:"첫 번째 일반 도로늄을 압축하세요",description:"인챈트 돌이고기 1개가 압축기에 자동 투입됩니다. 온도와 압력을 맞추는 동안 잠시 기다리면 일반 도로늄이 만들어집니다.",actionLabel:"도로늄 압축기 확인",machineId:"starterDoroniumPress",done:()=>Number(S.stats.produced.doronium_normal||0)>=1},
+ {id:"doronium-collect",icon:"💎",title:"첫 도로늄을 창고로 회수하세요",description:"압축기의 출력 버퍼에서 일반 도로늄을 회수하세요. 여기까지 완료하면 도로늄 공장의 첫 생산 라인이 완성됩니다.",actionLabel:"첫 도로늄 회수하기",machineId:"starterDoroniumPress",done:()=>itemCount("doronium_normal")>=1}
+];
+function isDoroniumTutorialActive(){return !!gameSessionStarted&&!S.campaign?.doroniumTutorialComplete}
+function getDoroniumTutorialIndex(){
+ const index=DORONIUM_TUTORIAL_STEPS.findIndex(step=>!step.done());
+ return index<0?DORONIUM_TUTORIAL_STEPS.length:index;
+}
+function revealTutorialPanel(name){
+ changePanel(name);controlPanelOpen=true;
+ $("control-column")?.classList.add("panel-open");$("game-menu-toggle")?.classList.add("active");
+ focusActivePanelTab();
+}
+function focusTutorialBuild(type){
+ activeCategory="process";
+ document.querySelectorAll(".category-chip").forEach(button=>button.classList.toggle("active",button.dataset.cat==="process"));
+ selectedBuilding=null;selectedBuild=type;revealTutorialPanel("build");renderBuildList();
+ toast("가공 설비를 확인한 뒤 '설치할 위치 선택'을 눌러 시작 부지에 배치하세요.");
+}
+function focusTutorialMachine(type){
+ const machine=S.buildings.find(building=>building.type===type);
+ if(!machine){focusTutorialBuild(type);return}
+ selectedBuild=null;selectedBuilding=machine.uid;
+ setViewMode("map");world3d.center?.(machine.x,machine.y);
+ revealTutorialPanel("factory");renderMachineDetails();drawWorld();
+}
+function focusDoroniumTutorialTarget(){
+ const step=DORONIUM_TUTORIAL_STEPS[getDoroniumTutorialIndex()];
+ if(!step){doroniumTutorialCollapsed=true;renderDoroniumTutorial();return}
+ if(step.target){
+  setViewMode("map");world3d.center?.(step.target.x,step.target.z);drawWorld();
+  toast(step.id==="dori-fur"?"돌이의 위치를 지도에 표시했습니다. 다가가 상호작용하세요.":"고기가 자라는 나무의 위치를 표시했습니다. 바닥의 돌이고기를 수집하세요.");
+  return;
+ }
+ if(step.buildId){focusTutorialBuild(step.buildId);return}
+ if(step.machineId){focusTutorialMachine(step.machineId);return}
+}
+function renderDoroniumTutorial(){
+ const root=$("doronium-tutorial"),reopen=$("doronium-tutorial-reopen");
+ if(!root)return;
+ if(!gameSessionStarted){root.hidden=true;if(reopen)reopen.hidden=true;return}
+ if(S.campaign&&!S.campaign.doroniumTutorialEnchantedCollected&&itemCount("enchantedDoriMeat")>0){S.campaign.doroniumTutorialEnchantedCollected=true;markDirty()}
+ let complete=!!S.campaign?.doroniumTutorialComplete,index=getDoroniumTutorialIndex();
+ if(!complete&&index>=DORONIUM_TUTORIAL_STEPS.length){
+  S.campaign.doroniumTutorialComplete=true;S.campaign.doroniumTutorialVersion=1;markDirty();complete=true;
+ }
+ const current=complete?null:DORONIUM_TUTORIAL_STEPS[index];
+ root.hidden=doroniumTutorialCollapsed;if(reopen)reopen.hidden=!doroniumTutorialCollapsed;
+ const icon=$("doronium-tutorial-icon"),title=$("doronium-tutorial-title"),description=$("doronium-tutorial-description"),counter=$("doronium-tutorial-counter"),fill=$("doronium-tutorial-fill"),action=$("doronium-tutorial-action");
+ if(icon)icon.textContent=complete?"💎":(current?.icon||"🔷");
+ if(title)title.textContent=complete?"첫 도로늄 생산 완료!":(current?.title||"도로늄 생산 준비");
+ if(description)description.textContent=complete?"돌이 털부터 일반 도로늄 회수까지 첫 생산 과정을 끝냈습니다. 이제 발전·물류·15종 결정 연구와 공장 확장을 진행하세요.":(current?.description||"첫 도로늄을 만드는 생산 과정을 진행하세요.");
+ if(counter)counter.textContent=complete?"완료 · 08 / 08":String(index+1).padStart(2,"0")+" / 08";
+ if(fill)fill.style.width=(complete?100:Math.round(index/DORONIUM_TUTORIAL_STEPS.length*100))+"%";
+ if(action){action.textContent=complete?"튜토리얼 닫기":(current?.actionLabel||"목표 확인");action.disabled=false}
+ root.classList.toggle("is-complete",complete);
+}
 function questCheck(){
  const q=getQuest();if(!q||S.victory)return;
  if(!q.check(S))return;
@@ -645,7 +714,7 @@ function questCheck(){
  if(!finalMission)setTimeout(()=>notifyNewMission(getQuest()),650);
 }
 function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory()}
-function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";
+function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";renderDoroniumTutorial();
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=S.activeTool==="axe"?"도끼 장착":"곡괭이 장착";renderMeatTreeStatus();
 }
 function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?'<span class="build-cost-item">'+renderIndustrialItemIcon(b.catalogItemId,22)+'<small>'+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요")+'</small></span>':Object.entries(b.materials||{}).map(([id,n])=>'<span class="build-cost-item">'+renderIndustrialItemIcon(id,20)+'<small>×'+fmt(n)+'</small></span>').join("");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+renderIndustrialItemIcon(b.catalogItemId||("machine_"+b.id),36)+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
@@ -1018,7 +1087,7 @@ function formatResearchTime(seconds){const total=Math.max(0,Math.ceil(seconds));
 function researchNeedsHTML(r){return Object.entries(r.need||{}).map(([id,n])=>{const item=RESOURCE[id],have=availableItemCount(S,id),ok=have>=n;return '<span class="research-resource '+(ok?"ready":"missing")+'"><b>'+'<i class="buffer-item-art">'+renderIndustrialItemIcon(id,22)+'</i> '+(item?.name||id)+'</b><small>필요 '+fmt(n)+'개 · 사용 가능 '+fmt(have)+'개'+(ok?"":" · 부족 "+fmt(n-have)+'개')+'</small></span>'}).join("")}
 function updateResearchCountdownDisplays(){if(!S.activeResearch)return;const r=RESEARCH.find(x=>x.id===S.activeResearch);if(!r)return;const label="남은 시간 "+formatResearchTime(researchRemaining(r));const node=$("research-countdown");if(node)node.textContent=label;const modal=$("building-research-countdown");if(modal)modal.textContent=label}
 function renderResearch(){const done=S.research.length;$("research-progress-label").textContent=done+" / "+RESEARCH.length;$("research-percent").textContent=Math.round(done/RESEARCH.length*100)+"%";$("research-progress-bar").style.width=done/RESEARCH.length*100+"%";$("research-tree").innerHTML=RESEARCH.map(r=>{const complete=S.research.includes(r.id),available=!complete&&(!r.requires||r.requires.every(id=>S.research.includes(id)));const active=S.activeResearch===r.id;return '<div class="research-node '+(complete?"complete":available?"available":"")+'"><span class="research-icon">'+r.icon+'</span><div class="research-info"><strong>'+r.name+'</strong><p>'+r.desc+'</p><div class="research-requirements">'+researchNeedsHTML(r)+'</div><small>연구 시간 '+r.time+'초 · 연구 비용 '+fmt(r.cost)+' D</small>'+(active?'<b class="research-countdown" id="research-countdown">남은 시간 '+formatResearchTime(researchRemaining(r))+'</b>':"")+'</div><button class="action-button '+(complete?"secondary":available?"":"secondary")+'" data-research="'+r.id+'" '+(!available||active?"disabled":"")+'>'+(complete?"완료":active?"연구 중":available?"연구 시작":"잠김")+'</button></div>'}).join("");document.querySelectorAll("[data-research]").forEach(btn=>btn.onclick=()=>startResearch(btn.dataset.research));renderSkillTree()}
-function renderMissions(){const chapters=["ACT I · THE RUINS","ACT II · HIDDEN INDUSTRY","ACT III · DORONUM TRUTH","ACT IV · INFINITE PROJECT","ACT V · LAST FACTORY"];const q=getQuest();const activeChapter=q?.chapter??4;$("orbit-level").textContent=String(Math.min(9,S.questIndex+1)).padStart(2,"0");$("story-chapters").innerHTML=chapters.map((c,i)=>'<div class="chapter-chip '+(i===activeChapter?"active":i<activeChapter?"complete":"")+'">'+c+'</div>').join("");const progress=q?Math.min(q.max,q.progress(S)):1;$("mission-list").innerHTML=QUESTS.map((m,i)=>'<div class="mission-card '+(i<S.questIndex?"completed":"")+'"><div class="mission-head"><strong>'+m.title+'</strong><span>'+(i<S.questIndex?"완료":i===S.questIndex?"진행 중":"잠김")+'</span></div><p>'+m.desc+'</p><div class="mission-reward">보상 · '+fmt(m.reward)+' D</div>'+(i===S.questIndex?'<div class="mission-progress"><i style="width:'+Math.round(progress/m.max*100)+'%"></i></div>':"")+'</div>').join("");if(q)$("orbit-dialogue").textContent=q.orbit}
+function renderMissions(){const chapters=["ACT I · THE RUINS","ACT II · HIDDEN INDUSTRY","ACT III · DORONUM TRUTH","ACT IV · INFINITE PROJECT","ACT V · LAST FACTORY"];const q=getQuest();const activeChapter=q?.chapter??4;$("orbit-level").textContent=String(Math.min(QUESTS.length,S.questIndex+1)).padStart(2,"0");$("story-chapters").innerHTML=chapters.map((c,i)=>'<div class="chapter-chip '+(i===activeChapter?"active":i<activeChapter?"complete":"")+'">'+c+'</div>').join("");const progress=q?Math.min(q.max,q.progress(S)):1;$("mission-list").innerHTML=QUESTS.map((m,i)=>'<div class="mission-card '+(i<S.questIndex?"completed":"")+'"><div class="mission-head"><strong>'+m.title+'</strong><span>'+(i<S.questIndex?"완료":i===S.questIndex?"진행 중":"잠김")+'</span></div><p>'+m.desc+'</p><div class="mission-reward">보상 · '+fmt(m.reward)+' D</div>'+(i===S.questIndex?'<div class="mission-progress"><i style="width:'+Math.round(progress/m.max*100)+'%"></i></div>':"")+'</div>').join("");if(q)$("orbit-dialogue").textContent=q.orbit}
 
 function addInput(b,id,qty,meta={quality:90,purity:90,synthetic:false}){
  b.input??={};b.inputMeta??={};b.inputStackIDs??={};
@@ -1359,7 +1428,7 @@ function harvestNode(x,y,node){
  const message=drops.map(([id,qty])=>RESOURCE[id].name+" +"+qty).join(" · ");
  log(message+" 채집");toast(message);playTone(420,.07,"triangle");questCheck();renderAll();drawWorld();
 }
-function collectOutput(b){if(!b.output){toast("회수할 출력물이 없습니다.","warn");return}addItem(b.output.id,b.output.qty,b.output.meta,false,"BUILDING_OUTPUT:"+String(b.uid||b.type));toast(RESOURCE[b.output.id].name+" "+fmt(b.output.qty)+"개 회수");log("출력 회수 · "+RESOURCE[b.output.id].name);clearCompletionBuffer(b);b.status="IDLE";markDirty();renderAll()}
+function collectOutput(b){if(!b.output){toast("회수할 출력물이 없습니다.","warn");return}addItem(b.output.id,b.output.qty,b.output.meta,false,"BUILDING_OUTPUT:"+String(b.uid||b.type));toast(RESOURCE[b.output.id].name+" "+fmt(b.output.qty)+"개 회수");log("출력 회수 · "+RESOURCE[b.output.id].name);clearCompletionBuffer(b);b.status="IDLE";markDirty();questCheck();renderAll()}
 function supplyMachine(b){const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}let moved=0;for(const[id,n]of Object.entries(r.inputs)){const need=Math.max(0,n-(b.input?.[id]||0));const amount=Math.min(need,availableItemCount(S,id));if(amount>0){const m=takeItemDetailed(id,amount,"BUILDING_INPUT:"+String(b.uid||b.type));if(!m)continue;addInput(b,id,amount,m);moved+=amount}}if(moved){toast("원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");renderMachineDetails();renderInventory()}
 function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
 function chooseVariant(b){const choices=VARIANTS.filter(id=>id!=="doronium_normal");const body='<p>이 변환 연구로에서 제조할 결정 계열을 선택하세요. 레시피마다 원료와 처리 시간이 다릅니다.</p><select id="variant-select" class="modal-select">'+choices.map(id=>'<option value="'+id+'" '+(b.variant===id?"selected":"")+'>'+RESOURCE[id].name+'</option>').join("")+'</select>';showModal("결정 변환 레시피",body,[{label:"취소",cls:"secondary"},{label:"설정",cls:"primary",action:()=>{b.variant=$("variant-select").value;markDirty();renderMachineDetails();closeModal();toast("레시피 변경 완료")}}])}
@@ -2173,6 +2242,9 @@ function wireControls(){
   const text=button.querySelector("span");if(text)text.textContent=expanded?"닫기":"정보";
  });
  $("fullscreen-button")?.addEventListener("click",toggleFullscreen);
+ $("doronium-tutorial-action")?.addEventListener("click",()=>{if(S.campaign?.doroniumTutorialComplete){doroniumTutorialCollapsed=true;renderDoroniumTutorial()}else focusDoroniumTutorialTarget()});
+ $("doronium-tutorial-hide")?.addEventListener("click",()=>{doroniumTutorialCollapsed=true;renderDoroniumTutorial()});
+ $("doronium-tutorial-reopen")?.addEventListener("click",()=>{doroniumTutorialCollapsed=false;renderDoroniumTutorial()});
  if(isCoarsePointer()){$("fullscreen-button")?.setAttribute("title","전체 화면 · 가로 화면 (F)");}
  const bindAdventureButton=(id,action)=>{
   const button=$(id);if(!button)return;
@@ -2213,10 +2285,24 @@ function wireControls(){
  window.addEventListener("resize",drawWorld);
 }
 
-function renderQuickObjectives(){const q=getQuest();if($("active-mission-hud")){$("active-mission-hud").innerHTML=q?'<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>':'<small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><span>메인 스토리가 완료되었습니다.</span>'}if(!q){$("quick-objectives").innerHTML='<div class="objective-mini"><small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><div class="mini-progress"><i style="width:100%"></i></div></div>';return}const p=Math.min(q.max,q.progress(S));$("quick-objectives").innerHTML='<div class="objective-mini"><small>ACTIVE OBJECTIVE</small><strong>'+q.title+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>ORBIT DIRECTIVE</small><strong>'+q.desc+'</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div><div class="objective-mini"><small>COMPLETION REWARD</small><strong>'+fmt(q.reward)+' D · 자금 보상</strong><div class="mini-progress"><i style="width:'+Math.round(p/q.max*100)+'%"></i></div></div>'}
+function renderQuickObjectives(){
+ renderDoroniumTutorial();
+ if(isDoroniumTutorialActive()){
+  const index=getDoroniumTutorialIndex(),step=DORONIUM_TUTORIAL_STEPS[index],progress=Math.round(index/DORONIUM_TUTORIAL_STEPS.length*100);
+  if($("active-mission-hud"))$("active-mission-hud").innerHTML='<small>DORONIUM STARTUP · FIRST PRODUCTION</small><strong>'+(step?.title||"첫 도로늄 생산 준비")+'</strong><span>'+(step?.description||"돌이 털부터 첫 도로늄까지 직접 생산하세요.")+'</span>';
+  $("quick-objectives").innerHTML='<div class="objective-mini"><small>전용 생산 튜토리얼 · '+String(index+1).padStart(2,"0")+' / 08</small><strong>'+(step?.title||"첫 도로늄 생산")+'</strong><div class="mini-progress"><i style="width:'+progress+'%"></i></div></div><div class="objective-mini"><small>다음 생산 단계</small><strong>'+(step?.description||"도로늄 생산을 시작하세요.")+'</strong><div class="mini-progress"><i style="width:'+progress+'%"></i></div></div><div class="objective-mini"><small>첫 생산 라인</small><strong>돌이 털 → 돌이고기 → 인챈트 → 압축</strong><div class="mini-progress"><i style="width:'+progress+'%"></i></div></div>';
+  return;
+ }
+ const q=getQuest();
+ if($("active-mission-hud"))$("active-mission-hud").innerHTML=q?'<small>ACTIVE DIRECTIVE · '+String(S.questIndex+1).padStart(2,"0")+'</small><strong>'+q.title+'</strong><span>'+q.desc+'</span>':'<small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><span>메인 스토리가 완료되었습니다.</span>';
+ if(!q){$("quick-objectives").innerHTML='<div class="objective-mini"><small>CAMPAIGN COMPLETE</small><strong>인피니티 공장 완성</strong><div class="mini-progress"><i style="width:100%"></i></div></div>';return}
+ const p=Math.min(q.max,q.progress(S)),percent=Math.round(p/q.max*100);
+ $("quick-objectives").innerHTML='<div class="objective-mini"><small>ACTIVE OBJECTIVE</small><strong>'+q.title+'</strong><div class="mini-progress"><i style="width:'+percent+'%"></i></div></div><div class="objective-mini"><small>ORBIT DIRECTIVE</small><strong>'+q.desc+'</strong><div class="mini-progress"><i style="width:'+percent+'%"></i></div></div><div class="objective-mini"><small>COMPLETION REWARD</small><strong>'+fmt(q.reward)+' D · 자금 보상</strong><div class="mini-progress"><i style="width:'+percent+'%"></i></div></div>';
+}
 function renderAll(){renderHud();renderBuildList();renderFactory();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
 function hydrateState(input){markSceneDirty();const incoming=input&&typeof input==="object"?input:{},base=freshState(incoming.seed),industrialWorldMigration=![1,2].includes(Number(incoming.industrial?.version||0)),migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5,expandMine=Number(incoming.worldVersion||0)<WORLD_GENERATION_VERSION;
  S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
+ if(Number(incoming.campaign?.doroniumTutorialVersion||0)<1){const previousQuestIndex=Math.max(0,Math.floor(Number(S.questIndex)||0));if(previousQuestIndex>=3)S.questIndex=Math.min(QUESTS.length,previousQuestIndex+2);if(Number(S.stats.produced.doronium_normal||0)>0||Number(S.inventory.doronium_normal||0)>0){S.campaign.doroniumTutorialVersion=1;S.campaign.doroniumTutorialComplete=true;}}
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);const meatTreeMigration=ensureMeatTreeProductionState(S.nodes,S.seconds);if(meatTreeMigration.changed)markDirty();
  const retiredLegacyItemIDs=["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","bread","steak","woodSword","ironSword","steelSword","titaniumSword","obsidianSword","doroniumSword","woodAxe","ironAxe","steelAxe","doroniumAxe","oldAxe","woodShovel","ironShovel","steelShovel","doroniumShovel","bow","woodArrow","ironArrow","doroniumArrow","ironHelmet","titaniumHelmet","doroniumHelmet","ironChestplate","titaniumChestplate","doroniumChestplate","ironLeggings","titaniumLeggings","doroniumLeggings","ironBoots","titaniumBoots","doroniumBoots","woodShield","ironShield","titaniumShield","doroniumShield"];
@@ -2602,6 +2688,61 @@ move:(dx,dy)=>movePlayer(dx,dy),
     harvestNode(56,80,treeNode);
     return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
+  },
+  doroniumTutorialProductionFlowTest(){
+   const previous=S,previousSelected=selectedBuilding,previousBuild=selectedBuild,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+    playerMotion={...playerMotion,x:48,z:80,y:0,path:[],moving:false};
+    const dori=S.nodes["48,80"],tree=S.nodes["56,80"];
+    if(dori?.type!=="wildDori"||tree?.type!=="meatTree")throw new Error("Starter Dori source nodes are missing");
+    harvestNode(48,80,dori);
+    S.seconds=Number(tree.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS;
+    const spawn=advanceMeatTreeProductionInGame(S.seconds);
+    const drop=tree.meatDrops?.[0];
+    if(!spawn.count||!drop)throw new Error("The meat tree did not create a physical starter meat drop");
+    playerMotion.x=drop.x;playerMotion.z=drop.z;S.player.x=drop.x;S.player.y=drop.z;
+    if(!collectMeatDrop(drop.id))throw new Error("The player could not collect the starter meat drop");
+    const reserved=new Set();
+    const findBuildSpot=()=>{
+     for(let z=76;z<84;z++)for(let x=44;x<92;x++){
+      const key=x+","+z;
+      if(reserved.has(key)||tileNode(x,z)||buildingAt(x,z))continue;
+      if(canBuildOnIndustrialPlot(S.industrial,x,z,0))return {x,y:z};
+     }
+     return null;
+    };
+    const buildAt=type=>{
+     const spot=findBuildSpot();if(!spot)throw new Error("No empty cell exists on the owned starter plots for "+type);
+     if(!placeBuilding(type,spot.x,spot.y))throw new Error("Could not build the starter "+type+" on an owned plot");
+     reserved.add(spot.x+","+spot.y);
+     return S.buildings.find(building=>building.type===type);
+    };
+    const runUntilOutput=machine=>{
+     for(let n=0;n<2400&&!machine.output;n++){S.tick++;tickMachine(machine,.1,1)}
+     if(!machine.output)throw new Error(machine.type+" did not produce an output from its actual recipe");
+     return machine.output;
+    };
+    const bench=buildAt("doriEnchanter");
+    const benchOutput=runUntilOutput(bench);
+    if(benchOutput.id!=="enchantedDoriMeat"||benchOutput.qty!==1)throw new Error("The Dori enchantment station produced the wrong item");
+    collectOutput(bench);
+    const press=buildAt("starterDoroniumPress");
+    const pressOutput=runUntilOutput(press);
+    if(pressOutput.id!=="doronium_normal"||pressOutput.qty!==1)throw new Error("The starter press produced the wrong Doronium");
+    collectOutput(press);
+    renderQuickObjectives();
+    return {
+     fur:itemCount("doriFur"),meat:itemCount("doriMeat"),enchanted:itemCount("enchantedDoriMeat"),doronium:itemCount("doronium_normal"),
+     producedEnchanted:S.stats.produced.enchantedDoriMeat||0,producedDoronium:S.stats.produced.doronium_normal||0,
+     builtBench:hasBuilding(S,"doriEnchanter"),builtPress:hasBuilding(S,"starterDoroniumPress"),
+     benchPower:buildingDef("doriEnchanter").power,pressPower:buildingDef("starterDoroniumPress").power,
+     tutorialComplete:!!S.campaign?.doroniumTutorialComplete,tutorialEnchantedCollected:!!S.campaign?.doroniumTutorialEnchantedCollected,questIndex:S.questIndex,
+     runtimeValid:validateRuntimeState(S).valid,custodyValid:validateCustodyLedger(S.runtime).valid
+    };
+   }finally{
+    S=previous;selectedBuilding=previousSelected;selectedBuild=previousBuild;playerMotion=previousMotion;markSceneDirty();renderAll();
+   }
   },
   audit:()=>({
    dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialStarterPlotCount:INDUSTRIAL_STARTER_PLOTS.length,industrialStarterLayoutVersion:S.industrial?.starterLayoutVersion||0,industrialFloorCount:Number(S.industrial?.unlockedFloors)||1,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogLegacySurvivalItemsPresent:["bread","steak","treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","oldAxe","woodAxe","ironAxe","steelAxe","doroniumAxe","woodShovel","ironShovel","steelShovel","doroniumShovel"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogIndustrialCoreItemsPresent:["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
