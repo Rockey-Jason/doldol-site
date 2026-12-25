@@ -1915,6 +1915,7 @@ function repairLegacyBatchLine(b){
 
 function tickMachine(b,dt,ratio,failureCandidates=[]){
  if(S.factoryAutomationPaused){b.status="PAUSED_CONTROL";return}
+ const d=buildingDef(b.type);
  const r=recipeFor(b);if(!r){b.status="ERROR";b.errorCode="NO_RECIPE";return}
  if(b.output){b.status="PAUSED_OUTPUT";return}
  if(b.status==="PAUSED_FAILURE"||b.status==="BROKEN"||Number(b.condition??b.durability??100)<=0){if(Number(b.condition??b.durability??100)<=0){b.condition=0;b.status="BROKEN"}return}
