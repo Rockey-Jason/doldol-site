@@ -1260,13 +1260,24 @@ function consumeRecipe(b,r){
 }
 function createOutput(b,id,qty,meta){
  const lineage=[...new Set(meta?.sourceStackIDs||[])],outputMeta={...meta,sourceStackIDs:lineage};
+ const editionMetadata=outputMeta.productionMetadata||null;
+ if(editionMetadata&&!isDoroniumEditionSerialAvailable(S,editionMetadata)){
+  b.status="ERROR";b.errorCode="EDITION_SERIAL_CONFLICT";return false;
+ }
  const payload={id,qty,meta:outputMeta,stackID:"CS-"+String(b.uid||b.type)+"-"+S.tick+"-"+id};
  if(!commitCompletionBuffer(b,payload)){b.status="PAUSED_OUTPUT";return false}
+ if(editionMetadata){
+  const committed=commitDoroniumEditionSerial(S,editionMetadata);
+  if(!committed.ok){
+   // A serial conflict must not leave a product buffer that can be collected twice.
+   b.output=null;b.completionBuffer=null;b.status="ERROR";b.errorCode=committed.reason||"EDITION_SERIAL_COMMIT_FAILED";return false;
+  }
+ }
  recordCustody(id,qty,"MACHINE_PROCESS:"+String(b.uid||b.type),"BUILDING_OUTPUT:"+String(b.uid||b.type),"PRODUCTION_OUTPUT",outputMeta,lineage);
  b.productionHistory=Array.isArray(b.productionHistory)?b.productionHistory:[];
- b.productionHistory.push({tick:S.tick,seconds:S.seconds,itemID:String(id),quantity:Math.max(0,Math.floor(Number(qty)||0)),quality:Number(outputMeta.quality??90),purity:Number(outputMeta.purity??90)});
+ b.productionHistory.push({tick:S.tick,seconds:S.seconds,itemID:String(id),quantity:Math.max(0,Math.floor(Number(qty)||0)),quality:Number(outputMeta.quality??90),purity:Number(outputMeta.purity??90),productionMetadata:editionMetadata});
  if(b.productionHistory.length>120)b.productionHistory.splice(0,b.productionHistory.length-120);
- b.status="PAUSED_OUTPUT";S.stats.produced[id]=(S.stats.produced[id]||0)+qty;log(RESOURCE[id].name+" 생산 · "+fmt(qty)+"개");markDirty();return true;
+ b.status="PAUSED_OUTPUT";S.stats.produced[id]=(S.stats.produced[id]||0)+qty;log(RESOURCE[id].name+" 생산 · "+fmt(qty)+"개"+(editionMetadata?" · "+editionMetadata.serialNumber:""));markDirty();return true;
 }function isBridgeType(type){return ["catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)}
 function isBridgeBuilding(building){return !!building&&isBridgeType(building.type)}
 function placeBuilding(type,x,y){const d=buildingDef(type);if(!d)return false;const floor=activeFactoryFloor();if(S.player.layer==="mine"){toast("지하 광산에서는 공장 시설을 설치할 수 없습니다.","warn");return false}if(!canBuildOnIndustrialPlot(S.industrial,x,y,floor)){toast("이곳은 아직 구매하지 않은 공장 부지입니다. 공장 확장에서 먼저 해금하세요.","warn");return false}if(S.buildings.length>=BUILDING_LIMIT){toast("현재 공장 설비 한도 "+BUILDING_LIMIT+"개에 도달했습니다.","warn");return false}if(buildingAt(x,y,floor)){toast("이미 시설이 설치된 타일입니다.","warn");return false}const node=floor===0?tileNode(x,y):null;if(isBridgeType(type)&&node?.type!=="water"){toast("다리는 강이나 수로의 물 타일 위에 설치해야 합니다.","warn");return false}if(type==="pump"&&node?.type!=="water"){toast("정수 펌프는 수원지 위에 설치해야 합니다.","warn");return false}if(type==="fluidPump"&&!["water","oil"].includes(node?.type)){toast("산업용 유체 펌프는 수원 또는 유정 위에 설치해야 합니다.","warn");return false}if(type==="catalog_oil_drill"&&node?.type!=="oil"){toast("원유 시추기는 석유 지대의 유정 위에 설치해야 합니다.","warn");return false}if(["minerIron","minerCopper","minerCoal"].includes(type)){toast("광물은 지하 광산에서 곡괭이로 직접 채굴하세요.","warn");return false}if(floor>0&&(type==="doriFarm"||type==="catalog_dori_harvester")){toast("고기가 자라는 나무 자동 수확기는 원료 공급원이 있는 1층에 설치하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&node?.type==="meatTree"){toast("자동 수확기는 고기가 자라는 나무 옆의 구매 부지에 설치하세요.","warn");return false}if((type==="doriFarm"||type==="catalog_dori_harvester")&&!findNearbyDoriNode(x,y)){toast("돌이고기 자동 수확기는 고기가 자라는 나무 주변에 설치해야 합니다.","warn");return false}if(node&&["water","wood","meatTree","birchTree","rubberTree","barkTree","frozenTree","fireTree","grassPatch","heatCrystalNode","coldCrystalNode","oil","mineEntrance"].includes(node.type)&&!["pump","fluidPump","doriFarm","catalog_dori_harvester","catalog_oil_drill","catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"].includes(type)&&!(type==="beltAdaptive"&&node.type==="grassPatch")){toast("이 타일에는 해당 시설을 설치할 수 없습니다.","warn");return false}if(!unlockOk(d)){toast("필요한 기술 연구를 먼저 완료하세요.","warn");return false}if(!canAfford(d)){toast("건설 자원이 부족합니다.","warn");return false}const hasCatalogItem=!!d.catalogItemId&&availableItemCount(S,d.catalogItemId)>0;if(hasCatalogItem){if(!takeItem(d.catalogItemId,1)){toast("설비 아이템을 차감하지 못했습니다. 건설을 취소했습니다.","warn");return false}}else if(!takeItems(d.materials)){toast("건설 재료 또는 설비 아이템이 부족합니다. 자금은 사용하지 않았습니다.","warn");return false}S.money-=buildingMoneyCost(d);const b={uid:"B"+(++S.tick)+"-"+Math.floor(Math.random()*99999),type,x,y,floor,dir:1,progress:0,elapsed:0,condition:100,input:{},inputMeta:{},output:null,outputDir:1,status:"IDLE",autoFeed:true,variant:"doronium_blue",recipeId:d.defaultRecipe||null,temp:25,pressure:0,fuelTimer:0,moveTimer:0,conveyorType:d.conveyorType||null,conveyorSpeed:d.conveyorSpeed||1,conveyorCapacity:d.conveyorCapacity||4,valveOpen:type==="fluidValve"?true:undefined,fluidAmount:type==="fluidTank"?0:undefined,fluidType:null,fluidCapacityL:d.fluidCapacityL,fluidRateLps:d.fluidRateLps};S.buildings.push(b);markSceneDirty();S.stats.built[type]=(S.stats.built[type]||0)+1;selectedBuilding=b.uid;selectedBuild=null;log(d.name+" 건설 완료");toast(d.name+" 설치 완료");playTone(580,.1,"triangle");markDirty();renderAll();questCheck();return true}
@@ -1785,6 +1796,12 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  if(b.status==="PAUSED_FAILURE"||b.status==="BROKEN"||Number(b.condition??b.durability??100)<=0){if(Number(b.condition??b.durability??100)<=0){b.condition=0;b.status="BROKEN"}return}
  const power=resolveMachinePower(ratio,buildingDef(b.type)?.power||0);
  if(!b.activeMeta){
+  if(r.requiresResearchID&&!S.research.includes(r.requiresResearchID)){b.status="LOCKED_RESEARCH";b.errorCode="RECIPE_RESEARCH_REQUIRED";return}
+  const editionCheck=checkDoroniumEditionProduction({recipe:r,state:S,buildings:S.buildings,recipeFor,buildingUID:b.uid});
+  if(!editionCheck.ok){
+   b.status=editionCheck.reason==="EDITION_RESEARCH_REQUIRED"?"LOCKED_RESEARCH":editionCheck.reason==="EDITION_LINE_NOT_REPAIRED"?"LOCKED_LEGACY_LINE":editionCheck.reason==="EDITION_CONTRACT_REQUIRED"?"LOCKED_CONTRACT":"EDITION_SUPPLY_CAP";
+   b.errorCode=editionCheck.reason;return;
+  }
   if(!canConsumeRecipe(b,r)){b.status="WAITING_INPUT";return}
   if((b.type==="reactor"||r.requiresNonSynthetic===true||r.allowSyntheticInput===false)&&recipeHasSyntheticInput(b,r)){b.status="ERROR";b.errorCode="SYNTHETIC_DORONUM_INPUT";return}
   if(!power.canProgress){b.status="PAUSED_POWER";return}
@@ -1809,6 +1826,14 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  const qualityOut=calculateOutputQuality({materialQuality:b.activeMeta.quality,temperatureQuality:environment.temperatureQuality,pressureQuality:environment.pressureQuality,machineConditionQuality:wear.condition,powerStability:clamp(ratio*100,0,100),recipeModifier:(Number(r.qualityModifier)||0)+(r.allowSkillQualityBonus===true?calculateSkillBonuses(S.skills).recipeQualityModifier:0),pollutionPenalty:Number(b.pollutionPenalty)||0});
  const purityOut=calculateOutputPurity({inputPurity:b.activeMeta.purity,processLoss:Number(r.purityLoss??2),purificationBonus:S.research.includes("purity")?12:0,modifier:S.research.includes("chemistry")?2:0});
  const meta={quality:qualityOut,purity:purityOut,synthetic:b.activeMeta.synthetic};
+ if(DORONIUM_EDITION_POLICIES[id]){
+  const campaign=normalizeDoroniumEditionProductionState(S.campaign,S.stats);
+  const ordinal=Math.max(Number(campaign.editionSerialCounters[id])||0,Number(S.stats.produced[id])||0)+1;
+  meta.productionMetadata=createDoroniumEditionProductionMetadata({
+   itemID:id,ordinal,producerID:b.uid||b.type,recipeID:r.id||r.name,tick:S.tick,gameSeconds:S.seconds
+  });
+  if(!meta.productionMetadata){b.status="ERROR";b.errorCode="EDITION_SERIAL_ALLOCATION_FAILED";return}
+ }
  if(createOutput(b,id,r.qty||1,meta)){b.progress=0;b.activeMeta=null;b.activeRecipe=null}
 }
 function logisticsDirection(b,item){
