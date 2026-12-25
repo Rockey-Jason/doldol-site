@@ -216,6 +216,7 @@ assert.ok(factory.includes('world3d.js?v=44') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");
 assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
+  factoryWorld.includes('industrial-machine-models.js?v=1') &&
   factoryModels.includes("catalog_quality_checker") &&
   factoryModels.includes("catalog_doronium_fusion"),
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
