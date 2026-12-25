@@ -16,6 +16,8 @@ const crypto = readFileSync(
 );
 
 assert.match(workflow, /workflow_dispatch:/);
+assert.match(workflow, /actions: write/);
+assert.match(workflow, /gh workflow run build-doldol-android\\.yml --ref main/);
 assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
 assert.match(workflow, /secrets\.DOLDOL_KEYSTORE_PASSWORD/);
 assert.match(workflow, /keytool -genkeypair/);
