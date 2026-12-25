@@ -43,6 +43,11 @@ test("skill bonuses are applied once and only for unlocked nodes",()=>{
  state=unlockSkill(state,"STEADY_SWING").state;
  assert.equal(calculateSkillBonuses(state).miningSpeedMultiplier,1.1);
  assert.equal(calculateSkillBonuses(state).toolWearMultiplier,1);
+ assert.equal(calculateSkillBonuses(state).bufferMaterialCostMultiplier,1);
+ state=awardSkillPoints(state,"LOGISTICS_MILESTONE").state;
+ state=unlockSkill(state,"CONVEYOR_PLANNER").state;
+ state=unlockSkill(awardSkillPoints(state,"LOGISTICS_MILESTONE_2").state,"BUFFER_ENGINEER").state;
+ assert.equal(calculateSkillBonuses(state).bufferMaterialCostMultiplier,.95);
 });
 
 test("normalization preserves old saves and produces a valid initial skill ledger",()=>{
