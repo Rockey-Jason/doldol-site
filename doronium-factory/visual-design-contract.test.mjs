@@ -6,7 +6,7 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=32/);
+  assert.match(html, /factory\.css\?v=33/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
@@ -16,7 +16,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=32/);
+  assert.match(html, /factory\.css\?v=33/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
@@ -35,6 +35,23 @@ test("mobile gameplay requests native landscape lock and provides a safe fallbac
   assert.match(factory, /requestMobileLandscapeMode\(\);/);
   assert.match(factory, /screen\.orientation\?\.unlock\?\.\(\)/);
   assert.match(css, /@media\(orientation:landscape\) and \(max-height:560px\) and \(pointer:coarse\)/);
+});
+
+test("machine-state presentation remains tied to real simulation status", async () => {
+  const html = await read("./index.html");
+  const factory = await read("./factory.js");
+  const world = await read("./world3d.js");
+  const css = await read("./factory.css");
+  const presentation = await read("./machine-presentation.js");
+  assert.match(html, /factory\\.css\\?v=33/);
+  assert.match(html, /factory\\.js\\?v=115/);
+  assert.match(factory, /machine-operating-card/);
+  assert.match(factory, /resolveMachinePresentation/);
+  assert.match(world, /machine-status-beacon/);
+  assert.match(world, /getMachineSignalIntensity/);
+  assert.match(css, /\\.machine-operating-card/);
+  assert.match(presentation, /BROWNOUT_RUNNING/);
+  assert.match(presentation, /PAUSED_FAILURE/);
 });
 
 test("the seven existing navigation panels fit the seven-column tab system", async () => {
@@ -97,7 +114,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=42/);
+  assert.match(factory, /world3d\.js\?v=43/);
   assert.match(html, /industrial-target-hint/);
 });
 
