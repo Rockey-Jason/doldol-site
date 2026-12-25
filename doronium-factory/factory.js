@@ -1034,6 +1034,7 @@ function renderMachineDetails(){
  };
 }
 function updateSelectedMachineTelemetry(){
+ if(!gameSessionStarted||document.hidden)return;
  const root=$("machine-details")?.querySelector(".machine-operating-card");
  if(!root||!selectedBuilding)return;
  const b=S.buildings.find(row=>row.uid===selectedBuilding);
