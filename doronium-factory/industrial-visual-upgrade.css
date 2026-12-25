@@ -1326,3 +1326,62 @@
   background:#e5f2e9;
   color:#478467;
 }
+
+
+/* Live machine-state presentation: simulation state, inspector and world signals share one vocabulary. */
+#game-root.industrial-skin .machine-status-line{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  margin-top:5px;color:#aec4cd;font-size:9px;line-height:1.35;
+}
+#game-root.industrial-skin .machine-status-line b{
+  color:#e6f3f3;font-size:9px;font-weight:700;
+}
+#game-root.industrial-skin .machine-status-line span{color:#8faab8;font-size:8px}
+#game-root.industrial-skin .machine-status-dot{
+  width:7px;height:7px;flex:none;border-radius:50%;
+  background:#75b5d4;box-shadow:0 0 0 3px rgba(117,181,212,.12),0 0 9px rgba(117,181,212,.45);
+}
+#game-root.industrial-skin [data-machine-visual-state="running"] .machine-status-dot{
+  background:#5fe1ad;box-shadow:0 0 0 3px rgba(95,225,173,.13),0 0 11px rgba(95,225,173,.65);
+}
+#game-root.industrial-skin [data-machine-visual-state="warning"] .machine-status-dot{
+  background:#eac067;box-shadow:0 0 0 3px rgba(234,192,103,.13),0 0 11px rgba(234,192,103,.62);
+  animation:machineSignalPulse 1.5s ease-in-out infinite;
+}
+#game-root.industrial-skin [data-machine-visual-state="waiting"] .machine-status-dot{
+  background:#71afce;box-shadow:0 0 0 3px rgba(113,175,206,.12),0 0 8px rgba(113,175,206,.42);
+}
+#game-root.industrial-skin [data-machine-visual-state="fault"] .machine-status-dot{
+  background:#f17b72;box-shadow:0 0 0 3px rgba(241,123,114,.16),0 0 12px rgba(241,123,114,.7);
+  animation:machineSignalPulse .8s ease-in-out infinite;
+}
+#game-root.industrial-skin .machine-details{
+  border-color:rgba(102,157,179,.34);
+  background:linear-gradient(155deg,rgba(12,34,49,.98),rgba(7,24,37,.98));
+  box-shadow:inset 0 1px rgba(255,255,255,.045),0 12px 30px rgba(0,0,0,.12);
+}
+#game-root.industrial-skin .machine-kpi>div{
+  border:1px solid rgba(112,164,184,.15);
+  background:linear-gradient(145deg,rgba(22,52,70,.88),rgba(13,34,49,.92));
+}
+#game-root.industrial-skin .machine-buffer{
+  align-items:center;border-color:rgba(112,164,184,.15);
+  color:#a8c0ca;line-height:1.5;
+}
+#game-root.industrial-skin .machine-buffer>b{color:#e2eff0;font-weight:600;text-align:right}
+#game-root.industrial-skin .machine-controls .action-button:focus-visible,
+#game-root.industrial-skin .build-card:focus-visible{
+  outline:2px solid #85e4df;outline-offset:3px;
+}
+@keyframes machineSignalPulse{
+  0%,100%{opacity:1;filter:brightness(1)}
+  50%{opacity:.65;filter:brightness(1.22)}
+}
+@media(prefers-reduced-motion:reduce){
+  #game-root.industrial-skin [data-machine-visual-state] .machine-status-dot{animation:none!important}
+  #game-root.industrial-skin .machine-status-dot{transition:none!important}
+}
+@media(max-width:560px){
+  #game-root.industrial-skin .machine-status-line{gap:5px;font-size:8px}
+  #game-root.industrial-skin .machine-status-line span{font-size:7px}
+}
