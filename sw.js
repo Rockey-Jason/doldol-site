@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v117-home-doronium-machine-failure-profiles-20261225";
+const CACHE_NAME = "doldol-site-pwa-v118-home-doronium-failure-scope-fix-20261225";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
