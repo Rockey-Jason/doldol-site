@@ -1715,7 +1715,7 @@ function updateFusion(dt,power=currentPower()){
  if(S.factoryAutomationPaused||!S.fusionJob)return;
  const job=S.fusionJob,b=S.buildings.find(x=>x.type==="fusion");
  if(!b){abortFusionJob("퓨전 설비를 찾을 수 없어 공정이 중단되었습니다.");return}
- if(job.inputCustody!=="reserved"||!validateFusionReservations(S,VARIANTS,job.reservationIDs)){
+ if(job.inputCustody!=="reserved"||!validateFusionReservations(S,CANONICAL_DORONIUM_IDS,job.reservationIDs)){
   abortFusionJob("퓨전 입력 예약 검증에 실패했습니다. 원료를 안전하게 반환했습니다.");return;
  }
  const stage=FUSION_STAGES[job.stage];
@@ -3421,6 +3421,15 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const power=currentPower(),readiness=getFusionReadiness();
    return {power,readiness,items:VARIANTS.length,stock:VARIANTS.map(id=>itemCount(id))};
   },
+  advanceFusionReservationValidationTest(){
+    if(!S.fusionJob)return {active:false,inputCustody:null,reservationsValid:false,activeReservations:Object.keys(S.runtime.reservations||{}).length};
+    const previousStage=S.fusionJob.stage;
+    updateFusion(.01,currentPower());
+    const job=S.fusionJob;
+    return {active:!!job,inputCustody:job?.inputCustody||null,stage:job?.stage??null,stageUnchanged:job?.stage===previousStage,
+      reservationsValid:!!job&&validateFusionReservations(S,CANONICAL_DORONIUM_IDS,job.reservationIDs),
+      activeReservations:Object.keys(S.runtime.reservations||{}).length};
+   },
   fusionStatus(){
    return {job:S.fusionJob?structuredClone(S.fusionJob):null,stock:Object.fromEntries(VARIANTS.map(id=>[id,itemCount(id)])),available:Object.fromEntries(VARIANTS.map(id=>[id,availableItemCount(S,id)])),activeReservations:Object.keys(S.runtime.reservations||{}).length,valid:validateRuntimeState(S).valid};
   },
