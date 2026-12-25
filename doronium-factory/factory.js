@@ -632,6 +632,69 @@ function powerRatioForBuilding(building,power){
 function weatherNow(){const day=Math.floor(S.seconds/86400);return ["Clear","Clear","Rain","Clear","Storm","Clear","Snow"][day%7]}
 function revealAround(){if(S.player.layer==="mine")return;let changed=false;const radius=11*calculateSkillBonuses(S.skills).scannerRangeMultiplier,limit=radius*radius;for(let y=-Math.ceil(radius);y<=Math.ceil(radius);y++)for(let x=-Math.ceil(radius);x<=Math.ceil(radius);x++){if(x*x+y*y>limit)continue;const xx=S.player.x+x,yy=S.player.y+y;if(xx>=0&&yy>=0&&xx<WORLD_W&&yy<WORLD_H){const key=xx+","+yy;if(!S.seen[key]){S.seen[key]=true;changed=true}}}if(biomeAt(S.player.x,S.player.y)==="crystal")claimSkillPoint("EXPLORATION_CRYSTAL_CAVERN");if(changed)markVisibilityDirty()}
 function getQuest(){return S.questIndex>=QUESTS.length?null:QUESTS[S.questIndex]}
+const DORONIUM_TUTORIAL_STEPS=[
+ {id:"dori-fur",icon:"🐕",title:"돌이에게서 돌이 털을 모으세요",description:"돌이에게 다가가 상호작용하면 도로늄의 첫 번째 원료인 돌이 털을 1개 얻을 수 있습니다.",actionLabel:"돌이 위치 보기",target:{x:48,z:80},done:()=>Number(S.stats.gathered.doriFur||0)>=1},
+ {id:"dori-meat",icon:"🌳",title:"바닥에 떨어진 돌이고기를 수집하세요",description:"고기가 자라는 나무에서 돌이고기가 생성되면, 바닥에 떨어진 고기에 가까이 다가가 상호작용하세요.",actionLabel:"고기가 자라는 나무 보기",target:{x:56,z:80},done:()=>Number(S.stats.gathered.doriMeat||0)>=1},
+ {id:"enchanter-build",icon:"✨",title:"돌이 인챈트 작업대를 설치하세요",description:"건설 메뉴의 가공 탭에서 작업대를 선택하세요. 시작 부지에 설치할 수 있고 전력이나 연구가 필요하지 않습니다.",actionLabel:"작업대 건설 메뉴 열기",buildId:"doriEnchanter",done:()=>hasBuilding(S,"doriEnchanter")},
+ {id:"enchant",icon:"🪄",title:"인챈트 돌이고기를 생산하세요",description:"창고에 돌이 털 1개와 돌이고기 1개가 있으면 작업대가 자동으로 결합합니다. 작업대의 출력물을 회수하세요.",actionLabel:"인챈트 작업대 확인",machineId:"doriEnchanter",done:()=>Number(S.stats.produced.enchantedDoriMeat||0)>=1},
+ {id:"enchant-collect",icon:"📦",title:"인챈트 원료를 창고로 회수하세요",description:"작업대에 생성된 인챈트 돌이고기 1개를 '출력 회수' 버튼으로 창고에 넣으세요.",actionLabel:"인챈트 원료 회수하기",machineId:"doriEnchanter",done:()=>itemCount("enchantedDoriMeat")>=1},
+ {id:"press-build",icon:"🔷",title:"초기 도로늄 압축기를 설치하세요",description:"가공 탭에서 초기 도로늄 압축기를 설치하세요. 이 설비도 시작 재료만 사용하며 발전기나 연구가 필요하지 않습니다.",actionLabel:"초기 압축기 건설 메뉴 열기",buildId:"starterDoroniumPress",done:()=>hasBuilding(S,"starterDoroniumPress")},
+ {id:"doronium",icon:"⚗️",title:"첫 번째 일반 도로늄을 압축하세요",description:"인챈트 돌이고기 1개가 압축기에 자동 투입됩니다. 온도와 압력을 맞추는 동안 잠시 기다리면 일반 도로늄이 만들어집니다.",actionLabel:"도로늄 압축기 확인",machineId:"starterDoroniumPress",done:()=>Number(S.stats.produced.doronium_normal||0)>=1},
+ {id:"doronium-collect",icon:"💎",title:"첫 도로늄을 창고로 회수하세요",description:"압축기의 출력 버퍼에서 일반 도로늄을 회수하세요. 여기까지 완료하면 도로늄 공장의 첫 생산 라인이 완성됩니다.",actionLabel:"첫 도로늄 회수하기",machineId:"starterDoroniumPress",done:()=>itemCount("doronium_normal")>=1}
+];
+function isDoroniumTutorialActive(){return !!gameSessionStarted&&!S.campaign?.doroniumTutorialComplete}
+function getDoroniumTutorialIndex(){
+ const index=DORONIUM_TUTORIAL_STEPS.findIndex(step=>!step.done());
+ return index<0?DORONIUM_TUTORIAL_STEPS.length:index;
+}
+function revealTutorialPanel(name){
+ changePanel(name);controlPanelOpen=true;
+ $("control-column")?.classList.add("panel-open");$("game-menu-toggle")?.classList.add("active");
+ focusActivePanelTab();
+}
+function focusTutorialBuild(type){
+ activeCategory="process";
+ document.querySelectorAll(".category-chip").forEach(button=>button.classList.toggle("active",button.dataset.cat==="process"));
+ selectedBuilding=null;selectedBuild=type;revealTutorialPanel("build");renderBuildList();
+ toast("가공 설비를 확인한 뒤 '설치할 위치 선택'을 눌러 시작 부지에 배치하세요.");
+}
+function focusTutorialMachine(type){
+ const machine=S.buildings.find(building=>building.type===type);
+ if(!machine){focusTutorialBuild(type);return}
+ selectedBuild=null;selectedBuilding=machine.uid;
+ setViewMode("map");world3d.center?.(machine.x,machine.y);
+ revealTutorialPanel("factory");renderMachineDetails();drawWorld();
+}
+function focusDoroniumTutorialTarget(){
+ const step=DORONIUM_TUTORIAL_STEPS[getDoroniumTutorialIndex()];
+ if(!step){doroniumTutorialCollapsed=true;renderDoroniumTutorial();return}
+ if(step.target){
+  setViewMode("map");world3d.center?.(step.target.x,step.target.z);drawWorld();
+  toast(step.id==="dori-fur"?"돌이의 위치를 지도에 표시했습니다. 다가가 상호작용하세요.":"고기가 자라는 나무의 위치를 표시했습니다. 바닥의 돌이고기를 수집하세요.");
+  return;
+ }
+ if(step.buildId){focusTutorialBuild(step.buildId);return}
+ if(step.machineId){focusTutorialMachine(step.machineId);return}
+}
+function renderDoroniumTutorial(){
+ const root=$("doronium-tutorial"),reopen=$("doronium-tutorial-reopen");
+ if(!root)return;
+ if(!gameSessionStarted){root.hidden=true;if(reopen)reopen.hidden=true;return}
+ let complete=!!S.campaign?.doroniumTutorialComplete,index=getDoroniumTutorialIndex();
+ if(!complete&&index>=DORONIUM_TUTORIAL_STEPS.length){
+  S.campaign.doroniumTutorialComplete=true;S.campaign.doroniumTutorialVersion=1;markDirty();complete=true;
+ }
+ const current=complete?null:DORONIUM_TUTORIAL_STEPS[index];
+ root.hidden=doroniumTutorialCollapsed;if(reopen)reopen.hidden=!doroniumTutorialCollapsed;
+ const icon=$("doronium-tutorial-icon"),title=$("doronium-tutorial-title"),description=$("doronium-tutorial-description"),counter=$("doronium-tutorial-counter"),fill=$("doronium-tutorial-fill"),action=$("doronium-tutorial-action");
+ if(icon)icon.textContent=complete?"💎":(current?.icon||"🔷");
+ if(title)title.textContent=complete?"첫 도로늄 생산 완료!":(current?.title||"도로늄 생산 준비");
+ if(description)description.textContent=complete?"돌이 털부터 일반 도로늄 회수까지 첫 생산 과정을 끝냈습니다. 이제 발전·물류·15종 결정 연구와 공장 확장을 진행하세요.":(current?.description||"첫 도로늄을 만드는 생산 과정을 진행하세요.");
+ if(counter)counter.textContent=complete?"완료 · 08 / 08":String(index+1).padStart(2,"0")+" / 08";
+ if(fill)fill.style.width=(complete?100:Math.round(index/DORONIUM_TUTORIAL_STEPS.length*100))+"%";
+ if(action){action.textContent=complete?"튜토리얼 닫기":(current?.actionLabel||"목표 확인");action.disabled=false}
+ root.classList.toggle("is-complete",complete);
+}
 function questCheck(){
  const q=getQuest();if(!q||S.victory)return;
  if(!q.check(S))return;
