@@ -1,0 +1,161 @@
+name: Set up Doldol Android Signing Key
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "새 서명 키를 한 번만 생성하고 GitHub Secrets에 저장하는 것에 동의합니다."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  setup-signing:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets
+        env:
+          DOLDOL_SETUP_TOKEN: ${{ secrets.DOLDOL_SETUP_TOKEN }}
+          KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$DOLDOL_SETUP_TOKEN" || { echo "::error::DOLDOL_SETUP_TOKEN is missing."; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::DOLDOL_KEYSTORE_PASSWORD is missing."; exit 1; }
+          if [ "${#KEYSTORE_PASSWORD}" -lt 20 ]; then
+            echo "::error::Use a unique password with at least 20 characters."
+            exit 1
+          fi
+          echo "Required setup secrets are present."
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Generate a one-time signing keystore
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/doldol-upload-keystore.jks"
+          keytool -genkeypair -noprompt -v \
+            -storetype JKS \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEYSTORE_PASSWORD" \
+            -alias "doldol-upload" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Doldol Site, OU=Android, O=Rockey, C=KR"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias "doldol-upload" | grep -E "Alias name:|SHA256:"
+
+      - name: Store generated key in GitHub Actions Secrets
+        env:
+          DOLDOL_SETUP_TOKEN: ${{ secrets.DOLDOL_SETUP_TOKEN }}
+          KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
+          KEYSTORE_B64: ${{ steps.generate.outputs.keystore_base64 }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/doldol-signing-tools" --no-save --no-audit --no-fund libsodium-wrappers@0.7.15
+          export NODE_PATH="$RUNNER_TEMP/doldol-signing-tools/node_modules"
+          export KEYSTORE_B64="$(base64 -w 0 "$RUNNER_TEMP/doldol-upload-keystore.jks")"
+          node <<'NODE'
+          const sodium = require("libsodium-wrappers");
+
+          async function main() {
+            await sodium.ready;
+            const token = process.env.DOLDOL_SETUP_TOKEN;
+            const password = process.env.KEYSTORE_PASSWORD;
+            const keystoreBase64 = process.env.KEYSTORE_B64;
+            const repo = process.env.GITHUB_REPOSITORY;
+            const base = `https://api.github.com/repos/${repo}/actions/secrets`;
+            const headers = {
+              "Authorization": `Bearer ${token}`,
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json",
+              "User-Agent": "Doldol-Android-Signing-Setup"
+            };
+
+            const existing = await fetch(`${base}/DOLDOL_KEYSTORE_BASE64`, { headers });
+            if (existing.status === 200) {
+              throw new Error("A signing key is already registered. Refusing to replace it.");
+            }
+            if (existing.status !== 404) {
+              throw new Error(`Could not check existing signing key (HTTP ${existing.status}).`);
+            }
+
+            const publicKeyResponse = await fetch(`${base}/public-key`, { headers });
+            if (!publicKeyResponse.ok) {
+              throw new Error(`Could not read the repository secret public key (HTTP ${publicKeyResponse.status}). Check the token's Secrets read permission.`);
+            }
+            const publicKey = await publicKeyResponse.json();
+            const publicKeyBytes = sodium.from_base64(
+              publicKey.key,
+              sodium.base64_variants.ORIGINAL
+            );
+
+            async function putSecret(name, value) {
+              const sealed = sodium.crypto_box_seal(
+                sodium.from_string(value),
+                publicKeyBytes
+              );
+              const encryptedValue = sodium.to_base64(
+                sealed,
+                sodium.base64_variants.ORIGINAL
+              );
+              const response = await fetch(`${base}/${name}`, {
+                method: "PUT",
+                headers,
+                body: JSON.stringify({
+                  encrypted_value: encryptedValue,
+                  key_id: publicKey.key_id
+                })
+              });
+              if (!response.ok) {
+                const detail = await response.text();
+                throw new Error(`Could not store ${name} (HTTP ${response.status}): ${detail.slice(0, 300)}`);
+              }
+            }
+
+            // Alias and key password are fixed from the setup choice.
+            await putSecret("DOLDOL_KEY_ALIAS", "doldol-upload");
+            await putSecret("DOLDOL_KEY_PASSWORD", password);
+            // Store the binary key last; this is the one-time completion marker.
+            await putSecret("DOLDOL_KEYSTORE_BASE64", keystoreBase64);
+
+            // Remove the one-time setup token from repository Secrets.
+            const removeToken = await fetch(`${base}/DOLDOL_SETUP_TOKEN`, {
+              method: "DELETE",
+              headers
+            });
+            if (!removeToken.ok && removeToken.status !== 404) {
+              throw new Error(`Key was stored, but the temporary setup-token secret could not be removed (HTTP ${removeToken.status}). Remove it manually.`);
+            }
+
+            console.log("Signing keystore securely stored in GitHub Actions Secrets.");
+            console.log("Created secrets: DOLDOL_KEYSTORE_BASE64, DOLDOL_KEYSTORE_PASSWORD (existing), DOLDOL_KEY_ALIAS, DOLDOL_KEY_PASSWORD.");
+            console.log("The one-time DOLDOL_SETUP_TOKEN repository secret was removed.");
+          }
+
+          main().catch((error) => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+
+      - name: Clean temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/doldol-upload-keystore.jks"
