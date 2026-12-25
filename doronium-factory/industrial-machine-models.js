@@ -109,8 +109,8 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
     ram.userData.baseY = ram.position.y;
     anim.pistons.push(ram);
     for (const x of [-7.5, 7.5]) {
-      h.pipe?.(x, 8, -10, x, 34, -10, 1.05, mats.cyan);
-      h.pipe?.(x, 34, -10, x * .7, 39, -5, .82, mats.gold);
+      h.pipe?.(x, 8, -10, x, 32, -10, 1.05, mats.cyan);
+      h.pipe?.(x, 32, -10, x * .7, 35, -5, .82, mats.gold);
     }
     h.makeCyl(root, 12.4, 22, 6.5, 2.6, 4.8, mats.dark, 16);
     h.makeCyl(root, 12.4, 25, 6.5, 1.85, .7, mats.gold, 16);
@@ -277,7 +277,7 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
   }
 
   if (type === "catalog_doronium_fusion") {
-    for(const x of [-10,10])for(const z of [-10,10])h.pipe?.(x,7,z,x,39,z,1.3,mats.gold);
+    for(const x of [-10,10])for(const z of [-10,10])h.pipe?.(x,7,z,x,35,z,1.3,mats.gold);
     h.makeCyl(root,0,21,0,11,27,h.factoryGraphiteMaterial,20);
     h.makeCyl(root,0,21,0,8.5,28,h.factoryGlassMaterial,20);
     const crystalMaterial=new THREE.MeshPhysicalMaterial({color:0x36bfe6,metalness:.12,roughness:.12,transmission:.72,transparent:true,opacity:.9,emissive:0x064c78,emissiveIntensity:.5});
@@ -285,7 +285,7 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
     crystal.position.set(0,29,0);crystal.castShadow=true;root.add(crystal);anim.orb=crystal;
     for(let i=0;i<7;i++)h.ring?.(10+i*.75,.45,14+i*3,i%2?mats.gold:mats.cyan);
     const coil=new THREE.Group();root.add(coil);anim.spin=coil;
-    for(let i=0;i<8;i++){const a=i*Math.PI/4;h.pipe?.(Math.cos(a)*12,14,Math.sin(a)*12,Math.cos(a)*12,37,Math.sin(a)*12,.85,mats.trim);}
+    for(let i=0;i<8;i++){const a=i*Math.PI/4;h.pipe?.(Math.cos(a)*12,14,Math.sin(a)*12,Math.cos(a)*12,35,Math.sin(a)*12,.85,mats.trim);}
     h.lamp?.(0,29,0,0x39cfee,.5);
     addMachineDisplay(THREE,h,root,mats.cyan);
     return true;
@@ -295,7 +295,7 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
     h.makeBox(root,0,6,0,24,8,24,mats.green);
     const rotor=new THREE.Group();rotor.position.set(0,14,0);root.add(rotor);anim.spin=rotor;
     h.makeCyl(rotor,0,0,0,9,1.6,mats.gold,20);
-    for(let i=0;i<8;i++){const a=i*Math.PI/4;const arm=h.makeBox(rotor,Math.cos(a)*6,1.2,Math.sin(a)*6,1.2,.8,5,mats.cyan);arm.rotation.y=-a;}
+    const rakeCount=h.highEndDevice===false?4:8;for(let i=0;i<rakeCount;i++){const a=i*Math.PI*2/rakeCount;const arm=h.makeBox(rotor,Math.cos(a)*6,1.2,Math.sin(a)*6,1.2,.8,5,mats.cyan);arm.rotation.y=-a;}
     const arm=new THREE.Group();arm.position.set(-7,15,-6);root.add(arm);anim.arms.push(arm);
     h.pipe?.(0,0,0,4,11,0,1.4,mats.trim);h.pipe?.(4,11,0,9,16,1,1.05,mats.gold);
     h.makeBox(arm,10,17,1,6,3,5,mats.cyan);
@@ -308,7 +308,7 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
     h.makeCyl(root,0,36,0,10.5,2,mats.trim,20);
     const finCount=h.highEndDevice===false?6:12;for(let i=0;i<finCount;i++){const a=i*Math.PI*2/finCount;const fin=h.makeBox(root,Math.cos(a)*9.4,20,Math.sin(a)*9.4,1.1,24,2.1,h.factoryFrameMaterial);fin.rotation.y=-a;}
     for(const x of [-7,7])h.pipe?.(x,5,0,x,34,0,1.05,mats.cyan);
-    const fan=new THREE.Group();fan.position.set(0,38,0);root.add(fan);anim.fan=fan;
+    const fan=new THREE.Group();fan.position.set(0,35,0);root.add(fan);anim.fan=fan;
     h.makeCyl(fan,0,0,0,2.1,1.3,mats.gold,12);
     for(let i=0;i<6;i++){const a=i*Math.PI/3;const blade=h.makeBox(fan,Math.sin(a)*4.1,0,Math.cos(a)*4.1,1.7,.8,9,mats.cyan);blade.rotation.y=a;}
     h.lamp?.(0,29,0,0x50d8ec,.4);
