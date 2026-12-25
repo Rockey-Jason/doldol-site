@@ -886,12 +886,53 @@ try {
   assert.equal(mobileProfile.deviceProfile.initialTier, "performance",
     "A phone must start with a performance-first graphics tier");
   assert.equal(await mobile.locator(".move-pad").isVisible(), true, "Touch movement pad must be visible on a phone-sized viewport");
-  const mobileFrame = await mobile.locator("#world-frame").evaluate(el => {
-    const rect = el.getBoundingClientRect();
-    return { top: rect.top, height: rect.height, viewportHeight: window.innerHeight, viewportWidth: window.innerWidth };
-  });
-  assert.ok(mobileFrame.top <= 1 && mobileFrame.height >= mobileFrame.viewportHeight - 1,
-    "Mobile game world must fill the viewport without a clipped 530px height cap");
+  const inspectMobileViewport = async (width, height, label) => {
+    await mobile.setViewportSize({ width, height });
+    await mobile.waitForTimeout(180);
+    const metrics = await mobile.evaluate(() => {
+      const root = document.querySelector("#game-root");
+      const frame = document.querySelector("#world-frame");
+      const canvas = document.querySelector("#world-canvas");
+      const rootRect = root.getBoundingClientRect();
+      const frameRect = frame.getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        root: { x: rootRect.x, y: rootRect.y, width: rootRect.width, height: rootRect.height, transform: getComputedStyle(root).transform },
+        frame: { x: frameRect.x, y: frameRect.y, width: frameRect.width, height: frameRect.height },
+        canvas: { width: canvasRect.width, height: canvasRect.height, pixelWidth: canvas.width, pixelHeight: canvas.height },
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth
+      };
+    });
+    assert.equal(metrics.root.transform, "none",
+      label + " must not rotate the application shell out of its CSS layout viewport");
+    assert.ok(Math.abs(metrics.root.x) <= 1 && Math.abs(metrics.root.y) <= 1,
+      label + " application shell must start at the viewport origin");
+    assert.ok(Math.abs(metrics.root.width - metrics.viewportWidth) <= 1,
+      label + " application shell width must match the actual viewport");
+    assert.ok(Math.abs(metrics.root.height - metrics.viewportHeight) <= 1,
+      label + " application shell height must match the actual viewport");
+    assert.ok(Math.abs(metrics.frame.x) <= 1 && Math.abs(metrics.frame.y) <= 1,
+      label + " 3D world must be aligned to the viewport origin");
+    assert.ok(metrics.frame.width >= metrics.viewportWidth - 1 && metrics.frame.height >= metrics.viewportHeight - 1,
+      label + " 3D world must fill the available viewport without stretching or clipping");
+    assert.ok(Math.abs(metrics.canvas.width - metrics.frame.width) <= 1 && Math.abs(metrics.canvas.height - metrics.frame.height) <= 1,
+      label + " WebGL canvas CSS dimensions must match the world frame");
+    assert.ok(metrics.canvas.pixelWidth > 0 && metrics.canvas.pixelHeight > 0,
+      label + " WebGL drawing buffer must remain initialized after viewport resize");
+    assert.ok(metrics.documentWidth <= metrics.viewportWidth + 1 && metrics.bodyWidth <= metrics.viewportWidth + 1,
+      label + " must not introduce horizontal page overflow");
+    return metrics;
+  };
+  await inspectMobileViewport(390, 844, "390x844 portrait phone");
+  await inspectMobileViewport(360, 800, "360x800 compact portrait phone");
+  await inspectMobileViewport(430, 932, "430x932 large portrait phone");
+  await inspectMobileViewport(844, 390, "844x390 landscape phone");
+  await inspectMobileViewport(390, 844, "390x844 portrait after orientation change");
+  assert.equal(await mobile.locator(".move-pad").isVisible(), true,
+    "Touch movement pad must remain visible in portrait and landscape orientations");
   assert.equal(await mobile.locator("#mobile-hud-toggle").isVisible(), true,
     "The compact status toggle must be available on touch devices");
   for (const selector of [".top-resource-strip", ".world-clock", ".world-coordinate", ".view-switcher", ".target-label"]) {
@@ -908,14 +949,23 @@ try {
   await mobile.locator("#mobile-hud-toggle").click();
   assert.equal(await mobile.locator("#game-root").evaluate(el => el.classList.contains("mobile-hud-expanded")), false,
     "The status toggle must collapse the mobile HUD again");
-  const landscapeShell = await mobile.locator("#game-root").evaluate(el => {
+  await mobile.locator("#game-menu-toggle").click();
+  const mobilePanel = await mobile.locator("#control-column").evaluate(el => {
     const rect = el.getBoundingClientRect();
-    return { transform: getComputedStyle(el).transform, width: el.offsetWidth, height: el.offsetHeight, rectWidth: rect.width, rectHeight: rect.height };
+    const tabs = el.querySelector(".main-tabs");
+    return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+      width: rect.width, height: rect.height, viewportWidth: innerWidth, viewportHeight: innerHeight,
+      tabClientWidth: tabs.clientWidth, tabScrollWidth: tabs.scrollWidth };
   });
-  assert.notEqual(landscapeShell.transform, "none",
-    "Portrait phone viewports must rotate the complete game into a landscape-only presentation");
-  assert.ok(landscapeShell.width >= mobileFrame.viewportHeight - 1 && landscapeShell.height >= mobileFrame.viewportWidth - 1,
-    "The rotated phone game shell must be laid out in landscape dimensions and cover the portrait viewport after rotation");
+  assert.ok(mobilePanel.left >= -1 && mobilePanel.right <= mobilePanel.viewportWidth + 1,
+    "Mobile game menu must remain inside the phone width");
+  assert.ok(mobilePanel.top >= -1 && mobilePanel.bottom <= mobilePanel.viewportHeight + 1,
+    "Mobile game menu must remain inside the phone height");
+  assert.ok(mobilePanel.width <= mobilePanel.viewportWidth,
+    "Mobile game menu must not force the viewport wider");
+  assert.ok(mobilePanel.tabScrollWidth <= mobilePanel.tabClientWidth + 2,
+    "All seven mobile navigation tabs must fit without stretching the panel");
+  await mobile.locator("#panel-close").click();
   const moveChoice = await mobile.evaluate(() => {
     const api = window.__doroniumFactoryTest;
     const s = api.snapshot();

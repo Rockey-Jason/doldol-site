@@ -322,40 +322,66 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .main-menu,.main-menu *,.story-intro,.story-intro *{cursor:auto!important}
 .main-menu button:not(:disabled),.story-intro button:not(:disabled),.main-menu a[href]{cursor:pointer!important}
 
-/* Phone portrait mode is a landscape-only game: rotate the entire game surface,
-   not just the canvas, so the existing touch HUD and movement pad remain aligned. */
-@media (pointer:coarse) and (orientation:portrait){
+/* Mobile uses the device's real viewport in both orientations.
+   Do not rotate the root: CSS transforms change visual bounds without changing
+   the layout viewport, which made touch controls and the WebGL canvas drift. */
+@media (pointer:coarse){
+  html,body{
+    width:100%;
+    height:100%;
+    min-height:0;
+    overflow:hidden;
+    overscroll-behavior:none;
+  }
   #game-root{
     position:fixed!important;
-    inset:auto!important;
-    top:0!important;
-    left:100vw!important;
-    width:100dvh!important;
-    height:100dvw!important;
+    inset:0!important;
+    width:100%!important;
+    height:100vh!important;
+    height:100dvh!important;
     min-height:0!important;
     max-width:none!important;
-    padding:0!important;
     margin:0!important;
-    transform:rotate(90deg)!important;
-    transform-origin:top left!important;
+    padding:0!important;
     overflow:hidden!important;
+    transform:none!important;
+    transform-origin:center center!important;
+  }
+  .app-layout,.app-layout.adventure-active{
+    position:absolute!important;
+    inset:0!important;
+    display:block!important;
+    width:100%!important;
+    height:100%!important;
+    margin:0!important;
+    padding:0!important;
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  .world-column{
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    min-width:0!important;
+    min-height:0!important;
   }
   .world-frame,.world-frame.adventure-active{
+    position:absolute!important;
     inset:0!important;
     width:100%!important;
     height:100%!important;
     min-height:0!important;
     max-height:none!important;
+    margin:0!important;
   }
-  #world-canvas{touch-action:none}
+  #game-root.industrial-skin .world-frame,
+  #game-root.industrial-skin .world-frame.adventure-active{
+    border:0!important;
+    border-radius:0!important;
+  }
+  #world-canvas{width:100%;height:100%;touch-action:none}
   .move-pad{display:flex!important}
-}
-
-/* Keep the phone HUD comfortable after the viewport has been rotated to landscape. */
-@media (pointer:coarse) and (orientation:landscape){
-  #game-root{width:100vw!important;height:100dvh!important}
-  .world-frame,.world-frame.adventure-active{height:100%!important;min-height:0!important;max-height:none!important}
-  .move-pad{display:flex!important}
+  .move-pad,.adventure-actions{touch-action:none}
 }
 
 /* Desktop: pointer lock hides the cursor globally; all in-game controls remain keyboard focusable. */
@@ -803,7 +829,7 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .doronium-tutorial.is-complete .doronium-tutorial-header{color:#9be2c7}
 @keyframes dori-guide-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:560px){
- .doronium-tutorial{right:8px;bottom:49px;width:min(340px,calc(100% - 16px))}
+ .doronium-tutorial{right:8px;bottom:max(108px,calc(env(safe-area-inset-bottom) + 100px));width:min(340px,calc(100% - 16px))}
  .doronium-tutorial-card{padding:10px 11px;border-radius:12px}
  .doronium-tutorial-content{gap:8px;padding:9px 0}
  .doronium-tutorial-icon{width:33px;height:33px;font-size:18px}
