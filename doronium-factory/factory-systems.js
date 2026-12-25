@@ -1,4 +1,4 @@
-import { DORONIUM_CANONICAL_IDS, DORONIUM_SPEC_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js?v=2";
+import { DORONIUM_CANONICAL_IDS, DORONIUM_RUNTIME_IDS, DORONIUM_SPEC_CANONICAL_IDS, DORONIUM_SAVE_ALIASES, LEGACY_DORONIUM_ARCHIVE_IDS, getCanonicalDoroniumID, normalizeDoroniumRuntimeID, toStorageItemID } from "./doronium-manifest.js?v=3";
 /* Deterministic factory runtime helpers. All power is kW; battery charge is kJ. */
 export const POWER_NETWORK_RANGE_M = 14;
 export const POWER_DIRECT_RANGE_M = 9;
@@ -7,12 +7,7 @@ export const MIN_POWER_RATIO = 0.8;
 
 export const CANONICAL_DORONIUM_IDS = DORONIUM_CANONICAL_IDS;
 export { DORONIUM_SPEC_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS };
-export const DORONIUM_SAVE_ALIASES = Object.freeze({
-  doronium_thermal:"doronium_thermal_crystal", doronium_cold:"doronium_cold_crystal",
-  doronium_clear:"doronium_translucent", doronium_special:"doronium_special_edition",
-  doronium_limited:"doronium_limited_edition"
-});
-const CANONICAL_DORONIUM_ID_SET=new Set(CANONICAL_DORONIUM_IDS);
+const CANONICAL_DORONIUM_ID_SET=new Set(CANONICAL_DORONIUM_IDS);\nconst RUNTIME_DORONIUM_ID_SET=new Set(DORONIUM_RUNTIME_IDS);
 const LEGACY_DORONIUM_ALIAS_SET=new Set(Object.keys(DORONIUM_SAVE_ALIASES));
 
 function collectDoroniumSaveIDs(state){
@@ -42,8 +37,16 @@ export function findPreservedLegacyDoroniumSaveIDs(state){
   return [...collectDoroniumSaveIDs(state)].filter(id=>archive.has(id)).sort();
 }
 export function findCanonicalDoroniumIDsPendingMigration(state){
-  const specIDs=new Set(DORONIUM_SPEC_CANONICAL_IDS);
-  return [...collectDoroniumSaveIDs(state)].filter(id=>specIDs.has(id)).sort();
+  const pending=new Set();
+  for(const stack of state?.runtime?.itemStacks||[]){
+    const id=String(stack?.itemID||"");
+    if(getCanonicalDoroniumID(id)&&!DORONIUM_SPEC_CANONICAL_IDS.includes(id))pending.add(id);
+  }
+  for(const reservation of Object.values(state?.runtime?.reservations||{})){
+    const id=String(reservation?.itemID||"");
+    if(getCanonicalDoroniumID(id)&&!DORONIUM_SPEC_CANONICAL_IDS.includes(id))pending.add(id);
+  }
+  return [...pending].sort();
 }
 
 export const FUSION_STAGES = Object.freeze([
@@ -59,58 +62,95 @@ export const FUSION_STAGES = Object.freeze([
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
 const distance=(a,b)=>Math.hypot((Number(a.x)||0)-(Number(b.x)||0),(Number(a.y)||0)-(Number(b.y)||0));
 
+function mergeLegacyDoroniumMapKeys(map,mode="sum"){
+  if(!map||typeof map!=="object"||Array.isArray(map))return false;
+  let changed=false;
+  for(const [oldID,oldValue] of Object.entries({...map})){
+    const normalized=normalizeDoroniumRuntimeID(oldID);
+    if(normalized===oldID)continue;
+    const newValue=map[normalized];
+    if(mode==="sum")map[normalized]=(Number(newValue)||0)+(Number(oldValue)||0);
+    else if(mode==="arrays")map[normalized]=[...(Array.isArray(newValue)?newValue:[]),...(Array.isArray(oldValue)?oldValue:[])];
+    else if(!(normalized in map))map[normalized]=oldValue;
+    delete map[oldID];changed=true;
+  }
+  return changed;
+}
+function mergeElevatorDoroniumBuffer(buffer){
+  if(!buffer||typeof buffer!=="object")return false;
+  let changed=false;
+  for(const [oldID,oldValue] of Object.entries({...buffer})){
+    const normalized=normalizeDoroniumRuntimeID(oldID);
+    if(normalized===oldID||!oldValue||typeof oldValue!=="object")continue;
+    const current=buffer[normalized];
+    if(current&&typeof current==="object"){
+      const oldQty=Math.max(0,Number(oldValue.quantity)||0),newQty=Math.max(0,Number(current.quantity)||0),total=oldQty+newQty;
+      current.quality=total?(Number(current.quality??90)*newQty+Number(oldValue.quality??90)*oldQty)/total:90;
+      current.purity=total?(Number(current.purity??90)*newQty+Number(oldValue.purity??90)*oldQty)/total:90;
+      current.quantity=total;current.synthetic=!!(current.synthetic||oldValue.synthetic);
+    }else buffer[normalized]=oldValue;
+    delete buffer[oldID];changed=true;
+  }
+  return changed;
+}
 export function migrateDoroniumSave(state){
   if(!state||typeof state!=="object")return {migrated:false,unmappedIDs:[],preservedLegacyIDs:[],canonicalIDsPendingMigration:[]};
-  const remap=id=>typeof id==="string"?(DORONIUM_SAVE_ALIASES[id]||id):id;
   let migrated=false;
-  const remapMap=(map,mode="first")=>{
-    if(!map||typeof map!=="object"||Array.isArray(map))return;
-    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
-      if(!(oldID in map))continue;
-      const oldValue=map[oldID],newValue=map[newID];
-      if(mode==="sum")map[newID]=(Number(newValue)||0)+(Number(oldValue)||0);
-      else if(mode==="arrays")map[newID]=[...(Array.isArray(newValue)?newValue:[]),...(Array.isArray(oldValue)?oldValue:[])];
-      else if(!(newID in map))map[newID]=oldValue;
-      delete map[oldID];migrated=true;
-    }
-  };
   const runtime=state.runtime;
-  for(const stack of runtime?.itemStacks||[]){const id=remap(stack.itemID);if(id!==stack.itemID){stack.itemID=id;migrated=true}}
-  for(const reservation of Object.values(runtime?.reservations||{})){const id=remap(reservation.itemID);if(id!==reservation.itemID){reservation.itemID=id;migrated=true}}
-  remapMap(state.inventory,"sum");
-  remapMap(state.meta,"first");
-  for(const field of ["produced","gathered"])remapMap(state.stats?.[field],"sum");
+  // ItemStack and reservation records are authoritative: migrate them to the
+  // exact B9 ITEM_DORONUM_* IDs, never merely to a display/runtime alias.
+  for(const stack of runtime?.itemStacks||[]){
+    const id=toStorageItemID(stack?.itemID);
+    if(id!==stack?.itemID){stack.itemID=id;migrated=true}
+  }
+  for(const reservation of Object.values(runtime?.reservations||{})){
+    if(!reservation||typeof reservation!=="object")continue;
+    const id=toStorageItemID(reservation.itemID);
+    if(id!==reservation.itemID){reservation.itemID=id;migrated=true}
+  }
+  // UI/catalog maps intentionally keep the lowercase runtime IDs. This
+  // preserves all existing recipes and legacy UI projections while the
+  // physical item stacks carry the exact canonical identity.
+  for(const map of [state.inventory,state.meta,state.stats?.produced,state.stats?.gathered]){
+    const mode=map===state.meta?"first":"sum";
+    if(mergeLegacyDoroniumMapKeys(map,mode))migrated=true;
+  }
   for(const building of state.buildings||[]){
     if(!building||typeof building!=="object")continue;
     for(const field of ["variant","copyItemId","filterItemId","lastShipment","fluidType"]){
-      const id=remap(building[field]);if(id!==building[field]){building[field]=id;migrated=true}
+      if(typeof building[field]!=="string")continue;
+      const normalized=normalizeDoroniumRuntimeID(building[field]);
+      if(normalized!==building[field]){building[field]=normalized;migrated=true}
     }
-    remapMap(building.input,"sum");
-    remapMap(building.inputMeta,"first");
-    remapMap(building.inputStackIDs,"arrays");
-    if(building.output&&typeof building.output==="object"){
-      const id=remap(building.output.id);if(id!==building.output.id){building.output.id=id;migrated=true}
+    for(const [field,mode] of [["input","sum"],["inputMeta","first"],["inputStackIDs","arrays"]]){
+      if(mergeLegacyDoroniumMapKeys(building[field],mode))migrated=true;
+    }
+    if(building.output&&typeof building.output==="object"&&typeof building.output.id==="string"){
+      const normalized=normalizeDoroniumRuntimeID(building.output.id);
+      if(normalized!==building.output.id){building.output.id=normalized;migrated=true}
     }
     for(const output of Array.isArray(building.outputQueue)?building.outputQueue:[]){
-      if(!output||typeof output!=="object")continue;
-      const id=remap(output.id);if(id!==output.id){output.id=id;migrated=true}
+      if(!output||typeof output!=="object"||typeof output.id!=="string")continue;
+      const normalized=normalizeDoroniumRuntimeID(output.id);
+      if(normalized!==output.id){output.id=normalized;migrated=true}
     }
   }
   for(const buffer of Object.values(state.mineElevatorBuffers||{})){
-    if(!buffer||typeof buffer!=="object")continue;
-    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
-      if(!(oldID in buffer))continue;
-      const oldStack=buffer[oldID],newStack=buffer[newID];
-      if(newStack&&oldStack&&typeof newStack==="object"&&typeof oldStack==="object"){
-        const oldQty=Math.max(0,Number(oldStack.quantity)||0),newQty=Math.max(0,Number(newStack.quantity)||0),total=oldQty+newQty;
-        newStack.quality=total?(Number(newStack.quality??90)*newQty+Number(oldStack.quality??90)*oldQty)/total:90;
-        newStack.purity=total?(Number(newStack.purity??90)*newQty+Number(oldStack.purity??90)*oldQty)/total:90;
-        newStack.quantity=total;newStack.synthetic=!!(newStack.synthetic||oldStack.synthetic);
-      }else if(!(newID in buffer))buffer[newID]=oldStack;
-      delete buffer[oldID];migrated=true;
-    }
+    if(mergeElevatorDoroniumBuffer(buffer))migrated=true;
   }
-  return {migrated,unmappedIDs:findUnmappedDoroniumSaveIDs(state),preservedLegacyIDs:findPreservedLegacyDoroniumSaveIDs(state),canonicalIDsPendingMigration:findCanonicalDoroniumIDsPendingMigration(state)};
+  // Historic custody events are normalized too, but quantities, owners,
+  // lineage and event order remain untouched.
+  for(const event of runtime?.custodyLedger?.events||[]){
+    if(typeof event?.itemID!=="string")continue;
+    const id=toStorageItemID(event.itemID);
+    if(id!==event.itemID){event.itemID=id;migrated=true}
+  }
+  return {
+    migrated,
+    unmappedIDs:findUnmappedDoroniumSaveIDs(state),
+    preservedLegacyIDs:findPreservedLegacyDoroniumSaveIDs(state),
+    canonicalIDsPendingMigration:findCanonicalDoroniumIDsPendingMigration(state)
+  };
 }
 export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]){
   const supply=Math.max(0,Number(generationKW)||0)+Math.max(0,Number(batterySupplyKW)||0);
