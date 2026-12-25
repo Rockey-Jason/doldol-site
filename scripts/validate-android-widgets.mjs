@@ -33,7 +33,7 @@ assert.ok(manifest.includes('android:name=".NewsWidgetProvider"'));
 assert.match(manifest, /android:exported="true"/);
 assert.match(manifest, /android:label="로키 캘린더 위젯"/);
 assert.match(manifest, /android:label="돌이신문 위젯"/);
-assert.equal((manifest.match(/android\\.appwidget\\.action\\.APPWIDGET_UPDATE/g) || []).length, 2);
+assert.equal(manifest.split("android.appwidget.action.APPWIDGET_UPDATE").length - 1, 2);
 assert.ok(manifest.includes("@xml/calendar_widget_info"));
 assert.ok(manifest.includes('android:scheme="doldolsite"'));
 assert.ok(manifest.includes('android:host="install-widgets"'));
