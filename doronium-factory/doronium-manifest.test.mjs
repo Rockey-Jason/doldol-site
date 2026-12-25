@@ -4,6 +4,11 @@ import { readFile } from "node:fs/promises";
 import {
   DORONIUM_CANONICAL_VARIANTS,
   DORONIUM_CANONICAL_IDS,
+  DORONIUM_CANONICAL_ID_MAP,
+  DORONIUM_SPEC_CANONICAL_IDS,
+  DORONIUM_SPEC_ID_TO_RUNTIME_ID,
+  getCanonicalDoroniumID,
+  getRuntimeDoroniumID,
   LEGACY_DORONIUM_ARCHIVE_IDS,
   DORONIUM_SHARED_MATERIAL_PROFILE,
   validateDoroniumManifest
@@ -20,6 +25,25 @@ test("canonical Doronium manifest is exactly 15 unique and ordered production id
   assert.deepEqual(DORONIUM_CANONICAL_VARIANTS.map(item=>item.manifestOrder),Array.from({length:15},(_,index)=>index+1));
   assert.ok(DORONIUM_CANONICAL_VARIANTS.every(item=>item.presentationProfileID&&item.physicalProfileID&&item.materialProfileID));
   assert.ok(DORONIUM_CANONICAL_VARIANTS.every(item=>item.useCaseTags.length>0));
+});
+
+test("runtime Doronium IDs map one-to-one to the exact B9 ITEM_DORONUM manifest",()=>{
+  const expected=[
+    "ITEM_DORONUM_NORMAL","ITEM_DORONUM_YELLOW","ITEM_DORONUM_ULTRA",
+    "ITEM_DORONUM_BLUE","ITEM_DORONUM_RED","ITEM_DORONUM_IRON",
+    "ITEM_DORONUM_ORANGE","ITEM_DORONUM_SLIGHTLY_RUSTED","ITEM_DORONUM_RUSTED",
+    "ITEM_DORONUM_TRANSLUCENT","ITEM_DORONUM_THERMAL_CRYSTAL","ITEM_DORONUM_COLD_CRYSTAL",
+    "ITEM_DORONUM_BLACK","ITEM_DORONUM_SPECIAL_EDITION","ITEM_DORONUM_LIMITED_EDITION"
+  ];
+  assert.deepEqual(DORONIUM_SPEC_CANONICAL_IDS,expected);
+  assert.equal(new Set(Object.values(DORONIUM_CANONICAL_ID_MAP)).size,15);
+  for(const runtimeID of DORONIUM_CANONICAL_IDS){
+    const specID=getCanonicalDoroniumID(runtimeID);
+    assert.equal(getRuntimeDoroniumID(specID),runtimeID);
+    assert.equal(DORONIUM_SPEC_ID_TO_RUNTIME_ID[specID],runtimeID);
+  }
+  assert.equal(getCanonicalDoroniumID("doronium_crystal"),null);
+  assert.equal(getRuntimeDoroniumID("ITEM_DORONUM_RETIRED_UNKNOWN"),null);
 });
 
 test("all canonical Doronium IDs have a real resource, output recipe, distinct shape and three-stage packaging",()=>{
