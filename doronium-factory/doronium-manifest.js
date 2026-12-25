@@ -28,6 +28,34 @@ export const DORONIUM_CANONICAL_VARIANTS = Object.freeze([
 
 export const DORONIUM_CANONICAL_IDS = Object.freeze(DORONIUM_CANONICAL_VARIANTS.map(item=>item.id));
 
+export const DORONIUM_CANONICAL_ID_MAP = Object.freeze({
+  doronium_normal:"ITEM_DORONUM_NORMAL",
+  doronium_yellow:"ITEM_DORONUM_YELLOW",
+  doronium_ultra:"ITEM_DORONUM_ULTRA",
+  doronium_blue:"ITEM_DORONUM_BLUE",
+  doronium_red:"ITEM_DORONUM_RED",
+  doronium_iron:"ITEM_DORONUM_IRON",
+  doronium_orange:"ITEM_DORONUM_ORANGE",
+  doronium_slightly_rusted:"ITEM_DORONUM_SLIGHTLY_RUSTED",
+  doronium_rusted:"ITEM_DORONUM_RUSTED",
+  doronium_translucent:"ITEM_DORONUM_TRANSLUCENT",
+  doronium_thermal_crystal:"ITEM_DORONUM_THERMAL_CRYSTAL",
+  doronium_cold_crystal:"ITEM_DORONUM_COLD_CRYSTAL",
+  doronium_black:"ITEM_DORONUM_BLACK",
+  doronium_special_edition:"ITEM_DORONUM_SPECIAL_EDITION",
+  doronium_limited_edition:"ITEM_DORONUM_LIMITED_EDITION"
+});
+export const DORONIUM_SPEC_CANONICAL_IDS = Object.freeze(DORONIUM_CANONICAL_VARIANTS.map(item=>DORONIUM_CANONICAL_ID_MAP[item.id]));
+export const DORONIUM_SPEC_ID_TO_RUNTIME_ID = Object.freeze(Object.fromEntries(
+  Object.entries(DORONIUM_CANONICAL_ID_MAP).map(([runtimeID,specID])=>[specID,runtimeID])
+));
+export function getCanonicalDoroniumID(runtimeID){
+  return DORONIUM_CANONICAL_ID_MAP[String(runtimeID)]||null;
+}
+export function getRuntimeDoroniumID(specID){
+  return DORONIUM_SPEC_ID_TO_RUNTIME_ID[String(specID)]||null;
+}
+
 /* These IDs were present in released legacy saves. Their precise canonical
  * identity was never specified, so preserve them as non-Fusion archive items.
  */
@@ -68,11 +96,17 @@ export function validateDoroniumManifest({
 
   if(rows.length!==15)errors.push("canonical-count:"+rows.length);
   if(new Set(ids).size!==15)errors.push("canonical-duplicate-id");
+  const specIDs=rows.map(row=>DORONIUM_CANONICAL_ID_MAP[row.id]);
+  if(specIDs.some(id=>typeof id!=="string"||!/^ITEM_DORONUM_[A-Z0-9_]+$/.test(id)))errors.push("invalid-spec-canonical-id");
+  if(new Set(specIDs).size!==15)errors.push("spec-canonical-id-collision");
+  if(Object.keys(DORONIUM_CANONICAL_ID_MAP).length!==15)errors.push("spec-canonical-map-count");
+
   if(!Array.isArray(modelIDs))errors.push("model-ids-invalid");
   if(!Array.isArray(packageTargets))errors.push("package-targets-invalid");
 
   for(const item of rows){
     if(!resources[item.id])errors.push("missing-resource:"+item.id);
+    if(!DORONIUM_CANONICAL_ID_MAP[item.id])errors.push("missing-spec-canonical-id:"+item.id);
     if(!item.presentationProfileID||presentationIDs.has(item.presentationProfileID))errors.push("presentation-profile-invalid:"+item.id);
     if(!item.physicalProfileID||physicalIDs.has(item.physicalProfileID))errors.push("physical-profile-invalid:"+item.id);
     presentationIDs.add(item.presentationProfileID);
