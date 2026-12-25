@@ -39,6 +39,12 @@ test("failure and blocked statuses map to fault or warning signals", () => {
   assert.equal(resolveMachinePresentation({ status: "PAUSED_OUTPUT" }).signal, "warning");
 });
 
+test("fluid-network error statuses are not presented as idle", () => {
+  assert.equal(resolveMachinePresentation({ status: "PIPE_REQUIRED" }).signal, "warning");
+  assert.equal(resolveMachinePresentation({ status: "UNKNOWN_TANK_FLUID" }).signal, "warning");
+  assert.equal(resolveMachinePresentation({ status: "MIXED_FLUID" }).signal, "fault");
+});
+
 test("completed states use a steady green completion signal", () => {
   assert.equal(resolveMachinePresentation({ status: "QUALITY_PASS" }).signal, "complete");
   assert.equal(resolveMachinePresentation({ status: "SHIPPED" }).signal, "complete");
