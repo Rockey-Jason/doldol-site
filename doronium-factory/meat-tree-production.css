@@ -1,0 +1,30 @@
+/* Ground-level meat production and collection HUD. */
+.meat-tree-status{
+  position:absolute;z-index:7;left:18px;bottom:18px;display:grid;
+  grid-template-columns:42px minmax(0,1fr);gap:0 12px;align-items:center;
+  width:min(310px,calc(100% - 36px));padding:13px 15px 12px;
+  color:#eaf6f4;background:linear-gradient(135deg,rgba(9,31,43,.88),rgba(18,53,61,.78));
+  border:1px solid rgba(129,205,190,.3);border-radius:15px;
+  box-shadow:0 12px 34px rgba(4,15,25,.27),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(16px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;
+}
+.meat-tree-status-icon{
+  grid-row:1 / span 2;width:42px;height:42px;border-radius:12px;
+  display:grid;place-items:center;font-size:23px;color:#f6d3b4;
+  background:radial-gradient(circle at 35% 25%,rgba(255,218,181,.28),rgba(200,91,104,.12) 58%,rgba(10,31,44,.65));
+  border:1px solid rgba(240,188,155,.32);
+}
+.meat-tree-status-copy{min-width:0;display:grid;gap:3px}
+.meat-tree-status-copy small{font:700 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.13em;color:#8ccfc4}
+.meat-tree-status-copy strong{font:750 14px/1.25 Inter,system-ui,sans-serif;color:#f2f7f4}
+.meat-tree-status-copy span{font:500 11px/1.35 Inter,system-ui,sans-serif;color:#b5cbc9}
+.meat-tree-status-meter{grid-column:2;height:3px;margin-top:9px;overflow:hidden;border-radius:10px;background:rgba(221,242,237,.14)}
+.meat-tree-status-meter i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#6dc9b2,#f1c57d);transition:width .2s linear}
+.meat-tree-status.is-ready{border-color:rgba(238,196,126,.6);box-shadow:0 12px 34px rgba(4,15,25,.27),0 0 22px rgba(238,196,126,.12)}
+.meat-tree-status.is-ready .meat-tree-status-copy small{color:#f0c983}
+@media(max-width:760px){
+  .meat-tree-status{left:10px;bottom:10px;width:min(240px,calc(100% - 20px));padding:9px 11px;grid-template-columns:34px minmax(0,1fr);gap:0 9px;border-radius:12px}
+  .meat-tree-status-icon{width:34px;height:34px;font-size:19px;border-radius:10px}
+  .meat-tree-status-copy small{font-size:8px}.meat-tree-status-copy strong{font-size:12px}.meat-tree-status-copy span{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.meat-tree-status,.meat-tree-status-meter i{transition:none}}

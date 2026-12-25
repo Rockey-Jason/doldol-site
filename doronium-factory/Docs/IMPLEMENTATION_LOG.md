@@ -200,3 +200,13 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 - Integrated an enclosed production cell and a carton packaging line into the daylight industrial hall. The existing stainless process tanks remain native detailed Three.js models.
 - The GLB parser validates the container, reads accessors and PBR materials, computes missing vertex normals, and loads models asynchronously. Existing native Three.js models remain as fallbacks until successful loads complete.
 - Asset integrity tests cover the complete three-family GLB pack; browser regression assertions verify both imported instances. These are locally authored assets, not plugin-generated models.
+
+## 2026-12-25 · 실물 돌이고기 생산·수집 루프
+
+- Added `meat-tree-runtime.js`: deterministic, save-friendly per-tree drop schedules, eight-item ground capacity, stable drop IDs, nearest-item lookup and exact removal.
+- The meat tree now generates real `doriMeat` world drops on the fixed-step simulation clock (first drop after 45 seconds; subsequent drops every 60 seconds). Drops are stored on the tree node so they survive save/load without changing the save schema or resetting existing inventory.
+- Added a custom Three.js meat pickup model with a soft ring, highlight and a raycast target. E interaction collects only within pickup range and commits the drop to the existing item-stack/custody ledger.
+- Reworked Dori farm / catalogue harvester behavior: a powered collector moves a nearby ground drop into its output buffer; output/backpressure and power checks happen before the world drop is removed.
+- Added a compact glass HUD with live ground stock, warehouse stock and next-production timer; the strategy view also shows the tree's ground stock count.
+- Added unit and Playwright regression coverage for schedule boundaries, capacity, stable identity/position, save serialization, 3D pickup presence, manual collection, automated output buffering and runtime validity.
+- The pickup model is original procedural Three.js geometry authored in this repository. Existing production/packaging GLBs remain hand-authored; no unavailable/paid 3D generation plugin was represented as used.
