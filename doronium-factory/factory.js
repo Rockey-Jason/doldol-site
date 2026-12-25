@@ -1338,7 +1338,7 @@ function setViewMode(mode){
  if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>마우스를 움직여 시점 회전 · 좌클릭 채집/사용</span><span>V 1인칭/3인칭 · M 전략 지도 · B/O/I/C/T/J 메뉴</span>";
  renderHud();drawWorld();markDirty();
 }
-function isAdventureCellFree(x,z,allowCurrentCell=true){
+function isAdventureCellFree(x,z,allowCurrentCell=true,movementFrom=null){
  const cx=Math.floor(x+.5),cz=Math.floor(z+.5);
  if(S.player.layer==="mine")return cx>=0&&cz>=0&&cx<MINE_W&&cz<MINE_H&&mineTunnelAt(cx,cz);
  if(cx<0||cz<0||cx>=WORLD_W||cz>=WORLD_H)return false;
@@ -1346,23 +1346,30 @@ function isAdventureCellFree(x,z,allowCurrentCell=true){
  if(S.industrialWorldEnabled&&S.player.layer!=="mine"){
   const inside=isIndustrialCellInsideEstate(cx,cz,S.industrial?.origin||INDUSTRIAL_ORIGIN);
   if(inside?isIndustrialPlotCellBlocked(S.industrial,cx,cz,activeFactoryFloor()):!isIndustrialServiceRoadCell(S.industrial,cx,cz))return false;
-  const fromX=Math.floor(playerMotion.x+.5),fromZ=Math.floor(playerMotion.z+.5);
+  const fromX=Number.isInteger(movementFrom?.x)?movementFrom.x:Math.floor(playerMotion.x+.5);
+  const fromZ=Number.isInteger(movementFrom?.z)?movementFrom.z:Math.floor(playerMotion.z+.5);
   if((fromX!==cx||fromZ!==cz)&&isIndustrialMovementBlocked(S.industrial,fromX,fromZ,cx,cz,activeFactoryFloor()))return false;
  }
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||Number(node.amount)<=0);
 }
-// Model the player as a small circle instead of a point. Sampling its perimeter
-// prevents clipping locked plot walls, building corners and mine tunnel edges.
+// Treat the avatar as a circle and test its exact overlap with each nearby tile
+// AABB. Unlike perimeter point sampling, this also catches diagonal corner clips.
 const ADVENTURE_PLAYER_COLLISION_RADIUS = 0.28;
-const ADVENTURE_PLAYER_COLLISION_SAMPLES = 12;
 function isAdventurePlayerFootprintFree(x,z){
- const radius=ADVENTURE_PLAYER_COLLISION_RADIUS;
- if(!isAdventureCellFree(x,z,false))return false;
- for(let index=0;index<ADVENTURE_PLAYER_COLLISION_SAMPLES;index++){
-  const angle=(Math.PI*2*index)/ADVENTURE_PLAYER_COLLISION_SAMPLES;
-  const sampleX=x+Math.cos(angle)*radius;
-  const sampleZ=z+Math.sin(angle)*radius;
-  if(!isAdventureCellFree(sampleX,sampleZ,false))return false;
+ if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+ const radius=ADVENTURE_PLAYER_COLLISION_RADIUS,radiusSquared=radius*radius;
+ const centerCell={x:Math.floor(x+.5),z:Math.floor(z+.5)};
+ const minCellX=Math.floor(x-radius+.5),maxCellX=Math.floor(x+radius+.5);
+ const minCellZ=Math.floor(z-radius+.5),maxCellZ=Math.floor(z+radius+.5);
+ for(let cellZ=minCellZ;cellZ<=maxCellZ;cellZ++){
+  for(let cellX=minCellX;cellX<=maxCellX;cellX++){
+   const nearestX=Math.max(cellX-.5,Math.min(cellX+.5,x));
+   const nearestZ=Math.max(cellZ-.5,Math.min(cellZ+.5,z));
+   const dx=x-nearestX,dz=z-nearestZ;
+   // A tangent touch is legal; any positive overlap is blocked.
+   if(dx*dx+dz*dz<radiusSquared-1e-8
+      &&!isAdventureCellFree(cellX,cellZ,false,centerCell))return false;
+  }
  }
  return true;
 }
@@ -2818,8 +2825,8 @@ if(E2E_MODE){
   },
   setupPlayerFootprintCollisionTest(){
     this.setupMovementTest();
-    const start=INDUSTRIAL_START_POSITION,blocked={x:start.x,z:start.z-1};
-    S.nodes[blocked.x+","+blocked.z]={type:"wood",amount:1,max:1,cooldown:0,seed:31};
+    const start=INDUSTRIAL_START_POSITION,blocked={x:start.x,z:start.z-1},blockedKey=blocked.x+","+blocked.z;
+    S.nodes[blockedKey]={type:"wood",amount:1,max:1,cooldown:0,seed:31};
     playerMotion.x=start.x;playerMotion.z=start.z-.2;playerMotion.yaw=0;
     S.player.x=start.x;S.player.y=start.z;
     const nearWallCandidateBlocked=!isAdventurePlayerFootprintFree(start.x,start.z-.35);
@@ -2827,7 +2834,21 @@ if(E2E_MODE){
     const after=this.move3DKeys("w",.5);
     const wallBoundary=blocked.z+.5;
     const clearance=after.z-wallBoundary;
-    return {before,after,blocked,nearWallCandidateBlocked,playerRadius:ADVENTURE_PLAYER_COLLISION_RADIUS,clearance,footprintFreeAtStop:isAdventurePlayerFootprintFree(after.x,after.z)};
+    const footprintFreeAtStop=isAdventurePlayerFootprintFree(after.x,after.z);
+    delete S.nodes[blockedKey];
+
+    const diagonalBlocked={x:start.x+1,z:start.z-1},diagonalKey=diagonalBlocked.x+","+diagonalBlocked.z;
+    S.nodes[diagonalKey]={type:"wood",amount:1,max:1,cooldown:0,seed:37};
+    const cornerDistance=ADVENTURE_PLAYER_COLLISION_RADIUS*.99,offset=cornerDistance/Math.sqrt(2);
+    const cornerCandidate={x:start.x+.5-offset,z:start.z-.5+offset};
+    const diagonalCornerBlocked=!isAdventurePlayerFootprintFree(cornerCandidate.x,cornerCandidate.z);
+    const clearDistance=ADVENTURE_PLAYER_COLLISION_RADIUS+.03,clearOffset=clearDistance/Math.sqrt(2);
+    const clearCandidate={x:start.x+.5-clearOffset,z:start.z-.5+clearOffset};
+    const diagonalCornerClear=isAdventurePlayerFootprintFree(clearCandidate.x,clearCandidate.z);
+    delete S.nodes[diagonalKey];
+
+    return {before,after,blocked,nearWallCandidateBlocked,playerRadius:ADVENTURE_PLAYER_COLLISION_RADIUS,
+      clearance,footprintFreeAtStop,diagonalCornerBlocked,diagonalCornerClear,cornerDistance};
   },
   setupBoundaryTest(){
     this.setupMovementTest();
