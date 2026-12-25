@@ -36,14 +36,14 @@ test("future schema is rejected without rewriting the existing save",()=>{
  const storage=memoryStorage(),key="factory";
  const old={version:3,schemaVersion:4,state:{runtime:{schemaVersion:4},inventory:{wood:10}}};
  storage.setItem(key,JSON.stringify(old));
- storage.setItem(key+"_backup_1",JSON.stringify({version:3,schemaVersion:6,state:{runtime:{schemaVersion:6}}}));
+ storage.setItem(key+"_backup_1",JSON.stringify({version:3,schemaVersion:7,state:{runtime:{schemaVersion:7}}}));
  assert.equal(readBestSave(storage,key).source,key);
  assert.equal(validateSaveEnvelope({version:3,schemaVersion:99,state:{} }).reason,"UNSUPPORTED_FUTURE_SCHEMA");
 });
 
 test("future primary data blocks rollback to an older backup",()=>{
  const storage=memoryStorage(),key="factory";
- storage.setItem(key,JSON.stringify({version:3,schemaVersion:6,savedAt:"2026-11-03T00:00:00.000Z",state:{runtime:{schemaVersion:5}}}));
+ storage.setItem(key,JSON.stringify({version:3,schemaVersion:7,savedAt:"2026-11-03T00:00:00.000Z",state:{runtime:{schemaVersion:6}}}));
  storage.setItem(key+"_backup_1",JSON.stringify(createSaveEnvelope({inventory:{wood:99}},"2026-11-02T00:00:00.000Z")));
  const result=readBestSave(storage,key);
  assert.equal(result.valid, false);
