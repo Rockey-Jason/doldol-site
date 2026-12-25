@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
         } else {
             webView.loadUrl(initialUrl());
         }
+        WidgetPinCoordinator.updatePickerPreviews(this);
         WidgetWorkScheduler.ensurePeriodic(this);
         WidgetWorkScheduler.enqueueNow(this);
         handleWidgetSetupIntent(getIntent(), true);
