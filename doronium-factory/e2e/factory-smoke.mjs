@@ -353,8 +353,8 @@ try {
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
-  assert.equal(audit.saveSchemaVersion, 5, "Phase 5 must use save schema version 5");
-  assert.equal(audit.runtimeSchemaVersion, 5, "Phase 5 must use runtime schema version 5");
+  assert.equal(audit.saveSchemaVersion, 6, "Canonical B9 Doronium saves must use schema version 6");
+  assert.equal(audit.runtimeSchemaVersion, 6, "Canonical B9 ItemStacks must use runtime schema version 6");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
   assert.equal(audit.uniqueVariants, 15, "Variant IDs must be unique");
   assert.equal(audit.uniqueCrystalModels, 15, "All 15 variants must have 3D models");
