@@ -76,7 +76,7 @@ test("all canonical Doronium IDs have a real resource, output recipe, distinct s
 
 test("every canonical model shape is implemented by the real Three.js crystal renderer",async()=>{
   const source=await readFile(new URL("./world3d.js",import.meta.url),"utf8");
-  assert.match(source,/import \{ DORONIUM_CANONICAL_VARIANTS \} from "\.\/doronium-manifest\.js\?v=2"/);
+  assert.match(source,/import \{ DORONIUM_CANONICAL_VARIANTS \} from "\.\/doronium-manifest\.js\?v=3"/);
   assert.match(source,/Object\.fromEntries\(DORONIUM_CANONICAL_VARIANTS\.map/);
   assert.match(source,/export const DORONIUM_CRYSTAL_MODEL_SHAPES/);
   for(const shape of new Set(DORONIUM_CANONICAL_VARIANTS.map(item=>item.shape))){
