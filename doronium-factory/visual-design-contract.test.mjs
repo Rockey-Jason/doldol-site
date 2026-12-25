@@ -127,6 +127,19 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(html, /industrial-target-hint/);
 });
 
+test("Doronium crystals support real LOD0/1/2 geometry and accessible 360-degree controls",async()=>{
+  const world=await read("./world3d.js");
+  const factory=await read("./factory.js");
+  assert.match(world,/const DORONIUM_LOD_LEVELS=Object\.freeze\(\["LOD0","LOD1","LOD2"\]\)/);
+  assert.match(world,/function crystalGeometry\(id,lod="LOD0"\)/);
+  assert.match(world,/new THREE\.IcosahedronGeometry\(1,detail\)/);
+  assert.match(world,/new THREE\.TorusKnotGeometry\(\.58,\.18,tube,radial,2,3\)/);
+  assert.match(world,/canvas\.addEventListener\("pointermove",pointerMove\)/);
+  assert.match(world,/canvas\.addEventListener\("keydown",keyDown\)/);
+  assert.match(world,/canvas\.setAttribute\("role","group"\)/);
+  assert.match(factory,/data-crystal-lod="LOD0"/);
+  assert.match(factory,/data-crystal-lod="LOD2"/);
+});
 test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {
   const world = await read("./world3d.js");
   assert.match(world, /const roadPaint=\[\]/);
