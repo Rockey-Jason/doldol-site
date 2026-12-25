@@ -226,7 +226,7 @@ assert.ok(factory.includes('machine-diagnostics-runtime.js?v=1') &&
   factory.includes("analyzeMachineDiagnostics") &&
   factory.includes("machineDiagnosticsTest"),
   "The machine inspector must use the tested, read-only sensor and failure diagnostics module.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=124"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=125"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
   factory.includes('orientation.lock("landscape")') &&
