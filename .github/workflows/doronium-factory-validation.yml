@@ -167,7 +167,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=117' doronium-factory/index.html
+          grep -q 'factory.js?v=118' doronium-factory/index.html
           grep -q 'id="doronium-tutorial"' doronium-factory/index.html
           grep -q 'DORONIUM_TUTORIAL_STEPS' doronium-factory/factory.js
           grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/factory.js
@@ -224,6 +224,8 @@ jobs:
           grep -q 'function recipeHasSyntheticInput' doronium-factory/factory.js
           grep -q 'function updatePlayerMotion' doronium-factory/factory.js
           grep -q 'isIndustrialMovementBlocked' doronium-factory/factory.js
+          grep -q 'ADVENTURE_PLAYER_COLLISION_RADIUS = 0.28' doronium-factory/factory.js
+          grep -q 'setupPlayerFootprintCollisionTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'toggleFactoryGate' doronium-factory/factory.js
           grep -q 'purchaseIndustrialPlotFromWall' doronium-factory/factory.js
           grep -q 'INDUSTRIAL_PLOT_TILE_SIZE = 8' doronium-factory/industrial-layout.js
