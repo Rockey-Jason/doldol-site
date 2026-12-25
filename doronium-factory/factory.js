@@ -2686,9 +2686,11 @@ if(E2E_MODE){
       S.campaign.limitedEditionContractCompleted=true;
       tickMachine(limited,STEP,1,[]);
       const limitedUnlocked=limited.status==="WAITING_INPUT";
-      S.stats.produced.doronium_special_edition=100;
+      const priorProduced=S.stats.produced.doronium_special_edition,priorCounter=S.campaign.editionSerialCounters.doronium_special_edition;
+      S.stats.produced.doronium_special_edition=100;S.campaign.editionSerialCounters.doronium_special_edition=100;
       const capLine={uid:"E2E-CAP-LINE",type:"catalog_shape_converter",x:54,y:50,recipeId:"special_edition",condition:100,status:"IDLE",input:{}};
       S.buildings.push(capLine);tickMachine(capLine,STEP,1,[]);
+      S.stats.produced.doronium_special_edition=priorProduced;S.campaign.editionSerialCounters.doronium_special_edition=priorCounter;
       return {
         specialLocked,specialInputsPreserved:lockedPreserved,specialSerialCommitted:serialCommitted,
         specialOutputSerial,specialCounter,lineRepair,limitedContractLocked,limitedInputsPreserved,
