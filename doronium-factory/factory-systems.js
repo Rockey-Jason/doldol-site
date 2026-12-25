@@ -56,7 +56,7 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Nu
 const distance=(a,b)=>Math.hypot((Number(a.x)||0)-(Number(b.x)||0),(Number(a.y)||0)-(Number(b.y)||0));
 
 export function migrateDoroniumSave(state){
-  if(!state||typeof state!=="object")return {migrated:false,unmappedIDs:[]};
+  if(!state||typeof state!=="object")return {migrated:false,unmappedIDs:[],preservedLegacyIDs:[]};
   const remap=id=>typeof id==="string"?(DORONIUM_SAVE_ALIASES[id]||id):id;
   let migrated=false;
   const remapMap=(map,mode="first")=>{
@@ -106,7 +106,7 @@ export function migrateDoroniumSave(state){
       delete buffer[oldID];migrated=true;
     }
   }
-  return {migrated,unmappedIDs:findUnmappedDoroniumSaveIDs(state)};
+  return {migrated,unmappedIDs:findUnmappedDoroniumSaveIDs(state),preservedLegacyIDs:findPreservedLegacyDoroniumSaveIDs(state)};
 }
 export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]){
   const supply=Math.max(0,Number(generationKW)||0)+Math.max(0,Number(batterySupplyKW)||0);
