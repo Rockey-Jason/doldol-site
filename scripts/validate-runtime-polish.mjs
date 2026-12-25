@@ -13,6 +13,7 @@ const factory = fs.readFileSync("doronium-factory/factory.js", "utf8");
 const factoryCss = fs.readFileSync("doronium-factory/factory.css", "utf8");
 const factoryIndex = fs.readFileSync("doronium-factory/index.html", "utf8");
 const factoryWorld = fs.readFileSync("doronium-factory/world3d.js", "utf8");
+const factoryModels = fs.readFileSync("doronium-factory/industrial-machine-models.js", "utf8");
 const homeCss = fs.readFileSync("css/home.css", "utf8");
 const serviceWorker = fs.readFileSync("sw.js", "utf8");
 
@@ -210,13 +211,17 @@ assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
-assert.ok(factory.includes('world3d.js?v=43') &&
+assert.ok(factory.includes('world3d.js?v=44') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");
+assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
+  factoryModels.includes("catalog_quality_checker") &&
+  factoryModels.includes("catalog_doronium_fusion"),
+  "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=116"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=117"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
   factory.includes('orientation.lock("landscape")') &&
