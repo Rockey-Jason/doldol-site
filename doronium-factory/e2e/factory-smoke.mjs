@@ -467,11 +467,11 @@ try {
     return { width: c.width, height: c.height, visible: c.getBoundingClientRect().width > 0 };
   });
   assert.ok(preview.visible && preview.width > 0 && preview.height > 0, "3D crystal preview must render to a visible canvas");
-  await desktop.locator('[data-crystal-lod="LOD2"]').click();
+  await desktop.locator('button[data-crystal-lod="LOD2"]').click();
   assert.equal(await desktop.locator("#crystal-preview-canvas").getAttribute("data-crystal-lod"),"LOD2",
     "The low-detail selector must rebuild the actual crystal geometry");
-  assert.equal(await desktop.locator('[data-crystal-lod="LOD2"]').getAttribute("aria-pressed"),"true");
-  await desktop.locator('[data-crystal-lod="LOD0"]').click();
+  assert.equal(await desktop.locator('button[data-crystal-lod="LOD2"]').getAttribute("aria-pressed"),"true");
+  await desktop.locator('button[data-crystal-lod="LOD0"]').click();
   const crystalCanvas=desktop.locator("#crystal-preview-canvas");
   assert.equal(await crystalCanvas.getAttribute("data-crystal-lod"),"LOD0");
   await crystalCanvas.focus();
