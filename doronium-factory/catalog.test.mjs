@@ -86,3 +86,12 @@ test("all recipes have valid time and output quantity", () => {
     assert.ok(Number.isInteger(recipe.qty) && recipe.qty > 0, "invalid output: " + id);
   }
 });
+
+test("pressure class machine definitions select their explicit failure profile",()=>{
+ const high=CATALOG_MACHINES.find(machine=>machine.itemId==="machine_high_pressure_compressor");
+ const ultra=CATALOG_MACHINES.find(machine=>machine.itemId==="machine_ultra_compressor");
+ const ordinary=CATALOG_MACHINES.find(machine=>machine.itemId==="machine_furnace");
+ assert.equal(high?.failureProfileID,"HIGH_PRESSURE");
+ assert.equal(ultra?.failureProfileID,"ULTRA");
+ assert.equal(ordinary?.failureProfileID,"BASIC");
+});
