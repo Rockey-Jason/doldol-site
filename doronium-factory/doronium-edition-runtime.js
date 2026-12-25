@@ -43,9 +43,13 @@ export function normalizeDoroniumEditionProductionState(campaign={},stats={}){
   if(target.editionSerialLedger.length>300)target.editionSerialLedger=target.editionSerialLedger.slice(-300);
   target.editionSerialCounters=target.editionSerialCounters&&typeof target.editionSerialCounters==="object"?target.editionSerialCounters:{};
   for(const policy of Object.values(DORONIUM_EDITION_POLICIES)){
+    const ledgerMax=target.editionSerialLedger
+      .filter(entry=>entry?.itemID===policy.itemID&&entry?.editionType===policy.editionType)
+      .reduce((max,entry)=>Math.max(max,nonNegativeInteger(entry.ordinal)),0);
     target.editionSerialCounters[policy.itemID]=Math.max(
       nonNegativeInteger(target.editionSerialCounters[policy.itemID]),
-      nonNegativeInteger(stats?.produced?.[policy.itemID])
+      nonNegativeInteger(stats?.produced?.[policy.itemID]),
+      ledgerMax
     );
   }
   return target;
@@ -125,7 +129,8 @@ export function createDoroniumEditionProductionMetadata({
 export function commitDoroniumEditionSerial(state,metadata){
   if(!state||typeof state!=="object"||!metadata||typeof metadata!=="object")return {ok:false,reason:"INVALID_METADATA"};
   const policy=DORONIUM_EDITION_POLICIES[metadata.itemID];
-  if(!policy||metadata.editionType!==policy.editionType||!/^([A-Z]{3})-\d{5}$/.test(String(metadata.serialNumber||"")))return {ok:false,reason:"INVALID_SERIAL"};
+  if(!policy||metadata.editionType!==policy.editionType||metadata.ordinal<1||metadata.ordinal>policy.cap||
+    String(metadata.serialNumber)!==policy.serialPrefix+"-"+String(metadata.ordinal).padStart(5,"0"))return {ok:false,reason:"INVALID_SERIAL"};
   state.campaign=state.campaign&&typeof state.campaign==="object"?state.campaign:{};
   state.campaign.editionSerialLedger=Array.isArray(state.campaign.editionSerialLedger)?state.campaign.editionSerialLedger:[];
   state.campaign.editionSerialCounters=state.campaign.editionSerialCounters&&typeof state.campaign.editionSerialCounters==="object"?state.campaign.editionSerialCounters:{};
