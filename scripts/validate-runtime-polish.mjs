@@ -203,7 +203,7 @@ assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
   "Mobile portrait layout must not rotate the viewport-sized app shell.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=114"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=115"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
   factory.includes('orientation.lock("landscape")') &&
