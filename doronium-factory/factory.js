@@ -1,4 +1,5 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=42";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=44";
+import { resolveMachinePresentation } from "./machine-presentation.js?v=1";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
 import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_START_POSITION, isIndustrialCellInsideEstate, isIndustrialServiceRoadCell, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=4";
@@ -452,7 +453,7 @@ function isCoarsePointer(){return window.matchMedia?.("(pointer:coarse)").matche
 function syncMobileLandscapeGate(){
  const gate=$("mobile-landscape-gate");
  if(!gate)return;
- const portrait=gameSessionStarted&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
+ const portrait=gameSessionStarted&&!E2E_MODE&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
  gate.hidden=!portrait;
  document.documentElement.classList.toggle("factory-mobile-portrait-gate",portrait);
 }
@@ -497,7 +498,7 @@ function freshState(seed=827142){
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
-let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0,hoveredIndustrialTarget=null;
+let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0,lastMachineTelemetryUpdate=0,hoveredIndustrialTarget=null;
 let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={networks:[],deliveries:[],sourceDraws:[],connectorNetworks:{},consumerNetworks:{},totals:{producedLiters:0,deliveredLiters:0,storedLiters:0,overflowLiters:0}};
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
@@ -924,7 +925,31 @@ function renderMachineDetails(){
  const d=buildingDef(b.type),recipe=recipeFor(b);
  const input=Object.entries(b.input||{}).map(([id,n])=>'<span class="buffer-item-line"><i class="buffer-item-art">'+renderIndustrialItemIcon(id,22)+'</i> '+fmt(n)+" "+(RESOURCE[id]?.name||id)+"</span>").join(" · ")||"없음";
  const output=b.output?'<span class="buffer-item-line"><i class="buffer-item-art">'+renderIndustrialItemIcon(b.output.id,22)+'</i> '+fmt(b.output.qty)+" "+(RESOURCE[b.output.id]?.name||b.output.id)+"</span>":"없음";
- const status=({RUNNING:"가동 중",BROWNOUT_RUNNING:"저전력 가동",PAUSED_POWER:"전력 부족",PAUSED_OUTPUT:"출력 대기",PAUSED_INPUT:"입력 큐 가득 참",PAUSED_CONTROL:"통제 컴퓨터 일시정지",PAUSED_FAILURE:"고장 · 정비 필요",WAITING_INPUT:"원료 부족",NO_INPUT:"원료 부족",BROKEN:"고장",COOLING:"온도·압력 조정 중",ERROR:"공정 오류",DEPLETED:"매장량 고갈",GROWING:"자원 성장 중",CONFIG_REQUIRED:"복제 대상을 선택하세요",INVALID_COPY_TARGET:"복제 불가 품목",QUALITY_PASS:"품질 검사 통과",QUALITY_REJECTED:"품질 검사 반려",SHIPPED:"출하 완료",SORTING:"분류 중",DISTRIBUTING:"분배 중",MERGING:"합류 중",ELEVATING:"이송 중",INSERTING:"자동 삽입 중"})[b.status]||"대기";
+ const machinePowerSnapshot=currentPower();
+ const machinePowerRatio=powerRatioForBuilding(b,machinePowerSnapshot);
+ const powerRequired=Number(d?.power)>0;
+ const presentation=resolveMachinePresentation({
+  status:b.status,
+  condition:b.condition??b.durability??100,
+  requiresPower:powerRequired,
+  powerRatio:machinePowerRatio
+ });
+ const status=presentation.label;
+ const progressPercent=Math.round(clamp(b.type==="fusion"&&S.fusionJob?(S.fusionJob.progress/(FUSION_STAGES[S.fusionJob.stage]?.time||1))*100:(b.progress||0)/(recipe?.time||10)*100,0,100));
+ const conditionPercent=clamp(Number(b.condition??b.durability??100),0,100);
+ const normalizedPowerRatio=machinePowerRatio!==null&&machinePowerRatio!==undefined&&Number.isFinite(Number(machinePowerRatio))?clamp(Number(machinePowerRatio),0,1):null;
+ const powerPercent=normalizedPowerRatio===null?null:Math.round(normalizedPowerRatio*100);
+ const powerText=!powerRequired?"전력 불필요":powerPercent===null?"전력 정보 없음":powerPercent+"% 공급";
+ const processName=recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이고기 자동 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비";
+ const operatingCard='<section class="machine-operating-card" aria-label="설비 운영 상태">'+
+  '<div class="machine-operating-heading"><div class="machine-operating-state" data-machine-status data-signal="'+presentation.signal+'"><i aria-hidden="true"></i><b data-machine-status-label>'+status+'</b></div><small data-machine-detail>'+presentation.detail+'</small></div>'+
+  '<div class="machine-operating-process"><div><small>생산 공정</small><strong data-machine-process>'+processName+'</strong></div><b data-machine-progress-value>'+progressPercent+'%</b></div>'+
+  '<div class="machine-operating-progress" data-machine-progress role="progressbar" aria-label="공정 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progressPercent+'"><i data-machine-progress-fill style="width:'+progressPercent+'%"></i></div>'+
+  '<div class="machine-operating-metrics">'+
+   '<div class="machine-operating-metric"><div><span>설비 내구도</span><b data-machine-condition-value>'+Math.round(conditionPercent)+'%</b></div><div class="machine-operating-meter"><i class="condition-meter" data-machine-condition-fill style="width:'+conditionPercent+'%"></i></div></div>'+
+   '<div class="machine-operating-metric"><div><span>전력 상태</span><b data-machine-power-value>'+powerText+'</b></div><div class="machine-operating-meter"><i class="power-meter" data-machine-power-fill style="width:'+(!powerRequired?100:(powerPercent??0))+'%"></i></div></div>'+
+  '</div></section>';
+
  const compatible=d?.catalogStation?Object.values(CATALOG_RECIPES).filter(r=>recipeSupportsStation(r,d.catalogStation)):[];
  const recipeSelect=compatible.length?'<div class="catalog-machine-recipe"><label for="machine-recipe-select">설비 레시피 선택</label><select id="machine-recipe-select">'+compatible.map(r=>'<option value="'+r.id+'" '+((b.recipeId||d.defaultRecipe||"")===r.id?"selected":"")+'>'+r.name+'</option>').join("")+'</select><small>'+compatible.length+'개 공정 지원 · 생산 중이거나 출력이 남아 있으면 변경할 수 없습니다.</small></div>':"";
  const isCopier=b.type==="catalog_resource_copier"||b.type==="catalog_item_copier";
@@ -958,7 +983,7 @@ function renderMachineDetails(){
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
   const fluidValveControl=b.type==="fluidValve"?'<button class="action-button secondary" id="machine-fluid-valve">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"";
 
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div><div class="machine-kpi"><div><small>생산 공정</small><b>'+(recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이고기 자동 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비")+'</b></div><div><small>공정 진행률</small><b>'+Math.round(clamp(b.type==="fusion"&&S.fusionJob?(S.fusionJob.progress/(fusionStage?.time||1))*100:(b.progress||0)/(recipe?.time||10)*100,0,100))+'%</b></div></div>'+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+fluidValveControl+'</div>';
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+fluidValveControl+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
@@ -1007,6 +1032,55 @@ function renderMachineDetails(){
   if(b.activeMeta||b.output){toast("진행 중인 공정을 마치고 출력물을 회수한 뒤 변경하세요.","warn");recipeControl.value=b.recipeId||d.defaultRecipe||"";return}
   b.recipeId=next.id;b.progress=0;b.status="IDLE";b.errorCode=null;markDirty();renderMachineDetails();renderCatalog();toast("레시피 변경 · "+next.name);
  };
+}
+function updateSelectedMachineTelemetry(){
+ if(!gameSessionStarted||document.hidden)return;
+ const root=$("machine-details")?.querySelector(".machine-operating-card");
+ if(!root||!selectedBuilding)return;
+ const b=S.buildings.find(row=>row.uid===selectedBuilding);
+ if(!b)return;
+ const definition=buildingDef(b.type),recipe=recipeFor(b);
+ const powerSnapshot=currentPower();
+ const powerRatio=powerRatioForBuilding(b,powerSnapshot);
+ const requiresPower=Number(definition?.power)>0;
+ const presentation=resolveMachinePresentation({
+  status:b.status,
+  condition:b.condition??b.durability??100,
+  requiresPower,
+  powerRatio
+ });
+ const progress=Math.round(clamp(
+  b.type==="fusion"&&S.fusionJob
+   ?(S.fusionJob.progress/(FUSION_STAGES[S.fusionJob.stage]?.time||1))*100
+   :(b.progress||0)/(recipe?.time||10)*100,
+  0,100
+ ));
+ const condition=clamp(Number(b.condition??b.durability??100),0,100);
+ const numericRatio=Number(powerRatio);
+ const powerPercent=Number.isFinite(numericRatio)?Math.round(clamp(numericRatio,0,1)*100):null;
+ const processName=recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이고기 자동 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[definition?.kind]||"산업 설비";
+ const status=root.querySelector("[data-machine-status]");
+ if(status)status.dataset.signal=presentation.signal;
+ const label=root.querySelector("[data-machine-status-label]");
+ if(label)label.textContent=presentation.label;
+ const detail=root.querySelector("[data-machine-detail]");
+ if(detail)detail.textContent=presentation.detail;
+ const process=root.querySelector("[data-machine-process]");
+ if(process)process.textContent=processName;
+ const progressValue=root.querySelector("[data-machine-progress-value]");
+ if(progressValue)progressValue.textContent=progress+"%";
+ const progressBar=root.querySelector("[data-machine-progress]");
+ if(progressBar)progressBar.setAttribute("aria-valuenow",String(progress));
+ const progressFill=root.querySelector("[data-machine-progress-fill]");
+ if(progressFill)progressFill.style.width=progress+"%";
+ const conditionValue=root.querySelector("[data-machine-condition-value]");
+ if(conditionValue)conditionValue.textContent=Math.round(condition)+"%";
+ const conditionFill=root.querySelector("[data-machine-condition-fill]");
+ if(conditionFill)conditionFill.style.width=condition+"%";
+ const powerValue=root.querySelector("[data-machine-power-value]");
+ if(powerValue)powerValue.textContent=!requiresPower?"전력 불필요":powerPercent===null?"전력 정보 없음":powerPercent+"% 공급";
+ const powerFill=root.querySelector("[data-machine-power-fill]");
+ if(powerFill)powerFill.style.width=(!requiresPower?100:(powerPercent??0))+"%";
 }
 function chooseCatalogRecipe(id){
  const recipe=CATALOG_RECIPES[id];if(!recipe)return;
@@ -2472,6 +2546,7 @@ function animationFrame(time){
  const renderInterval=Math.max(1000/60,Number(world3d.getRenderIntervalMs?.())||1000/60);
  frameRenderAccumulator=Math.min(renderInterval*3,frameRenderAccumulator+frameMs);
  if(frameRenderAccumulator>=renderInterval){frameRenderAccumulator=Math.min(renderInterval*2,frameRenderAccumulator-renderInterval);drawWorld()}
+ if(time-lastMachineTelemetryUpdate>=500){lastMachineTelemetryUpdate=time;updateSelectedMachineTelemetry()}
  if(time-lastPerformanceUiUpdate>=500&&$("performance-monitor")&&$("modal-overlay")?.classList.contains("show")){lastPerformanceUiUpdate=time;updatePerformanceSettingsUI()}
  scheduleWorldFrame();
 }

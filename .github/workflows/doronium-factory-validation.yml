@@ -27,6 +27,10 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          node --check doronium-factory/machine-presentation.js
+          node --check doronium-factory/machine-presentation.test.mjs
+          node --check doronium-factory/industrial-machine-models.js
+          node --check doronium-factory/industrial-machine-models.test.mjs
           node --check doronium-factory/performance-runtime.js
           node --check doronium-factory/performance-runtime.test.mjs
           grep -q "analyzeFactoryOverview" doronium-factory/factory.js
@@ -62,6 +66,8 @@ jobs:
           node --check doronium-factory/delivery-runtime.test.mjs
           node --check doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/performance-runtime.test.mjs
+          node --test doronium-factory/machine-presentation.test.mjs
+          node --test doronium-factory/industrial-machine-models.test.mjs
           node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
@@ -139,6 +145,8 @@ jobs:
           test -s doronium-factory/assets/industrial-equipment-mini.glb.gz.b64
           test -s doronium-factory/industrial-assets.test.mjs
           test -s doronium-factory/industrial-visual-upgrade.css
+          test -s doronium-factory/industrial-machine-models.js
+          test -s doronium-factory/industrial-machine-models.test.mjs
           test -s doronium-factory/visual-design-contract.test.mjs
           test -s doronium-factory/terrain-system.js
           test -s doronium-factory/terrain-system.test.mjs
@@ -159,7 +167,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=113' doronium-factory/index.html
+          grep -q 'factory.js?v=117' doronium-factory/index.html
           grep -q 'id="doronium-tutorial"' doronium-factory/index.html
           grep -q 'DORONIUM_TUTORIAL_STEPS' doronium-factory/factory.js
           grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/factory.js
@@ -173,7 +181,7 @@ jobs:
           grep -q 'meatTreeDropFlowTest' doronium-factory/factory.js
           grep -q 'meatTreeDropFlowTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'Native mouse clicks are enabled' doronium-factory/factory.js
-          grep -q 'factory.css?v=31' doronium-factory/index.html
+          grep -q 'factory.css?v=33' doronium-factory/index.html
           grep -q 'transform:none!important' doronium-factory/factory.css
           grep -q 'height:100dvh!important' doronium-factory/factory.css
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
@@ -193,7 +201,7 @@ jobs:
           grep -q 'ACADEMY_LESSONS' doronium-factory/academy-core.js
           grep -q 'id="story-scene-title"' doronium-factory/index.html
           grep -q 'story-start-button' doronium-factory/index.html
-          grep -q 'id="mission-alert"' doronium-factory/index.html
+          ! grep -q 'id="mission-alert"' doronium-factory/index.html
           grep -q 'id="game-menu-toggle"' doronium-factory/index.html
           grep -q 'WebGLRenderer' doronium-factory/world3d.js
           grep -q 'createWorld3D' doronium-factory/factory.js
@@ -263,7 +271,10 @@ jobs:
           grep -q 'function crystalGeometry' doronium-factory/world3d.js
           grep -q 'DORONIUM_CRYSTAL_MODEL_SHAPES' doronium-factory/world3d.js
           grep -q 'anim.itemGroup' doronium-factory/world3d.js
-          node -e 'const fs=require("node:fs"); const source=fs.readFileSync("doronium-factory/factory.js","utf8"); if(source.includes("service_role")) { console.error("Unexpected service-role reference in client code"); process.exit(1); } console.log("Client security scan passed");'
+
+
+      - name: Check browser source for server-only credentials
+        run: node scripts/validate-client-source-security.mjs
 
   browser-regression:
     needs: validate-web-game

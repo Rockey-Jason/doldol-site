@@ -2,6 +2,8 @@
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
 import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
+import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=1";
+import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -1508,10 +1510,10 @@ export function createWorld3D(canvas, getState) {
     g.rotation.y=-(b.dir||0)*Math.PI/2;
     machineRoot.add(g);
 
-    const active=b.status==="RUNNING";
+    const active=resolveMachinePresentation({status:b.status,condition:b.condition}).operating;
     const main=mat(buildingColor[b.type]||0xc6d0d2,.48,.48);
     const dark=mat(0x59656b,.48,.5),light=mat(0xe2e8e9,.72,.28);
-    const anim={uid:b.uid,type:b.type,fan:null,spin:null,rollers:[],rings:[],arms:[],pistons:[],particles:[],orb:null,glow:null,itemGroup:null,outputMesh:null,adaptiveSlope:null};
+    const anim={uid:b.uid,type:b.type,fan:null,spin:null,rollers:[],rings:[],arms:[],pistons:[],particles:[],orb:null,glow:null,itemGroup:null,outputMesh:null,adaptiveSlope:null,statusBeacon:null};
     const pipe=(x1,y1,z1,x2,y2,z2,r=1,material=light)=>{
       const a=new THREE.Vector3(x1,y1,z1),c=new THREE.Vector3(x2,y2,z2),d=new THREE.Vector3().subVectors(c,a);
       const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),material);
@@ -1743,6 +1745,12 @@ export function createWorld3D(canvas, getState) {
       makeBox(g,0,12,0,22,17,22,main);makeBox(g,0,22,0,25,2,25,mats.gold);
       for(const x of [-9,9])pipe(x,5,-9,x,24,-9,1,mats.trim);
       makeBox(g,0,27,0,18,5,3,mats.cyan);
+    } else if(attachProfessionalMachineModel(THREE,b,g,anim,{
+      makeBox,makeCyl,makeSphere,pipe,ring,lamp,mat,mats,highEndDevice,
+      factoryFrameMaterial,factoryGraphiteMaterial,factoryGlassMaterial,factoryBlueMaterial,factorySafetyMaterial
+    })) {
+      // A dedicated model family was attached; its animated parts use the existing
+      // machine status, pause state, and adaptive decoration scheduler.
     } else {
       // Modular industrial machine housing for specialist equipment not covered by a dedicated silhouette.
       makeBox(g,0,4,0,27,5,27,dark);
@@ -1776,6 +1784,24 @@ export function createWorld3D(canvas, getState) {
       }
       ring(13,.45,7,mats.cyan);
       lamp(0,31,0,0x55d7e8,.42);
+    }
+    if(!isConveyor&&b.type!=="fluidPipe"&&b.type!=="fluidValve"){
+      // Physical status tower mirrors the authoritative simulation state.
+      const tower=new THREE.Group();tower.name="machine-status-beacon";tower.position.set(12.6,0,12.6);g.add(tower);
+      makeCyl(tower,0,24,0,1.05,13,factoryFrameMaterial,8);
+      makeBox(tower,0,28,0,6.2,13,5.8,factoryGraphiteMaterial,false);
+      makeBox(tower,0,28,-3.05,4.8,11,.35,factoryFrameMaterial,false);
+      const createLens=(color,y)=>{
+        const material=new THREE.MeshStandardMaterial({color:0x26323a,metalness:.12,roughness:.2,emissive:color,emissiveIntensity:.015});
+        const lens=makeSphere(tower,0,y,3.05,1.08,material);
+        lens.scale.set(1.02,1.12,.72);lens.castShadow=false;lens.receiveShadow=false;
+        return lens;
+      };
+      anim.statusBeacon={
+        running:createLens(0x51dfa5,32.0),
+        warning:createLens(0xf3c56b,28.0),
+        fault:createLens(0xff6874,24.0)
+      };
     }
     const glow=new THREE.Mesh(new THREE.TorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:active?0x5de5d4:0x496c7c,transparent:true,opacity:active ? .88 : .2}));
     glow.rotation.x=Math.PI/2;glow.position.y=5;g.add(glow);anim.glow=glow;
@@ -1851,7 +1877,19 @@ export function createWorld3D(canvas, getState) {
       if(dx*dx+dz*dz>animationRangeSquared)return;
       const a=g.userData||{},b=a.stateRef;if(!b)return;
       syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);
-      const running=b.status==="RUNNING";
+      const presentation=resolveMachinePresentation({status:b.status,condition:b.condition});
+      if(a.statusBeacon){
+        const signal=presentation.signal==="complete"?"running":presentation.signal;
+        const pulse=getMachineSignalIntensity(presentation.signal,t,reducedMotion);
+        for(const [name,lens] of Object.entries(a.statusBeacon)){
+          const lit=signal===name;
+          lens.material.color.setHex(lit?0xf4fbff:0x26323a);
+          lens.material.emissiveIntensity=lit?.62+.88*pulse:.015;
+          const scale=lit?1+.045*pulse:.86;
+          lens.scale.set(1.02*scale,1.12*scale,.72*scale);
+        }
+      }
+      const running=presentation.operating;
       // Cargo movement is core factory feedback, so it updates on every rendered
       // frame. Only secondary machine decoration is reduced on weaker devices.
       if(animateDecorations){
