@@ -3,6 +3,7 @@ import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY,
 import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=1";
+import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -1744,6 +1745,12 @@ export function createWorld3D(canvas, getState) {
       makeBox(g,0,12,0,22,17,22,main);makeBox(g,0,22,0,25,2,25,mats.gold);
       for(const x of [-9,9])pipe(x,5,-9,x,24,-9,1,mats.trim);
       makeBox(g,0,27,0,18,5,3,mats.cyan);
+    } else if(attachProfessionalMachineModel(THREE,b,g,anim,{
+      makeBox,makeCyl,makeSphere,pipe,ring,lamp,mat,mats,
+      factoryFrameMaterial,factoryGraphiteMaterial,factoryGlassMaterial,factoryBlueMaterial,factorySafetyMaterial
+    })) {
+      // A dedicated model family was attached; its animated parts use the existing
+      // machine status, pause state, and adaptive decoration scheduler.
     } else {
       // Modular industrial machine housing for specialist equipment not covered by a dedicated silhouette.
       makeBox(g,0,4,0,27,5,27,dark);
