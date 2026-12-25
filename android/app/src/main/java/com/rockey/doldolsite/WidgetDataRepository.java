@@ -101,9 +101,9 @@ final class WidgetDataRepository {
             snapshot.roomName = room.optString("name", "ROCKEY CALENDAR");
             String roomId = room.optString("id", "");
             saveRoomName(context, roomId, snapshot.roomName);
-            snapshot.events.addAll(loadUpcomingEvents(roomId, session));
+            snapshot.events.addAll(loadMonthEvents(roomId, session));
             snapshot.calendarMessage = snapshot.events.isEmpty()
-                    ? "다가오는 일정이 없어요."
+                    ? "이번 달에 등록된 일정이 없어요."
                     : "";
         }
 
@@ -214,7 +214,7 @@ final class WidgetDataRepository {
         }
     }
 
-    private static ArrayList<CalendarItem> loadUpcomingEvents(
+    private static ArrayList<CalendarItem> loadMonthEvents(
             String roomId,
             JSONObject session
     ) throws IOException {
@@ -222,17 +222,26 @@ final class WidgetDataRepository {
         if (roomId == null || roomId.isEmpty()) return result;
 
         String today = dateKey(new Date());
-        Date rangeStart = parseKstDateTime(today, "00:00:00");
-        Calendar rangeEndCalendar = Calendar.getInstance(KST, Locale.KOREA);
-        rangeEndCalendar.setTime(rangeStart);
+        Calendar monthStartCalendar = Calendar.getInstance(KST, Locale.KOREA);
+        monthStartCalendar.set(Calendar.DAY_OF_MONTH, 1);
+        monthStartCalendar.set(Calendar.HOUR_OF_DAY, 0);
+        monthStartCalendar.set(Calendar.MINUTE, 0);
+        monthStartCalendar.set(Calendar.SECOND, 0);
+        monthStartCalendar.set(Calendar.MILLISECOND, 0);
+        String monthStart = dateKey(monthStartCalendar.getTime());
+
+        Calendar rangeEndCalendar = (Calendar) monthStartCalendar.clone();
+        rangeEndCalendar.add(Calendar.MONTH, 1);
+        // Include the first seven days of the following month for the upcoming agenda.
         rangeEndCalendar.add(Calendar.DAY_OF_MONTH, 7);
         String endDate = dateKey(rangeEndCalendar.getTime());
-        Date rangeEnd = rangeEndCalendar.getTime();
+        Date rangeStart = parseKstDateTime(monthStart, "00:00:00");
+        Date rangeEnd = parseKstDateTime(endDate, "00:00:00");
 
         JSONObject args = new JSONObject();
         try {
             args.put("p_room_id", roomId);
-            args.put("p_from", today);
+            args.put("p_from", monthStart);
             args.put("p_to_exclusive", endDate);
         } catch (Exception exception) {
             throw new IOException("캘린더 요청을 만들 수 없습니다.", exception);
@@ -246,7 +255,7 @@ final class WidgetDataRepository {
         );
 
         Calendar sourceFromCalendar = Calendar.getInstance(UTC, Locale.ROOT);
-        sourceFromCalendar.setTime(parseUtcDate(today));
+        sourceFromCalendar.setTime(parseUtcDate(monthStart));
         sourceFromCalendar.add(Calendar.DAY_OF_MONTH, -366);
         String sourceFrom = dateKeyUtc(sourceFromCalendar.getTime());
 
@@ -297,8 +306,9 @@ final class WidgetDataRepository {
             }
 
             Calendar cursor = Calendar.getInstance(UTC, Locale.ROOT);
-            cursor.setTime(parseUtcDate(today));
-            for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
+            cursor.setTime(parseUtcDate(monthStart));
+            int dayCount = dayDifference(parseUtcDate(endDate), parseUtcDate(monthStart));
+            for (int dayOffset = 0; dayOffset < dayCount; dayOffset++) {
                 String occurrenceDate = dateKeyUtc(cursor.getTime());
                 if (occurrenceDate.compareTo(baseDate) < 0) {
                     cursor.add(Calendar.DAY_OF_MONTH, 1);
