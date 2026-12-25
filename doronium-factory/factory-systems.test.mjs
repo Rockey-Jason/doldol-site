@@ -61,16 +61,17 @@ test("machine output routed into an input records the actual output-to-input own
  assert.equal(machine.output,null);
 });
 
-test("unknown Doronium save IDs are reported and preserved without guessed remapping",()=>{
+test("legacy Doronium archive IDs are classified and preserved; unknown future IDs remain warnings",()=>{
  const state={
-  inventory:{doronium_crystal:7,doronium_void:2},
+  inventory:{doronium_crystal:7,doronium_void:2,doronium_future_variant:3},
   runtime:{itemStacks:[{runtimeID:"legacy-resonant",itemID:"doronium_resonant"}]},
   buildings:[{variant:"doronium_prismatic",output:{id:"doronium_void"}}]
  };
  const before=JSON.stringify(state);
  const result=migrateDoroniumSave(state);
- assert.deepEqual(result.unmappedIDs,["doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"]);
- assert.equal(JSON.stringify(state),before,"diagnostic must not mutate the save");
+ assert.deepEqual(result.preservedLegacyIDs,["doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"]);
+ assert.deepEqual(result.unmappedIDs,["doronium_future_variant"]);
+ assert.equal(JSON.stringify(state),before,"classification must not mutate legacy saves");
 });
 
 test("fast conveyor speed multipliers are applied by the actual transfer loop",()=>{
