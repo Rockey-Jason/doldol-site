@@ -63,9 +63,9 @@ test("successful fusion commits all 1,500 ingredients exactly once",()=>{
 test("a low-quality, low-purity or synthetic stack is rejected and reservations roll back",()=>{
   for(const badMeta of [{quality:89,purity:99},{quality:99,purity:89},{quality:99,purity:99,synthetic:true}]){
     const state=makeState();
-    state.runtime.itemStacks=state.runtime.itemStacks.filter(stack=>stack.itemID!=="doronium_limited_edition");
+    state.runtime.itemStacks=state.runtime.itemStacks.filter(stack=>stack.itemID!=="ITEM_DORONUM_LIMITED_EDITION");
     addItemStack(state,"doronium_limited_edition",105,{quality:96,purity:95,synthetic:false});
-    const target=state.runtime.itemStacks.find(stack=>stack.itemID==="doronium_limited_edition");
+    const target=state.runtime.itemStacks.find(stack=>stack.itemID==="ITEM_DORONUM_LIMITED_EDITION");
     Object.assign(target,badMeta);
     const result=reserveFusionInputs(state,IDS);
     assert.equal(result.reason,"INPUT_QUALITY_OR_PROVENANCE_REJECTED");
