@@ -229,19 +229,23 @@ final class WidgetDataRepository {
         monthStartCalendar.set(Calendar.SECOND, 0);
         monthStartCalendar.set(Calendar.MILLISECOND, 0);
         String monthStart = dateKey(monthStartCalendar.getTime());
+        Calendar rangeStartCalendar = (Calendar) monthStartCalendar.clone();
+        rangeStartCalendar.add(Calendar.DAY_OF_MONTH,
+                -(rangeStartCalendar.get(Calendar.DAY_OF_WEEK) - 1));
+        String visibleStartDate = dateKey(rangeStartCalendar.getTime());
 
         Calendar rangeEndCalendar = (Calendar) monthStartCalendar.clone();
         rangeEndCalendar.add(Calendar.MONTH, 1);
         // Include the first seven days of the following month for the upcoming agenda.
         rangeEndCalendar.add(Calendar.DAY_OF_MONTH, 7);
         String endDate = dateKey(rangeEndCalendar.getTime());
-        Date rangeStart = parseKstDateTime(monthStart, "00:00:00");
+        Date rangeStart = parseKstDateTime(visibleStartDate, "00:00:00");
         Date rangeEnd = parseKstDateTime(endDate, "00:00:00");
 
         JSONObject args = new JSONObject();
         try {
             args.put("p_room_id", roomId);
-            args.put("p_from", monthStart);
+            args.put("p_from", visibleStartDate);
             args.put("p_to_exclusive", endDate);
         } catch (Exception exception) {
             throw new IOException("캘린더 요청을 만들 수 없습니다.", exception);
@@ -255,7 +259,7 @@ final class WidgetDataRepository {
         );
 
         Calendar sourceFromCalendar = Calendar.getInstance(UTC, Locale.ROOT);
-        sourceFromCalendar.setTime(parseUtcDate(monthStart));
+        sourceFromCalendar.setTime(parseUtcDate(visibleStartDate));
         sourceFromCalendar.add(Calendar.DAY_OF_MONTH, -366);
         String sourceFrom = dateKeyUtc(sourceFromCalendar.getTime());
 
@@ -306,8 +310,8 @@ final class WidgetDataRepository {
             }
 
             Calendar cursor = Calendar.getInstance(UTC, Locale.ROOT);
-            cursor.setTime(parseUtcDate(monthStart));
-            int dayCount = dayDifference(parseUtcDate(endDate), parseUtcDate(monthStart));
+            cursor.setTime(parseUtcDate(visibleStartDate));
+            int dayCount = dayDifference(parseUtcDate(endDate), parseUtcDate(visibleStartDate));
             for (int dayOffset = 0; dayOffset < dayCount; dayOffset++) {
                 String occurrenceDate = dateKeyUtc(cursor.getTime());
                 if (occurrenceDate.compareTo(baseDate) < 0) {
