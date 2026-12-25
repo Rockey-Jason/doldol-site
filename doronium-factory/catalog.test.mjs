@@ -64,6 +64,21 @@ test("metallurgical processes retain the specification temperature and pressure 
   assert.ok(CATALOG_RECIPES.molten_iron.stations.includes("furnace"));
 });
 
+test("limited Doronium editions require their authenticated production chain",()=>{
+  const special=CATALOG_RECIPES.special_edition;
+  const limited=CATALOG_RECIPES.limited_edition;
+  const calibration=CATALOG_RECIPES.calibrated_archive_pattern;
+  assert.ok(CATALOG_ITEMS.calibratedArchivePattern);
+  assert.deepEqual(special.inputs,{doronium_normal:1,doronium_yellow:1,advancedCircuit:5});
+  assert.equal(special.output,"doronium_special_edition");
+  assert.equal(special.requiresNonSynthetic,true);
+  assert.equal(special.reusableCalibrationFlag,"specialEditionBatchUnlocked");
+  assert.deepEqual(limited.inputs,{doronium_normal:1,doronium_ultra:1,doronium_translucent:1,advancedCircuit:8,limitedDoronium:1});
+  assert.equal(limited.output,"doronium_limited_edition");
+  assert.equal(limited.editionType,"limited");
+  assert.equal(calibration.output,"calibratedArchivePattern");
+  assert.equal(calibration.requiresResearchID,"variant");
+});
 test("all recipes have valid time and output quantity", () => {
   for (const [id, recipe] of Object.entries(CATALOG_RECIPES)) {
     assert.ok(recipe.name && recipe.station, "missing metadata: " + id);

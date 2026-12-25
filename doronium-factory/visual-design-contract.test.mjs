@@ -6,7 +6,7 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
@@ -16,7 +16,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
@@ -44,8 +44,8 @@ test("machine-state presentation remains tied to real simulation status", async 
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
-  assert.match(html, /factory\.css\?v=33/);
-  assert.match(html, /factory\.js\?v=118/);
+  assert.match(html, /factory\.css\?v=35/);
+  assert.match(html, /factory\.js\?v=123/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -123,10 +123,23 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=44/);
+  assert.match(factory, /world3d\.js\?v=47/);
   assert.match(html, /industrial-target-hint/);
 });
 
+test("Doronium crystals support real LOD0/1/2 geometry and accessible 360-degree controls",async()=>{
+  const world=await read("./world3d.js");
+  const factory=await read("./factory.js");
+  assert.match(world,/const DORONIUM_LOD_LEVELS=Object\.freeze\(\["LOD0","LOD1","LOD2"\]\)/);
+  assert.match(world,/function crystalGeometry\(id,lod="LOD0"\)/);
+  assert.match(world,/new THREE\.IcosahedronGeometry\(1,detail\)/);
+  assert.match(world,/new THREE\.TorusKnotGeometry\(\.58,\.18,tube,radial,2,3\)/);
+  assert.match(world,/canvas\.addEventListener\("pointermove",pointerMove\)/);
+  assert.match(world,/canvas\.addEventListener\("keydown",keyDown\)/);
+  assert.match(world,/canvas\.setAttribute\("role","group"\)/);
+  assert.match(factory,/data-crystal-lod="LOD0"/);
+  assert.match(factory,/data-crystal-lod="LOD2"/);
+});
 test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {
   const world = await read("./world3d.js");
   assert.match(world, /const roadPaint=\[\]/);

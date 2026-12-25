@@ -34,6 +34,31 @@ export const DELIVERY_CONTRACTS = Object.freeze([
     cargoValue: 380,
     reward: 520,
     transitTicks: 260
+  }),
+  Object.freeze({
+    id: "special-edition-security",
+    title: "스페셜 에디션 보안 계약",
+    description: "결정 변환 연구 이후 보정 아카이브 패턴을 보안 운송해 스페셜 에디션 정밀 공명 라인을 인증합니다.",
+    requirements: Object.freeze({ calibratedArchivePattern: 1, wood: 2 }),
+    cargo: Object.freeze({ calibratedArchivePattern: 1 }),
+    cargoValue: 1800,
+    reward: 3200,
+    transitTicks: 300,
+    requiresResearchID: "variant",
+    unlockCampaignFlag: "specialEditionBatchUnlocked"
+  }),
+  Object.freeze({
+    id: "limited-edition-batch",
+    title: "리미티드 에디션 배치 계약",
+    description: "Legacy Batch Line 수리와 인피니티 연구 이후 한정 배치 인증 화물을 제출해 100개 생산 배치를 등록합니다.",
+    requirements: Object.freeze({ controlModule: 2, advancedCircuit: 8, steelPlate: 12, wood: 2 }),
+    cargo: Object.freeze({ controlModule: 2 }),
+    cargoValue: 2600,
+    reward: 4800,
+    transitTicks: 420,
+    requiresResearchID: "fusion",
+    requiresCampaignFlag: "limitedEditionLineRepaired",
+    unlockCampaignFlag: "limitedEditionContractCompleted"
   })
 ]);
 
@@ -118,6 +143,13 @@ export function startDeliveryShipment(state, contractId, {
     return { ok: false, reason: "ALREADY_DISPATCHED", claimId };
   }
 
+  if(contract.requiresResearchID&&!(Array.isArray(state.research)&&state.research.includes(contract.requiresResearchID))){
+    return {ok:false,reason:"RESEARCH_REQUIRED",requiredResearchID:contract.requiresResearchID,claimId};
+  }
+  if(contract.requiresCampaignFlag&&state.campaign?.[contract.requiresCampaignFlag]!==true){
+    return {ok:false,reason:"CAMPAIGN_REQUIREMENT_LOCKED",requiredCampaignFlag:contract.requiresCampaignFlag,claimId};
+  }
+
   const premium = insured && route.riskChance > 0 ? deliveryInsurancePremium(contract.id) : 0;
   const money = Math.max(0, Math.floor(Number(state.money) || 0));
   if (money < premium) return { ok: false, reason: "INSUFFICIENT_FUNDS", claimId, premium };
@@ -192,6 +224,12 @@ export function advanceDeliveryShipments(state, tick = 0) {
       state.money = Math.max(0, Math.floor(Number(state.money) || 0)) + contract.reward;
       state.stats.delivered = Math.max(0, Math.floor(Number(state.stats.delivered) || 0)) + quantity;
       state.stats.deliveryRevenue = Math.max(0, Math.floor(Number(state.stats.deliveryRevenue) || 0)) + contract.reward;
+    }
+
+    if(shipment.status==="DELIVERED"&&contract.unlockCampaignFlag){
+      state.campaign=state.campaign&&typeof state.campaign==="object"?state.campaign:{};
+      state.campaign[contract.unlockCampaignFlag]=true;
+      shipment.unlockedCampaignFlag=contract.unlockCampaignFlag;
     }
 
     completed.push({ ...shipment, cargo: { ...contract.cargo } });

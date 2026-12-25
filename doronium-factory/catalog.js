@@ -1,3 +1,4 @@
+import { LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js?v=2";
 /* Doronium Factory — canonical expansion catalogue.
    Existing save IDs stay intact; this registry adds the requested materials,
    production recipes, packaging chains and placeable machine items. */
@@ -96,12 +97,20 @@ const itemRows = [
   ["doronium_special_edition","도로늄 스페셜 에디션(최고급)","🌟","doronium",18000],
   ["limitedDoronium","리미티드 도로늄","💎","doronium",20000],
   ["doronium_limited_edition","도로늄 리미티드 에디션(최고급)","👑","doronium",30000],
+  ["doronium_crystal","크리스탈 도로늄(구형 보존)","🔮","doronium_legacy",3800],
+  ["doronium_resonant","공명 도로늄(구형 보존)","🪄","doronium_legacy",4200],
+  ["doronium_prismatic","프리즈매틱 도로늄(구형 보존)","🌈","doronium_legacy",4800],
+  ["doronium_void","보이드 도로늄(구형 보존)","🌌","doronium_legacy",6000],
+  ["calibratedArchivePattern","보정 아카이브 패턴","📜","special",1800],
   ["infinity","인피니티 도로늄(인피니티)","♾️","final",1000000]
 ];
 
 const itemMap = Object.fromEntries(itemRows.map(([id,name,icon,kind,price]) => [
   id,{name,icon,kind,price,description:name}
 ]));
+for(const id of LEGACY_DORONIUM_ARCHIVE_IDS){
+  if(itemMap[id])itemMap[id].description="구형 저장 데이터 호환용 보존 아이템입니다. 정식 15종 도로늄 및 Infinity Fusion 입력으로 계산되지 않습니다.";
+}
 
 const machineRows = [
   ["machine_compressor","압축기","⏣","compressor","compressor",4],
@@ -285,9 +294,10 @@ addRecipe("cold_doronium_crystal","냉 도로늄 결정체","high_pressure_compr
 addRecipe("black_doronium_coal","블랙 도로늄 · 표준 흡수 압축","high_pressure_compressor",{doronium_normal:1,carbonPowder:5,diamond:1},"doronium_black",1,100,1000,800,{requiresNonSynthetic:true,allowSyntheticInput:false});
 addRecipe("black_doronium_oil","블랙 도로늄 · 대체 정제 라인","refinery",{doronium_normal:1,carbonPowder:5,diamond:1},"doronium_black",1,100,1000,800,{requiresNonSynthetic:true,allowSyntheticInput:false});
 addRecipe("special_doronium","스페셜 도로늄 중간재 합성","doronium_compressor",{marble:2,doriMeat:20,gold:7,diamond:1,obsidian:3,heatCrystal:5,coldCrystal:5},"specialDoronium",1,70,2300,1800,{requiresNonSynthetic:true,allowSyntheticInput:false});
-addRecipe("special_edition","스페셜 에디션 정밀 공명","shape_converter",{doronium_normal:1,doronium_yellow:1,advancedCircuit:5},"doronium_special_edition",1,120,1100,900,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("special_edition","스페셜 에디션 정밀 공명","shape_converter",{doronium_normal:1,doronium_yellow:1,advancedCircuit:5},"doronium_special_edition",1,120,1100,900,{requiresNonSynthetic:true,allowSyntheticInput:false,editionType:"special",reusableCalibrationFlag:"specialEditionBatchUnlocked"});
 addRecipe("limited_doronium","리미티드 도로늄 중간재 합성","doronium_compressor",{obsidian:10,diamond:20,heatCrystal:10,coldCrystal:10,doriMeat:30,gold:5},"limitedDoronium",1,90,2600,2500,{requiresNonSynthetic:true,allowSyntheticInput:false});
-addRecipe("limited_edition","리미티드 에디션 봉인 공정","shape_converter",{doronium_normal:1,doronium_ultra:1,doronium_translucent:1,advancedCircuit:8},"doronium_limited_edition",1,180,1600,1200,{requiresNonSynthetic:true,allowSyntheticInput:false});
+addRecipe("limited_edition","리미티드 에디션 봉인 공정","shape_converter",{doronium_normal:1,doronium_ultra:1,doronium_translucent:1,advancedCircuit:8,limitedDoronium:1},"doronium_limited_edition",1,180,1600,1200,{requiresNonSynthetic:true,allowSyntheticInput:false,editionType:"limited"});
+addRecipe("calibrated_archive_pattern","보정 아카이브 패턴 조립","crafting",{ironPlate:6,gold:3,quartz:4,advancedCircuit:2},"calibratedArchivePattern",1,45,null,null,{requiresResearchID:"variant"});
 
 /* Craftable machine items: exact material bills from the supplied specification. */
 const machineRecipes = [

@@ -1,13 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRuntimeState, addItemStack, availableItemCount, stackTotals, validateRuntimeState} from "./simulation-core.js";
+import {DORONIUM_CANONICAL_IDS,LEGACY_DORONIUM_ARCHIVE_IDS} from "./doronium-manifest.js";
 import {reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs, FUSION_INPUT_COUNT} from "./fusion-runtime.js";
 
-const IDS = [
-  "doronium_normal","doronium_blue","doronium_red","doronium_iron","doronium_orange",
-  "doronium_thermal","doronium_cold","doronium_black","doronium_clear","doronium_special",
-  "doronium_limited","doronium_crystal","doronium_resonant","doronium_prismatic","doronium_void"
-];
+const IDS = [...DORONIUM_CANONICAL_IDS];
 
 function makeState() {
   const state = {runtime:createRuntimeState(),inventory:{},meta:{},tick:12};
@@ -19,6 +16,10 @@ test("fusion manifest rejects missing, duplicate and malformed variant IDs",()=>
   const state=makeState();
   assert.equal(reserveFusionInputs(state,IDS.slice(0,14)).reason,"INVALID_INPUT_MANIFEST");
   assert.equal(reserveFusionInputs(state,[...IDS.slice(0,14),IDS[0]]).reason,"INVALID_INPUT_MANIFEST");
+  for(const retiredID of LEGACY_DORONIUM_ARCHIVE_IDS){
+    const substituted=[...IDS.slice(0,14),retiredID];
+    assert.equal(reserveFusionInputs(state,substituted).reason,"INVALID_INPUT_MANIFEST",retiredID);
+  }
   assert.equal(Object.keys(state.runtime.reservations).length,0);
 });
 
@@ -62,14 +63,14 @@ test("successful fusion commits all 1,500 ingredients exactly once",()=>{
 test("a low-quality, low-purity or synthetic stack is rejected and reservations roll back",()=>{
   for(const badMeta of [{quality:89,purity:99},{quality:99,purity:89},{quality:99,purity:99,synthetic:true}]){
     const state=makeState();
-    state.runtime.itemStacks=state.runtime.itemStacks.filter(stack=>stack.itemID!=="doronium_void");
-    addItemStack(state,"doronium_void",105,{quality:96,purity:95,synthetic:false});
-    const target=state.runtime.itemStacks.find(stack=>stack.itemID==="doronium_void");
+    state.runtime.itemStacks=state.runtime.itemStacks.filter(stack=>stack.itemID!=="doronium_limited_edition");
+    addItemStack(state,"doronium_limited_edition",105,{quality:96,purity:95,synthetic:false});
+    const target=state.runtime.itemStacks.find(stack=>stack.itemID==="doronium_limited_edition");
     Object.assign(target,badMeta);
     const result=reserveFusionInputs(state,IDS);
     assert.equal(result.reason,"INPUT_QUALITY_OR_PROVENANCE_REJECTED");
     assert.equal(Object.keys(state.runtime.reservations).length,0);
-    assert.equal(availableItemCount(state,"doronium_void"),105);
+    assert.equal(availableItemCount(state,"doronium_limited_edition"),105);
   }
 });
 

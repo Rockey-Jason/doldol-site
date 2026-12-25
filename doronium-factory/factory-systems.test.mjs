@@ -61,16 +61,35 @@ test("machine output routed into an input records the actual output-to-input own
  assert.equal(machine.output,null);
 });
 
-test("unknown Doronium save IDs are reported and preserved without guessed remapping",()=>{
+test("legacy Doronium archive IDs are classified and preserved; unknown future IDs remain warnings",()=>{
  const state={
-  inventory:{doronium_crystal:7,doronium_void:2},
+  inventory:{doronium_crystal:7,doronium_void:2,doronium_future_variant:3},
   runtime:{itemStacks:[{runtimeID:"legacy-resonant",itemID:"doronium_resonant"}]},
   buildings:[{variant:"doronium_prismatic",output:{id:"doronium_void"}}]
  };
  const before=JSON.stringify(state);
  const result=migrateDoroniumSave(state);
- assert.deepEqual(result.unmappedIDs,["doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"]);
- assert.equal(JSON.stringify(state),before,"diagnostic must not mutate the save");
+ assert.deepEqual(result.preservedLegacyIDs,["doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"]);
+ assert.deepEqual(result.unmappedIDs,["doronium_future_variant"]);
+ assert.equal(JSON.stringify(state),before,"classification must not mutate legacy saves");
+});
+
+test("authoritative ITEM_DORONUM IDs are detected as unmapped without modifying the save",()=>{
+ const state={
+  inventory:{ITEM_DORONUM_NORMAL:100,ITEM_DORONUM_SPECIAL_EDITION:5},
+  runtime:{itemStacks:[{runtimeID:"canonical-normal-1",itemID:"ITEM_DORONUM_NORMAL",quantity:100}]},
+  buildings:[{variant:"ITEM_DORONUM_LIMITED_EDITION",output:{id:"ITEM_DORONUM_BLACK",qty:1}}]
+ };
+ const before=JSON.stringify(state);
+ const result=migrateDoroniumSave(state);
+ assert.deepEqual(result.unmappedIDs,[]);
+ assert.deepEqual(result.canonicalIDsPendingMigration,[
+  "ITEM_DORONUM_BLACK",
+  "ITEM_DORONUM_LIMITED_EDITION",
+  "ITEM_DORONUM_NORMAL",
+  "ITEM_DORONUM_SPECIAL_EDITION"
+ ]);
+ assert.equal(JSON.stringify(state),before,"canonical identities awaiting migration must be preserved without rewriting");
 });
 
 test("fast conveyor speed multipliers are applied by the actual transfer loop",()=>{

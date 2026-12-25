@@ -4,6 +4,7 @@ import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGover
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=1";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
+import { DORONIUM_CANONICAL_VARIANTS } from "./doronium-manifest.js?v=2";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -274,86 +275,124 @@ const buildingColor = {
   reactor:0x4f9ba8, variantLab:0x649eb2, cooling:0x7baab6, fusion:0x8a80b2,
   relay:0x6babb1, core:0x9d91c3, fluidPipe:0x319db2, fluidTank:0x6697a8, fluidValve:0xc29b53, fluidPump:0x3a98b8
 };
-const crystalSpecs={
- doronium_normal:{color:0x63d8e8,shape:"octa",emissive:0x0a5265},
- doronium_yellow:{color:0xffd34f,shape:"crown",emissive:0x80600b},
- doronium_ultra:{color:0x9b85ff,shape:"faceted",emissive:0x35227f},
- doronium_blue:{color:0x288ff0,shape:"hex",emissive:0x082a70},
- doronium_red:{color:0xf05a65,shape:"tetra",emissive:0x6a0b18},
- doronium_iron:{color:0x9aa9b7,shape:"dodeca",emissive:0x343b48},
- doronium_orange:{color:0xffa344,shape:"pent",emissive:0x703007},
- doronium_slightly_rusted:{color:0xb77a48,shape:"block",emissive:0x5c2f16},
- doronium_rusted:{color:0x81523d,shape:"square",emissive:0x3e211b},
- doronium_translucent:{color:0xc7f7ff,shape:"tri",emissive:0x427c9b},
- doronium_thermal_crystal:{color:0xff5937,shape:"icosa",emissive:0x8b1806},
- doronium_cold_crystal:{color:0x8feaff,shape:"spike",emissive:0x17618a},
- doronium_black:{color:0x343044,shape:"void",emissive:0x401274},
- doronium_special_edition:{color:0xf4d66d,shape:"ring",emissive:0x76520b},
- doronium_limited_edition:{color:0x55e1c3,shape:"knot",emissive:0x075e54},
- infinity:{color:0xb5f5ff,shape:"infinity",emissive:0x347bcb}
-};
+const crystalSpecs=Object.fromEntries(DORONIUM_CANONICAL_VARIANTS.map(item=>[item.id,{
+ color:item.color,shape:item.shape,emissive:item.emissive,
+ metalness:.8,roughness:.18,
+ transmission:item.id==="doronium_translucent"?.72:item.id==="doronium_cold_crystal"?.22:.03
+}]));
+crystalSpecs.infinity={color:0xb5f5ff,shape:"infinity",emissive:0x347bcb,metalness:.82,roughness:.14,transmission:.08};
 export const DORONIUM_CRYSTAL_MODELS=Object.keys(crystalSpecs);
 export const DORONIUM_CRYSTAL_MODEL_SHAPES=Object.fromEntries(Object.entries(crystalSpecs).map(([id,spec])=>[id,spec.shape]));
 const itemColors={wood:0x956b43,stone:0x87929a,ironOre:0x9da8b4,copperOre:0xd58b58,coal:0x303741,water:0x3badd8,quartz:0x77c9df,goldOre:0xd9b65c,diamond:0x9bf2ff,ironPlate:0xaebbc4,wire:0xd29c45,circuit:0x48b9a2,doriMeat:0xc8796e};
-function crystalGeometry(id){
- const shape=crystalSpecs[id]?.shape||"octa";
+const DORONIUM_LOD_LEVELS=Object.freeze(["LOD0","LOD1","LOD2"]);
+function normalizedCrystalLOD(value){
+ return DORONIUM_LOD_LEVELS.includes(value)?value:"LOD0";
+}
+function crystalGeometry(id,lod="LOD0"){
+ const spec=crystalSpecs[id]||crystalSpecs.doronium_normal;
+ const shape=spec.shape||"octa",level=normalizedCrystalLOD(lod);
+ const detail=level==="LOD0"?2:level==="LOD1"?1:0;
+ const radial=level==="LOD0"?12:level==="LOD1"?8:6;
+ const tube=level==="LOD0"?96:level==="LOD1"?48:24;
  switch(shape){
-  case "octa":return new THREE.OctahedronGeometry(1,0);
-  case "hex":return new THREE.CylinderGeometry(.82,.82,1.8,6,1,false);
-  case "tetra":return new THREE.TetrahedronGeometry(1,0);
-  case "dodeca":return new THREE.DodecahedronGeometry(1,0);
+  case "octa":return new THREE.OctahedronGeometry(1,detail);
+  case "hex":return new THREE.CylinderGeometry(.82,.82,1.8,radial,1,false);
+  case "tetra":return new THREE.TetrahedronGeometry(1,detail);
+  case "dodeca":return new THREE.DodecahedronGeometry(1,detail);
   case "pent":return new THREE.CylinderGeometry(.7,.95,1.9,5,1,false);
-  case "icosa":return new THREE.IcosahedronGeometry(1,0);
-  case "spike":return new THREE.ConeGeometry(.92,1.9,6,3,false);
+  case "icosa":return new THREE.IcosahedronGeometry(1,detail);
+  case "spike":return new THREE.ConeGeometry(.92,1.9,radial,level==="LOD0"?3:1,false);
   case "block":return new THREE.BoxGeometry(1.55,1.55,1.55);
   case "square":return new THREE.CylinderGeometry(.54,.62,1.8,4,1,false);
-  case "ring":return new THREE.TorusGeometry(.72,.28,8,7);
-  case "crown":return new THREE.ConeGeometry(.95,1.9,7,2,false);
-  case "faceted":return new THREE.IcosahedronGeometry(1,2);
-  case "knot":return new THREE.TorusKnotGeometry(.58,.18,48,8,2,3);
+  case "ring":return new THREE.TorusGeometry(.72,.28,radial,radial*4);
+  case "crown":return new THREE.ConeGeometry(.95,1.9,7,level==="LOD0"?2:1,false);
+  case "faceted":return new THREE.IcosahedronGeometry(1,detail);
+  case "knot":return new THREE.TorusKnotGeometry(.58,.18,tube,radial,2,3);
   case "tri":return new THREE.CylinderGeometry(.25,1,2,3,2,false);
-  case "void":return new THREE.DodecahedronGeometry(1.12,2);
-  case "infinity":return new THREE.TorusKnotGeometry(.78,.22,64,10,2,5);
-  default:return new THREE.OctahedronGeometry(1,0);
+  case "void":return new THREE.DodecahedronGeometry(1.12,detail);
+  case "infinity":return new THREE.TorusKnotGeometry(.78,.22,tube,radial,2,5);
+  default:return new THREE.OctahedronGeometry(1,detail);
  }
 }
 function makeCrystal(parent,id,x,y,z,size=4,appearance={}){
  const spec=crystalSpecs[id]||crystalSpecs.doronium_normal;
- const glass=appearance.glass===true,crystalColor=appearance.color||spec.color;
+ const glass=appearance.glass===true,crystalColor=appearance.color||spec.color,lod=normalizedCrystalLOD(appearance.lod);
  const material=glass
   ? new THREE.MeshPhysicalMaterial({color:new THREE.Color(crystalColor),metalness:.015,roughness:.065,transmission:.94,transparent:false,opacity:1,thickness:2.5,ior:1.52,attenuationColor:new THREE.Color(crystalColor),attenuationDistance:.82,emissive:spec.emissive,emissiveIntensity:.28,clearcoat:1,clearcoatRoughness:.035})
-  : new THREE.MeshPhysicalMaterial({color:spec.color,metalness:.4,roughness:.15,transmission:(id==="doronium_translucent"||id==="doronium_cold_crystal") ? .22 : .03,transparent:id==="doronium_translucent"||id==="doronium_cold_crystal"||id==="doronium_black",opacity:id==="doronium_translucent" ? .78 : .95,emissive:spec.emissive,emissiveIntensity:.55,clearcoat:.9,clearcoatRoughness:.12});
- const mesh=new THREE.Mesh(crystalGeometry(id),material);mesh.position.set(x,y,z);mesh.scale.set(size,size*1.25,size);mesh.rotation.set(.18,.22,.08);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
- const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,24),new THREE.LineBasicMaterial({color:spec.color,transparent:true,opacity:.38}));mesh.add(edges);
+  : new THREE.MeshPhysicalMaterial({color:spec.color,metalness:spec.metalness??.8,roughness:spec.roughness??.18,transmission:spec.transmission??.03,transparent:false,opacity:1,thickness:1.4,ior:1.48,attenuationColor:new THREE.Color(spec.color),attenuationDistance:id==="doronium_translucent"?.9:2.4,emissive:spec.emissive,emissiveIntensity:.42,clearcoat:.9,clearcoatRoughness:.12});
+ const mesh=new THREE.Mesh(crystalGeometry(id,lod),material);mesh.position.set(x,y,z);mesh.scale.set(size,size*1.25,size);mesh.rotation.set(.18,.22,.08);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.lod=lod;parent.add(mesh);
+ const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,24),new THREE.LineBasicMaterial({color:spec.color,transparent:true,opacity:lod==="LOD2"?.22:.38}));mesh.add(edges);
  mesh.userData.baseScale=mesh.scale.clone();return mesh;
 }
 
 export function createCrystalViewer(canvas,id,appearance={}){
-  if(!THREE){
-    const ctx=canvas.getContext("2d");let raf=0;
-    const draw=()=>{const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=r.width*dpr;canvas.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);const spec=crystalSpecs[id]||crystalSpecs.doronium_normal;const gemColor=appearance.color||("#"+spec.color.toString(16).padStart(6,"0"));ctx.fillStyle="#0b1b2b";ctx.fillRect(0,0,r.width,r.height);ctx.shadowColor=gemColor;ctx.shadowBlur=25;ctx.fillStyle=gemColor;ctx.beginPath();ctx.moveTo(r.width/2,r.height*.18);ctx.lineTo(r.width*.68,r.height*.53);ctx.lineTo(r.width/2,r.height*.83);ctx.lineTo(r.width*.32,r.height*.53);ctx.closePath();ctx.fill();ctx.shadowBlur=0;};
-    draw();return {dispose(){cancelAnimationFrame(raf);}};
-  }
-  let renderer;
-  try{renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:"high-performance"});}
-  catch(error){console.warn("Crystal viewer WebGL unavailable",error);return {dispose(){}};}
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  const scene=new THREE.Scene();scene.background=new THREE.Color(0x081827);scene.fog=new THREE.Fog(0x081827,8,18);
-  const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(3.4,2.8,6.8);camera.lookAt(0,1,0);
-  scene.add(new THREE.HemisphereLight(0xc8f2ff,0x18283b,1.9));
-  const key=new THREE.DirectionalLight(0xffedcf,3.2);key.position.set(-3,6,4);scene.add(key);
-  const rim=new THREE.PointLight((crystalSpecs[id]||crystalSpecs.doronium_normal).color,2.2,12);rim.position.set(2,2.8,-2);scene.add(rim);
-  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.35,.34,48),new THREE.MeshStandardMaterial({color:0x243c50,metalness:.8,roughness:.28}));pedestal.position.y=-.48;pedestal.castShadow=true;pedestal.receiveShadow=true;scene.add(pedestal);
-  const trim=new THREE.Mesh(new THREE.TorusGeometry(1.14,.035,8,48),new THREE.MeshStandardMaterial({color:0xc9a969,metalness:.7,roughness:.25,emissive:0x4a3108}));trim.position.y=-.28;scene.add(trim);
-  const model=new THREE.Group();scene.add(model);const stone=makeCrystal(model,id,0,.72,0,1.05,{glass:appearance.glass===true,color:appearance.color});
-  if(appearance.glass){const core=new THREE.Mesh(new THREE.SphereGeometry(.28,24,18),new THREE.MeshBasicMaterial({color:new THREE.Color(appearance.color||0x63d8e8),transparent:true,opacity:.42}));core.position.set(0,.72,0);model.add(core);}
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(3,48),new THREE.MeshStandardMaterial({color:0x10283b,metalness:.35,roughness:.78}));floor.rotation.x=-Math.PI/2;floor.position.y=-.67;scene.add(floor);
-  let raf=0,alive=true;const start=performance.now();
-  function resize(){const r=canvas.getBoundingClientRect();const w=Math.max(1,r.width),h=Math.max(1,r.height);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
-  const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(observer)observer.observe(canvas);resize();
-  function frame(now){if(!alive)return;const t=(now-start)/1000;model.rotation.y=t*.68;stone.rotation.x=.15+Math.sin(t*.7)*.12;stone.rotation.z=Math.cos(t*.6)*.08;stone.scale.setScalar(1+Math.sin(t*1.7)*.025);rim.intensity=1.8+Math.sin(t*2)*.45;renderer.render(scene,camera);raf=requestAnimationFrame(frame);}
-  raf=requestAnimationFrame(frame);
-  return {dispose(){alive=false;cancelAnimationFrame(raf);if(observer)observer.disconnect();model.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(v=>v.dispose());}});pedestal.geometry.dispose();pedestal.material.dispose();trim.geometry.dispose();trim.material.dispose();floor.geometry.dispose();floor.material.dispose();renderer.dispose();}};
+ const spec=crystalSpecs[id]||crystalSpecs.doronium_normal;
+ const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
+ const coarsePointer=window.matchMedia?.("(pointer:coarse)")?.matches===true;
+ const deviceMemory=Number(navigator.deviceMemory)||8;
+ let lod=normalizedCrystalLOD(appearance.lod||(coarsePointer||deviceMemory<=4?"LOD1":"LOD0"));
+ if(!THREE){
+  const ctx=canvas.getContext("2d");let angle=0,scale=1,dragging=false,lastX=0;
+  const draw=()=>{
+   const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,1.5);
+   canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr));
+   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,r.width,r.height);
+   const gemColor=appearance.color||("#"+spec.color.toString(16).padStart(6,"0"));
+   ctx.fillStyle="#0b1b2b";ctx.fillRect(0,0,r.width,r.height);
+   ctx.save();ctx.translate(r.width/2,r.height*.52);ctx.rotate(angle);ctx.scale(scale,scale);
+   ctx.shadowColor=gemColor;ctx.shadowBlur=lod==="LOD2"?12:25;ctx.fillStyle=gemColor;ctx.beginPath();
+   ctx.moveTo(0,-r.height*.31);ctx.lineTo(r.width*.16,0);ctx.lineTo(0,r.height*.30);ctx.lineTo(-r.width*.16,0);ctx.closePath();ctx.fill();
+   ctx.restore();
+  };
+  const down=event=>{dragging=true;lastX=event.clientX;canvas.setPointerCapture?.(event.pointerId);};
+  const move=event=>{if(!dragging)return;angle+=(event.clientX-lastX)*.012;lastX=event.clientX;draw();};
+  const up=()=>{dragging=false;};
+  const wheel=event=>{event.preventDefault();scale=Math.max(.72,Math.min(1.4,scale*(event.deltaY>0?.92:1.08)));draw();};
+  canvas.tabIndex=canvas.tabIndex>=0?canvas.tabIndex:0;canvas.style.touchAction="none";canvas.style.cursor="grab";
+  canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);canvas.addEventListener("wheel",wheel,{passive:false});
+  canvas.dataset.crystalLod=lod;draw();
+  return {getLOD:()=>lod,setLOD(value){lod=normalizedCrystalLOD(value);canvas.dataset.crystalLod=lod;draw();return lod;},dispose(){canvas.removeEventListener("pointerdown",down);canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);canvas.removeEventListener("pointercancel",up);canvas.removeEventListener("wheel",wheel);}};
+ }
+ let renderer;
+ try{renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:lod!=="LOD2",powerPreference:"high-performance"});}
+ catch(error){console.warn("Crystal viewer WebGL unavailable",error);return {getLOD:()=>lod,setLOD(value){lod=normalizedCrystalLOD(value);return lod;},dispose(){}};}
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lod==="LOD2"?.85:lod==="LOD1"?1:1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x081827);scene.fog=new THREE.Fog(0x081827,8,18);
+ const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(3.4,2.8,6.8);camera.lookAt(0,1,0);
+ scene.add(new THREE.HemisphereLight(0xc8f2ff,0x18283b,1.9));
+ const key=new THREE.DirectionalLight(0xffedcf,3.2);key.position.set(-3,6,4);scene.add(key);
+ const rim=new THREE.PointLight(spec.color,2.2,12);rim.position.set(2,2.8,-2);scene.add(rim);
+ const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.35,.34,48),new THREE.MeshStandardMaterial({color:0x243c50,metalness:.8,roughness:.28}));pedestal.position.y=-.48;pedestal.castShadow=true;pedestal.receiveShadow=true;scene.add(pedestal);
+ const trim=new THREE.Mesh(new THREE.TorusGeometry(1.14,.035,8,48),new THREE.MeshStandardMaterial({color:0xc9a969,metalness:.7,roughness:.25,emissive:0x4a3108}));trim.position.y=-.28;scene.add(trim);
+ const model=new THREE.Group();scene.add(model);
+ let stone=makeCrystal(model,id,0,.72,0,1.05,{...appearance,lod});
+ if(appearance.glass){const core=new THREE.Mesh(new THREE.SphereGeometry(.28,lod==="LOD0"?24:lod==="LOD1"?16:10,lod==="LOD0"?18:12),new THREE.MeshBasicMaterial({color:new THREE.Color(appearance.color||0x63d8e8),transparent:true,opacity:.42}));core.position.set(0,.72,0);model.add(core);}
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(3,lod==="LOD0"?48:lod==="LOD1"?32:20),new THREE.MeshStandardMaterial({color:0x10283b,metalness:.35,roughness:.78}));floor.rotation.x=-Math.PI/2;floor.position.y=-.67;scene.add(floor);
+ let raf=0,alive=true,dragging=false,autoSpin=!reducedMotion,lastX=0,lastY=0,lastFrame=0;
+ function resize(){const r=canvas.getBoundingClientRect();const w=Math.max(1,r.width),h=Math.max(1,r.height);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+ const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(observer)observer.observe(canvas);resize();
+ function disposeNode(root){root.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>material.dispose());}});}
+ function setLOD(value){
+  const next=normalizedCrystalLOD(value);if(next===lod)return lod;
+  const rotation=stone.rotation.clone(),scale=stone.scale.clone();
+  model.remove(stone);disposeNode(stone);lod=next;canvas.dataset.crystalLod=lod;
+  stone=makeCrystal(model,id,0,.72,0,1.05,{...appearance,lod});stone.rotation.copy(rotation);stone.scale.copy(scale);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lod==="LOD2"?.85:lod==="LOD1"?1:1.5));resize();return lod;
+ }
+ const pointerDown=event=>{dragging=true;autoSpin=false;lastX=event.clientX;lastY=event.clientY;canvas.style.cursor="grabbing";canvas.setPointerCapture?.(event.pointerId);};
+ const pointerMove=event=>{if(!dragging)return;const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;model.rotation.y+=dx*.012;model.rotation.x=Math.max(-1.2,Math.min(1.2,model.rotation.x+dy*.01));canvas.dataset.crystalRotation=model.rotation.y.toFixed(3);};
+ const pointerUp=()=>{dragging=false;canvas.style.cursor="grab";};
+ const wheel=event=>{event.preventDefault();camera.position.multiplyScalar(event.deltaY>0?1.08:.92);const distance=camera.position.length();camera.position.setLength(Math.max(4,Math.min(10,distance)));camera.lookAt(0,1,0);};
+ const keyDown=event=>{if(event.key==="ArrowLeft"){model.rotation.y-=.16;event.preventDefault();}else if(event.key==="ArrowRight"){model.rotation.y+=.16;event.preventDefault();}else if(event.key==="ArrowUp"){model.rotation.x=Math.max(-1.2,model.rotation.x-.12);event.preventDefault();}else if(event.key==="ArrowDown"){model.rotation.x=Math.min(1.2,model.rotation.x+.12);event.preventDefault();}else if(event.key==="+"||event.key==="="){camera.position.multiplyScalar(.92);camera.position.setLength(Math.max(4,camera.position.length()));camera.lookAt(0,1,0);event.preventDefault();}else if(event.key==="-"){camera.position.multiplyScalar(1.08);camera.position.setLength(Math.min(10,camera.position.length()));camera.lookAt(0,1,0);event.preventDefault();}canvas.dataset.crystalRotation=model.rotation.y.toFixed(3);};
+ canvas.tabIndex=canvas.tabIndex>=0?canvas.tabIndex:0;canvas.dataset.crystalLod=lod;canvas.dataset.crystalRotation="0";canvas.setAttribute("role","group");canvas.setAttribute("aria-label",String(id)+" 3D 결정 모델. 포인터를 드래그하거나 방향키로 회전할 수 있습니다.");canvas.style.touchAction="none";canvas.style.cursor="grab";
+ canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("pointermove",pointerMove);canvas.addEventListener("pointerup",pointerUp);canvas.addEventListener("pointercancel",pointerUp);canvas.addEventListener("wheel",wheel,{passive:false});canvas.addEventListener("keydown",keyDown);
+ function frame(now){if(!alive)return;const delta=Math.min(.05,Math.max(0,(now-lastFrame)/1000));lastFrame=now;const t=(now-start)/1000;if(autoSpin&&!dragging)model.rotation.y+=delta*.42;if(!reducedMotion){stone.rotation.x=.15+Math.sin(t*.7)*.08;stone.rotation.z=Math.cos(t*.6)*.06;stone.scale.copy(stone.userData.baseScale).multiplyScalar(1+Math.sin(t*1.7)*.018);rim.intensity=1.8+Math.sin(t*2)*.35;}renderer.render(scene,camera);raf=requestAnimationFrame(frame);}
+ const start=performance.now();raf=requestAnimationFrame(frame);
+ return {
+  getLOD:()=>lod,
+  setLOD,
+  dispose(){alive=false;cancelAnimationFrame(raf);if(observer)observer.disconnect();canvas.removeEventListener("pointerdown",pointerDown);canvas.removeEventListener("pointermove",pointerMove);canvas.removeEventListener("pointerup",pointerUp);canvas.removeEventListener("pointercancel",pointerUp);canvas.removeEventListener("wheel",wheel);canvas.removeEventListener("keydown",keyDown);model.traverse(()=>{});disposeNode(model);pedestal.geometry.dispose();pedestal.material.dispose();trim.geometry.dispose();trim.material.dispose();floor.geometry.dispose();floor.material.dispose();renderer.dispose();}
+ };
 }
 
 export function createWorld3D(canvas, getState) {

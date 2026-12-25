@@ -1,5 +1,6 @@
+import { validateDoroniumManifest } from "./doronium-manifest.js?v=1";
 /* Canonical registry validation for the existing factory data tables. */
-export function validateGameData({resources={},recipes={},variantRecipes={},buildings=[],research=[]}={}){
+export function validateGameData({resources={},recipes={},variantRecipes={},buildings=[],research=[],doroniumManifest=null}={}){
   const errors=[],warnings=[];
   const resourceIDs=new Set(Object.keys(resources));
   const recipeIDs=new Set(Object.keys(recipes));
@@ -40,6 +41,17 @@ export function validateGameData({resources={},recipes={},variantRecipes={},buil
     visiting.delete(id);visited.add(id);
   };
   for(const id of graph.keys())visit(id);
+  let doroniumValidation=null;
+  if(doroniumManifest){
+    doroniumValidation=validateDoroniumManifest(doroniumManifest);
+    for(const error of doroniumValidation.errors)errors.push("doronium-"+error);
+  }
   if(resourceIDs.size===0)warnings.push("empty-resource-registry");
-  return {valid:errors.length===0,errors,warnings,counts:{resources:resourceIDs.size,recipes:Object.keys(allRecipes).length,buildings:buildings.length,research:research.length}};
+  return {
+    valid:errors.length===0,
+    errors,
+    warnings,
+    doroniumManifest:doroniumValidation,
+    counts:{resources:resourceIDs.size,recipes:Object.keys(allRecipes).length,buildings:buildings.length,research:research.length}
+  };
 }

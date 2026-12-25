@@ -178,6 +178,24 @@ try {
   assert.ok(objectiveLayout.width <= 200, "The active objective panel must be substantially narrower");
   assert.ok(objectiveLayout.left <= 14 && objectiveLayout.top < 90,
     "The active objective panel must stay in the upper-left corner");
+  const editionFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.doroniumEditionProductionFlowTest());
+  assert.equal(editionFlow.specialLocked, "LOCKED_CONTRACT",
+    "Special Edition production must remain locked before the security contract is delivered");
+  assert.equal(editionFlow.specialInputsPreserved, true,
+    "A locked edition recipe must not consume any input materials");
+  assert.equal(editionFlow.specialSerialCommitted, true);
+  assert.equal(editionFlow.specialOutputSerial, "SED-00001");
+  assert.equal(editionFlow.specialCounter, 1);
+  assert.equal(editionFlow.lineRepair, true,
+    "The Legacy Batch Line must be repaired through its actual machine interaction");
+  assert.equal(editionFlow.limitedContractLocked, true,
+    "Limited Edition production must remain locked until its contract is delivered");
+  assert.equal(editionFlow.limitedInputsPreserved, true);
+  assert.equal(editionFlow.limitedUnlocked, true,
+    "The Limited Edition recipe may enter WAITING_INPUT only after the campaign gates are satisfied");
+  assert.equal(editionFlow.supplyCapBlocked, true,
+    "The 101st Special Edition production job must be blocked");
+  assert.equal(editionFlow.editionValidation.valid, true);
   const firstDoronium = await desktop.evaluate(() => window.__doroniumFactoryTest.doroniumTutorialProductionFlowTest());
   assert.equal(firstDoronium.fur, 0, "The real enchantment recipe must consume the naturally collected Dori fur");
   assert.equal(firstDoronium.meat, 0, "The real enchantment recipe must consume the naturally collected meat-tree drop");
@@ -315,6 +333,14 @@ try {
 
   const audit = await desktop.evaluate(() => window.__doroniumFactoryTest.audit());
   assert.equal(audit.dataValidation.valid, true, "All game data references and research dependencies must validate");
+  assert.equal(audit.dataValidation.doroniumManifest.valid, true,
+    "All 15 canonical Doronium variants must resolve to a real item, recipe, 3D model and three-stage packaging chain");
+  assert.equal(audit.dataValidation.doroniumManifest.counts.canonicalVariants, 15);
+  assert.equal(audit.dataValidation.doroniumManifest.counts.models, 15);
+  assert.equal(audit.dataValidation.doroniumManifest.counts.packagedVariants, 15);
+  assert.deepEqual(audit.unmappedDoroniumIDs, [], "No unclassified Doronium save IDs may remain");
+  assert.deepEqual(audit.preservedLegacyDoroniumIDs, [],
+    "A fresh player save must not invent historical archive inventory; legacy preservation is covered by the migration fixture");
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
   assert.ok(audit.catalogItemCount >= 240, "The trimmed industrial item, machine and packaging catalogue must remain complete after retiring survival and combat items");
   assert.deepEqual(audit.catalogLegacySurvivalItemsPresent, [], "Legacy food, tree-care, axe and shovel items must not remain in the live catalogue");
@@ -373,6 +399,10 @@ try {
     "The avatar must retain its configured collision radius from occupied geometry");
   assert.equal(footprintCollision.footprintFreeAtStop, true,
     "The resolved avatar position must remain free across the complete collision footprint");
+  assert.equal(footprintCollision.diagonalCornerBlocked, true,
+    "Exact circle-vs-tile checks must catch a diagonal corner overlap missed by perimeter point sampling");
+  assert.equal(footprintCollision.diagonalCornerClear, true,
+    "The collision check must permit a diagonal path when the circle remains clear of the tile corner");
   await desktop.waitForFunction(() => {
     const audit = window.__doroniumFactoryTest.inspect3D().factoryVisualAudit;
     return audit.glbAssetLoadedCount >= 2 || audit.glbAssetFailedCount >= 2;
@@ -441,6 +471,25 @@ try {
     return { width: c.width, height: c.height, visible: c.getBoundingClientRect().width > 0 };
   });
   assert.ok(preview.visible && preview.width > 0 && preview.height > 0, "3D crystal preview must render to a visible canvas");
+  await desktop.locator('button[data-crystal-lod="LOD2"]').click();
+  assert.equal(await desktop.locator("#crystal-preview-canvas").getAttribute("data-crystal-lod"),"LOD2",
+    "The low-detail selector must rebuild the actual crystal geometry");
+  assert.equal(await desktop.locator('button[data-crystal-lod="LOD2"]').getAttribute("aria-pressed"),"true");
+  await desktop.locator('button[data-crystal-lod="LOD0"]').click();
+  const crystalCanvas=desktop.locator("#crystal-preview-canvas");
+  assert.equal(await crystalCanvas.getAttribute("data-crystal-lod"),"LOD0");
+  await crystalCanvas.focus();
+  const beforeKeyboardRotation=await crystalCanvas.getAttribute("data-crystal-rotation");
+  await crystalCanvas.press("ArrowRight");
+  const afterKeyboardRotation=await crystalCanvas.getAttribute("data-crystal-rotation");
+  assert.notEqual(afterKeyboardRotation,beforeKeyboardRotation,"Keyboard controls must rotate the live 3D crystal");
+  const crystalBox=await crystalCanvas.boundingBox();
+  await desktop.mouse.move(crystalBox.x+crystalBox.width/2,crystalBox.y+crystalBox.height/2);
+  await desktop.mouse.down();
+  await desktop.mouse.move(crystalBox.x+crystalBox.width/2+72,crystalBox.y+crystalBox.height/2+12);
+  await desktop.mouse.up();
+  const pointerRotation=await crystalCanvas.getAttribute("data-crystal-rotation");
+  assert.notEqual(pointerRotation,afterKeyboardRotation,"Pointer dragging must rotate the live 3D crystal");
   await desktop.locator("#modal-x").click();
   await openPanel(desktop, "catalog");
   await desktop.locator("#catalog-search").fill("도로늄");
