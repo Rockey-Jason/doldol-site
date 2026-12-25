@@ -300,10 +300,13 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 @media(max-width:420px){.inventory-item{grid-template-columns:25px minmax(0,1fr) auto;gap:6px}.inventory-use-button{grid-column:2;justify-self:start}.lift-actions{grid-template-columns:1fr}}
 
 
-/* Desktop: mouse look is captured and the pointer stays hidden. Menus are keyboard-first. */
+/* Desktop title, story, dialog and menu controls always retain a visible pointer.
+   Only the explicit pointer-lock state hides the pointer for immersive camera look. */
 @media (hover:hover) and (pointer:fine){
-  html,body,#game-root,#game-root *{cursor:none!important}
-  #world-canvas{cursor:none!important}
+  html,body,#game-root,#game-root *{cursor:auto}
+  button,#game-root button,.main-menu button:not(:disabled),.story-intro button:not(:disabled){cursor:pointer}
+  a[href],#game-root a[href],.main-menu a[href]{cursor:pointer}
+  #world-canvas{cursor:crosshair}
   #game-root button:focus-visible,
   #game-root a:focus-visible,
   #game-root input:focus-visible,
@@ -315,8 +318,9 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
     outline-offset:3px!important;
     box-shadow:0 0 0 4px #39b8b333,0 0 18px #57d6d655!important;
   }
-  #world-canvas.pointer-locked{cursor:none!important}
 }
+.main-menu,.main-menu *,.story-intro,.story-intro *{cursor:auto!important}
+.main-menu button:not(:disabled),.story-intro button:not(:disabled),.main-menu a[href]{cursor:pointer!important}
 
 /* Phone portrait mode is a landscape-only game: rotate the entire game surface,
    not just the canvas, so the existing touch HUD and movement pad remain aligned. */
@@ -357,6 +361,8 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 /* Desktop: pointer lock hides the cursor globally; all in-game controls remain keyboard focusable. */
 .factory-pointer-locked,.factory-pointer-locked *{cursor:none!important}
 .factory-pointer-locked #world-canvas{cursor:none!important}
+.factory-pointer-locked .main-menu,.factory-pointer-locked .main-menu *,.factory-pointer-locked .story-intro,.factory-pointer-locked .story-intro *{cursor:auto!important}
+.factory-pointer-locked .main-menu button:not(:disabled),.factory-pointer-locked .story-intro button:not(:disabled),.factory-pointer-locked .main-menu a[href]{cursor:pointer!important}
 #game-root button:focus-visible,#game-root a:focus-visible,#game-root input:focus-visible,#game-root select:focus-visible,.modal-card button:focus-visible,.story-intro button:focus-visible{outline:2px solid #7be7e3!important;outline-offset:3px;box-shadow:0 0 0 4px #071521aa,0 0 18px #55d9d488}
 /* The existing portrait transform rotates the entire HUD into landscape dimensions. */
 @media (orientation:landscape) and (pointer:coarse){
