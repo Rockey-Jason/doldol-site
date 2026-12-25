@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.SharedPreferences;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -24,6 +25,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.webkit.DownloadListener;
 
 public class MainActivity extends Activity {
@@ -161,6 +163,7 @@ public class MainActivity extends Activity {
         }
         WidgetWorkScheduler.ensurePeriodic(this);
         WidgetWorkScheduler.enqueueNow(this);
+        handleWidgetSetupIntent(getIntent(), true);
     }
 
     @Override
@@ -214,10 +217,50 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (handleWidgetSetupIntent(intent, false)) return;
         Uri target = intent == null ? null : intent.getData();
         if (webView != null && isFirstPartySiteUri(target)) {
             webView.loadUrl(target.toString());
         }
+    }
+
+    private boolean handleWidgetSetupIntent(Intent intent, boolean freshLaunch) {
+        if (intent != null && WidgetPinCoordinator.ACTION_CALENDAR_PINNED.equals(intent.getAction())) {
+            widgetSyncHandler.postDelayed(
+                    () -> WidgetPinCoordinator.requestNewsIfMissing(this),
+                    700L
+            );
+            return true;
+        }
+        if (intent != null && WidgetPinCoordinator.ACTION_WIDGETS_PINNED.equals(intent.getAction())) {
+            Toast.makeText(this, "로키 캘린더와 돌이신문 위젯 추가가 끝났어요.", Toast.LENGTH_LONG).show();
+            return true;
+        }
+        if (isWidgetInstallRequest(intent)) {
+            scheduleWidgetPinFlow(true);
+            return true;
+        }
+        if (freshLaunch) scheduleWidgetPinFlow(false);
+        return false;
+    }
+
+    private boolean isWidgetInstallRequest(Intent intent) {
+        if (intent == null || intent.getData() == null) return false;
+        Uri uri = intent.getData();
+        return "doldolsite".equalsIgnoreCase(uri.getScheme())
+                && "install-widgets".equalsIgnoreCase(uri.getHost());
+    }
+
+    private void scheduleWidgetPinFlow(boolean explicitRequest) {
+        SharedPreferences preferences = getSharedPreferences("doldol_widget_setup", MODE_PRIVATE);
+        String key = "initial_widget_pin_prompt_requested";
+        if (!explicitRequest && preferences.getBoolean(key, false)) return;
+        if (!explicitRequest) preferences.edit().putBoolean(key, true).apply();
+
+        // Keep the activity in the foreground long enough for the launcher request.
+        widgetSyncHandler.postDelayed(() -> {
+            if (!isFinishing()) WidgetPinCoordinator.requestMissingWidgets(this);
+        }, 1200L);
     }
 
     private void configureSystemBars() {
