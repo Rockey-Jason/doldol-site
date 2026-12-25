@@ -1,4 +1,4 @@
-import { DORONIUM_CANONICAL_IDS, DORONIUM_SPEC_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js";
+import { DORONIUM_CANONICAL_IDS, DORONIUM_SPEC_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js?v=2";
 /* Deterministic factory runtime helpers. All power is kW; battery charge is kJ. */
 export const POWER_NETWORK_RANGE_M = 14;
 export const POWER_DIRECT_RANGE_M = 9;
