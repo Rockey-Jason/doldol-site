@@ -20,9 +20,11 @@ const pinCoordinator = read("android/app/src/main/java/com/rockey/doldolsite/Wid
 const newsProvider = read("android/app/src/main/java/com/rockey/doldolsite/NewsWidgetProvider.java");
 const calendarInfo = read("android/app/src/main/res/xml/calendar_widget_info.xml");
 const calendarLayout = read("android/app/src/main/res/layout/widget_calendar.xml");
+const calendarPreview = read("android/app/src/main/res/layout/widget_calendar_preview.xml");
 const calendarDayNormal = read("android/app/src/main/res/drawable/widget_calendar_day_normal.xml");
 const calendarDayToday = read("android/app/src/main/res/drawable/widget_calendar_day_today.xml");
 const newsInfo = read("android/app/src/main/res/xml/news_widget_info.xml");
+const newsPreview = read("android/app/src/main/res/layout/widget_news_preview.xml");
 const calendarScript = read("js/rockey-shared-calendar.js");
 const reader = read("readingrockeynews.html");
 
@@ -65,12 +67,16 @@ assert.ok(newsProvider.includes("readingrockeynews.html"));
 assert.ok(newsProvider.includes("?news_number="));
 assert.ok(calendarInfo.includes('android:resizeMode="horizontal|vertical"'));
 assert.ok(calendarInfo.includes('android:widgetCategory="home_screen"'));
-assert.ok(calendarInfo.includes('android:previewLayout="@layout/widget_calendar"'));
+assert.ok(calendarInfo.includes('android:previewLayout="@layout/widget_calendar_preview"'));
+assert.ok(calendarPreview.includes("돌이사이트 주간 회의"));
+assert.ok(calendarPreview.includes("다가오는 7일 일정"));
 assert.ok(calendarInfo.includes('android:description="@string/widget_calendar_description"'));
 assert.ok(calendarInfo.includes('android:minHeight="340dp"'));
 assert.ok(newsInfo.includes('android:resizeMode="horizontal|vertical"'));
 assert.ok(newsInfo.includes('android:widgetCategory="home_screen"'));
-assert.ok(newsInfo.includes('android:previewLayout="@layout/widget_news"'));
+assert.ok(newsInfo.includes('android:previewLayout="@layout/widget_news_preview"'));
+assert.ok(newsPreview.includes("제 1회 돌이신문"));
+assert.ok(newsPreview.includes("주요 업데이트"));
 assert.ok(newsInfo.includes('android:description="@string/widget_news_description"'));
 
 const dayCellIds = calendarLayout
