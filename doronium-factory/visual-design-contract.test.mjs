@@ -44,11 +44,12 @@ test("machine-state presentation remains tied to real simulation status", async 
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
   assert.match(html, /factory\.css\?v=33/);
-  assert.match(html, /factory\.js\?v=115/);
+  assert.match(html, /factory\.js\?v=116/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
   assert.match(factory, /lastMachineTelemetryUpdate>=500/);
+  assert.ok(factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()"));
   assert.match(factory, /data-machine-progress-fill/);
   assert.match(world, /machine-status-beacon/);
   assert.match(world, /getMachineSignalIntensity/);
