@@ -19,7 +19,8 @@ const calendarProvider = read("android/app/src/main/java/com/rockey/doldolsite/C
 const newsProvider = read("android/app/src/main/java/com/rockey/doldolsite/NewsWidgetProvider.java");
 const calendarInfo = read("android/app/src/main/res/xml/calendar_widget_info.xml");
 const calendarLayout = read("android/app/src/main/res/layout/widget_calendar.xml");
-const calendarProviderLayout = read("android/app/src/main/java/com/rockey/doldolsite/CalendarWidgetProvider.java");
+const calendarDayNormal = read("android/app/src/main/res/drawable/widget_calendar_day_normal.xml");
+const calendarDayToday = read("android/app/src/main/res/drawable/widget_calendar_day_today.xml");
 const newsInfo = read("android/app/src/main/res/xml/news_widget_info.xml");
 const calendarScript = read("js/rockey-shared-calendar.js");
 const reader = read("readingrockeynews.html");
@@ -46,8 +47,17 @@ assert.match(calendarProvider, /FLAG_IMMUTABLE/);
 assert.match(newsProvider, /readingrockeynews\.html/);
 assert.match(newsProvider, /\?news_number=/);
 assert.match(calendarInfo, /android:resizeMode="horizontal\|vertical"/);
+assert.match(calendarInfo, /android:minHeight="340dp"/);
+const dayCellIds = [...calendarLayout.matchAll(/@\\+id\\/calendarDay(\\d+)/g)].map((match) => Number(match[1]));
+assert.deepEqual(dayCellIds, Array.from({ length: 42 }, (_, index) => index));
+assert.match(calendarProvider, /DAY_CELL_IDS/);
+assert.match(calendarProvider, /upcomingEvents/);
+assert.match(calendarLayout, /widgetAgendaTitle/);
+assert.match(calendarDayNormal, /shape/);
+assert.match(calendarDayToday, /E9C879/);
 assert.match(newsInfo, /android:resizeMode="horizontal\|vertical"/);
 assert.match(calendarScript, /DoriWidgetBridge\?\.setCalendarRoom/);
+assert.match(calendarScript, /get\("date"\)/);
 assert.match(reader, /get\("news_number"\)/);
 assert.doesNotMatch(repository, /service_role/i);
 
