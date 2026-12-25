@@ -99,6 +99,9 @@ jobs:
       - name: Validate Android app branding resources
         run: node scripts/validate-android-branding.mjs
 
+      - name: Validate PWA and Android website installer
+        run: node scripts/validate-pwa.mjs
+
       - name: Validate Android home-screen widgets
         run: node scripts/validate-android-widgets.mjs
 
