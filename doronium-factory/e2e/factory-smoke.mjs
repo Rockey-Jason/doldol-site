@@ -399,6 +399,10 @@ try {
     "The avatar must retain its configured collision radius from occupied geometry");
   assert.equal(footprintCollision.footprintFreeAtStop, true,
     "The resolved avatar position must remain free across the complete collision footprint");
+  assert.equal(footprintCollision.diagonalCornerBlocked, true,
+    "Exact circle-vs-tile checks must catch a diagonal corner overlap missed by perimeter point sampling");
+  assert.equal(footprintCollision.diagonalCornerClear, true,
+    "The collision check must permit a diagonal path when the circle remains clear of the tile corner");
   await desktop.waitForFunction(() => {
     const audit = window.__doroniumFactoryTest.inspect3D().factoryVisualAudit;
     return audit.glbAssetLoadedCount >= 2 || audit.glbAssetFailedCount >= 2;
