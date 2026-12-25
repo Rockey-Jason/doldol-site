@@ -73,7 +73,7 @@ function parseInputDate(value){
  return m?seoulDateTime(m[1],m[2]):new Date(NaN);
 }
 const requestedCalendarDate=new URLSearchParams(window.location.search).get("date");
-const requestedCalendarDateValue=requestedCalendarDate&&/^\\d{4}-\\d{2}-\\d{2}$/.test(requestedCalendarDate)?civilDateFromKey(requestedCalendarDate):new Date(NaN);
+const requestedCalendarDateValue=requestedCalendarDate&&/^\d{4}-\d{2}-\d{2}$/.test(requestedCalendarDate)?civilDateFromKey(requestedCalendarDate):new Date(NaN);
 state.selected=Number.isNaN(requestedCalendarDateValue.getTime())?civilDateFromKey(seoulDateKey(new Date())):requestedCalendarDateValue;
 state.month=monthStart(state.selected);
 function notice(message,isError=false){const node=$("notice");node.textContent=message;node.className="notice show"+(isError?" error":"");}
