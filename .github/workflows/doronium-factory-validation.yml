@@ -26,6 +26,7 @@ jobs:
           node-version: 22
       - name: Parse game JavaScript
         run: |
+          set -euxo pipefail
           node --check doronium-factory/factory.js
           node --check doronium-factory/performance-runtime.js
           node --check doronium-factory/performance-runtime.test.mjs
@@ -90,6 +91,7 @@ jobs:
           node --check doronium-factory/fluid-runtime.test.mjs
       - name: Check required game files and runtime contracts
         run: |
+          set -euxo pipefail
           test -s doronium-factory/industrial-layout.js
           test -s doronium-factory/industrial-layout.test.mjs
           test -s doronium-factory/meat-tree-runtime.js
