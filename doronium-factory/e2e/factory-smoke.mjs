@@ -307,7 +307,7 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 79, "The industrial build list must exclude the retired planetary relay and core facilities");
+  assert.equal(audit.buildingCount, 81, "The industrial build list must exclude retired planetary facilities and include the two new research-free starter Doronium stations");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
