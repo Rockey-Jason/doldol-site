@@ -1,6 +1,7 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
 import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
+import { resolveMachineVisualProfile, sampleMachineVisual } from "./machine-visual-runtime.js?v=1";
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
@@ -450,6 +451,9 @@ export function createWorld3D(canvas, getState) {
   const mats = {
     steel:mat(0xb9c5c8,0.76,0.34), dark:mat(0x556168,0.46,0.48), trim:mat(0xe1e8e9,0.64,0.3),
     cyan:mat(0x168ca8,0.42,0.28,0x063c4c), gold:mat(0xf0ba35,0.42,0.38,0x5a3b08),
+    signalOff:mat(0x35434b,.18,.42), signalBlue:mat(0x61bddd,.12,.22,0x17485a),
+    signalGreen:mat(0x5fe1ad,.12,.2,0x144c36), signalAmber:mat(0xeac067,.12,.2,0x654008),
+    signalRed:mat(0xf17b72,.12,.2,0x621b1b),
     glass: new THREE.MeshPhysicalMaterial({color:0xb9e1eb,metalness:0.08,roughness:0.16,transparent:true,opacity:0.46,transmission:0.24,side:THREE.DoubleSide,depthWrite:false}),
     green:new THREE.MeshStandardMaterial({color:0x5d966c,metalness:.02,roughness:.92,flatShading:false}),
     woodLeaves:new THREE.MeshStandardMaterial({color:0x477b55,metalness:.01,roughness:.95,flatShading:false}),
@@ -1511,7 +1515,7 @@ export function createWorld3D(canvas, getState) {
     const active=b.status==="RUNNING";
     const main=mat(buildingColor[b.type]||0xc6d0d2,.48,.48);
     const dark=mat(0x59656b,.48,.5),light=mat(0xe2e8e9,.72,.28);
-    const anim={uid:b.uid,type:b.type,fan:null,spin:null,rollers:[],rings:[],arms:[],pistons:[],particles:[],orb:null,glow:null,itemGroup:null,outputMesh:null,adaptiveSlope:null};
+    const anim={uid:b.uid,type:b.type,fan:null,spin:null,rollers:[],rings:[],arms:[],pistons:[],particles:[],orb:null,glow:null,itemGroup:null,outputMesh:null,adaptiveSlope:null,statusSegments:[],lastVisualState:null};
     const pipe=(x1,y1,z1,x2,y2,z2,r=1,material=light)=>{
       const a=new THREE.Vector3(x1,y1,z1),c=new THREE.Vector3(x2,y2,z2),d=new THREE.Vector3().subVectors(c,a);
       const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),material);
@@ -1529,6 +1533,14 @@ export function createWorld3D(canvas, getState) {
     };
     const legs=[-10,10];
     const isConveyor=b.type==="belt"||b.type==="beltAdaptive"||String(b.type).startsWith("industrialBelt");
+    if(!isConveyor&&b.type!=="fluidPipe"&&b.type!=="fluidValve"){
+      const statusMast=new THREE.Group();statusMast.position.set(14.1,2.4,-13.5);g.add(statusMast);
+      makeCyl(statusMast,0,6,0,.34,12,mats.dark,8);
+      for(let index=0;index<3;index++){
+        const segment=makeSphere(statusMast,0,11+index*3.1,0,.88,mats.signalOff);
+        anim.statusSegments.push(segment);
+      }
+    }
     if(!isConveyor&&b.type!=="fluidPipe"&&b.type!=="fluidValve"){
       // Standard machine skid, isolator feet, service panels and ventilation details.
       makeBox(g,0,1.7,0,29,2.1,29,factoryGraphiteMaterial,false);
@@ -1777,7 +1789,8 @@ export function createWorld3D(canvas, getState) {
       ring(13,.45,7,mats.cyan);
       lamp(0,31,0,0x55d7e8,.42);
     }
-    const glow=new THREE.Mesh(new THREE.TorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:active?0x5de5d4:0x496c7c,transparent:true,opacity:active ? .88 : .2}));
+    const initialProfile=resolveMachineVisualProfile(b);
+    const glow=new THREE.Mesh(new THREE.TorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:initialProfile.glowColor,transparent:true,opacity:initialProfile.glowBase}));
     glow.rotation.x=Math.PI/2;glow.position.y=5;g.add(glow);anim.glow=glow;
     if(anim.orb)anim.orb.userData.baseScale=anim.orb.scale.clone();
     syncOutputVisual(g,anim,b);
@@ -1851,24 +1864,33 @@ export function createWorld3D(canvas, getState) {
       if(dx*dx+dz*dz>animationRangeSquared)return;
       const a=g.userData||{},b=a.stateRef;if(!b)return;
       syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);
-      const running=b.status==="RUNNING";
-      // Cargo movement is core factory feedback, so it updates on every rendered
-      // frame. Only secondary machine decoration is reduced on weaker devices.
-      if(animateDecorations){
-        if(a.fan&&running){if(a.type==="wind")a.fan.rotation.z=t*2.8;else a.fan.rotation.y=t*2.5;}
-        if(a.spin&&running)a.spin.rotation.y=t*1.7;
-        if(running){
-          for(let i=0;i<(a.rollers||[]).length;i++)a.rollers[i].rotation.x=t*4*(i%2?-1:1);
-          for(let i=0;i<(a.rings||[]).length;i++)a.rings[i].rotation.y=t*(i%2?.34:-.27);
-          for(let i=0;i<(a.arms||[]).length;i++)a.arms[i].rotation.z=Math.sin(t*1.8+i*.8)*.32;
-          for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4+i)*.7;else m.rotation.y=t*.8+i;}
-          for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3+i)*.12);}
-        }
-        if(a.orb){const p=running?1+Math.sin(t*2.2)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*p,v.y*p,v.z*p);}
-        if(a.outputMesh){const v=a.outputMesh.userData.baseScale||new THREE.Vector3(1,1,1);a.outputMesh.position.y=24+(running?Math.sin(t*2.1)*1.1:0);a.outputMesh.rotation.y=running?t*.65:0;a.outputMesh.scale.set(v.x,v.y,v.z);}
-        if(a.glow)a.glow.material.opacity=running ? .66+Math.sin(t*4)*.18 : .18;
+      const profile=resolveMachineVisualProfile(b);
+      if(a.lastVisualState!==profile.state){
+        const material=profile.indicator==="green"?mats.signalGreen:profile.indicator==="amber"?mats.signalAmber:profile.indicator==="red"?mats.signalRed:mats.signalBlue;
+        for(let index=0;index<(a.statusSegments||[]).length;index++)a.statusSegments[index].material=index===profile.segment?material:mats.signalOff;
+        if(a.glow)a.glow.material.color.setHex(profile.glowColor);
+        a.lastVisualState=profile.state;
       }
-      if(a.itemGroup&&b.item){const p=clamp((b.moveTimer||0)/.75,0,1),n=a.itemGroup.children.length,cols=Math.min(6,n),rows=Math.ceil(n/cols);for(let i=0;i<n;i++){const m=a.itemGroup.children[i];m.position.x=((i%cols)-(cols-1)/2)*3.0;m.position.z=-((Math.floor(i/cols)-(rows-1)/2)*3.0)-(p-.5)*18;m.position.y=8.6+Math.sin(t*5+i)*.18;m.rotation.y=t*1.5+i*.45;m.rotation.x=Math.sin(t*2+i)*.1;}}
+      // Machine motion is driven by the authoritative production status. Waiting,
+      // cooling and failed machines no longer look as though they are still working.
+      if(animateDecorations){
+        const sample=sampleMachineVisual(profile,t),motion=sample.motionMultiplier;
+        const activeSegment=a.statusSegments?.[profile.segment];
+        if(activeSegment)activeSegment.scale.setScalar(sample.indicatorScale);
+        if(a.fan&&motion>0.01){if(a.type==="wind")a.fan.rotation.z=t*2.8*motion;else a.fan.rotation.y=t*2.5*motion;}
+        if(a.spin&&motion>0.01)a.spin.rotation.y=t*1.7*motion;
+        if(motion>0.01){
+          for(let i=0;i<(a.rollers||[]).length;i++)a.rollers[i].rotation.x=t*4*motion*(i%2?-1:1);
+          for(let i=0;i<(a.rings||[]).length;i++)a.rings[i].rotation.y=t*(i%2?.34:-.27)*motion;
+          for(let i=0;i<(a.arms||[]).length;i++)a.arms[i].rotation.z=Math.sin(t*1.8*motion+i*.8)*.32;
+          for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4*motion+i)*.7;else m.rotation.y=t*.8*motion+i;}
+          for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5*motion+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3*motion+i)*.12);}
+        }
+        if(a.orb){const pulse=motion>0.01?1+Math.sin(t*2.2*motion)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*pulse,v.y*pulse,v.z*pulse);}
+        if(a.outputMesh){const v=a.outputMesh.userData.baseScale||new THREE.Vector3(1,1,1),idleFloat=profile.state==="idle"?.08:motion;a.outputMesh.position.y=24+Math.sin(t*2.1)*1.1*idleFloat;a.outputMesh.rotation.y=t*.65*idleFloat;a.outputMesh.scale.set(v.x,v.y,v.z);}
+        if(a.glow)a.glow.material.opacity=sample.glowOpacity;
+      }
+      if(a.itemGroup&&b.item){const p=clamp((b.moveTimer||0)/.75,0,1),n=a.itemGroup.children.length,cols=Math.min(6,n),rows=Math.ceil(n/cols),motion=profile.motionMultiplier;for(let i=0;i<n;i++){const m=a.itemGroup.children[i];m.position.x=((i%cols)-(cols-1)/2)*3.0;m.position.z=-((Math.floor(i/cols)-(rows-1)/2)*3.0)-(p-.5)*18;m.position.y=8.6+Math.sin(t*5+i)*.18*motion;m.rotation.y=t*1.5*motion+i*.45;m.rotation.x=Math.sin(t*2*motion+i)*.1*motion;}}
     });
     if(animateDecorations&&!inMine&&!state.paused)nodeGroupsByKey.forEach(g=>{
       const d=g.userData?.wildDori;if(!d)return;
