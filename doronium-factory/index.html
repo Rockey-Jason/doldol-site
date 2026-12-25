@@ -7,7 +7,7 @@
 <meta name="description" content="8×8 대형 공장 부지를 확장하고, 벽과 상호작용 가능한 정문이 있는 3D 도로늄 자동화 공장을 운영하세요.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./factory.css?v=27">
+<link rel="stylesheet" href="./factory.css?v=28">
 <link rel="stylesheet" href="./academy.css?v=1">
 <link rel="stylesheet" href="./industrial-visual-upgrade.css?v=4">
 <link rel="stylesheet" href="./meat-tree-production.css?v=1">
@@ -72,6 +72,17 @@
         </div>
         <div id="active-mission-hud" class="active-mission-hud"></div>
         <div id="mission-alert" class="mission-alert" aria-live="polite"></div>
+        <aside id="doronium-tutorial" class="doronium-tutorial" hidden aria-label="도로늄 생산 전용 튜토리얼">
+          <div class="doronium-tutorial-card">
+            <div class="doronium-tutorial-header"><span>FIRST DORONIUM · STARTUP GUIDE</span><b id="doronium-tutorial-counter">01 / 08</b></div>
+            <div class="doronium-tutorial-content">
+              <div class="doronium-tutorial-icon" id="doronium-tutorial-icon" aria-hidden="true">🐕</div>
+              <div class="doronium-tutorial-copy"><strong id="doronium-tutorial-title">돌이에게서 돌이 털을 모으세요</strong><p id="doronium-tutorial-description">돌이에게 다가가 상호작용하세요.</p></div>
+            </div>
+            <div class="doronium-tutorial-progress" aria-hidden="true"><i id="doronium-tutorial-fill"></i></div>
+            <div class="doronium-tutorial-actions"><button id="doronium-tutorial-action" type="button">돌이 위치 보기</button><button id="doronium-tutorial-hide" type="button" aria-label="튜토리얼 접기">접기</button></div>
+          </div>
+        </aside>
         <section class="meat-tree-status" id="meat-tree-status" role="status" aria-live="polite">
           <div class="meat-tree-status-icon" aria-hidden="true">🍖</div>
           <div class="meat-tree-status-copy"><small>BIO-PRODUCTION / DORI TREE</small><strong id="meat-tree-status-count">0 / 8개 바닥에 생성됨</strong><span id="meat-tree-status-next">45초 뒤 다음 돌이고기 생성</span></div>
@@ -94,7 +105,7 @@
           </div>
           <div class="move-pad" aria-label="캐릭터 이동"><button type="button" data-move="0,-1" aria-label="앞으로">▲</button><div><button type="button" data-move="-1,0" aria-label="왼쪽">◀</button><button type="button" data-move="0,1" aria-label="뒤로">▼</button><button type="button" data-move="1,0" aria-label="오른쪽">▶</button></div></div>
         </div><div class="world-help" id="world-help"><b>조작</b><span>WASD 이동</span><span>좌클릭 드래그 이동 · 우클릭/Shift 회전</span><span>휠 확대/축소</span><span>구매한 부지에 설비 배치</span></div>
-        <div class="map-controls"><button id="map-toggle" class="map-control">지도</button><button id="help-toggle" class="map-control">공장 조작 도움말</button></div>
+        <div class="map-controls"><button id="map-toggle" class="map-control">지도</button><button id="help-toggle" class="map-control">공장 조작 도움말</button><button id="doronium-tutorial-reopen" class="map-control" type="button" hidden>도로늄 튜토리얼</button></div>
       </div>
       <div class="world-footer"><div class="selected-build-status"><span class="status-square" id="build-mode-dot"></span><span id="build-mode-text">선택 모드 · 시설을 선택하거나 자원을 채집하세요</span></div><div class="world-footer-right"><span id="active-machines">가동 기계 0</span><span class="footer-divider"></span><span id="world-population">엔지니어 1</span></div></div>
       <div class="quick-objectives" id="quick-objectives"></div>
@@ -236,7 +247,7 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=111"></script>
+<script type="module" src="./factory.js?v=112"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
