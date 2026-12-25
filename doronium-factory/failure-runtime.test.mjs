@@ -1,9 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateFailureProfile,calculateFailureRisks,calculateFailureHazard,nextFailureRandom,rollMachineFailure,advanceFailureExposure} from "./failure-runtime.js";
+import {validateFailureProfile,calculateFailureRisks,calculateFailureHazard,nextFailureRandom,rollMachineFailure,advanceFailureExposure,FAILURE_GRADE_DISTRIBUTIONS,resolveFailureProfile} from "./failure-runtime.js";
 
 const profile={baseFailureProbability:.01,referenceDurationSec:260,weights:{temperature:1,pressure:1,powerInstability:1,wear:1,load:1},loadRiskRange:{optimalRatio:1,criticalRatio:2},gradeDistribution:{minor:.3,major:.45,critical:.25},outcomes:{minor:{progressLossSeconds:1},major:{progressLossSeconds:5},critical:{progressLossSeconds:10}}};
 const risks={temperature:0,pressure:0,powerInstability:0,wear:0,load:0};
+
+test("canonical Basic, High Pressure, Ultra and Infinity failure grade ratios remain exact",()=>{
+ assert.deepEqual(FAILURE_GRADE_DISTRIBUTIONS.BASIC,{minor:.70,major:.25,critical:.05});
+ assert.deepEqual(FAILURE_GRADE_DISTRIBUTIONS.HIGH_PRESSURE,{minor:.55,major:.35,critical:.10});
+ assert.deepEqual(FAILURE_GRADE_DISTRIBUTIONS.ULTRA,{minor:.40,major:.40,critical:.20});
+ assert.deepEqual(FAILURE_GRADE_DISTRIBUTIONS.INFINITY,{minor:.30,major:.45,critical:.25});
+ for(const id of ["BASIC","HIGH_PRESSURE","ULTRA","INFINITY"]){
+  const resolved=resolveFailureProfile(profile,id);
+  assert.equal(resolved.profileID,id);
+  assert.equal(resolved.fallback,false);
+  assert.equal(validateFailureProfile(resolved.profile).valid,true);
+ }
+ const unknown=resolveFailureProfile(profile,"UNDECLARED");
+ assert.equal(unknown.fallback,true);
+ assert.equal(unknown.profileID,"BASIC");
+ assert.deepEqual(unknown.profile.gradeDistribution,FAILURE_GRADE_DISTRIBUTIONS.BASIC);
+});
 
 test("failure profile requires valid base hazard, risk weights, grade distribution and explicit outcomes",()=>{
  assert.equal(validateFailureProfile(profile).valid,true);
