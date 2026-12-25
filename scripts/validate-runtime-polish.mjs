@@ -195,8 +195,12 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=28"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=29"'),
   "The updated factory stylesheet must use a fresh cache version.");
+assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes("transform:none!important"),
+  "Mobile factory layout must use the native device viewport without rotating the app shell.");
+assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
+  "Mobile portrait layout must not rotate the viewport-sized app shell.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
 assert.ok(factoryIndex.includes('src="./factory.js?v=112"'),
