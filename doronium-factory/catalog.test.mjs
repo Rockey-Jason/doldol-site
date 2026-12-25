@@ -23,6 +23,21 @@ test("every Doronium product supports three packaging stages", () => {
     for (const stage of ["package1_", "package2_", "package3_"]) assert.ok(CATALOG_RECIPES[stage + itemId]);
   }
 });
+test("the first Doronium recipe requires real Dori materials in the correct order", () => {
+  const enchant = CATALOG_RECIPES.dori_hair_enchantment;
+  const starterPress = CATALOG_RECIPES.basic_doronium;
+  assert.ok(enchant, "missing Dori fur enchantment recipe");
+  assert.deepEqual(enchant.inputs, { doriMeat: 1, doriFur: 1 });
+  assert.equal(enchant.output, "enchantedDoriMeat");
+  assert.equal(enchant.requiresNonSynthetic, true);
+  assert.ok(starterPress, "missing starter Doronium compression recipe");
+  assert.deepEqual(starterPress.inputs, { enchantedDoriMeat: 1 });
+  assert.equal(starterPress.output, "doronium_normal");
+  assert.equal(starterPress.requiresNonSynthetic, true);
+  assert.equal(starterPress.temp, 180);
+  assert.equal(starterPress.pressure, 20);
+});
+
 test("metallurgical processes retain the specification temperature and pressure windows", () => {
   const bands = {
     sandstone_compression: [20, 300, 100, 300],
