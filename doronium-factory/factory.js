@@ -498,7 +498,7 @@ function freshState(seed=827142){
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
-let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0,hoveredIndustrialTarget=null;
+let factoryOverviewFilter="all",factoryOverviewIssuesOnly=false,lastFactoryOverview=null,mergerTestPreviousState=null,mergerTestPreviousUi=null,lastPerformanceUiUpdate=0,lastMachineTelemetryUpdate=0,hoveredIndustrialTarget=null;
 let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={networks:[],deliveries:[],sourceDraws:[],connectorNetworks:{},consumerNetworks:{},totals:{producedLiters:0,deliveredLiters:0,storedLiters:0,overflowLiters:0}};
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
@@ -942,12 +942,12 @@ function renderMachineDetails(){
  const powerText=!powerRequired?"전력 불필요":powerPercent===null?"전력 정보 없음":powerPercent+"% 공급";
  const processName=recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이고기 자동 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[d?.kind]||"산업 설비";
  const operatingCard='<section class="machine-operating-card" aria-label="설비 운영 상태">'+
-  '<div class="machine-operating-heading"><div class="machine-operating-state" data-signal="'+presentation.signal+'"><i aria-hidden="true"></i><b>'+status+'</b></div><small>'+presentation.detail+'</small></div>'+
-  '<div class="machine-operating-process"><div><small>생산 공정</small><strong>'+processName+'</strong></div><b>'+progressPercent+'%</b></div>'+
-  '<div class="machine-operating-progress" role="progressbar" aria-label="공정 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progressPercent+'"><i style="width:'+progressPercent+'%"></i></div>'+
+  '<div class="machine-operating-heading"><div class="machine-operating-state" data-machine-status data-signal="'+presentation.signal+'"><i aria-hidden="true"></i><b data-machine-status-label>'+status+'</b></div><small data-machine-detail>'+presentation.detail+'</small></div>'+
+  '<div class="machine-operating-process"><div><small>생산 공정</small><strong data-machine-process>'+processName+'</strong></div><b data-machine-progress-value>'+progressPercent+'%</b></div>'+
+  '<div class="machine-operating-progress" data-machine-progress role="progressbar" aria-label="공정 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progressPercent+'"><i data-machine-progress-fill style="width:'+progressPercent+'%"></i></div>'+
   '<div class="machine-operating-metrics">'+
-   '<div class="machine-operating-metric"><div><span>설비 내구도</span><b>'+Math.round(conditionPercent)+'%</b></div><div class="machine-operating-meter"><i class="condition-meter" style="width:'+conditionPercent+'%"></i></div></div>'+
-   '<div class="machine-operating-metric"><div><span>전력 상태</span><b>'+powerText+'</b></div><div class="machine-operating-meter"><i class="power-meter" style="width:'+(!powerRequired?100:(powerPercent??0))+'%"></i></div></div>'+
+   '<div class="machine-operating-metric"><div><span>설비 내구도</span><b data-machine-condition-value>'+Math.round(conditionPercent)+'%</b></div><div class="machine-operating-meter"><i class="condition-meter" data-machine-condition-fill style="width:'+conditionPercent+'%"></i></div></div>'+
+   '<div class="machine-operating-metric"><div><span>전력 상태</span><b data-machine-power-value>'+powerText+'</b></div><div class="machine-operating-meter"><i class="power-meter" data-machine-power-fill style="width:'+(!powerRequired?100:(powerPercent??0))+'%"></i></div></div>'+
   '</div></section>';
 
  const compatible=d?.catalogStation?Object.values(CATALOG_RECIPES).filter(r=>recipeSupportsStation(r,d.catalogStation)):[];
@@ -1032,6 +1032,54 @@ function renderMachineDetails(){
   if(b.activeMeta||b.output){toast("진행 중인 공정을 마치고 출력물을 회수한 뒤 변경하세요.","warn");recipeControl.value=b.recipeId||d.defaultRecipe||"";return}
   b.recipeId=next.id;b.progress=0;b.status="IDLE";b.errorCode=null;markDirty();renderMachineDetails();renderCatalog();toast("레시피 변경 · "+next.name);
  };
+}
+function updateSelectedMachineTelemetry(){
+ const root=$("machine-details")?.querySelector(".machine-operating-card");
+ if(!root||!selectedBuilding)return;
+ const b=S.buildings.find(row=>row.uid===selectedBuilding);
+ if(!b)return;
+ const definition=buildingDef(b.type),recipe=recipeFor(b);
+ const powerSnapshot=currentPower();
+ const powerRatio=powerRatioForBuilding(b,powerSnapshot);
+ const requiresPower=Number(definition?.power)>0;
+ const presentation=resolveMachinePresentation({
+  status:b.status,
+  condition:b.condition??b.durability??100,
+  requiresPower,
+  powerRatio
+ });
+ const progress=Math.round(clamp(
+  b.type==="fusion"&&S.fusionJob
+   ?(S.fusionJob.progress/(FUSION_STAGES[S.fusionJob.stage]?.time||1))*100
+   :(b.progress||0)/(recipe?.time||10)*100,
+  0,100
+ ));
+ const condition=clamp(Number(b.condition??b.durability??100),0,100);
+ const numericRatio=Number(powerRatio);
+ const powerPercent=Number.isFinite(numericRatio)?Math.round(clamp(numericRatio,0,1)*100):null;
+ const processName=recipe?.name||({miner:"자원 채굴",pump:"물 공급",doriFarm:"돌이고기 자동 수확",power:"전력 공급",fusion:"인피니티 퓨전"})[definition?.kind]||"산업 설비";
+ const status=root.querySelector("[data-machine-status]");
+ if(status)status.dataset.signal=presentation.signal;
+ const label=root.querySelector("[data-machine-status-label]");
+ if(label)label.textContent=presentation.label;
+ const detail=root.querySelector("[data-machine-detail]");
+ if(detail)detail.textContent=presentation.detail;
+ const process=root.querySelector("[data-machine-process]");
+ if(process)process.textContent=processName;
+ const progressValue=root.querySelector("[data-machine-progress-value]");
+ if(progressValue)progressValue.textContent=progress+"%";
+ const progressBar=root.querySelector("[data-machine-progress]");
+ if(progressBar)progressBar.setAttribute("aria-valuenow",String(progress));
+ const progressFill=root.querySelector("[data-machine-progress-fill]");
+ if(progressFill)progressFill.style.width=progress+"%";
+ const conditionValue=root.querySelector("[data-machine-condition-value]");
+ if(conditionValue)conditionValue.textContent=Math.round(condition)+"%";
+ const conditionFill=root.querySelector("[data-machine-condition-fill]");
+ if(conditionFill)conditionFill.style.width=condition+"%";
+ const powerValue=root.querySelector("[data-machine-power-value]");
+ if(powerValue)powerValue.textContent=!requiresPower?"전력 불필요":powerPercent===null?"전력 정보 없음":powerPercent+"% 공급";
+ const powerFill=root.querySelector("[data-machine-power-fill]");
+ if(powerFill)powerFill.style.width=(!requiresPower?100:(powerPercent??0))+"%";
 }
 function chooseCatalogRecipe(id){
  const recipe=CATALOG_RECIPES[id];if(!recipe)return;
@@ -2497,6 +2545,7 @@ function animationFrame(time){
  const renderInterval=Math.max(1000/60,Number(world3d.getRenderIntervalMs?.())||1000/60);
  frameRenderAccumulator=Math.min(renderInterval*3,frameRenderAccumulator+frameMs);
  if(frameRenderAccumulator>=renderInterval){frameRenderAccumulator=Math.min(renderInterval*2,frameRenderAccumulator-renderInterval);drawWorld()}
+ if(time-lastMachineTelemetryUpdate>=500){lastMachineTelemetryUpdate=time;updateSelectedMachineTelemetry()}
  if(time-lastPerformanceUiUpdate>=500&&$("performance-monitor")&&$("modal-overlay")?.classList.contains("show")){lastPerformanceUiUpdate=time;updatePerformanceSettingsUI()}
  scheduleWorldFrame();
 }
