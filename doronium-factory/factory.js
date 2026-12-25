@@ -1319,6 +1319,21 @@ function isAdventureCellFree(x,z,allowCurrentCell=true){
  }
  const node=tileNode(cx,cz);return !buildingAt(cx,cz)&&(!node||Number(node.amount)<=0);
 }
+// Model the player as a small circle instead of a point. Sampling its perimeter
+// prevents clipping locked plot walls, building corners and mine tunnel edges.
+const ADVENTURE_PLAYER_COLLISION_RADIUS = 0.28;
+const ADVENTURE_PLAYER_COLLISION_SAMPLES = 12;
+function isAdventurePlayerFootprintFree(x,z){
+ const radius=ADVENTURE_PLAYER_COLLISION_RADIUS;
+ if(!isAdventureCellFree(x,z,false))return false;
+ for(let index=0;index<ADVENTURE_PLAYER_COLLISION_SAMPLES;index++){
+  const angle=(Math.PI*2*index)/ADVENTURE_PLAYER_COLLISION_SAMPLES;
+  const sampleX=x+Math.cos(angle)*radius;
+  const sampleZ=z+Math.sin(angle)*radius;
+  if(!isAdventureCellFree(sampleX,sampleZ,false))return false;
+ }
+ return true;
+}
 function findNearestSafeSurfacePosition(x,y){
  const startX=clamp(Math.round(Number(x)||0),0,WORLD_W-1),startY=clamp(Math.round(Number(y)||0),0,WORLD_H-1);
  const queue=[{x:startX,y:startY}],visited=new Set([startX+","+startY]);
@@ -1381,10 +1396,10 @@ function updatePlayerMotion(dt){
  for(let i=0;i<steps;i++){
   const nextX=clamp(playerMotion.x+stepDx,minX,maxX);
   const stepX=S.player.layer==="mine"?0:Math.abs(surfaceElevation(nextX,playerMotion.z)-surfaceElevation(playerMotion.x,playerMotion.z));
-  const blockedX=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,nextX,playerMotion.z,activeFactoryFloor());if(!blockedX&&isAdventureCellFree(nextX,playerMotion.z)&&stepX<=(playerMotion.y>7?18:12)&&Math.abs(nextX-playerMotion.x)>.0001){playerMotion.x=nextX;moved=true}
+  const blockedX=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,nextX,playerMotion.z,activeFactoryFloor());if(!blockedX&&isAdventurePlayerFootprintFree(nextX,playerMotion.z)&&stepX<=(playerMotion.y>7?18:12)&&Math.abs(nextX-playerMotion.x)>.0001){playerMotion.x=nextX;moved=true}
   const nextZ=clamp(playerMotion.z+stepDz,minZ,maxZ);
   const stepZ=S.player.layer==="mine"?0:Math.abs(surfaceElevation(playerMotion.x,nextZ)-surfaceElevation(playerMotion.x,playerMotion.z));
-  const blockedZ=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,playerMotion.x,nextZ,activeFactoryFloor());if(!blockedZ&&isAdventureCellFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
+  const blockedZ=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,playerMotion.x,nextZ,activeFactoryFloor());if(!blockedZ&&isAdventurePlayerFootprintFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
  }
  playerMotion.moving=moved;if(moved)playerMotion.facing=Math.atan2(dx,dz);
  if(adventureKeys.has(" ")&&playerMotion.grounded){playerMotion.velocityY=34;playerMotion.grounded=false}
@@ -2675,6 +2690,19 @@ if(E2E_MODE){
     S.nodes[blocked.x+","+blocked.z]={type:"wood",amount:1,max:1,cooldown:0,seed:21};
     const before={x:playerMotion.x,z:playerMotion.z},after=this.move3DKeys(["w","d"],1.5);
     return {before,after,blocked,blockedTileOccupied:!isAdventureCellFree(blocked.x,blocked.z,false)};
+  },
+  setupPlayerFootprintCollisionTest(){
+    this.setupMovementTest();
+    const start=INDUSTRIAL_START_POSITION,blocked={x:start.x,z:start.z-1};
+    S.nodes[blocked.x+","+blocked.z]={type:"wood",amount:1,max:1,cooldown:0,seed:31};
+    playerMotion.x=start.x;playerMotion.z=start.z-.2;playerMotion.yaw=0;
+    S.player.x=start.x;S.player.y=start.z;
+    const nearWallCandidateBlocked=!isAdventurePlayerFootprintFree(start.x,start.z-.35);
+    const before={x:playerMotion.x,z:playerMotion.z};
+    const after=this.move3DKeys("w",.5);
+    const wallBoundary=blocked.z+.5;
+    const clearance=after.z-wallBoundary;
+    return {before,after,blocked,nearWallCandidateBlocked,playerRadius:ADVENTURE_PLAYER_COLLISION_RADIUS,clearance,footprintFreeAtStop:isAdventurePlayerFootprintFree(after.x,after.z)};
   },
   setupBoundaryTest(){
     this.setupMovementTest();
