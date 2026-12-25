@@ -21,8 +21,8 @@ test("legacy Doronium aliases migrate through inventories, runtime, machine buff
  assert.equal(result.migrated,true);
  assert.equal(state.inventory.doronium_thermal_crystal,5);
  assert.equal("doronium_thermal" in state.inventory,false);
- assert.equal(state.runtime.itemStacks[0].itemID,"doronium_thermal_crystal");
- assert.equal(state.runtime.reservations.r.itemID,"doronium_cold_crystal");
+ assert.equal(state.runtime.itemStacks[0].itemID,"ITEM_DORONUM_THERMAL_CRYSTAL");
+ assert.equal(state.runtime.reservations.r.itemID,"ITEM_DORONUM_COLD_CRYSTAL");
  assert.equal(state.stats.produced.doronium_special_edition,5);
  assert.equal(state.stats.gathered.doronium_limited_edition,2);
  const b=state.buildings[0];
@@ -74,22 +74,24 @@ test("legacy Doronium archive IDs are classified and preserved; unknown future I
  assert.equal(JSON.stringify(state),before,"classification must not mutate legacy saves");
 });
 
-test("authoritative ITEM_DORONUM IDs are detected as unmapped without modifying the save",()=>{
+test("B9 identities migrate into canonical stack IDs and runtime-compatible building/inventory aliases",()=>{
  const state={
   inventory:{ITEM_DORONUM_NORMAL:100,ITEM_DORONUM_SPECIAL_EDITION:5},
-  runtime:{itemStacks:[{runtimeID:"canonical-normal-1",itemID:"ITEM_DORONUM_NORMAL",quantity:100}]},
-  buildings:[{variant:"ITEM_DORONUM_LIMITED_EDITION",output:{id:"ITEM_DORONUM_BLACK",qty:1}}]
+  runtime:{itemStacks:[{runtimeID:"canonical-normal-1",itemID:"doronium_normal",quantity:100}],reservations:{r:{reservationID:"r",ownerID:"fusion",itemID:"doronium_special_edition",quantity:1,allocations:[{stackID:"canonical-normal-1",quantity:1}],status:"reserved"}}},
+  buildings:[{variant:"ITEM_DORONUM_LIMITED_EDITION",output:{id:"ITEM_DORONUM_BLACK",qty:1},input:{ITEM_DORONUM_NORMAL:2}}],
+  stats:{produced:{ITEM_DORONUM_NORMAL:7}}
  };
- const before=JSON.stringify(state);
  const result=migrateDoroniumSave(state);
+ assert.equal(result.migrated,true);
  assert.deepEqual(result.unmappedIDs,[]);
- assert.deepEqual(result.canonicalIDsPendingMigration,[
-  "ITEM_DORONUM_BLACK",
-  "ITEM_DORONUM_LIMITED_EDITION",
-  "ITEM_DORONUM_NORMAL",
-  "ITEM_DORONUM_SPECIAL_EDITION"
- ]);
- assert.equal(JSON.stringify(state),before,"canonical identities awaiting migration must be preserved without rewriting");
+ assert.deepEqual(result.canonicalIDsPendingMigration,[]);
+ assert.equal(state.runtime.itemStacks[0].itemID,"ITEM_DORONUM_NORMAL");
+ assert.equal(state.runtime.reservations.r.itemID,"ITEM_DORONUM_SPECIAL_EDITION");
+ assert.deepEqual(state.inventory,{doronium_normal:100,doronium_special_edition:5});
+ assert.equal(state.buildings[0].variant,"doronium_limited_edition");
+ assert.equal(state.buildings[0].output.id,"doronium_black");
+ assert.equal(state.buildings[0].input.doronium_normal,2);
+ assert.equal(state.stats.produced.doronium_normal,7);
 });
 
 test("fast conveyor speed multipliers are applied by the actual transfer loop",()=>{
