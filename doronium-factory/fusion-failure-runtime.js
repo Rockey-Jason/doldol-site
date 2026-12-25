@@ -1,4 +1,4 @@
-import {calculateFailureHazard,validateFailureProfile} from "./failure-runtime.js";
+import {calculateFailureHazard,validateFailureProfile,FAILURE_GRADE_DISTRIBUTIONS} from "./failure-runtime.js";
 
 const freeze=value=>Object.freeze(value);
 export const INFINITY_FUSION_FAILURE_PROFILE=freeze({
@@ -6,7 +6,7 @@ export const INFINITY_FUSION_FAILURE_PROFILE=freeze({
  referenceDurationSec:260,
  loadRiskRange:freeze({optimalRatio:1,criticalRatio:1.8}),
  weights:freeze({temperature:1.8,pressure:1.8,powerInstability:1.2,wear:1.6,load:.6}),
- gradeDistribution:freeze({minor:.30,major:.45,critical:.25}),
+ gradeDistribution:FAILURE_GRADE_DISTRIBUTIONS.INFINITY,
  outcomes:freeze({
   minor:freeze({conditionLoss:6,progressLossSeconds:1,forceShutdown:true}),
   major:freeze({conditionLoss:20,progressLossSeconds:4,forceShutdown:true}),
