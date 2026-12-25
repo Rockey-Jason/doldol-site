@@ -8,7 +8,8 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
   const html = await read("./index.html");
   assert.match(html, /factory\.css\?v=32/);
   assert.match(html, /academy\.css\?v=1/);
-  assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=5/);
+  assert.match(html, /factory\.js\?v=115/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
   assert.match(html, /id="industrial-target-hint"/);
 });
@@ -97,7 +98,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=42/);
+  assert.match(factory, /world3d\.js\?v=43/);
   assert.match(html, /industrial-target-hint/);
 });
 
@@ -107,4 +108,22 @@ test("industrial scene adds visible transport lane markings and meat-tree collec
   assert.match(world, /new THREE\.LineSegments\(roadPaintGeometry/);
   assert.match(world, /const collectionRig=new THREE\.Group\(\)/);
   assert.match(world, /collectionRing/);
+});
+
+
+test("machine visual state is shared by the WebGL model and the machine inspector", async () => {
+  const world = await read("./world3d.js");
+  const factory = await read("./factory.js");
+  const css = await read("./industrial-visual-upgrade.css");
+  const runtime = await read("./machine-visual-runtime.js");
+  assert.match(world, /resolveMachineVisualProfile\(b\)/);
+  assert.match(world, /sampleMachineVisual\(profile,t\)/);
+  assert.match(world, /anim\.statusSegments/);
+  assert.match(world, /mats\.signalGreen/);
+  assert.match(factory, /resolveMachineVisualProfile\(b\)/);
+  assert.match(factory, /machine-status-line/);
+  assert.match(css, /data-machine-visual-state="fault"/);
+  assert.match(css, /machineSignalPulse/);
+  assert.match(runtime, /PAUSED_POWER/);
+  assert.match(runtime, /QUALITY_REJECTED/);
 });
