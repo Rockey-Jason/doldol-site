@@ -1537,7 +1537,17 @@ function updateIndustrialTargetHint(target,event=null){
   hint.style.top=Math.max(58,Math.min(rect.height-90,event.clientY-rect.top+16))+"px";
  }else{hint.style.left="50%";hint.style.top="62%";hint.style.transform="translateX(-50%)";}
 }
-function showCrystalPreview(id){if(!RESOURCE[id]||(!id.startsWith("doronium_")&&id!=="infinity"))return;if(crystalViewer){crystalViewer.dispose();crystalViewer=null}const title=RESOURCE[id].name,body='<div class="crystal-preview-wrap"><canvas id="crystal-preview-canvas" class="crystal-preview-canvas" aria-label="'+title+' 3D 결정 모델"></canvas><div class="crystal-preview-info"><strong>'+title+'</strong><p>보유량 '+fmt(itemCount(id))+'개 · 품질 '+Math.round(quality(S,id))+' · 순도 '+Math.round(purity(S,id))+'</p><small>결정 계열마다 서로 다른 3D 형상·재질·발광 특성을 적용했습니다.</small></div></div>';showModal("도로늄 3D 결정 도감",body,[{label:"닫기",cls:"primary"}]);crystalViewer=createCrystalViewer($("crystal-preview-canvas"),id)}
+function showCrystalPreview(id){
+ if(!RESOURCE[id]||(!id.startsWith("doronium_")&&id!=="infinity"))return;
+ if(crystalViewer){crystalViewer.dispose();crystalViewer=null}
+ const title=RESOURCE[id].name;
+ const body='<div class="crystal-preview-wrap"><canvas id="crystal-preview-canvas" class="crystal-preview-canvas" aria-label="'+title+' 3D 결정 모델"></canvas><div class="crystal-preview-info"><strong>'+title+'</strong><p>보유량 '+fmt(itemCount(id))+'개 · 품질 '+Math.round(quality(S,id))+' · 순도 '+Math.round(purity(S,id))+'</p><small>드래그 또는 방향키로 360° 회전 · 휠이나 +/-로 확대/축소</small></div></div><div class="crystal-lod-controls" role="group" aria-label="3D 모델 디테일 수준"><button type="button" data-crystal-lod="LOD0">LOD0 · 최고 품질</button><button type="button" data-crystal-lod="LOD1">LOD1 · 균형</button><button type="button" data-crystal-lod="LOD2">LOD2 · 저사양</button></div>';
+ showModal("도로늄 3D 결정 도감",body,[{label:"닫기",cls:"primary"}]);
+ crystalViewer=createCrystalViewer($("crystal-preview-canvas"),id);
+ const updateLOD=()=>document.querySelectorAll("[data-crystal-lod]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.crystalLod===crystalViewer?.getLOD())));
+ document.querySelectorAll("[data-crystal-lod]").forEach(button=>button.onclick=()=>{crystalViewer?.setLOD(button.dataset.crystalLod);updateLOD()});
+ updateLOD();
+}
 function selectTile(x,y){
  if(S.player.layer==="mine")return;
  const building=buildingAt(x,y);
