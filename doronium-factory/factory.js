@@ -2686,6 +2686,61 @@ move:(dx,dy)=>movePlayer(dx,dy),
     return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
+  doroniumTutorialProductionFlowTest(){
+   const previous=S,previousSelected=selectedBuilding,previousBuild=selectedBuild,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+    playerMotion={...playerMotion,x:48,z:80,y:0,path:[],moving:false};
+    const dori=S.nodes["48,80"],tree=S.nodes["56,80"];
+    if(dori?.type!=="wildDori"||tree?.type!=="meatTree")throw new Error("Starter Dori source nodes are missing");
+    harvestNode(48,80,dori);
+    S.seconds=Number(tree.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS;
+    const spawn=advanceMeatTreeProductionInGame(S.seconds);
+    const drop=tree.meatDrops?.[0];
+    if(!spawn.count||!drop)throw new Error("The meat tree did not create a physical starter meat drop");
+    playerMotion.x=drop.x;playerMotion.z=drop.z;S.player.x=drop.x;S.player.y=drop.z;
+    if(!collectMeatDrop(drop.id))throw new Error("The player could not collect the starter meat drop");
+    const reserved=new Set();
+    const findBuildSpot=()=>{
+     for(let z=76;z<84;z++)for(let x=44;x<92;x++){
+      const key=x+","+z;
+      if(reserved.has(key)||tileNode(x,z)||buildingAt(x,z))continue;
+      if(canBuildOnIndustrialPlot(S.industrial,x,z,0))return {x,y:z};
+     }
+     return null;
+    };
+    const buildAt=type=>{
+     const spot=findBuildSpot();if(!spot)throw new Error("No empty cell exists on the owned starter plots for "+type);
+     if(!placeBuilding(type,spot.x,spot.y))throw new Error("Could not build the starter "+type+" on an owned plot");
+     reserved.add(spot.x+","+spot.y);
+     return S.buildings.find(building=>building.type===type);
+    };
+    const runUntilOutput=machine=>{
+     for(let n=0;n<2400&&!machine.output;n++){S.tick++;tickMachine(machine,.1,1)}
+     if(!machine.output)throw new Error(machine.type+" did not produce an output from its actual recipe");
+     return machine.output;
+    };
+    const bench=buildAt("doriEnchanter");
+    const benchOutput=runUntilOutput(bench);
+    if(benchOutput.id!=="enchantedDoriMeat"||benchOutput.qty!==1)throw new Error("The Dori enchantment station produced the wrong item");
+    collectOutput(bench);
+    const press=buildAt("starterDoroniumPress");
+    const pressOutput=runUntilOutput(press);
+    if(pressOutput.id!=="doronium_normal"||pressOutput.qty!==1)throw new Error("The starter press produced the wrong Doronium");
+    collectOutput(press);
+    renderQuickObjectives();
+    return {
+     fur:itemCount("doriFur"),meat:itemCount("doriMeat"),enchanted:itemCount("enchantedDoriMeat"),doronium:itemCount("doronium_normal"),
+     producedEnchanted:S.stats.produced.enchantedDoriMeat||0,producedDoronium:S.stats.produced.doronium_normal||0,
+     builtBench:hasBuilding(S,"doriEnchanter"),builtPress:hasBuilding(S,"starterDoroniumPress"),
+     benchPower:buildingDef("doriEnchanter").power,pressPower:buildingDef("starterDoroniumPress").power,
+     tutorialComplete:!!S.campaign?.doroniumTutorialComplete,questIndex:S.questIndex,
+     runtimeValid:validateRuntimeState(S).valid,custodyValid:validateCustodyLedger(S.runtime).valid
+    };
+   }finally{
+    S=previous;selectedBuilding=previousSelected;selectedBuild=previousBuild;playerMotion=previousMotion;markSceneDirty();renderAll();
+   }
+  },
   audit:()=>({
    dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialStarterPlotCount:INDUSTRIAL_STARTER_PLOTS.length,industrialStarterLayoutVersion:S.industrial?.starterLayoutVersion||0,industrialFloorCount:Number(S.industrial?.unlockedFloors)||1,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogLegacySurvivalItemsPresent:["bread","steak","treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","oldAxe","woodAxe","ironAxe","steelAxe","doroniumAxe","woodShovel","ironShovel","steelShovel","doroniumShovel"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogIndustrialCoreItemsPresent:["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
    variantCount:VARIANTS.length,
