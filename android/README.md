@@ -119,3 +119,20 @@ GitHub Actions의 `doldolsite-android` artifact에 포함된 `app-debug.apk`는 
 ## 로키 캘린더 홈 화면 위젯
 
 로키 캘린더 위젯은 이번 달의 6주 달력과 날짜별 일정 표시(금색 점), 아래쪽 향후 7일 일정 목록을 함께 보여줍니다. 날짜 칸을 누르면 앱의 해당 날짜가 선택된 캘린더 화면으로 이동합니다. 위젯 크기를 늘리면 아래 일정 목록에 더 많은 항목이 표시됩니다.
+
+
+## 웹사이트에서 Android 앱 설치 및 위젯 자동 추가
+
+- 돌이사이트의 **앱 설치하기** 버튼은 Android 브라우저에서 `doldolsite://install-widgets` 앱 링크를 엽니다.
+- 앱이 이미 설치되어 있으면 앱으로 바로 이동해 아직 없는 위젯을 추가하도록 요청합니다.
+- 앱이 없으면 GitHub Releases의 `doldolsite-android.apk`로 이동해 설치 파일을 받습니다.
+- 새 설치 후 앱을 처음 열면 로키 캘린더 위젯 추가를 요청하고, 승인하면 돌이신문 위젯 추가 요청이 이어집니다.
+- Android 런처의 시스템 확인은 반드시 사용자가 승인해야 합니다. Android 8.0(API 26) 이상이며 현재 런처가 빠른 위젯 추가를 지원할 때 자동 요청이 가능합니다. 미지원 기기에서는 홈 화면의 위젯 메뉴를 사용해야 합니다.
+- 웹사이트 설치 버튼이 사용할 최신 APK는 `main` 브랜치에 서명 키가 설정된 상태로 Android 빌드가 성공하면 `android-v[versionName]` GitHub Release의 `doldolsite-android.apk`로 게시됩니다.
+
+정식 APK 배포를 위해 저장소 Actions Secrets에 다음 값을 등록해야 합니다. 키 파일이나 비밀번호를 소스 저장소에 올리거나 채팅에 붙여 넣으면 안 됩니다.
+
+- `DOLDOL_KEYSTORE_BASE64`
+- `DOLDOL_KEYSTORE_PASSWORD`
+- `DOLDOL_KEY_ALIAS`
+- `DOLDOL_KEY_PASSWORD`
