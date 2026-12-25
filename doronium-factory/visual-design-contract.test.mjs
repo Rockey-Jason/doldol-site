@@ -16,7 +16,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
@@ -44,7 +44,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
-  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(html, /factory\.js\?v=120/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
