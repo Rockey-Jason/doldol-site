@@ -1,7 +1,7 @@
 /* Transactional custody for the 15 approved Doronium variants.
    Stack IDs remain on the current save-compatible runtime namespace; the
    manifest maps each one to its exact B9 ITEM_DORONUM identity. */
-import { DORONIUM_CANONICAL_IDS } from "./doronium-manifest.js";
+import { DORONIUM_CANONICAL_IDS } from "./doronium-manifest.js?v=3";
 import {
   ensureItemStacks, reserveItemBatch, releaseItemReservation,
   commitItemReservations
