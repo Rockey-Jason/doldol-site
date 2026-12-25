@@ -16,6 +16,8 @@ on:
       - "scripts/validate-dori-life.mjs"
       - "scripts/validate-android-branding.mjs"
       - ".github/workflows/build-doldol-android.yml"
+      - ".github/workflows/setup-doldol-android-signing.yml"
+      - "scripts/validate-android-signing-setup.mjs"
 
 permissions:
   contents: write
@@ -104,6 +106,9 @@ jobs:
 
       - name: Validate Android home-screen widgets
         run: node scripts/validate-android-widgets.mjs
+
+      - name: Validate Android signing setup workflow
+        run: node scripts/validate-android-signing-setup.mjs
 
       - name: Verify Android Internet permission
         run: grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
