@@ -188,11 +188,33 @@ final class WidgetPinCoordinator {
                 new RemoteViews(activity.getPackageName(), previewLayoutFor(provider))
         );
 
-        boolean accepted = AppWidgetManager.getInstance(activity).requestPinAppWidget(
-                new ComponentName(activity, provider),
-                previewExtras,
-                callback
-        );
+        final boolean accepted;
+        try {
+            accepted = AppWidgetManager.getInstance(activity).requestPinAppWidget(
+                    new ComponentName(activity, provider),
+                    previewExtras,
+                    callback
+            );
+        } catch (IllegalStateException exception) {
+            // Android rejects pin requests when the activity is not foreground
+            // or the user profile is locked. Keep the app open and allow the
+            // user to add either provider later from the launcher widget picker.
+            Toast.makeText(
+                    activity,
+                    "지금은 위젯 추가 창을 열 수 없어요. 홈 화면의 위젯 메뉴에서 돌이사이트를 선택해 주세요.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        } catch (RuntimeException exception) {
+            // Launcher-specific failures must not crash the main app.
+            Toast.makeText(
+                    activity,
+                    "위젯 추가를 시작하지 못했어요. 홈 화면의 위젯 메뉴를 이용해 주세요.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
         if (accepted) {
             Toast.makeText(activity, "화면에 나타나는 위젯 추가 확인을 눌러 주세요.", Toast.LENGTH_LONG).show();
         } else {
