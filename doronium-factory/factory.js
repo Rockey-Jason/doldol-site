@@ -995,12 +995,15 @@ function renderMachineDetails(){
   ?'<div class="machine-buffer"><span>Legacy Batch Line 복구</span><b>융합 연구 · 2,400 D · 철판 20 · 제어 모듈 2 · 고급 회로 4</b></div><button class="action-button gold-button" id="machine-legacy-batch-repair">봉인 배치 라인 복구</button>'
   :b.type==="catalog_shape_converter"&&S.campaign?.limitedEditionLineRepaired
    ?'<div class="machine-buffer"><span>Legacy Batch Line</span><b>복구 완료 · 공급 상한 100개 · 시리얼 추적 활성</b></div>':"";
+ const editionProductionSummary=b.type==="catalog_shape_converter"
+  ?(()=>{const special=Math.max(0,Math.floor(Number(S.stats.produced?.doronium_special_edition)||0)),limited=Math.max(0,Math.floor(Number(S.stats.produced?.doronium_limited_edition)||0));const latest=[...(S.campaign?.editionSerialLedger||[])].slice(-2).map(row=>row.serialNumber).join(" · ")||"아직 생산 기록 없음";return '<div class="machine-buffer"><span>한정 도로늄 공급 추적</span><b>Special '+special+'/100 · Limited '+limited+'/100</b><small>'+latest+'</small></div>'})()
+  :"";
  const fluidNetworkInfo=connectedFluidNetworks.map(network=>'<div class="machine-buffer"><span>유체망 · '+network.id+'</span><b>'+(network.fluidID?(RESOURCE[network.fluidID]?.name||network.fluidID):"유체 미확정")+' · '+network.status+' · 파이프 '+network.pipeCount+'개 · 저장 '+Number(network.storedLiters||0).toFixed(1)+' L</b></div>').join("");
   const fluidSourceNode=b.type==="fluidPump"?tileNode(b.x,b.y):null;
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
   const fluidValveControl=b.type==="fluidValve"?'<button class="action-button secondary" id="machine-fluid-valve">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"";
 
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+fluidValveControl+'</div>';
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+editionProductionSummary+fluidValveControl+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
@@ -2657,6 +2660,45 @@ function boot(){
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  doroniumEditionProductionFlowTest(){
+    const previous=S,previousSelected=selectedBuilding,previousPanel=activePanel;
+    try{
+      S=freshState();S.money=10000;S.research=["variant","fusion"];S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);
+      const special={uid:"E2E-SPECIAL-LINE",type:"catalog_shape_converter",x:52,y:50,recipeId:"special_edition",condition:100,status:"IDLE",input:{},output:null};
+      S.buildings=[special];
+      const specialBefore=itemCount("doronium_normal"),specialLocked=(tickMachine(special,STEP,1,[]),special.status);
+      const lockedPreserved=itemCount("doronium_normal")===specialBefore;
+      S.campaign.specialEditionBatchUnlocked=true;
+      const serial=createDoroniumEditionProductionMetadata({itemID:"doronium_special_edition",ordinal:1,producerID:special.uid,recipeID:"special_edition",tick:S.tick,gameSeconds:S.seconds});
+      const serialCommitted=createOutput(special,"doronium_special_edition",1,{quality:96,purity:95,synthetic:false,productionMetadata:serial});
+      const specialOutputSerial=special.output?.meta?.productionMetadata?.serialNumber||null;
+      const specialCounter=S.campaign.editionSerialCounters.doronium_special_edition||0;
+      S.buildings.push({uid:"E2E-LIMITED-LINE",type:"catalog_shape_converter",x:53,y:50,recipeId:"limited_edition",condition:100,status:"IDLE",input:{},output:null});
+      const limited=S.buildings[1];
+      addItem("steelPlate",20,{quality:95,purity:95,synthetic:false},false);
+      addItem("controlModule",2,{quality:95,purity:95,synthetic:false},false);
+      addItem("advancedCircuit",4,{quality:95,purity:95,synthetic:false},false);
+      const lineRepair=repairLegacyBatchLine(limited);
+      const limitedBefore=itemCount("doronium_normal");
+      tickMachine(limited,STEP,1,[]);
+      const limitedContractLocked=limited.status==="LOCKED_CONTRACT";
+      const limitedInputsPreserved=itemCount("doronium_normal")===limitedBefore;
+      S.campaign.limitedEditionContractCompleted=true;
+      tickMachine(limited,STEP,1,[]);
+      const limitedUnlocked=limited.status==="WAITING_INPUT";
+      S.stats.produced.doronium_special_edition=100;
+      const capLine={uid:"E2E-CAP-LINE",type:"catalog_shape_converter",x:54,y:50,recipeId:"special_edition",condition:100,status:"IDLE",input:{}};
+      S.buildings.push(capLine);tickMachine(capLine,STEP,1,[]);
+      return {
+        specialLocked,specialInputsPreserved:lockedPreserved,specialSerialCommitted:serialCommitted,
+        specialOutputSerial,specialCounter,lineRepair,limitedContractLocked,limitedInputsPreserved,
+        limitedUnlocked,supplyCapBlocked:capLine.errorCode==="EDITION_SUPPLY_CAP",
+        editionValidation:validateDoroniumEditionProductionState(S)
+      };
+    }finally{
+      S=previous;selectedBuilding=previousSelected;changePanel(previousPanel);markSceneDirty();renderAll();
+    }
+  },
   setupMergerBackpressureTest(){
     if(mergerTestPreviousState)throw new Error("Merger regression fixture is already active");
     mergerTestPreviousState=S;
