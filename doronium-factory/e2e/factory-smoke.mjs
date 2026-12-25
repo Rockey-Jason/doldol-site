@@ -173,6 +173,7 @@ try {
   assert.equal(firstDoronium.builtPress, true, "The tutorial must build the first Doronium press on a starter plot");
   assert.equal(firstDoronium.benchPower, 0, "The first material-processing station must not require electricity");
   assert.equal(firstDoronium.pressPower, 0, "The first Doronium compression station must not require electricity");
+  assert.equal(firstDoronium.tutorialEnchantedCollected, true, "The tutorial must remember that the enchanted ingredient was collected even after the press consumes it");
   assert.equal(firstDoronium.tutorialComplete, true, "Collecting the first Doronium must finish the dedicated tutorial");
   assert.equal(firstDoronium.runtimeValid, true, "The first Doronium chain must preserve inventory and custody invariants");
   assert.equal(firstDoronium.custodyValid, true, "The first Doronium chain must preserve the custody ledger");
