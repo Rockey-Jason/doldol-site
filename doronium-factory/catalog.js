@@ -1,3 +1,4 @@
+import { LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js";
 /* Doronium Factory — canonical expansion catalogue.
    Existing save IDs stay intact; this registry adds the requested materials,
    production recipes, packaging chains and placeable machine items. */
@@ -96,12 +97,19 @@ const itemRows = [
   ["doronium_special_edition","도로늄 스페셜 에디션(최고급)","🌟","doronium",18000],
   ["limitedDoronium","리미티드 도로늄","💎","doronium",20000],
   ["doronium_limited_edition","도로늄 리미티드 에디션(최고급)","👑","doronium",30000],
+  ["doronium_crystal","크리스탈 도로늄(구형 보존)","🔮","doronium_legacy",3800],
+  ["doronium_resonant","공명 도로늄(구형 보존)","🪄","doronium_legacy",4200],
+  ["doronium_prismatic","프리즈매틱 도로늄(구형 보존)","🌈","doronium_legacy",4800],
+  ["doronium_void","보이드 도로늄(구형 보존)","🌌","doronium_legacy",6000],
   ["infinity","인피니티 도로늄(인피니티)","♾️","final",1000000]
 ];
 
 const itemMap = Object.fromEntries(itemRows.map(([id,name,icon,kind,price]) => [
   id,{name,icon,kind,price,description:name}
 ]));
+for(const id of LEGACY_DORONIUM_ARCHIVE_IDS){
+  if(itemMap[id])itemMap[id].description="구형 저장 데이터 호환용 보존 아이템입니다. 정식 15종 도로늄 및 Infinity Fusion 입력으로 계산되지 않습니다.";
+}
 
 const machineRows = [
   ["machine_compressor","압축기","⏣","compressor","compressor",4],
