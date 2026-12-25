@@ -5,7 +5,7 @@
     android:minResizeWidth="140dp"
     android:minResizeHeight="90dp"
     android:initialLayout="@layout/widget_news"
-    android:previewLayout="@layout/widget_news"
+    android:previewLayout="@layout/widget_news_preview"
     android:updatePeriodMillis="0"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
