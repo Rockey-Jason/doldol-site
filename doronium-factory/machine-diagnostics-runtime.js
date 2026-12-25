@@ -98,17 +98,18 @@ export function analyzeMachineDiagnostics({
     nominalLoad: finite(recipe.nominalLoad, 1)
   });
 
+  const stableRisk = (value) => Number(Number(value).toFixed(12));
   const causes = [];
   if (temperatureApplicable) {
-    causes.push({ id: "temperature", value: risks.temperature });
+    causes.push({ id: "temperature", value: stableRisk(risks.temperature) });
   }
   if (pressureApplicable) {
-    causes.push({ id: "pressure", value: risks.pressure });
+    causes.push({ id: "pressure", value: stableRisk(risks.pressure) });
   }
   causes.push(
-    { id: "powerInstability", value: risks.powerInstability },
-    { id: "wear", value: risks.wear },
-    { id: "load", value: risks.load }
+    { id: "powerInstability", value: stableRisk(risks.powerInstability) },
+    { id: "wear", value: stableRisk(risks.wear) },
+    { id: "load", value: stableRisk(risks.load) }
   );
 
   const hazard = calculateFailureHazard(profile, risks, 3600);
