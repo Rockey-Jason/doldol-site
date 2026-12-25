@@ -197,7 +197,7 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=33"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=34"'),
   "The updated factory stylesheet must use a fresh cache version.");
 assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes("transform:none!important"),
   "Mobile factory layout must use the native device viewport without rotating the app shell.");
