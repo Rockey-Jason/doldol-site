@@ -266,7 +266,10 @@ jobs:
           grep -q 'function crystalGeometry' doronium-factory/world3d.js
           grep -q 'DORONIUM_CRYSTAL_MODEL_SHAPES' doronium-factory/world3d.js
           grep -q 'anim.itemGroup' doronium-factory/world3d.js
-          node -e 'const fs=require("node:fs"); const source=fs.readFileSync("doronium-factory/factory.js","utf8"); if(source.includes("service_role")) { console.error("Unexpected service-role reference in client code"); process.exit(1); } console.log("Client security scan passed");'
+
+
+      - name: Check browser source for server-only credentials
+        run: node scripts/validate-client-source-security.mjs
 
   browser-regression:
     needs: validate-web-game
