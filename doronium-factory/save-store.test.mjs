@@ -7,10 +7,10 @@ function memoryStorage(){
  return {getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key),dump:()=>new Map(data)};
 }
 
-test("Phase 5 writes save schema version 5",()=>{
- const envelope=createSaveEnvelope({runtime:{schemaVersion:5},inventory:{}}, "2026-11-29T00:00:00.000Z");
- assert.equal(envelope.schemaVersion,5);
- assert.equal(envelope.gameVersion,"v5.0-final-integration");
+test("B9 canonical item identities write save schema version 6",()=>{
+ const envelope=createSaveEnvelope({runtime:{schemaVersion:6},inventory:{}}, "2026-11-29T00:00:00.000Z");
+ assert.equal(envelope.schemaVersion,6);
+ assert.equal(envelope.gameVersion,"v6.0-b9-canonical-item-stacks");
  assert.equal(validateSaveEnvelope(envelope).valid,true);
 });
 
