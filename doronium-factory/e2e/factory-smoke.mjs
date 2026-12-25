@@ -392,6 +392,12 @@ try {
   assert.equal(openDirectPassage.inward, true, "WASD collision must allow direct movement back inside through an open gate");
   assert.equal(openDirectPassage.outsideWallBlocked, true, "Direct movement must not bypass other perimeter walls");
   assert.equal(openDirectPassage.serviceRoadEndBlocked, true, "Direct movement must stay within the exterior service road");
+  const machineDiagnostics = await desktop.evaluate(() => window.__doroniumFactoryTest.machineDiagnosticsTest());
+  assert.equal(machineDiagnostics.safe.valid, true, "Machine diagnostic calculation must validate its risk profile");
+  assert.equal(machineDiagnostics.safe.safetyFault, false, "Read-only sensors inside safe bands must be reported as safe");
+  assert.equal(machineDiagnostics.bad.safetyFault, true, "Out-of-band sensors must create a visible safety fault");
+  assert.equal(machineDiagnostics.noProcess.measurements.temperature.applicable, false, "Non-applicable temperatures must not be represented as sensor readings");
+  assert.equal(machineDiagnostics.machineUnchanged, true, "Diagnostics must not mutate the live machine state");
   const footprintCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupPlayerFootprintCollisionTest());
   assert.equal(footprintCollision.nearWallCandidateBlocked, true,
     "The avatar collision footprint must stop before its body overlaps an occupied wall-adjacent tile");
