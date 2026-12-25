@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="14dp"
+    android:padding="12dp"
     android:background="@drawable/widget_background">
 
     <LinearLayout
@@ -23,8 +23,8 @@
             android:fontFamily="sans" />
         <TextView
             android:id="@+id/widgetRefresh"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="30dp"
+            android:layout_height="28dp"
             android:gravity="center"
             android:text="↻"
             android:textColor="#F0DDAA"
@@ -37,9 +37,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="12월 25일 (금)"
+        android:text="2026년 12월"
         android:textColor="#FFFFFF"
-        android:textSize="19sp"
+        android:textSize="18sp"
         android:fontFamily="sans"
         android:maxLines="1" />
 
@@ -47,19 +47,626 @@
         android:id="@+id/widgetRoomName"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="1dp"
         android:text="로키 캘린더"
         android:textColor="#AEBBD0"
-        android:textSize="11sp"
+        android:textSize="10sp"
         android:maxLines="1"
         android:ellipsize="end" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="18dp"
+        android:layout_marginTop="5dp"
+        android:orientation="horizontal">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="일"
+            android:textColor="#E39A9A"
+            android:textSize="9sp" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="월"
+            android:textColor="#8797AE"
+            android:textSize="9sp" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="화"
+            android:textColor="#8797AE"
+            android:textSize="9sp" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="수"
+            android:textColor="#8797AE"
+            android:textSize="9sp" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="목"
+            android:textColor="#8797AE"
+            android:textSize="9sp" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="금"
+            android:textColor="#8797AE"
+            android:textSize="9sp" />
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="토"
+            android:textColor="#91BCE8"
+            android:textSize="9sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendarDay0"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay1"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay2"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay3"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay4"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay5"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay6"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendarDay7"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay8"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay9"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay10"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay11"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay12"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay13"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendarDay14"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay15"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay16"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay17"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay18"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay19"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay20"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendarDay21"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay22"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay23"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay24"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay25"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay26"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay27"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendarDay28"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay29"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay30"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay31"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay32"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay33"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay34"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/calendarDay35"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay36"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay37"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay38"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay39"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay40"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+        <TextView
+            android:id="@+id/calendarDay41"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="#E8EDF5"
+            android:textSize="10sp"
+            android:includeFontPadding="false"
+            android:background="@drawable/widget_calendar_day_normal"
+            android:contentDescription="달력 날짜" />
+    </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="9dp"
-        android:layout_marginBottom="7dp"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="5dp"
         android:background="#35445E" />
+
+    <TextView
+        android:id="@+id/widgetAgendaTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="다가오는 7일 일정"
+        android:textColor="#E9C879"
+        android:textSize="11sp"
+        android:textStyle="bold" />
 
     <LinearLayout
         android:id="@+id/widgetEventList"
@@ -72,7 +679,7 @@
         android:id="@+id/widgetUpdated"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:text="방금 업데이트"
         android:textColor="#8292A9"
         android:textSize="9sp" />
