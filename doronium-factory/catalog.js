@@ -174,7 +174,8 @@ export const CATALOG_MACHINES = machineRows.map(([itemId,name,icon,station,recip
   name,icon,cat:station==="power"?"power":station==="storage"||station==="conveyor"||station==="maglevConveyor"||station==="sorter"||station==="merger"||station==="distributor"||station==="elevator"||station==="shipping"?"logistics":"process",
   cost:0,materials:{},desc:name+" · 제작 도감에서 제작한 설비 아이템을 설치해 사용합니다.",
   kind:station==="power"?"power":station==="doriHarvester"?"doriFarm":station==="storage"?"storage":station==="conveyor"||station==="maglevConveyor"?"belt":["bridge","climate","control","elevator","sorter","merger","distributor","shipping","quality","magneticInserter"].includes(station)?"utility":"machine",
-  power,station,itemId,catalogItemId:itemId,catalogStation:recipeStation
+  power,station,itemId,catalogItemId:itemId,catalogStation:recipeStation,
+  failureProfileID:recipeStation==="ultra_compressor"?"ULTRA":recipeStation==="high_pressure_compressor"?"HIGH_PRESSURE":"BASIC"
 }));
 
 const R=[];
@@ -183,7 +184,8 @@ function addRecipe(id,name,station,inputs,output,qty=1,time=12,temp=25,pressure=
     usesTemperature:temp!==null,usesPressure:pressure!==null,
     temperatureTolerance:Math.max(5,Math.abs(temp||0)*.08),
     pressureTolerance:Math.max(5,Math.abs(pressure||0)*.08),
-    ...extra}]);
+    ...extra,
+    failureProfileID:extra.failureProfileID??(station==="ultra_compressor"?"ULTRA":station==="high_pressure_compressor"?"HIGH_PRESSURE":"BASIC")}]);
 }
 
 /* Core materials and metallurgical chain */
