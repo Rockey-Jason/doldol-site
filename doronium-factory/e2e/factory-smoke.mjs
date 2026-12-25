@@ -411,6 +411,14 @@ try {
   assert.equal(fusionFailure.stillReserved, true);
   assert.ok(Math.abs(fusionFailure.optimalRisk - 0.01) < 1e-12, "Ideal Infinity failure rate must be 1% over 260 RUNNING seconds");
 
+  const failureProfiles = await desktop.evaluate(() => window.__doroniumFactoryTest.machineFailureProfileTest());
+  assert.deepEqual(failureProfiles.basic, {minor: 0.7, major: 0.25, critical: 0.05});
+  assert.deepEqual(failureProfiles.high, {minor: 0.55, major: 0.35, critical: 0.1});
+  assert.deepEqual(failureProfiles.ultra, {minor: 0.4, major: 0.4, critical: 0.2});
+  assert.deepEqual(failureProfiles.infinity, {minor: 0.3, major: 0.45, critical: 0.25});
+  assert.equal(failureProfiles.fallback.used, true, "Unknown failure profiles must be explicit fallbacks");
+  assert.equal(failureProfiles.fallback.id, "BASIC");
+  
   const machineDiagnostics = await desktop.evaluate(() => window.__doroniumFactoryTest.machineDiagnosticsTest());
   assert.equal(machineDiagnostics.safe.valid, true, "Machine diagnostic calculation must validate its risk profile");
   assert.equal(machineDiagnostics.safe.safetyFault, false, "Read-only sensors inside safe bands must be reported as safe");
