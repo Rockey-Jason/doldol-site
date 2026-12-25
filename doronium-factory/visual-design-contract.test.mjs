@@ -47,6 +47,9 @@ test("machine-state presentation remains tied to real simulation status", async 
   assert.match(html, /factory\.js\?v=115/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
+  assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
+  assert.match(factory, /lastMachineTelemetryUpdate>=500/);
+  assert.match(factory, /data-machine-progress-fill/);
   assert.match(world, /machine-status-beacon/);
   assert.match(world, /getMachineSignalIntensity/);
   assert.match(css, /\.machine-operating-card/);
