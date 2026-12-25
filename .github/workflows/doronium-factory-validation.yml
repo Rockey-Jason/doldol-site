@@ -159,7 +159,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=111' doronium-factory/index.html
+          grep -q 'factory.js?v=112' doronium-factory/index.html
           grep -q 'meat-tree-production.css?v=1' doronium-factory/index.html
           grep -q 'meat-tree-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'advanceMeatTreeProductionInGame' doronium-factory/factory.js
