@@ -794,6 +794,9 @@ function renderDeliveryContracts(){
   const route=DELIVERY_ROUTES.find(item=>item.id===shipment?.routeId)||DELIVERY_ROUTES.find(item=>item.id==="standard");
   const inTransit=shipmentState.status==="IN_TRANSIT",arrivalPending=shipmentState.status==="ARRIVAL_PENDING";
   const done=["DELIVERED","LOST","INSURED_LOSS"].includes(shipmentState.status);
+  const researchLocked=!!contract.requiresResearchID&&!S.research.includes(contract.requiresResearchID);
+  const campaignLocked=!!contract.requiresCampaignFlag&&S.campaign?.[contract.requiresCampaignFlag]!==true;
+  const prerequisitesLocked=researchLocked||campaignLocked;
   const delivered=shipmentState.status==="DELIVERED",insuredLoss=shipmentState.status==="INSURED_LOSS",lost=shipmentState.status==="LOST";
   const enough=Object.entries(contract.requirements).every(([id,quantity])=>availableItemCount(S,id)>=quantity);
   const items=Object.entries(contract.requirements).map(([id,quantity])=>{
@@ -806,7 +809,7 @@ function renderDeliveryContracts(){
   const insurancePremium=deliveryInsurancePremium(contract.id);
   const insured=selected.insured===true&&routeChoice.riskChance>0;
   const sufficientFunds=!insured||S.money>=insurancePremium;
-  const controlsDisabled=done||inTransit||arrivalPending;
+  const controlsDisabled=done||inTransit||arrivalPending||prerequisitesLocked;
   const routeOptions=DELIVERY_ROUTES.map(item=>{
    const seconds=Math.ceil(contract.transitTicks*item.transitMultiplier*STEP);
    const optionLabel=item.title+" · "+seconds+"초 · 사고 "+Math.round(item.riskChance*100)+"%";
@@ -815,10 +818,10 @@ function renderDeliveryContracts(){
   const routeControls=controlsDisabled
    ?'<div class="delivery-shipment-policy">'+(route?.title||"운송")+' · 사고 '+Math.round(Number(shipment?.riskChance??route?.riskChance??0)*100)+'%'+(shipment?.insured?" · 화물 보험 가입":"")+'</div>'
    :'<div class="delivery-route-controls"><label>운송 경로<select data-delivery-route aria-label="'+contract.title+' 운송 경로">'+routeOptions+'</select></label><label class="delivery-insurance-option"><span><input type="checkbox" data-delivery-insurance '+(insured?"checked ":"")+(routeChoice.riskChance===0?"disabled ":"")+'> 분실 보험</span><small>'+(routeChoice.riskChance===0?"안전 경로는 보험이 필요 없습니다.":"화물 원가 보상 · 보험료 "+fmt(insurancePremium)+" D")+'</small></label><small class="delivery-insurance-note">보험료는 출하 때 차감됩니다. 사고 시 계약 보상 대신 화물 기준액을 한 번 지급합니다.</small></div>';
-  const label=delivered?"배송 완료":insuredLoss?"사고 · 보험 보상":lost?"사고 · 화물 손실":arrivalPending?"도착 처리 중":inTransit?"운송 중 · "+Math.ceil(shipmentState.remainingTicks*STEP)+"초":"포장 · 출하";
-  const detail=delivered?"수령 보상 "+fmt(contract.reward)+" D":insuredLoss?"화물 손실 · 보험금 "+fmt(shipment?.insurancePayout||contract.cargoValue)+" D":lost?"운송 사고로 화물을 잃었습니다.":arrivalPending?"도착을 정산하고 있습니다.":inTransit?(route?.title||"운송")+" · 도착까지 약 "+Math.ceil(shipmentState.remainingTicks*STEP)+"초":contract.description;
+  const label=delivered?"배송 완료":insuredLoss?"사고 · 보험 보상":lost?"사고 · 화물 손실":arrivalPending?"도착 처리 중":inTransit?"운송 중 · "+Math.ceil(shipmentState.remainingTicks*STEP)+"초":researchLocked?"연구 필요":campaignLocked?(contract.requiresCampaignFlag==="limitedEditionLineRepaired"?"전용 라인 복구 필요":"선행 계약 필요"):"포장 · 출하";
+  const detail=delivered?"수령 보상 "+fmt(contract.reward)+" D":insuredLoss?"화물 손실 · 보험금 "+fmt(shipment?.insurancePayout||contract.cargoValue)+" D":lost?"운송 사고로 화물을 잃었습니다.":arrivalPending?"도착을 정산하고 있습니다.":inTransit?(route?.title||"운송")+" · 도착까지 약 "+Math.ceil(shipmentState.remainingTicks*STEP)+"초":researchLocked?"필요 연구: "+(RESEARCH.find(item=>item.id===contract.requiresResearchID)?.name||contract.requiresResearchID):campaignLocked?(contract.requiresCampaignFlag==="limitedEditionLineRepaired"?"공장 안의 형상 변환 설비에서 Legacy Batch Line을 복구하세요.":"먼저 연결된 선행 계약을 완료하세요."):contract.description;
   const progress=inTransit||arrivalPending?'<div class="delivery-progress"><i style="width:'+shipmentState.progress+'%"></i></div>':"";
-  const disabled=done||inTransit||arrivalPending||!enough||!sufficientFunds;
+  const disabled=done||inTransit||arrivalPending||prerequisitesLocked||!enough||!sufficientFunds;
   const rewardLine=insuredLoss?'<div class="mission-reward">보험 보상 · '+fmt(shipment?.insurancePayout||contract.cargoValue)+' D · 배송 보상 없음</div>':'<div class="mission-reward">배송 보상 · '+fmt(contract.reward)+' D</div>';
   return '<article class="mission-card delivery-contract-card '+(delivered?"completed":"")+'" data-delivery-contract-card="'+contract.id+'"><div class="mission-head"><strong>'+contract.title+'</strong><span>'+label+'</span></div><p>'+detail+'</p><div class="delivery-contract-items">'+items+'</div>'+routeControls+rewardLine+progress+'<button class="action-button '+(done||inTransit||arrivalPending?"secondary":"gold-button")+'" type="button" data-delivery-contract="'+contract.id+'" '+(disabled?"disabled":"")+'>'+(done?label:inTransit||arrivalPending?label:insured?"출하 · 보험료 "+fmt(insurancePremium)+" D":"포장 · 출하")+'</button>'+(insured&&!sufficientFunds?'<small class="delivery-funds-warning">보험료가 부족합니다.</small>':"")+'</article>';
  }).join("");
