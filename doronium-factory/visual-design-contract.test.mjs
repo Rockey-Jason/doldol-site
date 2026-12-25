@@ -43,13 +43,13 @@ test("machine-state presentation remains tied to real simulation status", async 
   const world = await read("./world3d.js");
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
-  assert.match(html, /factory\\.css\\?v=33/);
-  assert.match(html, /factory\\.js\\?v=115/);
+  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.js\?v=115/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(world, /machine-status-beacon/);
   assert.match(world, /getMachineSignalIntensity/);
-  assert.match(css, /\\.machine-operating-card/);
+  assert.match(css, /\.machine-operating-card/);
   assert.match(presentation, /BROWNOUT_RUNNING/);
   assert.match(presentation, /PAUSED_FAILURE/);
 });
