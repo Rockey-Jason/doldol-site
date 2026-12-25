@@ -17,7 +17,7 @@ const LEGACY_DORONIUM_ALIAS_SET=new Set(Object.keys(DORONIUM_SAVE_ALIASES));
 
 function collectDoroniumSaveIDs(state){
   const ids=new Set();
-  const check=id=>{if(typeof id==="string"&&/^doronium_[a-z0-9_-]+$/i.test(id))ids.add(id)};
+  const check=id=>{if(typeof id==="string"&&(/^(?:doronium_[a-z0-9_-]+|ITEM_DORONUM_[A-Z0-9_]+)$/).test(id))ids.add(id)};
   const checkKeys=map=>{if(map&&typeof map==="object"&&!Array.isArray(map))for(const id of Object.keys(map))check(id)};
   if(!state||typeof state!=="object")return ids;
   for(const stack of state.runtime?.itemStacks||[])check(stack?.itemID);
