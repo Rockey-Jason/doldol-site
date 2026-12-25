@@ -19,9 +19,14 @@ on:
       - ".github/workflows/setup-doldol-android-signing.yml"
       - "scripts/validate-android-signing-setup.mjs"
       - "scripts/android-keystore-crypto.mjs"
+      - ".github/scripts/run-gradle-task.sh"
 
 permissions:
   contents: write
+
+concurrency:
+  group: doldol-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -118,11 +123,11 @@ jobs:
         run: grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
 
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: bash ../.github/scripts/run-gradle-task.sh :app:assembleDebug
         working-directory: android
 
       - name: Build debug AAB
-        run: gradle --no-daemon :app:bundleDebug
+        run: bash ../.github/scripts/run-gradle-task.sh :app:bundleDebug
         working-directory: android
 
       - name: Build release APK
@@ -132,7 +137,7 @@ jobs:
           DOLDOL_KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
           DOLDOL_KEY_ALIAS: doldol-upload
           DOLDOL_KEY_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: bash ../.github/scripts/run-gradle-task.sh :app:assembleRelease
         working-directory: android
 
       - name: Build release AAB
@@ -142,7 +147,7 @@ jobs:
           DOLDOL_KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
           DOLDOL_KEY_ALIAS: doldol-upload
           DOLDOL_KEY_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-        run: gradle --no-daemon :app:bundleRelease
+        run: bash ../.github/scripts/run-gradle-task.sh :app:bundleRelease
         working-directory: android
 
       - name: Verify release signing certificate
