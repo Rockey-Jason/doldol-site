@@ -1358,17 +1358,19 @@ const ADVENTURE_PLAYER_COLLISION_RADIUS = 0.28;
 function isAdventurePlayerFootprintFree(x,z){
  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
  const radius=ADVENTURE_PLAYER_COLLISION_RADIUS,radiusSquared=radius*radius;
+ if(!isAdventureCellFree(x,z,false))return false;
  const centerCell={x:Math.floor(x+.5),z:Math.floor(z+.5)};
  const minCellX=Math.floor(x-radius+.5),maxCellX=Math.floor(x+radius+.5);
  const minCellZ=Math.floor(z-radius+.5),maxCellZ=Math.floor(z+radius+.5);
  for(let cellZ=minCellZ;cellZ<=maxCellZ;cellZ++){
   for(let cellX=minCellX;cellX<=maxCellX;cellX++){
+   if(cellX===centerCell.x&&cellZ===centerCell.z)continue;
    const nearestX=Math.max(cellX-.5,Math.min(cellX+.5,x));
    const nearestZ=Math.max(cellZ-.5,Math.min(cellZ+.5,z));
    const dx=x-nearestX,dz=z-nearestZ;
-   // A tangent touch is legal; any positive overlap is blocked.
+   // A tangent touch is legal; any positive overlap with an occupied tile is blocked.
    if(dx*dx+dz*dz<radiusSquared-1e-8
-      &&!isAdventureCellFree(cellX,cellZ,false,centerCell))return false;
+      &&!isAdventureCellFree(cellX,cellZ,false,{x:cellX,z:cellZ}))return false;
   }
  }
  return true;
