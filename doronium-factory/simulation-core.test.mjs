@@ -4,9 +4,10 @@ import {
   createRuntimeState, ensureItemStacks, addItemStack, removeItemStacks,
   calculateOutputQuality, calculateOutputPurity, accuracyQuality,
   reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations,
-  splitItemStack, mergeItemStacks, validateRuntimeState, availableItemCount,
+  splitItemStack, mergeItemStacks, validateRuntimeState, availableItemCount, syncLegacyInventory, stackTotals,
   runCanonicalTick, TICK_STAGE_ORDER
 } from "./simulation-core.js";
+import { DORONIUM_SPEC_CANONICAL_IDS } from "./doronium-manifest.js";
 
 test("legacy inventory migrates to stable unique stack IDs",()=>{
   const state={runtime:createRuntimeState(),inventory:{ironOre:5},meta:{ironOre:{quality:82,purity:91,synthetic:false}},tick:4};
@@ -27,6 +28,39 @@ test("legacy saves without a runtime migrate from their saved inventory, not sta
   assert.equal(state.runtime.itemStacks.find(stack=>stack.itemID==="ironOre").quality,75);
 });
 
+test("Doronium ItemStacks and reservations store exact B9 IDs while legacy APIs keep runtime aliases",()=>{
+  const state={runtime:createRuntimeState(),inventory:{doronium_normal:4},meta:{doronium_normal:{quality:94,purity:96,synthetic:false}},tick:12};
+  ensureItemStacks(state);
+  assert.equal(state.runtime.itemStacks[0].itemID,"ITEM_DORONUM_NORMAL");
+  assert.equal(availableItemCount(state,"doronium_normal"),4);
+  assert.equal(availableItemCount(state,"ITEM_DORONUM_NORMAL"),4);
+  const reservation=reserveItemStacks(state,"doronium_normal",3,"normal-doronium-fusion");
+  assert.ok(reservation);
+  assert.equal(state.runtime.reservations[reservation].itemID,"ITEM_DORONUM_NORMAL");
+  assert.equal(availableItemCount(state,"doronium_normal"),1);
+  const committed=commitItemReservations(state,[reservation]);
+  assert.equal(committed[0].itemID,"ITEM_DORONUM_NORMAL");
+  syncLegacyInventory(state);
+  assert.deepEqual(state.inventory,{doronium_normal:1});
+  assert.equal(validateRuntimeState(state).valid,true);
+});
+test("legacy ITEM_DORONUM and runtime alias inventory keys merge without duplicate stack records",()=>{
+  const state={runtime:createRuntimeState(),inventory:{ITEM_DORONUM_NORMAL:2,doronium_normal:3},meta:{doronium_normal:{quality:90,purity:91}},tick:8};
+  ensureItemStacks(state);
+  assert.deepEqual(stackTotals(state),{ITEM_DORONUM_NORMAL:5});
+  syncLegacyInventory(state);
+  assert.deepEqual(state.inventory,{doronium_normal:5});
+  assert.equal(availableItemCount(state,"ITEM_DORONUM_NORMAL"),5);
+  assert.equal(validateRuntimeState(state).valid,true);
+});
+test("all fifteen Doronium variants are physically stored under their exact B9 ITEM_DORONUM IDs",()=>{
+  const state={runtime:createRuntimeState(),inventory:{},meta:{},tick:0};
+  for(const id of DORONIUM_SPEC_CANONICAL_IDS)addItemStack(state,id,1,{quality:95,purity:96,synthetic:false});
+  const stored=state.runtime.itemStacks.map(stack=>stack.itemID);
+  assert.deepEqual(stored,DORONIUM_SPEC_CANONICAL_IDS);
+  assert.equal(new Set(stored).size,15);
+  assert.equal(validateRuntimeState(state).valid,true);
+});
 test("stack removal is transactional and preserves per-stack metadata",()=>{
   const state={runtime:createRuntimeState(),inventory:{},meta:{},tick:0};
   addItemStack(state,"copperOre",3,{quality:70,purity:88});
