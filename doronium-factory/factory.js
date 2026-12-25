@@ -7,7 +7,8 @@ import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
 import { validateGameData } from "./game-data-validation.js?v=4";
-import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
+import { resolveMachinePower, getMachineOperatingLimits, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=7";
+import { analyzeMachineDiagnostics } from "./machine-diagnostics-runtime.js?v=1";
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
 import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
@@ -990,6 +991,25 @@ function renderMachineDetails(){
   const connectedFluidIDs=fluidNetworkSnapshot.connectorNetworks[String(b.uid)]?[fluidNetworkSnapshot.connectorNetworks[String(b.uid)]]:(fluidNetworkSnapshot.consumerNetworks[String(b.uid)]||[]);
   const connectedFluidNetworks=connectedFluidIDs.map(id=>fluidNetworkSnapshot.networks.find(network=>network.id===id)).filter(Boolean);
   const needsRepair=Number(b.condition??b.durability??100)<99.999||["PAUSED_FAILURE","BROKEN"].includes(b.status),repairCost=needsRepair?machineRepairCost(b):0;
+ const unlockedMachineSkills=new Set(Array.isArray(S.skills?.unlockedSkillIDs)?S.skills.unlockedSkillIDs:[]);
+ const wantsProcessDiagnostics=unlockedMachineSkills.has("PROCESS_CONTROL");
+ const wantsFaultDiagnostics=unlockedMachineSkills.has("FAULT_DIAGNOSTICS");
+ const diagnosticsPowerAvailable=!powerRequired||(machinePowerRatio!==null&&machinePowerRatio!==undefined&&Number.isFinite(Number(machinePowerRatio)));
+ const machineDiagnostics=(wantsProcessDiagnostics||wantsFaultDiagnostics)&&recipe&&diagnosticsPowerAvailable
+  ?analyzeMachineDiagnostics({machine:b,recipe,powerRatio:powerRequired?Number(machinePowerRatio):1,profile:MACHINE_FAILURE_PROFILE,exposureSeconds:3600})
+  :null;
+ const processDiagnosticsMarkup=wantsProcessDiagnostics
+  ?'<section class="machine-diagnostics" aria-label="공정 센서 진단"><div class="machine-buffer"><span>공정 센서 진단</span><b>'+(machineDiagnostics?(machineDiagnostics.safetyFault?"안전 범위 이탈 감지": "정상 범위 검사 완료"): "공정 또는 전력 센서 자료 없음")+'</b></div>'+
+   (machineDiagnostics?[
+    machineDiagnostics.measurements.temperature.applicable?'<div class="machine-buffer"><span>실측 온도 / 목표</span><b>'+machineDiagnostics.measurements.temperature.actual.toFixed(1)+'°C / '+machineDiagnostics.measurements.temperature.target.toFixed(1)+'°C · 허용 '+machineDiagnostics.measurements.temperature.min.toFixed(1)+'–'+machineDiagnostics.measurements.temperature.max.toFixed(1)+'°C · '+(machineDiagnostics.measurements.temperature.within?"범위 내":"범위 이탈")+'</b></div>':'<div class="machine-buffer"><span>온도 센서</span><b>미적용</b></div>',
+    machineDiagnostics.measurements.pressure.applicable?'<div class="machine-buffer"><span>실측 압력 / 목표</span><b>'+machineDiagnostics.measurements.pressure.actual.toFixed(1)+' / '+machineDiagnostics.measurements.pressure.target.toFixed(1)+' MPa · 허용 '+machineDiagnostics.measurements.pressure.min.toFixed(1)+'–'+machineDiagnostics.measurements.pressure.max.toFixed(1)+' MPa · '+(machineDiagnostics.measurements.pressure.within?"범위 내":"범위 이탈")+'</b></div>':'<div class="machine-buffer"><span>압력 센서</span><b>미적용</b></div>'
+   ].join(""):"")+'</section>'
+  :"";
+ const faultDiagnosticsMarkup=wantsFaultDiagnostics
+  ?'<section class="machine-diagnostics" aria-label="고장 위험 원인 진단"><div class="machine-buffer"><span>고장 위험 원인 분석</span><b>'+(machineDiagnostics?(machineDiagnostics.safetyFault?"안전 범위 이탈 · 공정 조건 정상화 필요":"현재 상태 기준 위험 요인 분석"):"분석할 공정 데이터가 없습니다.")+'</b></div>'+
+   (machineDiagnostics?machineDiagnostics.causes.map(row=>'<div class="machine-buffer"><span>'+row.label+'</span><b>'+((row.value*100).toFixed(1))+'% · 기여도</b></div>').join(""):'')+
+   (machineDiagnostics?'<div class="machine-buffer"><span>1시간 유지 가정 모델값</span><b>'+(machineDiagnostics.safetyFault?"안전 범위 이탈: 위험 확률 수치 대신 조건 복구 필요":(machineDiagnostics.oneHourFailureProbability*100).toFixed(3)+'%')+'</b><small>현재 위험 요인이 1시간 유지된다고 가정한 계산값이며 실제 고장을 보장하거나 예측하지 않습니다.</small></div>':'')+'</section>'
+  :"";
  const repairControl=needsRepair?'<div class="machine-buffer"><span>정비 비용</span><b>'+fmt(repairCost)+' D · 정비 후 내구도 100%</b></div><button class="action-button gold-button" id="machine-repair">설비 정비 · '+fmt(repairCost)+' D</button>':"";
  const legacyLineControl=b.type==="catalog_shape_converter"&&!S.campaign?.limitedEditionLineRepaired
   ?'<div class="machine-buffer"><span>Legacy Batch Line 복구</span><b>융합 연구 · 2,400 D · 철판 20 · 제어 모듈 2 · 고급 회로 4</b></div><button class="action-button gold-button" id="machine-legacy-batch-repair">봉인 배치 라인 복구</button>'
@@ -1003,7 +1023,7 @@ function renderMachineDetails(){
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
   const fluidValveControl=b.type==="fluidValve"?'<button class="action-button secondary" id="machine-fluid-valve">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"";
 
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+editionProductionSummary+fluidValveControl+'</div>';
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+processDiagnosticsMarkup+faultDiagnosticsMarkup+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+editionProductionSummary+fluidValveControl+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
@@ -2679,6 +2699,16 @@ function boot(){
 boot();
 if(E2E_MODE){
  window.__doroniumFactoryTest={
+  machineDiagnosticsTest(){
+    const safeMachine={uid:"E2E-SENSOR",temp:650,pressure:300,condition:90};
+    const safeBefore=JSON.stringify(safeMachine);
+    const recipe={temp:700,pressure:300,safeTemperatureMin:600,safeTemperatureMax:800,safePressureMin:250,safePressureMax:350};
+    const safe=analyzeMachineDiagnostics({machine:safeMachine,recipe,powerRatio:1,profile:MACHINE_FAILURE_PROFILE,exposureSeconds:3600});
+    const badMachine={uid:"E2E-SENSOR-FAULT",temp:900,pressure:300,condition:100};
+    const bad=analyzeMachineDiagnostics({machine:badMachine,recipe,powerRatio:1,profile:MACHINE_FAILURE_PROFILE,exposureSeconds:3600});
+    const noProcess=analyzeMachineDiagnostics({machine:{uid:"E2E-UTILITY",temp:25,pressure:0,condition:100},recipe:{usesTemperature:false,usesPressure:false},powerRatio:1,profile:MACHINE_FAILURE_PROFILE});
+    return {safe,bad,noProcess,machineUnchanged:JSON.stringify(safeMachine)===safeBefore};
+  },
   doroniumEditionProductionFlowTest(){
     const previous=S,previousSelected=selectedBuilding,previousPanel=activePanel;
     try{
