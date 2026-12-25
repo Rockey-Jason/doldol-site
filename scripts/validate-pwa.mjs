@@ -47,6 +47,12 @@ assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
 assert.ok(homepage.includes("js/pwa-install.js"),
   "The homepage must load the install button and browser-specific installation guide.");
+assert.ok(homepage.includes("pwa-install.js?v=20261225-native-widget-install-1"),
+  "The homepage must use the cache-busted Android installer script.");
+assert.ok(installScript.includes('button.textContent = isAndroidBrowser() ? "앱 설치하기" : "앱 설치";'),
+  "Android users must see the app installer button label.");
+assert.ok(installScript.includes('(isStandalone() && !isAndroidBrowser()) || isNativeAndroidApp()'),
+  "Android standalone PWA users must still be able to open the native installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
 
