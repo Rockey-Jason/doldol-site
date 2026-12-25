@@ -1789,8 +1789,8 @@ export function createWorld3D(canvas, getState) {
       // Physical status tower mirrors the authoritative simulation state.
       const tower=new THREE.Group();tower.name="machine-status-beacon";tower.position.set(12.6,0,12.6);g.add(tower);
       makeCyl(tower,0,24,0,1.05,13,factoryFrameMaterial,8);
-      makeBox(tower,0,36,0,6.2,15,5.8,factoryGraphiteMaterial,false);
-      makeBox(tower,0,36,-3.05,4.8,13,.35,factoryFrameMaterial,false);
+      makeBox(tower,0,28,0,6.2,13,5.8,factoryGraphiteMaterial,false);
+      makeBox(tower,0,28,-3.05,4.8,11,.35,factoryFrameMaterial,false);
       const createLens=(color,y)=>{
         const material=new THREE.MeshStandardMaterial({color:0x26323a,metalness:.12,roughness:.2,emissive:color,emissiveIntensity:.015});
         const lens=makeSphere(tower,0,y,3.05,1.08,material);
@@ -1798,9 +1798,9 @@ export function createWorld3D(canvas, getState) {
         return lens;
       };
       anim.statusBeacon={
-        running:createLens(0x51dfa5,40.2),
-        warning:createLens(0xf3c56b,36.1),
-        fault:createLens(0xff6874,32.0)
+        running:createLens(0x51dfa5,32.0),
+        warning:createLens(0xf3c56b,28.0),
+        fault:createLens(0xff6874,24.0)
       };
     }
     const glow=new THREE.Mesh(new THREE.TorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:active?0x5de5d4:0x496c7c,transparent:true,opacity:active ? .88 : .2}));
