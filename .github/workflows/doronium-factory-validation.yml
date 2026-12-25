@@ -172,7 +172,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=119' doronium-factory/index.html
+          grep -q 'factory.js?v=120' doronium-factory/index.html
           grep -q 'doronium-manifest.js?v=1' doronium-factory/world3d.js
           grep -q 'validateDoroniumManifest' doronium-factory/game-data-validation.js
           grep -q 'findPreservedLegacyDoroniumSaveIDs' doronium-factory/factory-systems.js
