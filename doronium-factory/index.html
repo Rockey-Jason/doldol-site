@@ -7,7 +7,7 @@
 <meta name="description" content="8×8 대형 공장 부지를 확장하고, 벽과 상호작용 가능한 정문이 있는 3D 도로늄 자동화 공장을 운영하세요.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./factory.css?v=31">
+<link rel="stylesheet" href="./factory.css?v=32">
 <link rel="stylesheet" href="./academy.css?v=1">
 <link rel="stylesheet" href="./industrial-visual-upgrade.css?v=4">
 <link rel="stylesheet" href="./meat-tree-production.css?v=2">
@@ -244,8 +244,17 @@
     </footer>
   </div>
 </div>
+<section id="mobile-landscape-gate" class="mobile-landscape-gate" hidden role="dialog" aria-modal="true" aria-labelledby="mobile-landscape-title">
+  <div class="mobile-landscape-card">
+    <div class="mobile-landscape-symbol" aria-hidden="true">↻</div>
+    <small> DORONIUM FACTORY · MOBILE MODE </small>
+    <h2 id="mobile-landscape-title">가로 화면으로 전환해 주세요</h2>
+    <p>도로늄 공장은 가로 화면에 맞춰 설계되어 있습니다. 기기를 가로로 돌리거나 아래 버튼으로 화면 전환을 다시 시도해 주세요.</p>
+    <button id="mobile-landscape-retry" type="button">가로 화면으로 전환</button>
+  </div>
+</section>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=113"></script>
+<script type="module" src="./factory.js?v=114"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
