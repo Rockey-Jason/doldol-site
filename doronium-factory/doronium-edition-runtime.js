@@ -34,6 +34,33 @@ function policyForRecipe(recipe){
   return DORONIUM_EDITION_POLICIES[output]||null;
 }
 
+export function normalizeDoroniumEditionProductionState(campaign={},stats={}){
+  const target=campaign&&typeof campaign==="object"?campaign:{};
+  target.specialEditionBatchUnlocked=target.specialEditionBatchUnlocked===true;
+  target.limitedEditionLineRepaired=target.limitedEditionLineRepaired===true;
+  target.limitedEditionContractCompleted=target.limitedEditionContractCompleted===true;
+  target.editionSerialLedger=Array.isArray(target.editionSerialLedger)?target.editionSerialLedger:[];
+  if(target.editionSerialLedger.length>300)target.editionSerialLedger=target.editionSerialLedger.slice(-300);
+  target.editionSerialCounters=target.editionSerialCounters&&typeof target.editionSerialCounters==="object"?target.editionSerialCounters:{};
+  for(const policy of Object.values(DORONIUM_EDITION_POLICIES)){
+    target.editionSerialCounters[policy.itemID]=Math.max(
+      nonNegativeInteger(target.editionSerialCounters[policy.itemID]),
+      nonNegativeInteger(stats?.produced?.[policy.itemID])
+    );
+  }
+  return target;
+}
+
+export function isDoroniumEditionSerialAvailable(state,metadata){
+  if(!state||typeof state!=="object"||!metadata||typeof metadata!=="object")return false;
+  const policy=DORONIUM_EDITION_POLICIES[metadata.itemID];
+  if(!policy||metadata.editionType!==policy.editionType)return false;
+  const campaign=normalizeDoroniumEditionProductionState(state.campaign,state.stats);
+  const previous=nonNegativeInteger(campaign.editionSerialCounters[policy.itemID]);
+  return metadata.ordinal===previous+1&&metadata.ordinal<=policy.cap&&
+    !campaign.editionSerialLedger.some(entry=>entry?.serialNumber===metadata.serialNumber);
+}
+
 /** Return whether a new edition job may reserve inputs and start processing. */
 export function checkDoroniumEditionProduction({
   recipe,
