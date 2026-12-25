@@ -1,4 +1,4 @@
-const MODEL_TYPES = Object.freeze([
+export const PROFESSIONAL_MACHINE_MODEL_TYPES = Object.freeze([
   "catalog_compressor",
   "catalog_high_pressure_compressor",
   "catalog_ultra_compressor",
@@ -25,7 +25,7 @@ const MODEL_TYPES = Object.freeze([
   "catalog_water_elevator",
   "catalog_maglev_elevator"
 ]);
-const MODEL_TYPE_SET = new Set(MODEL_TYPES);
+const MODEL_TYPE_SET = new Set(PROFESSIONAL_MACHINE_MODEL_TYPES);
 
 export function hasProfessionalMachineModel(type) {
   return MODEL_TYPE_SET.has(String(type || ""));
