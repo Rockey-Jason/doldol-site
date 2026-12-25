@@ -339,9 +339,8 @@ try {
   assert.equal(audit.dataValidation.doroniumManifest.counts.models, 15);
   assert.equal(audit.dataValidation.doroniumManifest.counts.packagedVariants, 15);
   assert.deepEqual(audit.unmappedDoroniumIDs, [], "No unclassified Doronium save IDs may remain");
-  assert.deepEqual(audit.preservedLegacyDoroniumIDs,
-    ["doronium_crystal", "doronium_prismatic", "doronium_resonant", "doronium_void"],
-    "Legacy archive IDs must remain distinct from the canonical Infinity manifest");
+  assert.deepEqual(audit.preservedLegacyDoroniumIDs, [],
+    "A fresh player save must not invent historical archive inventory; legacy preservation is covered by the migration fixture");
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
   assert.ok(audit.catalogItemCount >= 240, "The trimmed industrial item, machine and packaging catalogue must remain complete after retiring survival and combat items");
   assert.deepEqual(audit.catalogLegacySurvivalItemsPresent, [], "Legacy food, tree-care, axe and shovel items must not remain in the live catalogue");
