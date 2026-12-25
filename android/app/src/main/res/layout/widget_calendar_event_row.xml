@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/eventRow"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="34dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <TextView
+        android:id="@+id/eventDay"
+        android:layout_width="38dp"
+        android:layout_height="wrap_content"
+        android:text="오늘"
+        android:textColor="#E9C879"
+        android:textSize="10sp"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/eventTime"
+        android:layout_width="54dp"
+        android:layout_height="wrap_content"
+        android:text="오전 10:00"
+        android:textColor="#B8C5D8"
+        android:textSize="10sp"
+        android:maxLines="1" />
+
+    <TextView
+        android:id="@+id/eventTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="일정 제목"
+        android:textColor="#F5F7FB"
+        android:textSize="12sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+</LinearLayout>

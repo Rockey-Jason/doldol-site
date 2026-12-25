@@ -9,45 +9,38 @@
 - Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
 - Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
 - App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
-- App version: 1.0.1 (versionCode 2)
+- App version: 1.1.0 (versionCode 3)
 - Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
-## 1. 출시용 서명키 만들기
+## 1. Android Studio 없이 GitHub에서 서명 키 만들기
 
-서명키는 GitHub 저장소에 절대 커밋하지 않습니다.
+서명 키는 앱 업데이트 때마다 동일한 키가 필요하므로 처음 한 번만 생성합니다. Android Studio, PowerShell, 프로젝트 열기, 개인용 토큰은 필요하지 않습니다.
 
-Windows PowerShell에서 keytool을 사용할 수 있다면:
+### 처음 한 번만 등록할 GitHub Secret
 
-    keytool -genkeypair -v -keystore doldol-upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias doldol-upload
+저장소 Settings → Secrets and variables → Actions → New repository secret에서 다음 하나만 등록합니다.
 
-생성된 doldol-upload-keystore.jks는 안전한 곳에 백업합니다.
+- `DOLDOL_KEYSTORE_PASSWORD`: 비밀번호 관리자가 생성한 32자 이상의 무작위 비밀번호
 
-SHA-256 확인:
+이 비밀번호는 서명 키 암호화와 APK 서명에 함께 사용됩니다. 안전한 비밀번호 관리자에 별도로 보관하고, 채팅이나 코드에 붙여 넣지 않습니다. 공개 저장소에 암호문만 보관하므로 짧거나 추측하기 쉬운 비밀번호를 사용하면 안 됩니다.
 
-    keytool -list -v -keystore doldol-upload-keystore.jks -alias doldol-upload
+## 2. GitHub Actions에서 키 생성 실행
 
-출력의 SHA256 값을 확인합니다.
+1. 이 PR이 `main`에 반영된 후 저장소의 Actions 탭을 엽니다.
+2. **Set up Doldol Android Signing Key**를 선택합니다.
+3. Run workflow를 누르고 확인 체크를 선택합니다.
+4. 성공하면 Actions가 JKS를 생성하고 AES-256-GCM과 scrypt로 암호화한 `android/doldol-upload-keystore.jks.enc` 파일만 저장소에 커밋합니다.
+5. 원본 JKS는 작업이 끝나면 실행 환경에서 삭제됩니다. 암호문은 비밀번호 없이는 복호화할 수 없으며 Actions Artifact로 업로드되지 않습니다.
+6. 키 생성이 끝나면 정식 APK/AAB 빌드와 GitHub Release 게시를 자동으로 시작하므로 별도로 빌드 workflow를 실행할 필요가 없습니다.
+7. 암호문 파일이 이미 존재하면 기존 키를 절대 덮어쓰지 않도록 설정 작업이 중단됩니다.
 
-## 2. GitHub Secrets 등록
-
-GitHub 저장소의 Settings → Secrets and variables → Actions → New repository secret에서 다음 4개를 등록합니다.
-
-- DOLDOL_KEYSTORE_BASE64
-- DOLDOL_KEYSTORE_PASSWORD
-- DOLDOL_KEY_ALIAS
-- DOLDOL_KEY_PASSWORD
-
-JKS를 Base64로 변환하는 PowerShell:
-
-    [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\doldol-upload-keystore.jks")) | Set-Clipboard
-
-클립보드 내용을 DOLDOL_KEYSTORE_BASE64에 넣습니다.
+**중요:** 이 설정 작업은 딱 한 번만 실행합니다. 기존 암호문 파일이나 서명 키를 삭제하거나 새 키로 교체하면 기존 앱 업데이트와 호환되지 않을 수 있습니다.
 
 ## 3. 자동 빌드
 
-Build Doldol Android App workflow를 실행하면:
+서명 키 설정 workflow가 Build Doldol Android App workflow를 자동 실행하면:
 
-1. GitHub Secret에서 JKS를 임시 복원
+1. GitHub Secret 비밀번호로 암호화 JKS를 임시 복원
 2. release APK/AAB 서명
 3. JKS의 실제 SHA-256 인증서 지문 계산
 4. .well-known/assetlinks.json 자동 생성
@@ -102,4 +95,34 @@ GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니�
     TWA 전체화면 검증
 
 현재 workflow는 debug APK/AAB와 release APK/AAB를 모두 생성합니다.
-android/doldol-upload-keystore.jks는 보안을 위해 workflow 실행 중에만 임시 생성되며 artifact로 업로드되지 않습니다.
+`android/doldol-upload-keystore.jks.enc`는 AES-256-GCM 암호문만 저장합니다. 원본 JKS는 빌드/설정 실행 중에만 임시 복원되며 artifact로 업로드되지 않습니다.
+
+
+## 홈 화면 위젯 테스트 빌드
+
+GitHub Actions의 `doldolsite-android` artifact에 포함된 `app-debug.apk`는 `com.rockey.doldolsite.debug` 패키지로 빌드됩니다. 정식 앱(`com.rockey.doldolsite`)과 별도로 설치되므로, 기존 앱의 데이터나 로그인을 제거하지 않고 위젯을 시험할 수 있습니다. 정식 배포 APK/AAB는 원래 패키지 ID를 유지합니다.
+
+위젯 테스트:
+1. 디버그 APK 설치 후 앱을 열고 돌이사이트에 로그인합니다.
+2. 로키 캘린더 페이지에서 표시할 캘린더를 선택합니다.
+3. 홈 화면을 길게 누르고 위젯 메뉴에서 돌이사이트 디버그 앱의 로키 캘린더 또는 돌이신문 위젯을 추가합니다.
+4. 위젯의 새로고침 아이콘을 눌러 즉시 데이터를 확인합니다.
+
+
+## 로키 캘린더 홈 화면 위젯
+
+로키 캘린더 위젯은 이번 달의 6주 달력과 날짜별 일정 표시(금색 점), 아래쪽 향후 7일 일정 목록을 함께 보여줍니다. 날짜 칸을 누르면 앱의 해당 날짜가 선택된 캘린더 화면으로 이동합니다. 위젯 크기를 늘리면 아래 일정 목록에 더 많은 항목이 표시됩니다.
+
+Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **위젯**을 열어 **돌이사이트**를 선택하면 `로키 캘린더 위젯`과 `돌이신문 위젯`이 각각 표시됩니다. 두 위젯은 AndroidManifest의 공개 AppWidgetProvider 수신기와 `APPWIDGET_UPDATE` 등록, `home_screen` 카테고리, 개별 provider XML, 위젯 미리보기 레이아웃을 통해 런처 목록에 노출됩니다. 앱 첫 실행의 빠른 추가 요청을 거절하거나 나중에 위젯을 다시 추가할 때도 이 위젯 목록에서 선택할 수 있습니다.
+
+
+## 웹사이트에서 Android 앱 설치 및 위젯 자동 추가
+
+- 돌이사이트의 **앱 설치하기** 버튼은 Android 브라우저에서 `doldolsite://install-widgets` 앱 링크를 엽니다.
+- 앱이 이미 설치되어 있으면 앱으로 바로 이동해 아직 없는 위젯을 추가하도록 요청합니다.
+- 앱이 없으면 GitHub Releases의 `doldolsite-android.apk`로 이동해 설치 파일을 받습니다.
+- 새 설치 후 앱을 처음 열면 로키 캘린더 위젯 추가를 요청하고, 승인하면 돌이신문 위젯 추가 요청이 이어집니다.
+- Android 런처의 시스템 확인은 반드시 사용자가 승인해야 합니다. Android 8.0(API 26) 이상이며 현재 런처가 빠른 위젯 추가를 지원할 때 자동 요청이 가능합니다. 미지원 기기에서는 홈 화면의 위젯 메뉴를 사용해야 합니다.
+- 웹사이트 설치 버튼이 사용할 최신 APK는 `main` 브랜치에 서명 키가 설정된 상태로 Android 빌드가 성공하면 `android-v[versionName]` GitHub Release의 `doldolsite-android.apk`로 게시됩니다.
+
+정식 APK 배포 시 빌드 워크플로는 `DOLDOL_KEYSTORE_PASSWORD` 하나로 저장소의 암호문을 복원하고 서명합니다. 원본 JKS는 저장소나 Actions Artifact에 올리지 않습니다.

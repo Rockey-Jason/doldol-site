@@ -72,7 +72,9 @@ function parseInputDate(value){
  const m=/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(String(value||""));
  return m?seoulDateTime(m[1],m[2]):new Date(NaN);
 }
-state.selected=civilDateFromKey(seoulDateKey(new Date()));
+const requestedCalendarDate=new URLSearchParams(window.location.search).get("date");
+const requestedCalendarDateValue=requestedCalendarDate&&/^\d{4}-\d{2}-\d{2}$/.test(requestedCalendarDate)?civilDateFromKey(requestedCalendarDate):new Date(NaN);
+state.selected=Number.isNaN(requestedCalendarDateValue.getTime())?civilDateFromKey(seoulDateKey(new Date())):requestedCalendarDateValue;
 state.month=monthStart(state.selected);
 function notice(message,isError=false){const node=$("notice");node.textContent=message;node.className="notice show"+(isError?" error":"");}
 function clearNotice(){$("notice").className="notice";$("notice").textContent="";}
@@ -268,7 +270,7 @@ async function openRoom(roomId){
  if(state.todayRefreshTimer){clearTimeout(state.todayRefreshTimer);state.todayRefreshTimer=null;}
  state.todayAgendaDate=null;state.todayRequestToken++;
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
- state.room=room;state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
+ state.room=room;window.DoriWidgetBridge?.setCalendarRoom?.(room.id,room.name);state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();

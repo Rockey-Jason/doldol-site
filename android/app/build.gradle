@@ -16,8 +16,8 @@ android {
         applicationId 'com.rockey.doldolsite'
         minSdk 23
         targetSdk 36
-        versionCode 2
-        versionName '1.0.1'
+        versionCode 3
+        versionName '1.1.0'
     }
 
     compileOptions {
@@ -38,7 +38,8 @@ android {
 
     buildTypes {
         debug {
-            // Debug APKs are signed automatically and can be installed directly.
+            // Keep test builds isolated so installing them never replaces a signed production app.
+            applicationIdSuffix '.debug'
         }
         release {
             minifyEnabled false
@@ -47,4 +48,9 @@ android {
             }
         }
     }
+}
+
+dependencies {
+    // 2.11.2 retains API 23 support; 2.12 raises the minimum to API 24.
+    implementation "androidx.work:work-runtime:2.11.2"
 }

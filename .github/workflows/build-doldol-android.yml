@@ -5,6 +5,10 @@ on:
   push:
     paths:
       - "android/**"
+      - "js/rockey-shared-calendar.js"
+      - "readingrockeynews.html"
+      - "scripts/validate-android-widgets.mjs"
+      - "js/pwa-install.js"
       - "dori-life.html"
       - "assets/dori-life/**"
       - "sw.js"
@@ -12,6 +16,9 @@ on:
       - "scripts/validate-dori-life.mjs"
       - "scripts/validate-android-branding.mjs"
       - ".github/workflows/build-doldol-android.yml"
+      - ".github/workflows/setup-doldol-android-signing.yml"
+      - "scripts/validate-android-signing-setup.mjs"
+      - "scripts/android-keystore-crypto.mjs"
 
 permissions:
   contents: write
@@ -20,7 +27,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HAS_SIGNING_KEY: ${{ secrets.DOLDOL_KEYSTORE_BASE64 != '' && secrets.DOLDOL_KEYSTORE_PASSWORD != '' && secrets.DOLDOL_KEY_ALIAS != '' && secrets.DOLDOL_KEY_PASSWORD != '' }}
+      HAS_SIGNING_KEY: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD != '' }}
 
     steps:
       - name: Checkout
@@ -39,19 +46,27 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Prepare release signing key
         if: env.HAS_SIGNING_KEY == 'true'
         env:
-          KEYSTORE_B64: ${{ secrets.DOLDOL_KEYSTORE_BASE64 }}
+          DOLDOL_KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 --decode > android/doldol-upload-keystore.jks
+          set -euo pipefail
+          test -s android/doldol-upload-keystore.jks.enc
+          node scripts/android-keystore-crypto.mjs decrypt \
+            android/doldol-upload-keystore.jks.enc android/doldol-upload-keystore.jks
           test -s android/doldol-upload-keystore.jks
 
       - name: Generate Digital Asset Links
         if: env.HAS_SIGNING_KEY == 'true'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.DOLDOL_KEY_ALIAS }}
+          KEY_ALIAS: doldol-upload
         run: |
           mkdir -p .well-known
           SHA256=$(keytool -list -v             -keystore android/doldol-upload-keystore.jks             -storepass "$KEYSTORE_PASSWORD"             -alias "$KEY_ALIAS" |
@@ -84,16 +99,20 @@ jobs:
             git push
           fi
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
       - name: Validate Dori Life texture and cache contract
         run: node scripts/validate-dori-life.mjs
 
       - name: Validate Android app branding resources
         run: node scripts/validate-android-branding.mjs
+
+      - name: Validate PWA and Android website installer
+        run: node scripts/validate-pwa.mjs
+
+      - name: Validate Android home-screen widgets
+        run: node scripts/validate-android-widgets.mjs
+
+      - name: Validate Android signing setup workflow
+        run: node scripts/validate-android-signing-setup.mjs
 
       - name: Verify Android Internet permission
         run: grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
@@ -111,8 +130,8 @@ jobs:
         env:
           DOLDOL_KEYSTORE_FILE: doldol-upload-keystore.jks
           DOLDOL_KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-          DOLDOL_KEY_ALIAS: ${{ secrets.DOLDOL_KEY_ALIAS }}
-          DOLDOL_KEY_PASSWORD: ${{ secrets.DOLDOL_KEY_PASSWORD }}
+          DOLDOL_KEY_ALIAS: doldol-upload
+          DOLDOL_KEY_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon :app:assembleRelease
         working-directory: android
 
@@ -121,8 +140,8 @@ jobs:
         env:
           DOLDOL_KEYSTORE_FILE: doldol-upload-keystore.jks
           DOLDOL_KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-          DOLDOL_KEY_ALIAS: ${{ secrets.DOLDOL_KEY_ALIAS }}
-          DOLDOL_KEY_PASSWORD: ${{ secrets.DOLDOL_KEY_PASSWORD }}
+          DOLDOL_KEY_ALIAS: doldol-upload
+          DOLDOL_KEY_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon :app:bundleRelease
         working-directory: android
 
@@ -130,7 +149,7 @@ jobs:
         if: env.HAS_SIGNING_KEY == 'true'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.DOLDOL_KEY_ALIAS }}
+          KEY_ALIAS: doldol-upload
         run: |
           keytool -list -v             -keystore android/doldol-upload-keystore.jks             -storepass "$KEYSTORE_PASSWORD"             -alias "$KEY_ALIAS" |
             grep -E "Alias name:|SHA256:"
@@ -145,6 +164,27 @@ jobs:
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Publish signed APK for the website installer
+        if: github.ref == 'refs/heads/main' && env.HAS_SIGNING_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME=$(sed -nE "s/^[[:space:]]*versionName '([^']+)'.*/\\1/p" android/app/build.gradle | head -n 1)
+          test -n "$VERSION_NAME"
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_PATH"
+          cp "$APK_PATH" doldolsite-android.apk
+          TAG="android-v$VERSION_NAME"
+          TITLE="돌이사이트 Android $VERSION_NAME"
+          NOTES="돌이사이트 공식 Android 앱입니다. 웹사이트의 앱 설치하기 버튼에서 설치할 수 있으며, 처음 실행하면 로키 캘린더와 돌이신문 위젯 추가를 요청합니다."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" doldolsite-android.apk --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" doldolsite-android.apk --title "$TITLE" --notes "$NOTES" --latest
+          fi
 
       - name: Clean signing key
         if: always()

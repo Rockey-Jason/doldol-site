@@ -1,0 +1,93 @@
+name: Set up Doldol Android Signing Key
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "처음 한 번만 서명 키를 생성하는 것에 동의합니다."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  setup-signing:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Confirm signing key has not already been created
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::Add DOLDOL_KEYSTORE_PASSWORD in repository Actions Secrets first."; exit 1; }
+          if [ "${#KEYSTORE_PASSWORD}" -lt 32 ]; then
+            echo "::error::Use a unique password of at least 32 characters."
+            exit 1
+          fi
+          if [ -e android/doldol-upload-keystore.jks.enc ]; then
+            echo "::error::An encrypted signing key already exists. Refusing to replace it."
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate and encrypt the permanent signing key
+        env:
+          DOLDOL_KEYSTORE_PASSWORD: ${{ secrets.DOLDOL_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/doldol-upload-keystore.jks"
+          keytool -genkeypair -noprompt -v \
+            -storetype JKS \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$DOLDOL_KEYSTORE_PASSWORD" \
+            -keypass "$DOLDOL_KEYSTORE_PASSWORD" \
+            -alias "doldol-upload" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Doldol Site, OU=Android, O=Rockey, C=KR"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$DOLDOL_KEYSTORE_PASSWORD" \
+            -alias "doldol-upload" | grep -E "Alias name:|SHA256:"
+          node scripts/android-keystore-crypto.mjs encrypt \
+            "$KEYSTORE_PATH" android/doldol-upload-keystore.jks.enc
+          test -s android/doldol-upload-keystore.jks.enc
+
+      - name: Commit only the authenticated encrypted keystore
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f android/doldol-upload-keystore.jks.enc
+          git commit -m "chore(android): add encrypted release signing key"
+          git push origin HEAD:main
+
+      - name: Automatically build and publish the signed Android app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-doldol-android.yml --ref main
+
+      - name: Clean temporary signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/doldol-upload-keystore.jks" android/doldol-upload-keystore.jks
