@@ -187,6 +187,8 @@ jobs:
           grep -q 'machineDiagnosticsTest' doronium-factory/factory.js
           grep -q 'PROCESS_CONTROL' doronium-factory/skill-runtime.js
           grep -q 'FAULT_DIAGNOSTICS' doronium-factory/skill-runtime.js
+          grep -q 'sampleReductionAllowed' doronium-factory/factory.js
+          grep -q 'researchRequiredMaterials' doronium-factory/factory.js
           grep -q 'doroniumEditionProductionFlowTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'special-edition-security' doronium-factory/delivery-runtime.js
           grep -q 'limited-edition-batch' doronium-factory/delivery-runtime.js
