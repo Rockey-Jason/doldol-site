@@ -48,7 +48,9 @@ test("runtime Doronium IDs map one-to-one to the exact B9 ITEM_DORONUM manifest"
   assert.equal(getCanonicalDoroniumID("doronium_crystal"),null);
   assert.equal(getRuntimeDoroniumID("ITEM_DORONUM_RETIRED_UNKNOWN"),null);
   assert.equal(normalizeDoroniumRuntimeID("ITEM_DORONUM_NORMAL"),"doronium_normal");
-  assert.equal(normalizeDoroniumRuntimeID("doronium_special"),"doronium_special_edition");\n  assert.equal(toStorageItemID("doronium_thermal"),"ITEM_DORONUM_THERMAL_CRYSTAL");\n  assert.equal(toStorageItemID("doronium_normal"),"ITEM_DORONUM_NORMAL");
+  assert.equal(normalizeDoroniumRuntimeID("doronium_special"),"doronium_special_edition");
+  assert.equal(toStorageItemID("doronium_thermal"),"ITEM_DORONUM_THERMAL_CRYSTAL");
+  assert.equal(toStorageItemID("doronium_normal"),"ITEM_DORONUM_NORMAL");
 });
 
 test("all canonical Doronium IDs have a real resource, output recipe, distinct shape and three-stage packaging",()=>{
