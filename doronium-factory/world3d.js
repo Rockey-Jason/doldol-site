@@ -4,6 +4,7 @@ import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGover
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=1";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
+import { DORONIUM_CANONICAL_VARIANTS } from "./doronium-manifest.js?v=1";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -274,24 +275,12 @@ const buildingColor = {
   reactor:0x4f9ba8, variantLab:0x649eb2, cooling:0x7baab6, fusion:0x8a80b2,
   relay:0x6babb1, core:0x9d91c3, fluidPipe:0x319db2, fluidTank:0x6697a8, fluidValve:0xc29b53, fluidPump:0x3a98b8
 };
-const crystalSpecs={
- doronium_normal:{color:0x63d8e8,shape:"octa",emissive:0x0a5265},
- doronium_yellow:{color:0xffd34f,shape:"crown",emissive:0x80600b},
- doronium_ultra:{color:0x9b85ff,shape:"faceted",emissive:0x35227f},
- doronium_blue:{color:0x288ff0,shape:"hex",emissive:0x082a70},
- doronium_red:{color:0xf05a65,shape:"tetra",emissive:0x6a0b18},
- doronium_iron:{color:0x9aa9b7,shape:"dodeca",emissive:0x343b48},
- doronium_orange:{color:0xffa344,shape:"pent",emissive:0x703007},
- doronium_slightly_rusted:{color:0xb77a48,shape:"block",emissive:0x5c2f16},
- doronium_rusted:{color:0x81523d,shape:"square",emissive:0x3e211b},
- doronium_translucent:{color:0xc7f7ff,shape:"tri",emissive:0x427c9b},
- doronium_thermal_crystal:{color:0xff5937,shape:"icosa",emissive:0x8b1806},
- doronium_cold_crystal:{color:0x8feaff,shape:"spike",emissive:0x17618a},
- doronium_black:{color:0x343044,shape:"void",emissive:0x401274},
- doronium_special_edition:{color:0xf4d66d,shape:"ring",emissive:0x76520b},
- doronium_limited_edition:{color:0x55e1c3,shape:"knot",emissive:0x075e54},
- infinity:{color:0xb5f5ff,shape:"infinity",emissive:0x347bcb}
-};
+const crystalSpecs=Object.fromEntries(DORONIUM_CANONICAL_VARIANTS.map(item=>[item.id,{
+ color:item.color,shape:item.shape,emissive:item.emissive,
+ metalness:.8,roughness:.18,
+ transmission:item.id==="doronium_translucent"?.72:item.id==="doronium_cold_crystal"?.22:.03
+}]));
+crystalSpecs.infinity={color:0xb5f5ff,shape:"infinity",emissive:0x347bcb,metalness:.82,roughness:.14,transmission:.08};
 export const DORONIUM_CRYSTAL_MODELS=Object.keys(crystalSpecs);
 export const DORONIUM_CRYSTAL_MODEL_SHAPES=Object.fromEntries(Object.entries(crystalSpecs).map(([id,spec])=>[id,spec.shape]));
 const itemColors={wood:0x956b43,stone:0x87929a,ironOre:0x9da8b4,copperOre:0xd58b58,coal:0x303741,water:0x3badd8,quartz:0x77c9df,goldOre:0xd9b65c,diamond:0x9bf2ff,ironPlate:0xaebbc4,wire:0xd29c45,circuit:0x48b9a2,doriMeat:0xc8796e};
@@ -322,7 +311,7 @@ function makeCrystal(parent,id,x,y,z,size=4,appearance={}){
  const glass=appearance.glass===true,crystalColor=appearance.color||spec.color;
  const material=glass
   ? new THREE.MeshPhysicalMaterial({color:new THREE.Color(crystalColor),metalness:.015,roughness:.065,transmission:.94,transparent:false,opacity:1,thickness:2.5,ior:1.52,attenuationColor:new THREE.Color(crystalColor),attenuationDistance:.82,emissive:spec.emissive,emissiveIntensity:.28,clearcoat:1,clearcoatRoughness:.035})
-  : new THREE.MeshPhysicalMaterial({color:spec.color,metalness:.4,roughness:.15,transmission:(id==="doronium_translucent"||id==="doronium_cold_crystal") ? .22 : .03,transparent:id==="doronium_translucent"||id==="doronium_cold_crystal"||id==="doronium_black",opacity:id==="doronium_translucent" ? .78 : .95,emissive:spec.emissive,emissiveIntensity:.55,clearcoat:.9,clearcoatRoughness:.12});
+  : new THREE.MeshPhysicalMaterial({color:spec.color,metalness:spec.metalness??.8,roughness:spec.roughness??.18,transmission:spec.transmission??.03,transparent:false,opacity:1,thickness:1.4,ior:1.48,attenuationColor:new THREE.Color(spec.color),attenuationDistance:id==="doronium_translucent"?.9:2.4,emissive:spec.emissive,emissiveIntensity:.42,clearcoat:.9,clearcoatRoughness:.12});
  const mesh=new THREE.Mesh(crystalGeometry(id),material);mesh.position.set(x,y,z);mesh.scale.set(size,size*1.25,size);mesh.rotation.set(.18,.22,.08);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,24),new THREE.LineBasicMaterial({color:spec.color,transparent:true,opacity:.38}));mesh.add(edges);
  mesh.userData.baseScale=mesh.scale.clone();return mesh;
