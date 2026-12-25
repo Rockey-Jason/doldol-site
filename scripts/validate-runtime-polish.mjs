@@ -211,7 +211,7 @@ assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
-assert.ok(factory.includes('world3d.js?v=47') &&
+assert.ok(factory.includes('world3d.js?v=48') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");
@@ -228,7 +228,7 @@ assert.ok(factory.includes('machine-diagnostics-runtime.js?v=1') &&
   "The machine inspector must use the tested, read-only sensor and failure diagnostics module.");
 assert.ok(factory.includes('construction-cost-runtime.js?v=1') && factory.includes("quoteConstructionMaterials"),
   "Buffer Engineer must use the tested cumulative construction-material cost engine.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=128"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=129"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
   factory.includes('orientation.lock("landscape")') &&
