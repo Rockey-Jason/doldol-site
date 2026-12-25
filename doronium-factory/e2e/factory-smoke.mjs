@@ -323,7 +323,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 79, "The new industrial build list must exclude retired planetary relay and core facilities");
+  assert.equal(audit.buildingCount, 81, "The new industrial build list must exclude retired planetary facilities and include the two starter Doronium stations");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
