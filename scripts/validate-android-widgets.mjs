@@ -27,6 +27,7 @@ assert.match(manifest, /NewsWidgetProvider/);
 assert.match(manifest, /@xml\/calendar_widget_info/);
 assert.match(manifest, /@xml\/news_widget_info/);
 assert.match(appGradle, /androidx\.work:work-runtime:2\.11\.2/);
+assert.match(appGradle, /applicationIdSuffix '\.debug'/);
 assert.match(sessionStore, /AndroidKeyStore/);
 assert.match(sessionStore, /AES\/GCM\/NoPadding/);
 assert.match(bridge, /@JavascriptInterface/);

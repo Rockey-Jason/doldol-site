@@ -103,3 +103,14 @@ GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니�
 
 현재 workflow는 debug APK/AAB와 release APK/AAB를 모두 생성합니다.
 android/doldol-upload-keystore.jks는 보안을 위해 workflow 실행 중에만 임시 생성되며 artifact로 업로드되지 않습니다.
+
+
+## 홈 화면 위젯 테스트 빌드
+
+GitHub Actions의 `doldolsite-android` artifact에 포함된 `app-debug.apk`는 `com.rockey.doldolsite.debug` 패키지로 빌드됩니다. 정식 앱(`com.rockey.doldolsite`)과 별도로 설치되므로, 기존 앱의 데이터나 로그인을 제거하지 않고 위젯을 시험할 수 있습니다. 정식 배포 APK/AAB는 원래 패키지 ID를 유지합니다.
+
+위젯 테스트:
+1. 디버그 APK 설치 후 앱을 열고 돌이사이트에 로그인합니다.
+2. 로키 캘린더 페이지에서 표시할 캘린더를 선택합니다.
+3. 홈 화면을 길게 누르고 위젯 메뉴에서 돌이사이트 디버그 앱의 로키 캘린더 또는 돌이신문 위젯을 추가합니다.
+4. 위젯의 새로고침 아이콘을 눌러 즉시 데이터를 확인합니다.

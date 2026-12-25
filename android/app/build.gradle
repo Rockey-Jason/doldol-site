@@ -38,7 +38,8 @@ android {
 
     buildTypes {
         debug {
-            // Debug APKs are signed automatically and can be installed directly.
+            // Keep test builds isolated so installing them never replaces a signed production app.
+            applicationIdSuffix '.debug'
         }
         release {
             minifyEnabled false
