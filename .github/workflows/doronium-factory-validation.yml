@@ -27,6 +27,8 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          node --check doronium-factory/machine-presentation.js
+          node --check doronium-factory/machine-presentation.test.mjs
           node --check doronium-factory/performance-runtime.js
           node --check doronium-factory/performance-runtime.test.mjs
           grep -q "analyzeFactoryOverview" doronium-factory/factory.js
@@ -62,6 +64,7 @@ jobs:
           node --check doronium-factory/delivery-runtime.test.mjs
           node --check doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/performance-runtime.test.mjs
+          node --test doronium-factory/machine-presentation.test.mjs
           node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
