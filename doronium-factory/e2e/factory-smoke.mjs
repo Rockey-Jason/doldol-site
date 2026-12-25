@@ -401,6 +401,16 @@ try {
   assert.deepEqual(sampleEfficiency.protectedLore, sampleEfficiency.beforeLore,
     "Doronium and story-critical research materials must not be reduced");
 
+  const fusionFailure = await desktop.evaluate(() => window.__doroniumFactoryTest.fusionFailureIntegrationTest());
+  assert.equal(fusionFailure.applied.ok, true, "An Infinity failure event must be applied exactly once");
+  assert.equal(fusionFailure.beforeAck.status, "PAUSED_FAILURE", "Fusion must remain shut down until acknowledged");
+  assert.equal(fusionFailure.beforeAck.reserved, "reserved", "Failure must not consume or release reserved inputs");
+  assert.equal(fusionFailure.duplicate.reason, "DUPLICATE_FAILURE_EVENT", "Failure events must be idempotent");
+  assert.equal(fusionFailure.acknowledged.ok, true, "A healthy machine must be allowed to resume after inspection");
+  assert.equal(fusionFailure.afterAck, "CALIBRATING");
+  assert.equal(fusionFailure.stillReserved, true);
+  assert.ok(Math.abs(fusionFailure.optimalRisk - 0.01) < 1e-12, "Ideal Infinity failure rate must be 1% over 260 RUNNING seconds");
+
   const machineDiagnostics = await desktop.evaluate(() => window.__doroniumFactoryTest.machineDiagnosticsTest());
   assert.equal(machineDiagnostics.safe.valid, true, "Machine diagnostic calculation must validate its risk profile");
   assert.equal(machineDiagnostics.safe.safetyFault, false, "Read-only sensors inside safe bands must be reported as safe");
