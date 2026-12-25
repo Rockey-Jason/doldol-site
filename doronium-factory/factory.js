@@ -329,6 +329,7 @@ function showMainMenu(options={}){
  gameSessionStarted=false;
  clearAdventureInput();
  if(document.pointerLockElement===canvas)document.exitPointerLock();
+ document.documentElement.classList.remove("factory-pointer-locked");
  if(document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
  $("main-menu").hidden=false;
  $("story-intro").hidden=true;
@@ -378,7 +379,8 @@ function startGameSession(options={}){
  hasExistingSave=saveHasProgress();
  renderHud();
  if(!S.paused&&getQuest())setTimeout(()=>notifyNewMission(getQuest()),350);
- toggleFullscreen();
+ // Starting a session must not seize the mouse or force fullscreen. The player
+ // can enter immersive camera mode later by interacting with the 3D world.
  if(!E2E_MODE)saveGame(true);
  scheduleWorldFrame();
 }
@@ -1974,7 +1976,6 @@ function movePlayer(dx,dy){const origin=playerMotion.path.length?playerMotion.pa
 function wireControls(){
  if(!storyActionsBound){
   document.addEventListener("click",event=>{
-   if(!E2E_MODE&&!isCoarsePointer()&&event.detail!==0)return;
    const target=event.target instanceof Element?event.target.closest("#story-start-button,#story-next-button,#story-skip-button"):null;
    if(!target)return;
    event.preventDefault();event.stopPropagation();
@@ -2154,15 +2155,7 @@ function wireControls(){
  // jump, or continuous mining held when the game loses focus.
  window.addEventListener("blur",clearAdventureInput);
  document.addEventListener("fullscreenchange",()=>{document.documentElement.classList.toggle("factory-fullscreen",!!document.fullscreenElement);drawWorld()});
- // A mouse click must never operate desktop menus. Keyboard-generated clicks (detail === 0)
- // and all coarse-pointer touch interactions remain available.
- document.addEventListener("click",e=>{
-  if(E2E_MODE||isCoarsePointer()||e.detail===0)return;
-  const control=e.target.closest?.("#game-root button,#game-root a[href],#game-root input,#game-root select,#game-root textarea,.modal-overlay button,.story-intro button,.main-menu button,.main-menu a[href]");
-  if(!control)return;
-  e.preventDefault();e.stopImmediatePropagation();
-  toast("PC 메뉴는 키보드로 조작할 수 있습니다.","warn");
- },true);
+ // Native mouse clicks are enabled for desktop menus, dialogs, and game controls.
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.addEventListener("click",()=>setViewMode(b.dataset.viewMode)));
  document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>selectTool(b.dataset.tool)));
  $("game-menu-toggle")?.addEventListener("click",()=>toggleControlPanel("build"));
