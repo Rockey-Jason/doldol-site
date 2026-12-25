@@ -411,6 +411,16 @@ try {
   assert.equal(fusionFailure.stillReserved, true);
   assert.ok(Math.abs(fusionFailure.optimalRisk - 0.01) < 1e-12, "Ideal Infinity failure rate must be 1% over 260 RUNNING seconds");
 
+  const bufferEngineer = await desktop.evaluate(() => window.__doroniumFactoryTest.bufferEngineerMaterialCostTest());
+  assert.deepEqual(bufferEngineer.noSkill, {wood: 6, stone: 3},
+    "Buffer Engineer must not discount storage materials before unlock");
+  assert.equal(bufferEngineer.wood, 114, "Storage wood costs must average exactly 5% less across repeated builds");
+  assert.equal(bufferEngineer.stone, 57, "Storage stone costs must average exactly 5% less across repeated builds");
+  assert.deepEqual(bufferEngineer.ordinary, bufferEngineer.rawOrdinary,
+    "Buffer Engineer must not discount ordinary, non-warehouse construction materials");
+  assert.equal(bufferEngineer.moneyUnchanged, true,
+    "Buffer Engineer must not reduce the industrial currency cost");
+  
   const failureProfiles = await desktop.evaluate(() => window.__doroniumFactoryTest.machineFailureProfileTest());
   assert.deepEqual(failureProfiles.basic, {minor: 0.7, major: 0.25, critical: 0.05});
   assert.deepEqual(failureProfiles.high, {minor: 0.55, major: 0.35, critical: 0.1});
