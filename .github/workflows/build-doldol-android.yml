@@ -18,6 +18,7 @@ on:
       - ".github/workflows/build-doldol-android.yml"
       - ".github/workflows/setup-doldol-android-signing.yml"
       - "scripts/validate-android-signing-setup.mjs"
+      - "scripts/android-keystore-crypto.mjs"
 
 permissions:
   contents: write
