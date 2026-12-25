@@ -74,6 +74,23 @@ test("legacy Doronium archive IDs are classified and preserved; unknown future I
  assert.equal(JSON.stringify(state),before,"classification must not mutate legacy saves");
 });
 
+test("authoritative ITEM_DORONUM IDs are detected as unmapped without modifying the save",()=>{
+ const state={
+  inventory:{ITEM_DORONUM_NORMAL:100,ITEM_DORONUM_SPECIAL_EDITION:5},
+  runtime:{itemStacks:[{runtimeID:"canonical-normal-1",itemID:"ITEM_DORONUM_NORMAL",quantity:100}]},
+  buildings:[{variant:"ITEM_DORONUM_LIMITED_EDITION",output:{id:"ITEM_DORONUM_BLACK",qty:1}}]
+ };
+ const before=JSON.stringify(state);
+ const result=migrateDoroniumSave(state);
+ assert.deepEqual(result.unmappedIDs,[
+  "ITEM_DORONUM_BLACK",
+  "ITEM_DORONUM_LIMITED_EDITION",
+  "ITEM_DORONUM_NORMAL",
+  "ITEM_DORONUM_SPECIAL_EDITION"
+ ]);
+ assert.equal(JSON.stringify(state),before,"unrecognized canonical identities must be diagnosed without destructive rewriting");
+});
+
 test("fast conveyor speed multipliers are applied by the actual transfer loop",()=>{
  const make=(uid,speed)=>({uid,type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:1,meta:{}},moveTimer:0,speed});
  const normal=make("normal",1),fast=make("fast",3);
