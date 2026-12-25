@@ -97,6 +97,7 @@ function reservedByStack(rt,excludeReservationID=null){
 }
 export function reserveItemStacks(state,itemID,quantity,ownerID="inventory-transaction"){
   const rt=ensureItemStacks(state),qty=Math.floor(Number(quantity)||0);
+  itemID=toStorageItemID(itemID);
   if(!itemID||qty<=0)return null;
   const reserved=reservedByStack(rt);let remaining=qty;const allocations=[];
   for(const stack of rt.itemStacks){
@@ -192,6 +193,7 @@ export function mergeItemStacks(state,sourceID,targetID){
 }
 export function removeItemStacks(state,itemID,quantity){
   const rt=ensureItemStacks(state);let remaining=Math.floor(Number(quantity)||0);
+  itemID=toStorageItemID(itemID);
   if(remaining<=0)return [];
   const reserved=reservedByStack(rt);
   const available=rt.itemStacks.filter(s=>s.itemID===itemID).reduce((n,s)=>n+Math.max(0,s.quantity-(reserved.get(s.runtimeID)||0)),0);
@@ -245,6 +247,7 @@ export function validateRuntimeState(state){
 }
 export function availableItemCount(state,itemID){
   const rt=ensureItemStacks(state),reserved=reservedByStack(rt);
+  itemID=toStorageItemID(itemID);
   return rt.itemStacks.filter(stack=>stack.itemID===itemID).reduce((total,stack)=>total+Math.max(0,stack.quantity-(reserved.get(stack.runtimeID)||0)),0);
 }
 export function stackTotals(state){
