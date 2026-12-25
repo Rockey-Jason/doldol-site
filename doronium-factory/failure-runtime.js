@@ -4,6 +4,22 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
 const finite=(v,fallback)=>Number.isFinite(Number(v))?Number(v):fallback;
 const RISK_KEYS=["temperature","pressure","powerInstability","wear","load"];
 const GRADE_KEYS=["minor","major","critical"];
+export const FAILURE_GRADE_DISTRIBUTIONS=Object.freeze({
+ BASIC:Object.freeze({minor:.70,major:.25,critical:.05}),
+ HIGH_PRESSURE:Object.freeze({minor:.55,major:.35,critical:.10}),
+ ULTRA:Object.freeze({minor:.40,major:.40,critical:.20}),
+ INFINITY:Object.freeze({minor:.30,major:.45,critical:.25})
+});
+export function resolveFailureProfile(baseProfile,profileID="BASIC"){
+ const requested=String(profileID||"BASIC").toUpperCase();
+ const fallback=!Object.prototype.hasOwnProperty.call(FAILURE_GRADE_DISTRIBUTIONS,requested);
+ const resolvedID=fallback?"BASIC":requested;
+ const profile={
+  ...(baseProfile||{}),
+  gradeDistribution:FAILURE_GRADE_DISTRIBUTIONS[resolvedID]
+ };
+ return {profile,profileID:resolvedID,fallback,validation:validateFailureProfile(profile)};
+}
 
 export function validateFailureProfile(profile){
  const errors=[];
