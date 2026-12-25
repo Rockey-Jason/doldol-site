@@ -3,12 +3,17 @@ package com.rockey.doldolsite;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Bundle;
+import android.widget.RemoteViews;
 import android.widget.Toast;
 
-/** Requests system-approved placement of the built-in home-screen widgets. */
+/** Registers polished picker previews and requests system-approved widget placement. */
 final class WidgetPinCoordinator {
     static final String ACTION_CALENDAR_PINNED =
             "com.rockey.doldolsite.action.CALENDAR_WIDGET_PINNED";
@@ -17,8 +22,72 @@ final class WidgetPinCoordinator {
 
     private static final int REQUEST_CALENDAR_WIDGET = 7101;
     private static final int REQUEST_NEWS_WIDGET = 7102;
+    private static final String SETUP_PREFS = "doldol_widget_setup";
+    private static final String PREVIEW_VERSION_KEY = "picker_preview_version";
+    private static final String PREVIEW_ATTEMPT_KEY = "picker_preview_last_attempt";
+    private static final long PREVIEW_RETRY_WINDOW_MS = 60L * 60L * 1000L;
 
     private WidgetPinCoordinator() {}
+
+    /**
+     * Android 15+ uses generated previews. Register both once per app version,
+     * with a one-hour retry window because the platform rate-limits this API.
+     */
+    static void updatePickerPreviews(Context context) {
+        if (Build.VERSION.SDK_INT < 35) return;
+
+        SharedPreferences preferences =
+                context.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE);
+        int versionCode = currentVersionCode(context);
+        if (preferences.getInt(PREVIEW_VERSION_KEY, -1) == versionCode) return;
+
+        long now = System.currentTimeMillis();
+        long lastAttempt = preferences.getLong(PREVIEW_ATTEMPT_KEY, 0L);
+        if (lastAttempt > 0L && now - lastAttempt < PREVIEW_RETRY_WINDOW_MS) return;
+
+        // Save before calling the rate-limited API so process recreation cannot
+        // accidentally retry both previews repeatedly in the same hour.
+        preferences.edit().putLong(PREVIEW_ATTEMPT_KEY, now).apply();
+
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        ComponentName calendar =
+                new ComponentName(context, CalendarWidgetProvider.class);
+        ComponentName news =
+                new ComponentName(context, NewsWidgetProvider.class);
+
+        boolean calendarReady = manager.setWidgetPreview(
+                calendar,
+                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                new RemoteViews(context.getPackageName(), R.layout.widget_calendar_preview)
+        );
+        boolean newsReady = manager.setWidgetPreview(
+                news,
+                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                new RemoteViews(context.getPackageName(), R.layout.widget_news_preview)
+        );
+
+        if (calendarReady && newsReady) {
+            preferences.edit()
+                    .putInt(PREVIEW_VERSION_KEY, versionCode)
+                    .remove(PREVIEW_ATTEMPT_KEY)
+                    .apply();
+        }
+    }
+
+    private static int currentVersionCode(Context context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return (int) context.getPackageManager()
+                        .getPackageInfo(context.getPackageName(), 0)
+                        .getLongVersionCode();
+            }
+            //noinspection deprecation
+            return context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionCode;
+        } catch (Exception ignored) {
+            return 1;
+        }
+    }
 
     static void requestMissingWidgets(Activity activity) {
         if (!canRequestPin(activity)) return;
@@ -77,6 +146,12 @@ final class WidgetPinCoordinator {
         return true;
     }
 
+    private static int previewLayoutFor(Class<?> provider) {
+        return provider == CalendarWidgetProvider.class
+                ? R.layout.widget_calendar_preview
+                : R.layout.widget_news_preview;
+    }
+
     private static void requestPin(
             Activity activity,
             Class<?> provider,
@@ -101,9 +176,15 @@ final class WidgetPinCoordinator {
                 pendingFlags
         );
 
+        Bundle previewExtras = new Bundle();
+        previewExtras.putParcelable(
+                AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                new RemoteViews(activity.getPackageName(), previewLayoutFor(provider))
+        );
+
         boolean accepted = AppWidgetManager.getInstance(activity).requestPinAppWidget(
                 new ComponentName(activity, provider),
-                null,
+                previewExtras,
                 callback
         );
         if (accepted) {
