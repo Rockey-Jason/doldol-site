@@ -29,7 +29,7 @@ function collectDoroniumSaveIDs(state){
   return ids;
 }
 export function findUnmappedDoroniumSaveIDs(state){
-  const known=new Set([...CANONICAL_DORONIUM_IDS,...DORONIUM_SPEC_CANONICAL_IDS,...Object.keys(DORONIUM_SAVE_ALIASES),...LEGACY_DORONIUM_ARCHIVE_IDS]);
+  const known=new Set([...CANONICAL_DORONIUM_IDS,...DORONIUM_RUNTIME_IDS,...DORONIUM_SPEC_CANONICAL_IDS,...Object.keys(DORONIUM_SAVE_ALIASES),...LEGACY_DORONIUM_ARCHIVE_IDS]);
   return [...collectDoroniumSaveIDs(state)].filter(id=>!known.has(id)).sort();
 }
 export function findPreservedLegacyDoroniumSaveIDs(state){
