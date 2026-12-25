@@ -22,7 +22,7 @@ import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=4";
 import { DORONIUM_EDITION_POLICIES, normalizeDoroniumEditionProductionState, checkDoroniumEditionProduction, createDoroniumEditionProductionMetadata, isDoroniumEditionSerialAvailable, commitDoroniumEditionSerial, validateDoroniumEditionProductionState } from "./doronium-edition-runtime.js?v=1";
 import { INFINITY_FUSION_FAILURE_PROFILE, calculateInfinityFusionHazard, applyFusionFailureEvent, acknowledgeFusionFailure } from "./fusion-failure-runtime.js?v=1";
 import { quoteConstructionMaterials } from "./construction-cost-runtime.js?v=1";
-import { getCanonicalDoroniumID } from "./doronium-manifest.js?v=3";
+import { DORONIUM_RUNTIME_IDS, getCanonicalDoroniumID } from "./doronium-manifest.js?v=3";
 
 let createClient = null;
 
@@ -103,7 +103,7 @@ const RESOURCE={
  doronium_void:{name:"보이드 도로늄",icon:"🌌",price:6000,kind:"doronium"},
  infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"}
 };
-const VARIANTS=[...CANONICAL_DORONIUM_IDS];
+const VARIANTS=[...DORONIUM_RUNTIME_IDS];
 const BUILDINGS=[
 {id:"belt",name:"기본 컨베이어 벨트",icon:"➜",cat:"logistics",cost:12,materials:{wood:1},desc:"구매한 공장 부지에 설치하는 표준 물류 벨트입니다. X 키로 방향을 바꾸세요.",unlock:null,kind:"belt",power:0,conveyorType:"straight",conveyorSpeed:1,conveyorCapacity:4},
 {id:"beltAdaptive",name:"경사 대응 컨베이어",icon:"〰️",cat:"logistics",cost:55,materials:{wood:2,ironPlate:1},desc:"구매한 공장 부지의 높이 차에 대응하는 경사형 물류 벨트입니다.",unlock:"logistics",kind:"belt",power:0,conveyorType:"inclined",conveyorSpeed:.9,conveyorCapacity:4},
