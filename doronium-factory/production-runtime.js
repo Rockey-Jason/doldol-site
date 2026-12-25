@@ -25,20 +25,31 @@ function accuracy(actual,target,absoluteTolerance){
   const deviation=Math.abs(actual-target)/Math.abs(target);
   return deviation<=.01?100:deviation<=.03?95:deviation<=.05?85:deviation<=.10?70:50;
 }
-export function advanceMachineEnvironment(machine,recipe,deltaSeconds,powerRatio){
-  const dt=Math.max(0,finite(deltaSeconds,0)),power=clamp(powerRatio,0,1);
+export function getMachineOperatingLimits(recipe={}){
   const usesTemperature=recipe.usesTemperature??Number.isFinite(Number(recipe.temp));
   const usesPressure=recipe.usesPressure??Number.isFinite(Number(recipe.pressure));
   const targetTemperature=finite(recipe.temp,0),targetPressure=finite(recipe.pressure,0);
+  const tempTolerance=targetTemperature===0?Math.max(0,finite(recipe.temperatureAbsoluteTolerance,finite(recipe.temperatureToleranceAbsolute,0))):Math.max(30,finite(recipe.temperatureTolerance,0),Math.abs(targetTemperature)*finite(recipe.temperatureToleranceRatio,.1));
+  const pressureTolerance=targetPressure===0?Math.max(0,finite(recipe.pressureAbsoluteTolerance,finite(recipe.pressureToleranceAbsolute,0))):Math.max(15,finite(recipe.pressureTolerance,0),Math.abs(targetPressure)*finite(recipe.pressureToleranceRatio,.1));
+  return {
+    usesTemperature,usesPressure,targetTemperature,targetPressure,
+    tempMin:finite(recipe.safeTemperatureMin,targetTemperature-tempTolerance),
+    tempMax:finite(recipe.safeTemperatureMax,targetTemperature+tempTolerance),
+    pressureMin:finite(recipe.safePressureMin,targetPressure-pressureTolerance),
+    pressureMax:finite(recipe.safePressureMax,targetPressure+pressureTolerance)
+  };
+}
+
+export function advanceMachineEnvironment(machine,recipe,deltaSeconds,powerRatio){
+  const dt=Math.max(0,finite(deltaSeconds,0)),power=clamp(powerRatio,0,1);
+  const limits=getMachineOperatingLimits(recipe);
+  const {usesTemperature,usesPressure,targetTemperature,targetPressure}=limits;
   const currentTemperature=finite(machine.temp,25),currentPressure=finite(machine.pressure,0);
   const tempStep=Number.isFinite(Number(recipe.temperatureRampPerSecond))?Math.max(0,Number(recipe.temperatureRampPerSecond))*dt*power:Math.abs(targetTemperature-currentTemperature)*Math.min(1,dt*.22)*power;
   const pressureStep=Number.isFinite(Number(recipe.pressureRampPerSecond))?Math.max(0,Number(recipe.pressureRampPerSecond))*dt*power:Math.abs(targetPressure-currentPressure)*Math.min(1,dt*.18)*power;
   if(usesTemperature)machine.temp=moveTowards(currentTemperature,targetTemperature,tempStep);
   if(usesPressure)machine.pressure=moveTowards(currentPressure,targetPressure,pressureStep);
-  const tempTolerance=targetTemperature===0?Math.max(0,finite(recipe.temperatureAbsoluteTolerance,finite(recipe.temperatureToleranceAbsolute,0))):Math.max(30,finite(recipe.temperatureTolerance,0),Math.abs(targetTemperature)*finite(recipe.temperatureToleranceRatio,.1));
-  const pressureTolerance=targetPressure===0?Math.max(0,finite(recipe.pressureAbsoluteTolerance,finite(recipe.pressureToleranceAbsolute,0))):Math.max(15,finite(recipe.pressureTolerance,0),Math.abs(targetPressure)*finite(recipe.pressureToleranceRatio,.1));
-  const tempMin=finite(recipe.safeTemperatureMin,targetTemperature-tempTolerance),tempMax=finite(recipe.safeTemperatureMax,targetTemperature+tempTolerance);
-  const pressureMin=finite(recipe.safePressureMin,targetPressure-pressureTolerance),pressureMax=finite(recipe.safePressureMax,targetPressure+pressureTolerance);
+  const {tempMin,tempMax,pressureMin,pressureMax}=limits;
   const temp=finite(machine.temp,25),pressure=finite(machine.pressure,0);
   const safe=(!usesTemperature||(temp>=tempMin&&temp<=tempMax))&&(!usesPressure||(pressure>=pressureMin&&pressure<=pressureMax));
   return {safe,usesTemperature,usesPressure,temperatureQuality:usesTemperature?accuracy(temp,targetTemperature,recipe.temperatureAbsoluteTolerance??recipe.temperatureToleranceAbsolute):100,
