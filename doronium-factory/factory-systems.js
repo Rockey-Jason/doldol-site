@@ -1,4 +1,4 @@
-import { DORONIUM_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js";
+import { DORONIUM_CANONICAL_IDS, DORONIUM_SPEC_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS } from "./doronium-manifest.js";
 /* Deterministic factory runtime helpers. All power is kW; battery charge is kJ. */
 export const POWER_NETWORK_RANGE_M = 14;
 export const POWER_DIRECT_RANGE_M = 9;
@@ -6,7 +6,7 @@ export const CONVEYOR_STEP_SECONDS = 0.75;
 export const MIN_POWER_RATIO = 0.8;
 
 export const CANONICAL_DORONIUM_IDS = DORONIUM_CANONICAL_IDS;
-export { LEGACY_DORONIUM_ARCHIVE_IDS };
+export { DORONIUM_SPEC_CANONICAL_IDS, LEGACY_DORONIUM_ARCHIVE_IDS };
 export const DORONIUM_SAVE_ALIASES = Object.freeze({
   doronium_thermal:"doronium_thermal_crystal", doronium_cold:"doronium_cold_crystal",
   doronium_clear:"doronium_translucent", doronium_special:"doronium_special_edition",
@@ -34,12 +34,16 @@ function collectDoroniumSaveIDs(state){
   return ids;
 }
 export function findUnmappedDoroniumSaveIDs(state){
-  const known=new Set([...CANONICAL_DORONIUM_IDS,...Object.keys(DORONIUM_SAVE_ALIASES),...LEGACY_DORONIUM_ARCHIVE_IDS]);
+  const known=new Set([...CANONICAL_DORONIUM_IDS,...DORONIUM_SPEC_CANONICAL_IDS,...Object.keys(DORONIUM_SAVE_ALIASES),...LEGACY_DORONIUM_ARCHIVE_IDS]);
   return [...collectDoroniumSaveIDs(state)].filter(id=>!known.has(id)).sort();
 }
 export function findPreservedLegacyDoroniumSaveIDs(state){
   const archive=new Set(LEGACY_DORONIUM_ARCHIVE_IDS);
   return [...collectDoroniumSaveIDs(state)].filter(id=>archive.has(id)).sort();
+}
+export function findCanonicalDoroniumIDsPendingMigration(state){
+  const specIDs=new Set(DORONIUM_SPEC_CANONICAL_IDS);
+  return [...collectDoroniumSaveIDs(state)].filter(id=>specIDs.has(id)).sort();
 }
 
 export const FUSION_STAGES = Object.freeze([
@@ -56,7 +60,7 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Nu
 const distance=(a,b)=>Math.hypot((Number(a.x)||0)-(Number(b.x)||0),(Number(a.y)||0)-(Number(b.y)||0));
 
 export function migrateDoroniumSave(state){
-  if(!state||typeof state!=="object")return {migrated:false,unmappedIDs:[],preservedLegacyIDs:[]};
+  if(!state||typeof state!=="object")return {migrated:false,unmappedIDs:[],preservedLegacyIDs:[],canonicalIDsPendingMigration:[]};
   const remap=id=>typeof id==="string"?(DORONIUM_SAVE_ALIASES[id]||id):id;
   let migrated=false;
   const remapMap=(map,mode="first")=>{
@@ -106,7 +110,7 @@ export function migrateDoroniumSave(state){
       delete buffer[oldID];migrated=true;
     }
   }
-  return {migrated,unmappedIDs:findUnmappedDoroniumSaveIDs(state),preservedLegacyIDs:findPreservedLegacyDoroniumSaveIDs(state)};
+  return {migrated,unmappedIDs:findUnmappedDoroniumSaveIDs(state),preservedLegacyIDs:findPreservedLegacyDoroniumSaveIDs(state),canonicalIDsPendingMigration:findCanonicalDoroniumIDsPendingMigration(state)};
 }
 export function allocatePowerConsumers(generationKW,batterySupplyKW,consumers=[]){
   const supply=Math.max(0,Number(generationKW)||0)+Math.max(0,Number(batterySupplyKW)||0);
