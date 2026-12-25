@@ -460,7 +460,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,doroniumTutorialVersion:1,doroniumTutorialComplete:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,doroniumTutorialVersion:1,doroniumTutorialComplete:false,doroniumTutorialEnchantedCollected:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -639,7 +639,7 @@ const DORONIUM_TUTORIAL_STEPS=[
  {id:"dori-meat",icon:"🌳",title:"바닥에 떨어진 돌이고기를 수집하세요",description:"고기가 자라는 나무에서 돌이고기가 생성되면, 바닥에 떨어진 고기에 가까이 다가가 상호작용하세요.",actionLabel:"고기가 자라는 나무 보기",target:{x:56,z:80},done:()=>Number(S.stats.gathered.doriMeat||0)>=1},
  {id:"enchanter-build",icon:"✨",title:"돌이 인챈트 작업대를 설치하세요",description:"건설 메뉴의 가공 탭에서 작업대를 선택하세요. 시작 부지에 설치할 수 있고 전력이나 연구가 필요하지 않습니다.",actionLabel:"작업대 건설 메뉴 열기",buildId:"doriEnchanter",done:()=>hasBuilding(S,"doriEnchanter")},
  {id:"enchant",icon:"🪄",title:"인챈트 돌이고기를 생산하세요",description:"창고에 돌이 털 1개와 돌이고기 1개가 있으면 작업대가 자동으로 결합합니다. 작업대의 출력물을 회수하세요.",actionLabel:"인챈트 작업대 확인",machineId:"doriEnchanter",done:()=>Number(S.stats.produced.enchantedDoriMeat||0)>=1},
- {id:"enchant-collect",icon:"📦",title:"인챈트 원료를 창고로 회수하세요",description:"작업대에 생성된 인챈트 돌이고기 1개를 '출력 회수' 버튼으로 창고에 넣으세요.",actionLabel:"인챈트 원료 회수하기",machineId:"doriEnchanter",done:()=>itemCount("enchantedDoriMeat")>=1},
+ {id:"enchant-collect",icon:"📦",title:"인챈트 원료를 창고로 회수하세요",description:"작업대에 생성된 인챈트 돌이고기 1개를 '출력 회수' 버튼으로 창고에 넣으세요.",actionLabel:"인챈트 원료 회수하기",machineId:"doriEnchanter",done:()=>!!S.campaign?.doroniumTutorialEnchantedCollected||itemCount("enchantedDoriMeat")>=1},
  {id:"press-build",icon:"🔷",title:"초기 도로늄 압축기를 설치하세요",description:"가공 탭에서 초기 도로늄 압축기를 설치하세요. 이 설비도 시작 재료만 사용하며 발전기나 연구가 필요하지 않습니다.",actionLabel:"초기 압축기 건설 메뉴 열기",buildId:"starterDoroniumPress",done:()=>hasBuilding(S,"starterDoroniumPress")},
  {id:"doronium",icon:"⚗️",title:"첫 번째 일반 도로늄을 압축하세요",description:"인챈트 돌이고기 1개가 압축기에 자동 투입됩니다. 온도와 압력을 맞추는 동안 잠시 기다리면 일반 도로늄이 만들어집니다.",actionLabel:"도로늄 압축기 확인",machineId:"starterDoroniumPress",done:()=>Number(S.stats.produced.doronium_normal||0)>=1},
  {id:"doronium-collect",icon:"💎",title:"첫 도로늄을 창고로 회수하세요",description:"압축기의 출력 버퍼에서 일반 도로늄을 회수하세요. 여기까지 완료하면 도로늄 공장의 첫 생산 라인이 완성됩니다.",actionLabel:"첫 도로늄 회수하기",machineId:"starterDoroniumPress",done:()=>itemCount("doronium_normal")>=1}
@@ -682,6 +682,7 @@ function renderDoroniumTutorial(){
  const root=$("doronium-tutorial"),reopen=$("doronium-tutorial-reopen");
  if(!root)return;
  if(!gameSessionStarted){root.hidden=true;if(reopen)reopen.hidden=true;return}
+ if(S.campaign&&!S.campaign.doroniumTutorialEnchantedCollected&&itemCount("enchantedDoriMeat")>0){S.campaign.doroniumTutorialEnchantedCollected=true;markDirty()}
  let complete=!!S.campaign?.doroniumTutorialComplete,index=getDoroniumTutorialIndex();
  if(!complete&&index>=DORONIUM_TUTORIAL_STEPS.length){
   S.campaign.doroniumTutorialComplete=true;S.campaign.doroniumTutorialVersion=1;markDirty();complete=true;
@@ -2736,7 +2737,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
      producedEnchanted:S.stats.produced.enchantedDoriMeat||0,producedDoronium:S.stats.produced.doronium_normal||0,
      builtBench:hasBuilding(S,"doriEnchanter"),builtPress:hasBuilding(S,"starterDoroniumPress"),
      benchPower:buildingDef("doriEnchanter").power,pressPower:buildingDef("starterDoroniumPress").power,
-     tutorialComplete:!!S.campaign?.doroniumTutorialComplete,questIndex:S.questIndex,
+     tutorialComplete:!!S.campaign?.doroniumTutorialComplete,tutorialEnchantedCollected:!!S.campaign?.doroniumTutorialEnchantedCollected,questIndex:S.questIndex,
      runtimeValid:validateRuntimeState(S).valid,custodyValid:validateCustodyLedger(S.runtime).valid
     };
    }finally{
