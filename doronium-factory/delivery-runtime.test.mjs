@@ -154,4 +154,4 @@ const limitedArrival=advanceDeliveryShipments(limitedLockedState,limitedDispatch
 assert.equal(limitedArrival[0].status,"DELIVERED");
 assert.equal(limitedLockedState.campaign.limitedEditionContractCompleted,true,"the limited batch authorization is persisted only after delivery");
 
-console.log("PASS: Factory delivery routes, risk, insurance, transit and idempotent settlement");
+console.log("PASS: Factory delivery routes, risk, insurance, transit, idempotent settlement and edition unlock contracts");
