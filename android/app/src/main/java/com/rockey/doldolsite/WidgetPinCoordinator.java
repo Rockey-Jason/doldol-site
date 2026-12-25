@@ -55,16 +55,22 @@ final class WidgetPinCoordinator {
         ComponentName news =
                 new ComponentName(context, NewsWidgetProvider.class);
 
-        boolean calendarReady = manager.setWidgetPreview(
-                calendar,
-                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
-                new RemoteViews(context.getPackageName(), R.layout.widget_calendar_preview)
-        );
-        boolean newsReady = manager.setWidgetPreview(
-                news,
-                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
-                new RemoteViews(context.getPackageName(), R.layout.widget_news_preview)
-        );
+        boolean calendarReady = false;
+        boolean newsReady = false;
+        try {
+            calendarReady = manager.setWidgetPreview(
+                    calendar,
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                    new RemoteViews(context.getPackageName(), R.layout.widget_calendar_preview)
+            );
+            newsReady = manager.setWidgetPreview(
+                    news,
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                    new RemoteViews(context.getPackageName(), R.layout.widget_news_preview)
+            );
+        } catch (RuntimeException ignored) {
+            // The picker preview is an enhancement; never let it prevent app startup.
+        }
 
         if (calendarReady && newsReady) {
             preferences.edit()
