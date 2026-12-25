@@ -809,6 +809,12 @@ try {
   assert.equal(fusionReserved.job.inputCustody, "reserved", "Starting Fusion must reserve inputs instead of immediately consuming them");
   assert.equal(fusionReserved.activeReservations, 15, "Every one of the 15 variant inputs must receive one reservation");
   assert.equal(fusionReserved.valid, true, "Fusion reservations must preserve runtime invariants");
+  const fusionProgressCheck = await desktop.evaluate(() => window.__doroniumFactoryTest.advanceFusionReservationValidationTest());
+  assert.equal(fusionProgressCheck.active, true, "A valid reserved Fusion job must remain active after a simulation tick");
+  assert.equal(fusionProgressCheck.inputCustody, "reserved", "Fusion must keep all inputs reserved while its first tick is processed");
+  assert.equal(fusionProgressCheck.reservationsValid, true, "The running Fusion tick must revalidate the exact B9 item IDs");
+  assert.equal(fusionProgressCheck.activeReservations, 15, "All 15 B9 reservations must remain held during active processing");
+  assert.equal(fusionProgressCheck.stageUnchanged, true, "A validation-only tick must not skip a Fusion stage");
   assert.ok(Object.values(fusionReserved.stock).every(value => value === 100), "Reserved inputs must remain visible in warehouse totals");
   assert.ok(Object.values(fusionReserved.available).every(value => value === 0), "Reserved inputs must not be spendable elsewhere");
   assert.equal(await desktop.evaluate(() => window.__doroniumFactoryTest.attemptSpendFusionInput()), false, "Other transactions must not spend a reserved Fusion input");
