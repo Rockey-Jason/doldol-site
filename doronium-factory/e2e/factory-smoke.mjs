@@ -57,8 +57,15 @@ try {
     "Continue must be disabled when this browser has no played save");
   assert.equal(await menuPage.locator("#main-menu-story-button").isVisible(), false,
     "The replay-story option must stay hidden before the story has been seen");
-  await menuPage.locator("#new-game-button").focus();
-  await menuPage.locator("#new-game-button").press("Enter");
+  const titlePointer = await menuPage.evaluate(() => ({
+    cursor: getComputedStyle(document.querySelector("#new-game-button")).cursor,
+    locked: !!document.pointerLockElement,
+    fullscreen: !!document.fullscreenElement
+  }));
+  assert.notEqual(titlePointer.cursor, "none", "The desktop title menu must keep the real mouse pointer visible");
+  assert.equal(titlePointer.locked, false, "The desktop title menu must not capture the mouse pointer");
+  assert.equal(titlePointer.fullscreen, false, "The title menu must not force fullscreen");
+  await menuPage.locator("#new-game-button").click();
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "The first story page must show its matching 2D illustration");
@@ -66,8 +73,7 @@ try {
   assert.ok(storyArt.includes("storyboard.svg"), "The story scene must render the bundled 2D art sprite");
   assert.equal(await menuPage.locator("#story-skip-button").isVisible(), true,
     "A first-time player must be able to skip the story");
-  await menuPage.locator("#story-skip-button").focus();
-  await menuPage.locator("#story-skip-button").press("Enter");
+  await menuPage.locator("#story-skip-button").click();
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
 
@@ -79,20 +85,17 @@ try {
   }, { timeout: 45000 });
   assert.equal(await menuPage.locator("#main-menu-story-button").isVisible(), true,
     "The story replay option must appear after the first complete/skip");
-  await menuPage.locator("#main-menu-story-button").focus();
-  await menuPage.locator("#main-menu-story-button").press("Enter");
+  await menuPage.locator("#main-menu-story-button").click();
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "Replay must begin at the first illustrated scene");
   assert.equal(await menuPage.locator("#story-skip-button").textContent(), "메뉴로 돌아가기",
     "Skipping a replay must return to the title menu, not restart gameplay");
-  await menuPage.locator("#story-skip-button").focus();
-  await menuPage.locator("#story-skip-button").press("Enter");
+  await menuPage.locator("#story-skip-button").click();
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "visible" });
 
-  await menuPage.locator("#continue-game-button").focus();
-  await menuPage.locator("#continue-game-button").press("Enter");
+  await menuPage.locator("#continue-game-button").click();
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
@@ -106,16 +109,22 @@ try {
     fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
   }));
   console.log("DORONIUM_BEFORE_CONFIRMATION", JSON.stringify(beforeConfirmation));
-  await menuPage.locator("#new-game-button").focus();
-  await menuPage.locator("#new-game-button").press("Enter");
+  await menuPage.locator("#new-game-button").click();
   await menuPage.locator("#modal-overlay.show").waitFor({ state: "visible" });
   const modalLayer = await menuPage.locator("#modal-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
   const titleLayer = await menuPage.locator("#main-menu").evaluate(el => Number(getComputedStyle(el).zIndex));
   assert.ok(modalLayer > titleLayer, "New-game confirmation must be displayed above the title menu");
-  await menuPage.locator('[data-modal-action="1"]').focus();
-  await menuPage.locator('[data-modal-action="1"]').press("Enter");
+  await menuPage.locator('[data-modal-action="1"]').click();
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
+  const startedPointer = await menuPage.evaluate(() => ({
+    cursor: getComputedStyle(document.querySelector("#game-settings-open")).cursor,
+    locked: !!document.pointerLockElement,
+    fullscreen: !!document.fullscreenElement
+  }));
+  assert.equal(startedPointer.locked, false, "Starting a new game must not silently seize the mouse");
+  assert.equal(startedPointer.fullscreen, false, "Starting a new game must not force fullscreen over the player's desktop");
+  assert.notEqual(startedPointer.cursor, "none", "The cursor must remain visible immediately after the game starts");
   // Settings belong to the live game shell, so verify them after the title flow
   // has actually started a game rather than on the hidden E2E title shell.
   await menuPage.locator("#game-settings-open").focus();
@@ -501,7 +510,7 @@ try {
   assert.equal(rendererAudit.scene.treeCanopyLayers, 3, "The Dori meat tree must use a three-layer industrial supplier canopy");
   assert.equal(rendererAudit.scene.doriCanopyLayers, 3, "The Dori meat tree must expose three separate 3D canopy layers");
   const desktopCursor = await desktop.locator("#world-canvas").evaluate(el => getComputedStyle(el).cursor);
-  assert.equal(desktopCursor, "none", "Desktop canvas must hide the OS mouse pointer");
+  assert.equal(desktopCursor, "crosshair", "Desktop canvas must keep a visible crosshair until pointer lock is explicitly activated");
   await desktop.keyboard.press("b");
   await desktop.locator("#control-column").waitFor({ state: "visible" });
   await desktop.keyboard.press("c");
