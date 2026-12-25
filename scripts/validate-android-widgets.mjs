@@ -18,6 +18,8 @@ const worker = read("android/app/src/main/java/com/rockey/doldolsite/WidgetRefre
 const calendarProvider = read("android/app/src/main/java/com/rockey/doldolsite/CalendarWidgetProvider.java");
 const newsProvider = read("android/app/src/main/java/com/rockey/doldolsite/NewsWidgetProvider.java");
 const calendarInfo = read("android/app/src/main/res/xml/calendar_widget_info.xml");
+const calendarLayout = read("android/app/src/main/res/layout/widget_calendar.xml");
+const calendarProviderLayout = read("android/app/src/main/java/com/rockey/doldolsite/CalendarWidgetProvider.java");
 const newsInfo = read("android/app/src/main/res/xml/news_widget_info.xml");
 const calendarScript = read("js/rockey-shared-calendar.js");
 const reader = read("readingrockeynews.html");
@@ -35,6 +37,8 @@ assert.match(main, /addJavascriptInterface\(new WidgetAuthBridge/);
 assert.match(main, /isFirstPartySiteUri/);
 assert.match(worker, /WidgetDataRepository\.load/);
 assert.match(repository, /rockey_calendar_events_for_range/);
+assert.match(repository, /loadMonthEvents/);
+assert.match(repository, /Calendar\.MONTH, 1/);
 assert.match(repository, /rockey_calendar_event_occurrence_overrides/);
 assert.match(repository, /rockey_news\?select=news_number,rockey_news/);
 assert.match(repository, /recurrence_weekdays/);
