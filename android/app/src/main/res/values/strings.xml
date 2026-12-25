@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">돌이사이트</string>
+    <string name="widget_calendar_description">로키 캘린더의 오늘 및 다가오는 일정을 표시합니다.</string>
+    <string name="widget_news_description">돌이신문 최신 기사를 표시합니다.</string>
 </resources>

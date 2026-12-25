@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/eventMessage"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="9dp"
+    android:paddingBottom="9dp"
+    android:text="일정을 표시할 수 없어요."
+    android:textColor="#C4CEDD"
+    android:textSize="12sp"
+    android:maxLines="2"
+    android:ellipsize="end" />

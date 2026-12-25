@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - "android/**"
+      - "js/rockey-shared-calendar.js"
+      - "readingrockeynews.html"
+      - "scripts/validate-android-widgets.mjs"
       - "dori-life.html"
       - "assets/dori-life/**"
       - "sw.js"
@@ -94,6 +97,9 @@ jobs:
 
       - name: Validate Android app branding resources
         run: node scripts/validate-android-branding.mjs
+
+      - name: Validate Android home-screen widgets
+        run: node scripts/validate-android-widgets.mjs
 
       - name: Verify Android Internet permission
         run: grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml

@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -31,6 +33,13 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> uploadCallback;
     private static final int FILE_CHOOSER_REQUEST = 4102;
+    private final Handler widgetSyncHandler = new Handler(Looper.getMainLooper());
+    private final Runnable widgetSyncRunnable = new Runnable() {
+        @Override public void run() {
+            syncWidgetSessionFromPage();
+            widgetSyncHandler.postDelayed(this, 25000L);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,6 +58,7 @@ public class MainActivity extends Activity {
         }
 
         webView = new WebView(this);
+        webView.addJavascriptInterface(new WidgetAuthBridge(this), "DoriWidgetBridge");
         webView.setBackgroundColor(Color.rgb(0, 0, 16));
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -84,6 +94,12 @@ public class MainActivity extends Activity {
         cookies.setAcceptThirdPartyCookies(webView, true);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (isFirstPartySiteUrl(url)) syncWidgetSessionFromPage();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return routeUrl(request.getUrl());
@@ -141,7 +157,66 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(HOME_URL);
+            webView.loadUrl(initialUrl());
+        }
+        WidgetWorkScheduler.ensurePeriodic(this);
+        WidgetWorkScheduler.enqueueNow(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        widgetSyncHandler.removeCallbacks(widgetSyncRunnable);
+        widgetSyncHandler.postDelayed(widgetSyncRunnable, 2000L);
+    }
+
+    @Override
+    protected void onPause() {
+        widgetSyncHandler.removeCallbacks(widgetSyncRunnable);
+        super.onPause();
+    }
+
+    private String initialUrl() {
+        Uri uri = getIntent() == null ? null : getIntent().getData();
+        return isFirstPartySiteUri(uri) ? uri.toString() : HOME_URL;
+    }
+
+    private boolean isFirstPartySiteUrl(String value) {
+        try { return isFirstPartySiteUri(Uri.parse(value)); }
+        catch (Exception ignored) { return false; }
+    }
+
+    private boolean isFirstPartySiteUri(Uri uri) {
+        return uri != null
+                && "https".equalsIgnoreCase(uri.getScheme())
+                && SITE_HOST.equalsIgnoreCase(uri.getHost())
+                && uri.getPath() != null
+                && uri.getPath().startsWith(SITE_PATH);
+    }
+
+    private void syncWidgetSessionFromPage() {
+        if (webView == null || !isFirstPartySiteUrl(webView.getUrl())) return;
+        String script = "(function(){try{"
+                + "var b=window.DoriWidgetBridge;if(!b)return;"
+                + "var k='sb-scttowfhygcpdirrekqm-auth-token';"
+                + "var local=localStorage.getItem(k);"
+                + "var nativeRaw=b.getSession();"
+                + "var web=local?JSON.parse(local):null;"
+                + "var nativeSession=nativeRaw?JSON.parse(nativeRaw):null;"
+                + "if(nativeSession&&nativeSession.access_token&&(!web||Number(nativeSession.expires_at||0)>Number(web.expires_at||0)+10)){localStorage.setItem(k,nativeRaw);location.reload();return;}"
+                + "if(local){b.updateSession(local);}else{b.clearSession();}"
+                + "if(window.doriSupabase&&window.doriSupabase.auth&&!window.__doriWidgetAuthHooked){window.__doriWidgetAuthHooked=true;window.doriSupabase.auth.onAuthStateChange(function(event,session){if(event==='SIGNED_OUT'||!session){b.clearSession();}else{b.updateSession(JSON.stringify(session));}});}"
+                + "}catch(e){}})();";
+        webView.evaluateJavascript(script, null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Uri target = intent == null ? null : intent.getData();
+        if (webView != null && isFirstPartySiteUri(target)) {
+            webView.loadUrl(target.toString());
         }
     }
 
@@ -216,6 +291,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        widgetSyncHandler.removeCallbacks(widgetSyncRunnable);
         if (uploadCallback != null) {
             uploadCallback.onReceiveValue(null);
             uploadCallback = null;

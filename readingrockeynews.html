@@ -3175,13 +3175,17 @@ async function 사용자정보불러오기() {
 
 function 신문번호불러오기() {
 
-    const 저장된번호 =
+    const 요청번호 =
+        Number(new URLSearchParams(window.location.search).get("news_number"));
 
-        Number(
-            localStorage.getItem(
-                "rockeynews"
-            )
-        );
+    const 저장된번호 =
+        Number.isInteger(요청번호) && 요청번호 >= 1
+            ? 요청번호
+            : Number(localStorage.getItem("rockeynews"));
+
+    if (Number.isInteger(요청번호) && 요청번호 >= 1) {
+        localStorage.setItem("rockeynews", String(요청번호));
+    }
 
 
     if (
