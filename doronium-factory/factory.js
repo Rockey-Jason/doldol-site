@@ -2598,6 +2598,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const doriNode=S.nodes["48,80"],treeNode=S.nodes["56,80"];
     harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
     const firstFur=itemCount("doriFur"),meatBeforeSpawn=itemCount("doriMeat");
+    harvestNode(48,80,doriNode);
+    const repeatDoriBlocked=itemCount("doriFur")===firstFur;
     S.seconds=treeNode.nextMeatDropAt;
     const produced=advanceMeatTreeProductionInGame(S.seconds);
     drawWorld();
@@ -2605,8 +2607,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const dropID=treeNode.meatDrops[0]?.id||null;
     const collected=dropID?collectMeatDrop(dropID):false;
     const firstMeat=itemCount("doriMeat");
-    harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
-    return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked:itemCount("doriFur")===firstFur,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
+    harvestNode(56,80,treeNode);
+    return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   audit:()=>({
