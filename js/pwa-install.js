@@ -4,7 +4,17 @@
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
+  const isAndroidBrowser = () => /android/i.test(navigator.userAgent || "");
   const isNativeAndroidApp = () => (navigator.userAgent || "").indexOf("DoldolAndroidApp/") !== -1;
+  const ANDROID_APK_URL = "https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk";
+
+  function openAndroidAppInstaller() {
+    const fallbackUrl = encodeURIComponent(ANDROID_APK_URL);
+    const intentUrl = "intent://install-widgets#Intent;scheme=doldolsite;" +
+      "package=com.rockey.doldolsite;" +
+      "S.browser_fallback_url=" + fallbackUrl + ";end";
+    window.location.assign(intentUrl);
+  }
 
   function addStyles() {
     if (document.getElementById("dori-pwa-install-styles")) return;
@@ -29,7 +39,9 @@
 
   function init() {
     // The native Android package already provides its own app installation.
-    if (isStandalone() || isNativeAndroidApp()) return;
+    // Android standalone PWAs also need this button: it opens the native app
+    // or downloads the APK so the user can add real Android home-screen widgets.
+    if ((isStandalone() && !isAndroidBrowser()) || isNativeAndroidApp()) return;
     const auth = document.querySelector(".인증영역");
     if (!auth || document.getElementById("doriPwaInstallButton")) return;
     addStyles();
@@ -37,8 +49,8 @@
     const button = document.createElement("button");
     button.id = "doriPwaInstallButton";
     button.type = "button";
-    button.textContent = "앱 설치";
-    button.setAttribute("aria-label", "돌이사이트 앱 설치");
+    button.textContent = isAndroidBrowser() ? "앱 설치하기" : "앱 설치";
+    button.setAttribute("aria-label", "돌이사이트 앱 설치 및 홈 화면 위젯 추가");
     auth.insertBefore(button, auth.firstChild);
 
     const guide = document.createElement("div");
@@ -66,6 +78,14 @@
     });
 
     button.addEventListener("click", async () => {
+      // Android needs the native package for AppWidgetProvider widgets.
+      // The package-specific intent opens an existing app; otherwise Chrome
+      // follows browser_fallback_url and downloads the signed release APK.
+      if (isAndroidBrowser()) {
+        openAndroidAppInstaller();
+        return;
+      }
+
       if (installPrompt) {
         const promptEvent = installPrompt;
         installPrompt = null;
