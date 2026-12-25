@@ -28,8 +28,8 @@ const reader = read("readingrockeynews.html");
 
 assert.ok(manifest.includes("CalendarWidgetProvider"));
 assert.ok(manifest.includes("NewsWidgetProvider"));
-assert.match(manifest, /android:name="\\.CalendarWidgetProvider"/);
-assert.match(manifest, /android:name="\\.NewsWidgetProvider"/);
+assert.ok(manifest.includes('android:name=".CalendarWidgetProvider"'));
+assert.ok(manifest.includes('android:name=".NewsWidgetProvider"'));
 assert.match(manifest, /android:exported="true"/);
 assert.match(manifest, /android:label="로키 캘린더 위젯"/);
 assert.match(manifest, /android:label="돌이신문 위젯"/);
