@@ -12,6 +12,7 @@ const rockeyGame = fs.readFileSync("rockey-client/src/core/Game.ts", "utf8");
 const factory = fs.readFileSync("doronium-factory/factory.js", "utf8");
 const factoryCss = fs.readFileSync("doronium-factory/factory.css", "utf8");
 const factoryIndex = fs.readFileSync("doronium-factory/index.html", "utf8");
+const factoryWorld = fs.readFileSync("doronium-factory/world3d.js", "utf8");
 const homeCss = fs.readFileSync("css/home.css", "utf8");
 const serviceWorker = fs.readFileSync("sw.js", "utf8");
 
@@ -204,9 +205,10 @@ assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
 assert.ok(factory.includes('machine-presentation.js?v=1') &&
   factory.includes("resolveMachinePresentation"),
   "The machine inspector must use the shared, presentation-only machine status policy.");
-assert.ok(factoryIndex.includes('world3d.js?v=43') &&
-  factoryIndex.includes('machine-status-beacon') === false,
-  "The factory renderer cache must point to the version that contains live machine beacons.");
+assert.ok(factory.includes('world3d.js?v=43') &&
+  factoryWorld.includes('machine-status-beacon') &&
+  factoryWorld.includes('getMachineSignalIntensity'),
+  "The machine renderer must load the shared status animation and physical beacon.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
 assert.ok(factoryIndex.includes('src="./factory.js?v=115"'),
