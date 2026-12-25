@@ -366,6 +366,13 @@ try {
   assert.equal(openDirectPassage.inward, true, "WASD collision must allow direct movement back inside through an open gate");
   assert.equal(openDirectPassage.outsideWallBlocked, true, "Direct movement must not bypass other perimeter walls");
   assert.equal(openDirectPassage.serviceRoadEndBlocked, true, "Direct movement must stay within the exterior service road");
+  const footprintCollision = await desktop.evaluate(() => window.__doroniumFactoryTest.setupPlayerFootprintCollisionTest());
+  assert.equal(footprintCollision.nearWallCandidateBlocked, true,
+    "The avatar collision footprint must stop before its body overlaps an occupied wall-adjacent tile");
+  assert.ok(footprintCollision.clearance >= footprintCollision.playerRadius - 0.01,
+    "The avatar must retain its configured collision radius from occupied geometry");
+  assert.equal(footprintCollision.footprintFreeAtStop, true,
+    "The resolved avatar position must remain free across the complete collision footprint");
   await desktop.waitForFunction(() => {
     const audit = window.__doroniumFactoryTest.inspect3D().factoryVisualAudit;
     return audit.glbAssetLoadedCount >= 2 || audit.glbAssetFailedCount >= 2;
