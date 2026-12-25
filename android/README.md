@@ -49,7 +49,7 @@
 
 Build Doldol Android App workflow를 실행하면:
 
-1. GitHub Secret에서 JKS를 임시 복원
+1. GitHub Secret 비밀번호로 암호화 JKS를 임시 복원
 2. release APK/AAB 서명
 3. JKS의 실제 SHA-256 인증서 지문 계산
 4. .well-known/assetlinks.json 자동 생성
@@ -104,7 +104,7 @@ GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니�
     TWA 전체화면 검증
 
 현재 workflow는 debug APK/AAB와 release APK/AAB를 모두 생성합니다.
-android/doldol-upload-keystore.jks는 보안을 위해 workflow 실행 중에만 임시 생성되며 artifact로 업로드되지 않습니다.
+`android/doldol-upload-keystore.jks.enc`는 AES-256-GCM 암호문만 저장합니다. 원본 JKS는 빌드/설정 실행 중에만 임시 복원되며 artifact로 업로드되지 않습니다.
 
 
 ## 홈 화면 위젯 테스트 빌드
