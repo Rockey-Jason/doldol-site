@@ -1530,7 +1530,7 @@ export function createWorld3D(canvas, getState) {
       const p=new THREE.PointLight(color,power,62,2);p.position.set(x,y,z);g.add(p);anim.lights??=[];anim.lights.push(p);return p;
     };
     const legs=[-10,10];
-    const isConveyor=b.type==="belt"||b.type==="beltAdaptive"||String(b.type).startsWith("industrialBelt");
+    const isConveyor=b.type==="belt"||b.type==="beltAdaptive"||b.type==="catalog_maglev_conveyor"||String(b.type).startsWith("industrialBelt");
     if(!isConveyor&&b.type!=="fluidPipe"&&b.type!=="fluidValve"){
       // Standard machine skid, isolator feet, service panels and ventilation details.
       makeBox(g,0,1.7,0,29,2.1,29,factoryGraphiteMaterial,false);

@@ -23,7 +23,31 @@ export const PROFESSIONAL_MACHINE_MODEL_TYPES = Object.freeze([
   "catalog_rapid_cooler",
   "catalog_item_elevator",
   "catalog_water_elevator",
-  "catalog_maglev_elevator"
+  "catalog_maglev_elevator",
+  "catalog_oil_drill",
+  "catalog_rolling_mill",
+  "catalog_refinery",
+  "catalog_auto_crafter",
+  "catalog_auto_miner",
+  "catalog_maglev_conveyor",
+  "catalog_carbon_extractor",
+  "catalog_wood_bridge",
+  "catalog_iron_bridge",
+  "catalog_concrete_bridge",
+  "catalog_air_conditioner",
+  "catalog_fan",
+  "catalog_heater",
+  "catalog_solar_panel",
+  "catalog_wind_turbine",
+  "catalog_thermal_generator",
+  "catalog_doronium_generator",
+  "catalog_energy_battery",
+  "catalog_large_energy_battery",
+  "catalog_shape_converter",
+  "catalog_magnetic_inserter",
+  "catalog_transformer",
+  "catalog_resource_copier",
+  "catalog_item_copier"
 ]);
 const MODEL_TYPE_SET = new Set(PROFESSIONAL_MACHINE_MODEL_TYPES);
 
@@ -326,6 +350,358 @@ export function attachProfessionalMachineModel(THREE, building, root, anim, help
     for(const z of [-7,7])h.makeBox(lift,0,3,z,17,1,1,mats.trim);
     if(maglev){for(const x of [-10,10])h.makeBox(root,x,18,0,1.2,28,1.2,mats.cyan);h.lamp?.(0,34,0,0x46dff5,.5);}
     if(water){h.makeCyl(root,0,25,0,6,14,mats.glass,16);h.pipe?.(0,31,0,0,35,0,1.2,mats.cyan);}
+    return true;
+  }
+
+
+  if (type === "catalog_oil_drill") {
+    h.makeBox(root,0,4,0,26,5,26,h.factoryGraphiteMaterial);
+    for (const x of [-10.5,10.5]) {
+      h.makeBox(root,x,19,0,2.4,31,2.4,h.factoryFrameMaterial);
+      h.pipe?.(x,7,-10.5,x,31,-10.5,.85,mats.gold);
+      h.pipe?.(x,31,-10.5,0,35,0,.85,mats.trim);
+    }
+    h.makeBox(root,0,35,0,24,2.6,21,mats.dark);
+    h.makeCyl(root,0,37,0,4.2,5,mats.gold,16);
+    const crown=new THREE.Group();crown.position.set(0,34,0);root.add(crown);anim.spin=crown;
+    h.makeCyl(crown,0,1,0,2.2,2.5,mats.trim,16);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;const blade=h.makeBox(crown,Math.cos(a)*3.1,1,Math.sin(a)*3.1,1.2,.8,5,mats.cyan);blade.rotation.y=-a;}
+    const pump=new THREE.Group();pump.position.set(-7,24,9);root.add(pump);anim.arms.push(pump);
+    h.pipe?.(0,0,0,4,7,0,1.15,mats.gold);h.pipe?.(4,7,0,11,5,0,.9,mats.trim);
+    h.makeCyl(root,9,8,-8,4.5,10,h.factoryGlassMaterial,18);
+    h.makeCyl(root,9,13,-8,4.8,1.2,mats.trim,18);
+    h.pipe?.(9,18,-8,9,29,-8,.85,mats.cyan);
+    addMachineDisplay(THREE,h,root,mats.gold);
+    return true;
+  }
+
+  if (type === "catalog_auto_miner") {
+    h.makeBox(root,0,4,0,27,6,27,h.factoryGraphiteMaterial);
+    for(const x of [-10,10])for(const z of [-10,10]){
+      h.makeBox(root,x,18,z,2.1,27,2.1,h.factoryFrameMaterial);
+      h.makeCyl(root,x,5,z,2.1,1.2,mats.gold,10);
+    }
+    h.makeBox(root,0,32,0,24,2.5,24,mats.trim);
+    const drill=new THREE.Group();drill.position.set(0,23,0);root.add(drill);anim.spin=drill;
+    h.makeCyl(drill,0,0,0,4.4,14,mats.dark,18);
+    h.makeCyl(drill,0,-7,0,3.1,4,mats.gold,16);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;const bit=new THREE.Mesh(new THREE.ConeGeometry(1.7,5,8),mats.trim);bit.position.set(Math.cos(a)*2,-13,Math.sin(a)*2);bit.rotation.x=Math.PI;drill.add(bit);}
+    const ram=h.makeBox(root,0,30,0,9,3,9,mats.cyan);ram.userData.baseY=30;anim.pistons.push(ram);
+    h.makeBox(root,0,8,12,18,3,7,mats.steel);
+    h.makeBox(root,0,10,15,14,2,3,h.factoryBlueMaterial);
+    h.lamp?.(0,31,0,0xe9bf67,.42);
+    addMachineDisplay(THREE,h,root,mats.gold);
+    return true;
+  }
+
+  if (type === "catalog_rolling_mill") {
+    h.makeBox(root,0,5,0,28,6,27,h.factoryGraphiteMaterial);
+    for(const x of [-11,11]){
+      h.makeBox(root,x,19,0,2.6,28,24,h.factoryFrameMaterial);
+      for(const z of [-9,9])h.makeCyl(root,x,7,z,2,1,mats.gold,12);
+    }
+    h.makeBox(root,0,11,0,19,3,23,mats.steel);
+    for(const y of [16,22,28]){
+      const roller=addRoller(THREE,h,root,anim,0,y,0,21,2.25);
+      roller.material=mats.trim;
+      for(const x of [-9,9])h.makeCyl(root,x,y,0,2.7,2.5,mats.gold,14).rotation.z=Math.PI/2;
+    }
+    const pressureArm=new THREE.Group();pressureArm.position.set(0,28,0);root.add(pressureArm);anim.arms.push(pressureArm);
+    h.makeBox(pressureArm,0,2,0,17,2.4,18,mats.cyan);
+    for(const x of [-7,7]){
+      const piston=h.makeCyl(root,x,30,-10,1.35,7,mats.gold,12);
+      piston.userData.baseY=piston.position.y;anim.pistons.push(piston);
+    }
+    h.lamp?.(0,31,0,0x62d5e9,.35);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_refinery") {
+    h.makeBox(root,0,4,0,28,6,28,h.factoryGraphiteMaterial);
+    for(let i=0;i<3;i++){
+      const x=-9+i*9;
+      h.makeCyl(root,x,18,0,4.2,25,i===1?h.factoryGlassMaterial:mats.steel,18);
+      h.makeCyl(root,x,30,0,4.6,1.2,mats.trim,18);
+      h.makeCyl(root,x,6,0,4.6,1,mats.dark,18);
+      for(const y of [12,20,27]){
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(4.3,.34,8,28),i===1?mats.cyan:mats.gold);
+        ring.rotation.x=Math.PI/2;ring.position.set(x,y,0);root.add(ring);anim.rings.push(ring);
+      }
+    }
+    h.makeCyl(root,0,33,0,6,4,mats.dark,18);
+    h.makeCyl(root,0,36,0,4,3,mats.trim,18);
+    for(const x of [-12,12])for(const z of [-9,9])h.pipe?.(x,8,z,x,30,z,.82,mats.cyan);
+    h.pipe?.(-9,27,0,9,27,0,.72,mats.gold);
+    h.pipe?.(0,32,0,0,36,0,1.1,mats.trim);
+    const vent=new THREE.Group();vent.position.set(0,38,0);root.add(vent);anim.fan=vent;
+    h.makeCyl(vent,0,0,0,1.6,1.1,mats.gold,12);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;const blade=h.makeBox(vent,Math.cos(a)*2.5,0,Math.sin(a)*2.5,1.2,.7,4,mats.cyan);blade.rotation.y=-a;}
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_auto_crafter") {
+    addBeltBed(THREE,h,root,anim,{width:24,length:25,y:7,z0:-10,z1:10});
+    h.makeBox(root,0,19,-1,27,2.2,2.2,h.factoryFrameMaterial);
+    for(const x of [-11,11])h.makeBox(root,x,20,0,2.2,25,2.2,h.factoryGraphiteMaterial);
+    for(const z of [-7,7])h.makeBox(root,0,31,z,24,1.8,2.2,mats.trim);
+    const platform=new THREE.Group();platform.position.set(0,12,0);root.add(platform);anim.spin=platform;
+    h.makeCyl(platform,0,0,0,5.4,1.6,mats.gold,20);
+    h.makeCyl(platform,0,1.2,0,3.5,.8,mats.cyan,20);
+    const arms=[];
+    for(const x of [-7,7]){
+      const arm=new THREE.Group();arm.position.set(x,22,-4);root.add(arm);anim.arms.push(arm);arms.push(arm);
+      h.makeCyl(arm,0,1,0,2.7,2,mats.gold,12);
+      h.pipe?.(0,2,0,x<0?4:-4,8,0,1.1,mats.trim);
+      h.makeBox(arm,x<0?4:-4,9,0,6,2.2,3,mats.cyan);
+      h.makeBox(arm,x<0?6:-6,12,0,1.2,4,1.2,mats.gold);
+    }
+    h.makeBox(root,0,28,9,13,9,2,h.factoryGraphiteMaterial);
+    h.makeBox(root,0,28,10.2,10.5,6,.25,h.factoryBlueMaterial,false);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_maglev_conveyor") {
+    h.makeBox(root,0,3,0,28,4.2,28,h.factoryGraphiteMaterial);
+    addBeltBed(THREE,h,root,anim,{width:24,length:25,y:8,z0:-10,z1:10,frame:h.factoryBlueMaterial});
+    for(const x of [-12.7,12.7]){
+      h.makeBox(root,x,10,0,1.1,5,27,mats.cyan,false);
+      for(const z of [-9,-3,3,9])h.makeCyl(root,x,7,z,1.15,1.1,mats.gold,10);
+    }
+    for(const z of [-10,10])h.makeBox(root,0,10,z,23,2.4,1.1,mats.trim,false);
+    const levitation=new THREE.Group();levitation.position.set(0,5.5,0);root.add(levitation);anim.spin=levitation;
+    h.makeBox(levitation,0,0,0,18,.35,23,mats.cyan,false);
+    for(const x of [-7,7])for(let z=-9;z<=9;z+=6)h.makeBox(levitation,x,.3,z,2,.5,2,mats.gold,false);
+    const cargo=new THREE.Group();root.add(cargo);anim.itemGroup=cargo;
+    syncBeltItemVisual(anim,building);
+    return true;
+  }
+
+  if (type === "catalog_carbon_extractor") {
+    h.makeBox(root,0,5,0,27,7,27,h.factoryGraphiteMaterial);
+    for(const x of [-8,0,8]){
+      h.makeCyl(root,x,20,0,3.4,25,x===0?h.factoryGlassMaterial:mats.steel,16);
+      h.makeCyl(root,x,32,0,3.8,1.2,mats.gold,16);
+      for(const y of [12,21,29]){
+        const band=new THREE.Mesh(new THREE.TorusGeometry(3.55,.25,8,24),mats.cyan);
+        band.rotation.x=Math.PI/2;band.position.set(x,y,0);root.add(band);anim.rings.push(band);
+      }
+    }
+    h.makeBox(root,0,34,0,21,2.2,20,mats.dark);
+    const rotor=new THREE.Group();rotor.position.set(0,35,0);root.add(rotor);anim.fan=rotor;
+    h.makeCyl(rotor,0,0,0,2,1,mats.gold,12);
+    for(let i=0;i<6;i++){const a=i*Math.PI/3;const blade=h.makeBox(rotor,Math.cos(a)*4,0,Math.sin(a)*4,1.3,.7,7,mats.cyan);blade.rotation.y=-a;}
+    h.pipe?.(8,8,0,13,8,0,1,mats.gold);h.pipe?.(13,8,0,13,27,0,1,mats.cyan);
+    h.lamp?.(0,30,0,0x67c8e3,.4);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_wood_bridge" || type === "catalog_iron_bridge" || type === "catalog_concrete_bridge") {
+    const wooden=type==="catalog_wood_bridge",concrete=type==="catalog_concrete_bridge";
+    const deckMaterial=wooden?mats.woodTrunk:concrete?h.factoryGraphiteMaterial:mats.steel;
+    const railMaterial=wooden?mats.woodLeaves:concrete?mats.trim:mats.gold;
+    h.makeBox(root,0,9,0,31,3.2,18,deckMaterial);
+    for(const x of [-13,-7,-1,5,11]){
+      const support=h.makeBox(root,x,4,0,2.2,8,18,deckMaterial);
+      if(!wooden)support.material=concrete?h.factoryGraphiteMaterial:mats.dark;
+    }
+    for(const z of [-8,8]){
+      h.makeBox(root,0,14,z,31,1.4,1.4,railMaterial);
+      for(let x=-14;x<=14;x+=7)h.makeBox(root,x,11,z,1,6,1,railMaterial);
+    }
+    for(let x=-13;x<=13;x+=4)h.makeBox(root,x,10,0,1.2,.25,16,wooden?mats.woodLeaves:mats.gold,false);
+    if(concrete)for(const z of [-5,5])h.makeBox(root,0,3,z,31,2,2,h.factoryFrameMaterial);
+    return true;
+  }
+
+  if (type === "catalog_air_conditioner" || type === "catalog_fan" || type === "catalog_heater") {
+    if(type==="catalog_air_conditioner"){
+      h.makeBox(root,0,15,0,27,22,23,h.factoryGraphiteMaterial);
+      for(const x of [-8,8]){
+        const fan=new THREE.Group();fan.position.set(x,16,12);root.add(fan);if(!anim.fan)anim.fan=fan;
+        h.makeCyl(fan,0,0,0,4.2,1.2,mats.dark,16);
+        for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const blade=h.makeBox(fan,Math.cos(a)*2.5,0,Math.sin(a)*2.5,1.4,.6,5,mats.cyan);blade.rotation.y=-a;}
+      }
+      for(let i=0;i<8;i++)h.makeBox(root,-11+i*3.1,7,-12,.65,12,.8,mats.trim);
+      for(const x of [-10,10])h.pipe?.(x,4,-10,x,30,-10,.75,mats.gold);
+      h.lamp?.(0,28,0,0x55cce4,.35);
+    } else if(type==="catalog_fan"){
+      h.makeBox(root,0,4,0,22,6,22,h.factoryGraphiteMaterial);
+      h.makeCyl(root,0,20,0,7,26,mats.steel,16);
+      const fan=new THREE.Group();fan.position.set(0,34,0);root.add(fan);anim.fan=fan;
+      h.makeCyl(fan,0,0,0,2.3,2,mats.gold,12);
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;const blade=h.makeBox(fan,Math.cos(a)*4.4,0,Math.sin(a)*4.4,2,.8,8,mats.cyan);blade.rotation.y=-a;}
+      h.makeCyl(root,0,34,0,9,1.4,mats.dark,16);
+    } else {
+      h.makeBox(root,0,15,0,26,22,25,h.factoryGraphiteMaterial);
+      const chamber=h.makeSphere(root,0,18,0,7,new THREE.MeshStandardMaterial({color:0xff8b45,emissive:0xd74b13,emissiveIntensity:.65,metalness:.16,roughness:.3}));
+      anim.orb=chamber;
+      for(let x=-9;x<=9;x+=6)h.makeBox(root,x,6,10,2,2,4,mats.gold);
+      h.pipe?.(-8,7,-10,8,7,-10,1.2,mats.trim);
+      for(let i=0;i<5;i++)h.makeBox(root,-8+i*4,28,0,1.8,4,18,mats.cyan);
+      h.lamp?.(0,26,0,0xff884d,.35);
+    }
+    addMachineDisplay(THREE,h,root,type==="catalog_heater"?mats.gold:mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_solar_panel") {
+    h.makeBox(root,0,4,0,28,6,28,h.factoryGraphiteMaterial);
+    for(const x of [-10,0,10])for(const z of [-9,9]){
+      h.pipe?.(x,5,z,x,15,z,.8,mats.trim);
+      h.makeCyl(root,x,5,z,1.6,1,mats.gold,10);
+    }
+    const array=new THREE.Group();array.position.set(0,16,0);array.rotation.x=-.32;root.add(array);
+    for(const x of [-8.5,0,8.5]){
+      h.makeBox(array,x,0,0,8,1.1,22,mats.cyan);
+      for(let z=-9;z<=9;z+=3)h.makeBox(array,x,.65,z,7.4,.16,.18,mats.trim,false);
+      for(let i=-2;i<=2;i++)h.makeBox(array,x+i*1.4,.66,0,.14,.16,20,mats.trim,false);
+    }
+    return true;
+  }
+
+  if (type === "catalog_wind_turbine") {
+    h.makeCyl(root,0,18,0,2.6,34,mats.trim,16);
+    h.makeCyl(root,0,4,0,6,5,h.factoryGraphiteMaterial,16);
+    h.makeBox(root,0,34,0,10,7,8,mats.dark);
+    const rotor=new THREE.Group();rotor.position.set(0,37,4);root.add(rotor);anim.fan=rotor;
+    h.makeSphere(rotor,0,0,0,2.8,mats.gold);
+    for(let i=0;i<3;i++){
+      const blade=new THREE.Group();blade.rotation.z=i*Math.PI*2/3;rotor.add(blade);
+      h.makeBox(blade,0,8,0,2.1,17,1.2,mats.trim);
+      h.makeBox(blade,0,15,0,3.6,3,1.6,h.factoryGlassMaterial,false);
+    }
+    h.lamp?.(0,37,4,0x72dbea,.4);
+    return true;
+  }
+
+  if (type === "catalog_thermal_generator" || type === "catalog_doronium_generator") {
+    const doronium=type==="catalog_doronium_generator";
+    h.makeBox(root,0,5,0,28,8,28,h.factoryGraphiteMaterial);
+    for(const x of [-10,10])for(const z of [-10,10]){
+      h.makeBox(root,x,20,z,2,26,2,h.factoryFrameMaterial);
+      h.makeCyl(root,x,5,z,2,1.2,mats.gold,10);
+    }
+    h.makeCyl(root,0,21,0,9.4,28,doronium?h.factoryBlueMaterial:mats.steel,20);
+    h.makeCyl(root,0,21,0,7.2,25,doronium?h.factoryGlassMaterial:mats.dark,20);
+    for(const y of [11,20,29]){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(9.1,.5,8,36),doronium?mats.cyan:mats.gold);
+      ring.rotation.x=Math.PI/2;ring.position.y=y;root.add(ring);anim.rings.push(ring);
+    }
+    if(doronium){
+      const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(4.8,1),new THREE.MeshPhysicalMaterial({color:0x42c8ee,metalness:.1,roughness:.12,transmission:.68,transparent:true,opacity:.9,emissive:0x075078,emissiveIntensity:.5}));
+      crystal.position.y=23;root.add(crystal);anim.orb=crystal;
+    }else{
+      const rotor=new THREE.Group();rotor.position.set(0,33,0);root.add(rotor);anim.spin=rotor;
+      h.makeCyl(rotor,0,0,0,2.2,1.4,mats.gold,12);
+      for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const blade=h.makeBox(rotor,Math.cos(a)*3.4,0,Math.sin(a)*3.4,1.2,.7,6,mats.cyan);blade.rotation.y=-a;}
+      h.pipe?.(-10,9,0,-14,9,0,1.2,mats.gold);h.pipe?.(-14,9,0,-14,31,0,1.2,mats.trim);
+      h.makeCyl(root,0,38,0,3.4,3,mats.dark,12);
+    }
+    addMachineDisplay(THREE,h,root,doronium?mats.cyan:mats.gold);
+    h.lamp?.(0,31,0,doronium?0x56dbf6:0xff9650,.5);
+    return true;
+  }
+
+  if (type === "catalog_energy_battery" || type === "catalog_large_energy_battery") {
+    const large=type==="catalog_large_energy_battery";
+    h.makeBox(root,0,5,0,28,7,28,h.factoryGraphiteMaterial);
+    const count=large?8:4,columns=large?4:2;
+    for(let i=0;i<count;i++){
+      const x=((i%columns)-(columns-1)/2)*6.2,z=(Math.floor(i/columns)-(Math.ceil(count/columns)-1)/2)*8;
+      h.makeBox(root,x,18,z,4.9,22,6.5,large?h.factoryBlueMaterial:mats.steel);
+      h.makeBox(root,x,29,z,4.3,1.1,5.8,mats.trim);
+      h.makeCyl(root,x,31,z,1.2,2,mats.gold,10);
+      const charge=new THREE.Mesh(new THREE.TorusGeometry(2.1,.25,7,22),mats.cyan);
+      charge.position.set(x,18,z+3.4);charge.rotation.x=Math.PI/2;root.add(charge);anim.rings.push(charge);
+    }
+    for(const x of [-10,10])h.makeBox(root,x,33,0,1.1,2.1,23,mats.gold);
+    h.makeBox(root,0,10,13.8,17,5,.9,h.factoryGraphiteMaterial,false);
+    h.makeBox(root,0,10.5,14.35,13,2.6,.2,h.factoryBlueMaterial,false);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_shape_converter") {
+    h.makeBox(root,0,5,0,28,7,28,h.factoryGraphiteMaterial);
+    for(const x of [-10,10])h.makeBox(root,x,20,0,2.3,27,2.3,h.factoryFrameMaterial);
+    h.makeBox(root,0,33,0,25,2.5,24,mats.trim);
+    const carousel=new THREE.Group();carousel.position.set(0,11,0);root.add(carousel);anim.spin=carousel;
+    h.makeCyl(carousel,0,0,0,9,2.2,mats.dark,20);
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5;
+      const mold=h.makeBox(carousel,Math.cos(a)*6.5,2,Math.sin(a)*6.5,4.4,2.4,5.2,mats.cyan);
+      mold.rotation.y=-a;
+    }
+    const press=new THREE.Group();press.position.set(0,25,0);root.add(press);anim.arms.push(press);
+    h.makeBox(press,0,4,0,13,2.4,13,mats.gold);
+    const ram=h.makeBox(root,0,29,0,7,4,7,mats.trim);ram.userData.baseY=29;anim.pistons.push(ram);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_magnetic_inserter") {
+    h.makeBox(root,0,5,0,27,7,27,h.factoryGraphiteMaterial);
+    h.makeCyl(root,0,10,0,7.5,2,mats.gold,20);
+    const base=new THREE.Group();base.position.set(0,12,0);root.add(base);anim.arms.push(base);
+    h.makeCyl(base,0,1,0,4.5,2,mats.trim,16);
+    const lower=h.makeBox(base,0,7,0,3,10,3,h.factoryBlueMaterial);
+    lower.position.x=4.5;
+    h.makeCyl(base,4.5,13,0,2.2,2,mats.gold,12);
+    h.pipe?.(4.5,13,0,9,21,1,1.15,mats.trim);
+    h.makeBox(base,9,22,1,7,2,5,mats.cyan);
+    h.makeCyl(base,9,25,1,2.1,3,mats.gold,12);
+    const claw=h.makeBox(base,9,27,1,4,1.2,5,mats.dark);
+    claw.userData.baseY=27;anim.pistons.push(claw);
+    for(const x of [-1.5,1.5])h.makeCyl(base,9+x,29,1, .55,2,mats.cyan,10);
+    h.lamp?.(9,26,1,0x56d8ee,.38);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_transformer") {
+    h.makeBox(root,0,6,0,28,8,28,h.factoryGraphiteMaterial);
+    h.makeBox(root,0,20,0,22,20,18,mats.dark);
+    for(const x of [-8,0,8]){
+      h.makeCyl(root,x,23,0,3.2,22,mats.gold,16);
+      for(let y=14;y<=31;y+=3.4){
+        const coil=new THREE.Mesh(new THREE.TorusGeometry(3.35,.48,7,24),mats.cyan);
+        coil.position.set(x,y,0);coil.rotation.x=Math.PI/2;root.add(coil);anim.rings.push(coil);
+      }
+    }
+    for(const x of [-13,13])for(let i=0;i<7;i++)h.makeBox(root,x,12+i*2.2,-8,2.1,1.2,16,h.factoryFrameMaterial);
+    for(const x of [-10,10])h.pipe?.(x,31,0,x,36,0,1.25,mats.trim);
+    h.makeBox(root,0,34,0,19,2,19,mats.trim);
+    h.lamp?.(0,34,0,0x5bd9ed,.35);
+    addMachineDisplay(THREE,h,root,mats.cyan);
+    return true;
+  }
+
+  if (type === "catalog_resource_copier" || type === "catalog_item_copier") {
+    const precise=type==="catalog_item_copier";
+    h.makeBox(root,0,5,0,28,7,28,h.factoryGraphiteMaterial);
+    h.makeCyl(root,0,20,0,10.5,24,h.factoryGraphiteMaterial,20);
+    const chamber=h.makeCyl(root,0,20,0,8.4,22,h.factoryGlassMaterial,20);
+    chamber.material=h.factoryGlassMaterial;
+    const core=new THREE.Mesh(new THREE.OctahedronGeometry(precise?4.6:3.8,1),new THREE.MeshPhysicalMaterial({
+      color:precise?0x62d9f1:0x7c9ff4,metalness:.08,roughness:.12,transmission:.72,transparent:true,opacity:.88,
+      emissive:precise?0x075577:0x1a2d82,emissiveIntensity:.48
+    }));
+    core.position.y=20;root.add(core);anim.orb=core;
+    for(let i=0;i<(precise?5:3);i++){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(10+i*1.15,.38,8,36),i%2?mats.gold:mats.cyan);
+      ring.position.y=14+i*4;ring.rotation.x=Math.PI/2;root.add(ring);anim.rings.push(ring);
+    }
+    const scanner=new THREE.Group();scanner.position.set(0,30,0);root.add(scanner);anim.spin=scanner;
+    h.makeCyl(scanner,0,0,0,2.2,1,mats.gold,14);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;const sensor=h.makeBox(scanner,Math.cos(a)*4,0,Math.sin(a)*4,2.1,.7,2.1,mats.cyan);sensor.rotation.y=-a;}
+    h.makeBox(root,0,8,13,15,5,1.1,mats.dark);
+    h.makeBox(root,0,8,13.7,11,3.4,.22,h.factoryBlueMaterial,false);
+    addMachineDisplay(THREE,h,root,precise?mats.cyan:mats.gold);
+    h.lamp?.(0,30,0,precise?0x60e0f1:0x9b9cf2,.5);
     return true;
   }
 

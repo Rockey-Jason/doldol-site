@@ -21,7 +21,15 @@ test("professional machine silhouettes cover the main automation families", () =
     "catalog_sorter", "catalog_merger", "catalog_distributor",
     "catalog_quality_checker", "catalog_auto_quality_checker", "catalog_shipping_center",
     "catalog_control_computer", "catalog_doronium_fusion", "catalog_dori_harvester",
-    "catalog_rapid_cooler", "catalog_item_elevator", "catalog_water_elevator", "catalog_maglev_elevator"
+    "catalog_rapid_cooler", "catalog_item_elevator", "catalog_water_elevator", "catalog_maglev_elevator",
+    "catalog_oil_drill", "catalog_rolling_mill", "catalog_refinery",
+    "catalog_auto_crafter", "catalog_auto_miner", "catalog_maglev_conveyor",
+    "catalog_carbon_extractor", "catalog_wood_bridge", "catalog_iron_bridge",
+    "catalog_concrete_bridge", "catalog_air_conditioner", "catalog_fan", "catalog_heater",
+    "catalog_solar_panel", "catalog_wind_turbine", "catalog_thermal_generator",
+    "catalog_doronium_generator", "catalog_energy_battery", "catalog_large_energy_battery",
+    "catalog_shape_converter", "catalog_magnetic_inserter", "catalog_transformer",
+    "catalog_resource_copier", "catalog_item_copier"
   ]) assert.equal(hasProfessionalMachineModel(type), true, type);
   assert.equal(hasProfessionalMachineModel("fusion"), false);
   assert.equal(hasProfessionalMachineModel("belt"), false);
@@ -44,4 +52,32 @@ test("machine visual models expose the animation hooks used by the existing worl
   }
   assert.ok(source.includes("new THREE.OctahedronGeometry"));
   assert.ok(source.includes("new THREE.MeshPhysicalMaterial"));
+});
+
+test("every catalog-installed machine has a dedicated industrial model", () => {
+  const skippedBaseImplementations = new Set([
+    "machine_wiremill", "machine_storage", "machine_conveyor", "machine_doronium_fusion"
+  ]);
+  const expected = CATALOG_MACHINES
+    .filter(machine => !skippedBaseImplementations.has(machine.itemId))
+    .map(machine => machine.id);
+  assert.equal(expected.length, 48, "catalog machine registry changed; review the dedicated model coverage");
+  for (const type of expected) {
+    assert.ok(PROFESSIONAL_MACHINE_MODEL_TYPES.includes(type), "missing dedicated model: " + type);
+    assert.equal(hasProfessionalMachineModel(type), true, type);
+  }
+});
+
+test("additional industrial model families expose state-driven animation hooks", async () => {
+  const source = await readFile(new URL("./industrial-machine-models.js", import.meta.url), "utf8");
+  for (const family of [
+    "catalog_oil_drill", "catalog_auto_miner", "catalog_rolling_mill", "catalog_refinery",
+    "catalog_auto_crafter", "catalog_maglev_conveyor", "catalog_carbon_extractor",
+    "catalog_wind_turbine", "catalog_thermal_generator", "catalog_doronium_generator",
+    "catalog_shape_converter", "catalog_magnetic_inserter", "catalog_resource_copier",
+    "catalog_item_copier"
+  ]) assert.ok(source.includes(family), "missing model family: " + family);
+  for (const hook of ["anim.spin=", "anim.fan=", "anim.arms.push", "anim.pistons.push", "anim.rollers"]) {
+    assert.ok(source.includes(hook), "missing animation integration hook: " + hook);
+  }
 });
