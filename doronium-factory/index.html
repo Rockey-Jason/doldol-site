@@ -7,10 +7,10 @@
 <meta name="description" content="8×8 대형 공장 부지를 확장하고, 벽과 상호작용 가능한 정문이 있는 3D 도로늄 자동화 공장을 운영하세요.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./factory.css?v=29">
+<link rel="stylesheet" href="./factory.css?v=30">
 <link rel="stylesheet" href="./academy.css?v=1">
 <link rel="stylesheet" href="./industrial-visual-upgrade.css?v=4">
-<link rel="stylesheet" href="./meat-tree-production.css?v=1">
+<link rel="stylesheet" href="./meat-tree-production.css?v=2">
 
 <!-- Search engine metadata -->
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -71,7 +71,6 @@
           </div>
         </div>
         <div id="active-mission-hud" class="active-mission-hud"></div>
-        <div id="mission-alert" class="mission-alert" aria-live="polite"></div>
         <aside id="doronium-tutorial" class="doronium-tutorial" hidden aria-label="도로늄 생산 전용 튜토리얼">
           <div class="doronium-tutorial-card">
             <div class="doronium-tutorial-header"><span>FIRST DORONIUM · STARTUP GUIDE</span><b id="doronium-tutorial-counter">01 / 08</b></div>
@@ -83,14 +82,13 @@
             <div class="doronium-tutorial-actions"><button id="doronium-tutorial-action" type="button">돌이 위치 보기</button><button id="doronium-tutorial-hide" type="button" aria-label="튜토리얼 접기">접기</button></div>
           </div>
         </aside>
-        <section class="meat-tree-status" id="meat-tree-status" role="status" aria-live="polite">
+        <section class="meat-tree-status" id="meat-tree-status" hidden role="status" aria-live="polite">
           <div class="meat-tree-status-icon" aria-hidden="true">🍖</div>
           <div class="meat-tree-status-copy"><small>BIO-PRODUCTION / DORI TREE</small><strong id="meat-tree-status-count">0 / 8개 바닥에 생성됨</strong><span id="meat-tree-status-next">45초 뒤 다음 돌이고기 생성</span></div>
           <div class="meat-tree-status-meter" aria-hidden="true"><i id="meat-tree-status-progress"></i></div>
         </section>
         <canvas id="world-canvas" tabindex="0" aria-label="실시간 3D 공장 월드"></canvas><div id="industrial-target-hint" class="industrial-target-hint" hidden role="status" aria-live="polite"></div><div class="world-vignette"></div>
         <div class="world-coordinate" id="world-coordinate">INDUSTRIAL GRID / X: 0 · Y: 0</div><div class="world-clock"><span id="day-icon">☀</span><span id="world-clock-text">DAY 01 · 08:00</span><b id="weather-label">맑음</b></div>
-        <div class="world-alerts" id="world-alerts"></div>
         <div class="adventure-hud" id="adventure-hud">
           <div class="view-switcher" role="group" aria-label="카메라 시점">
             <button type="button" id="view-first" data-view-mode="first">1인칭</button>
@@ -247,7 +245,7 @@
   </div>
 </div>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=112"></script>
+<script type="module" src="./factory.js?v=113"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
