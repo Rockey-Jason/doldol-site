@@ -43,8 +43,9 @@ test("machine-state presentation remains tied to real simulation status", async 
   const world = await read("./world3d.js");
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
+  const machineModels = await read("./industrial-machine-models.js");
   assert.match(html, /factory\.css\?v=33/);
-  assert.match(html, /factory\.js\?v=116/);
+  assert.match(html, /factory\.js\?v=117/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -56,6 +57,10 @@ test("machine-state presentation remains tied to real simulation status", async 
   assert.match(css, /\.machine-operating-card/);
   assert.match(presentation, /BROWNOUT_RUNNING/);
   assert.match(presentation, /PAUSED_FAILURE/);
+  assert.ok(factory.includes("industrial-machine-models.js?v=1"));
+  assert.match(world, /attachProfessionalMachineModel/);
+  assert.match(machineModels, /catalog_quality_checker/);
+  assert.match(machineModels, /catalog_doronium_fusion/);
 });
 
 test("the seven existing navigation panels fit the seven-column tab system", async () => {
@@ -118,7 +123,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=43/);
+  assert.match(factory, /world3d\.js\?v=44/);
   assert.match(html, /industrial-target-hint/);
 });
 
