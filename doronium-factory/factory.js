@@ -22,6 +22,7 @@ import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { DORONIUM_EDITION_POLICIES, normalizeDoroniumEditionProductionState, checkDoroniumEditionProduction, createDoroniumEditionProductionMetadata, isDoroniumEditionSerialAvailable, commitDoroniumEditionSerial, validateDoroniumEditionProductionState } from "./doronium-edition-runtime.js?v=1";
 import { INFINITY_FUSION_FAILURE_PROFILE, calculateInfinityFusionHazard, applyFusionFailureEvent, acknowledgeFusionFailure } from "./fusion-failure-runtime.js?v=1";
 import { quoteConstructionMaterials } from "./construction-cost-runtime.js?v=1";
+import { getCanonicalDoroniumID } from "./doronium-manifest.js?v=3";
 
 let createClient = null;
 
@@ -628,7 +629,7 @@ function playTone(freq=520,duration=.08,kind="sine"){if(!S.settings.sound)return
 function setCloud(state,label){const el=$("cloud-state");el.className="cloud-state "+state;el.querySelector("span").textContent=label}
 function itemCount(id){return Math.max(0,Number(S.inventory[id]||0))}
 function recordCustody(itemID,quantity,fromOwner,toOwner,reason,meta={},sourceStackIDs=[]){
- return recordCustodyTransfer(S.runtime,{itemID,quantity,fromOwner,toOwner,reason,tick:S.tick,quality:meta?.quality,purity:meta?.purity,synthetic:!!meta?.synthetic,sourceStackIDs});
+ return recordCustodyTransfer(S.runtime,{itemID:getCanonicalDoroniumID(itemID)||itemID,quantity,fromOwner,toOwner,reason,tick:S.tick,quality:meta?.quality,purity:meta?.purity,synthetic:!!meta?.synthetic,sourceStackIDs});
 }
 function addItem(id,qty,meta={},record=true,custodyFrom=null){
  if(!RESOURCE[id]||qty<=0)return;
@@ -1859,7 +1860,7 @@ function recipeHasSyntheticInput(b,r){
   if(buffered>0&&b.inputMeta?.[id]?.synthetic)return true;
   remaining-=buffered;
   for(const stack of S.runtime.itemStacks){
-   if(stack.itemID!==id||remaining<=0)continue;
+   if(stack.itemID!==(getCanonicalDoroniumID(id)||id)||remaining<=0)continue;
    const free=Math.max(0,stack.quantity-(reservedByStack.get(stack.runtimeID)||0));
    const consumed=Math.min(free,remaining);
    if(consumed>0&&stack.synthetic)return true;
