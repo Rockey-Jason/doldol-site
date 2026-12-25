@@ -926,11 +926,11 @@ try {
       label + " must not introduce horizontal page overflow");
     return metrics;
   };
-  let mobileFrame = await inspectMobileViewport(390, 844, "390x844 portrait phone");
+  await inspectMobileViewport(390, 844, "390x844 portrait phone");
   await inspectMobileViewport(360, 800, "360x800 compact portrait phone");
   await inspectMobileViewport(430, 932, "430x932 large portrait phone");
   await inspectMobileViewport(844, 390, "844x390 landscape phone");
-  mobileFrame = await inspectMobileViewport(390, 844, "390x844 portrait after rotation");
+  await inspectMobileViewport(390, 844, "390x844 portrait after orientation change");
   assert.equal(await mobile.locator(".move-pad").isVisible(), true,
     "Touch movement pad must remain visible in portrait and landscape orientations");
   assert.equal(await mobile.locator("#mobile-hud-toggle").isVisible(), true,
