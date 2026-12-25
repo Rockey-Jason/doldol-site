@@ -263,13 +263,9 @@ jobs:
           grep -q 'function crystalGeometry' doronium-factory/world3d.js
           grep -q 'DORONIUM_CRYSTAL_MODEL_SHAPES' doronium-factory/world3d.js
           grep -q 'anim.itemGroup' doronium-factory/world3d.js
-          python3 - <<'PY'
-          from pathlib import Path
-          source = Path("doronium-factory/factory.js").read_bytes()
-          if b"service_role" in source:
-              raise SystemExit("Security check failed: factory.js contains a service-role reference")
-          print("Security check passed: no service-role reference in factory.js")
-          PY
+          grep -nF 'service_role' doronium-factory/factory.js || grep_status=$?
+          echo "service_role scan exit code: ${grep_status:-0}"
+          test "${grep_status:-0}" -eq 1
 
   browser-regression:
     needs: validate-web-game
