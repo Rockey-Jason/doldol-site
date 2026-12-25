@@ -1024,7 +1024,7 @@ function renderMachineDetails(){
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
   const fluidValveControl=b.type==="fluidValve"?'<button class="action-button secondary" id="machine-fluid-valve">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"";
 
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+processDiagnosticsMarkup+faultDiagnosticsMarkup+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+editionProductionSummary+fluidValveControl+'</div>';
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+processDiagnosticsMarkup+faultDiagnosticsMarkup+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.requiresAcknowledgement?'<button class="action-button gold-button" id="machine-fusion-resume">고장 점검 후 재가동</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+legacyLineControl+editionProductionSummary+fluidValveControl+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
  $("machine-supply").onclick=()=>supplyMachine(b);
  $("machine-rotate").onclick=()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld()};
@@ -1033,6 +1033,12 @@ function renderMachineDetails(){
  if($("machine-legacy-batch-repair"))$("machine-legacy-batch-repair").onclick=()=>repairLegacyBatchLine(b);
  if($("machine-recipe"))$("machine-recipe").onclick=()=>chooseVariant(b);
  if($("machine-fusion"))$("machine-fusion").onclick=startFusion;
+ if($("machine-fusion-resume"))$("machine-fusion-resume").onclick=()=>{
+  const resumed=acknowledgeFusionFailure(S.fusionJob,b);
+  if(!resumed.ok){toast(resumed.reason==="MACHINE_REPAIR_REQUIRED"?"퓨전 설비를 먼저 수리해야 합니다.":"대기 중인 퓨전 고장 점검이 없습니다.","warn");return}
+  log("인피니티 퓨전 재가동 · 고장 원인 확인 및 점검 승인");
+  markDirty();renderFactory();renderMachineDetails();toast("안전 점검 완료 · 퓨전을 재개합니다.");
+ };
  if($("machine-fusion-diagnostics"))$("machine-fusion-diagnostics").onclick=runFusionDiagnostics;
   if($("machine-fluid-valve"))$("machine-fluid-valve").onclick=()=>{b.valveOpen=b.valveOpen===false;markDirty();renderMachineDetails();toast(b.valveOpen?"유체 밸브를 열었습니다.":"유체 밸브를 닫았습니다.")};
  if($("machine-fusion-cancel"))$("machine-fusion-cancel").onclick=()=>abortFusionJob("사용자가 퓨전을 중단했습니다.");
@@ -2750,6 +2756,17 @@ if(E2E_MODE){
       const protectedLore=researchRequiredMaterials(lore);
       return {before,reduced,beforeLore,protectedLore,skillApplied:calculateSkillBonuses(S.skills).allowedResearchSampleMultiplier===.95};
     }finally{S=previous}
+  },
+  fusionFailureIntegrationTest(){
+    const job={inputCustody:"reserved",progress:18};
+    const machine={uid:"E2E-FUSION-FAILURE",condition:100,status:"RUNNING",temp:900,pressure:300};
+    const risk={temperature:0,pressure:0,powerInstability:0,wear:0,load:0,safetyFault:false};
+    const optimalHazard=calculateInfinityFusionHazard(risk,260);
+    const applied=applyFusionFailureEvent(job,machine,{failureEventID:"E2E-FUSION-FAIL-1",grade:"major"});
+    const beforeAck={status:machine.status,condition:machine.condition,progress:job.progress,reserved:job.inputCustody};
+    const duplicate=applyFusionFailureEvent(job,machine,{failureEventID:"E2E-FUSION-FAIL-1",grade:"major"});
+    const acknowledged=acknowledgeFusionFailure(job,machine);
+    return {optimalRisk:optimalHazard.tickProbability,applied,beforeAck,duplicate,acknowledged,afterAck:machine.status,stillReserved:job.inputCustody==="reserved"};
   },
   machineDiagnosticsTest(){
     const safeMachine={uid:"E2E-SENSOR",temp:650,pressure:300,condition:90};
