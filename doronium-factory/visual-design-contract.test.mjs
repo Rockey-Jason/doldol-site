@@ -6,7 +6,7 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=31/);
+  assert.match(html, /factory\.css\?v=32/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
@@ -16,12 +16,25 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=31/);
+  assert.match(html, /factory\.css\?v=32/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
   assert.doesNotMatch(css, /transform:rotate\(90deg\)!important/);
   assert.match(css, /\.world-frame,\.world-frame\.adventure-active\{[\s\S]*?height:100%!important/);
+});
+
+test("mobile gameplay requests native landscape lock and provides a safe fallback", async () => {
+  const html = await read("./index.html");
+  const factory = await read("./factory.js");
+  const css = await read("./factory.css");
+  assert.match(html, /id="mobile-landscape-gate"/);
+  assert.match(html, /id="mobile-landscape-retry"/);
+  assert.match(factory, /function requestMobileLandscapeMode\(\)/);
+  assert.match(factory, /orientation\.lock\("landscape"\)/);
+  assert.match(factory, /requestMobileLandscapeMode\(\);/);
+  assert.match(factory, /screen\.orientation\?\.unlock\?\.\(\)/);
+  assert.match(css, /@media\(orientation:landscape\) and \(max-height:560px\) and \(pointer:coarse\)/);
 });
 
 test("the seven existing navigation panels fit the seven-column tab system", async () => {

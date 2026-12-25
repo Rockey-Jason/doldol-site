@@ -871,3 +871,47 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 @media(prefers-reduced-motion:reduce){
   .active-mission-hud.mission-hud-visible{animation:none;opacity:1;transform:translateY(0)}
 }
+
+
+/* Mobile game sessions use the native Screen Orientation API; this gate is the
+   honest fallback for browsers that deny orientation locking or fullscreen. */
+.mobile-landscape-gate[hidden]{display:none!important}
+.mobile-landscape-gate{
+ position:fixed;inset:0;z-index:30000;display:grid;place-items:center;
+ padding:24px;background:radial-gradient(ellipse at 50% 0%,#1d5267 0%,#0b1c2c 58%,#061321 100%);
+ color:#edf6ff;text-align:center;overscroll-behavior:contain;
+}
+.mobile-landscape-card{
+ width:min(440px,100%);padding:28px 24px;border:1px solid #b9955577;border-radius:20px;
+ background:linear-gradient(145deg,rgba(19,43,64,.97),rgba(7,22,36,.98));
+ box-shadow:0 24px 80px #0009,inset 0 1px #ffffff18;
+}
+.mobile-landscape-symbol{width:58px;height:58px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid #e2c17b88;border-radius:17px;background:#b98b3a22;color:#f2d18c;font-size:34px}
+.mobile-landscape-card>small{color:#d9bd80;font-size:9px;letter-spacing:1.5px}
+.mobile-landscape-card h2{margin:12px 0 9px;font-size:21px;color:#fff0ce}
+.mobile-landscape-card p{margin:0 auto 20px;max-width:340px;color:#adc1d0;font-size:12px;line-height:1.8}
+.mobile-landscape-card button{min-height:44px;padding:0 20px;border:1px solid #f3d99c;border-radius:11px;background:linear-gradient(135deg,#f1d493,#bd914b);color:#172636;font-size:13px}
+@media(orientation:landscape) and (max-height:560px) and (pointer:coarse){
+ #game-root{min-height:100dvh;padding:0 8px 38px}
+ .topbar{height:48px;min-height:48px;flex-wrap:nowrap;padding:3px 0;gap:8px}
+ .brand{min-width:0;flex:0 1 auto;gap:7px}
+ .brand-emblem{width:31px;height:31px}
+ .brand-kicker{display:none}
+ .brand-title{font-size:10px;white-space:nowrap}
+ .brand-title span{font-size:6px}
+ .top-resource-strip{order:initial;flex:1 1 auto;flex-basis:auto;min-width:0;justify-content:space-evenly;gap:5px;border:0;padding:0}
+ .top-stat{min-width:0;gap:4px}
+ .top-stat:nth-child(4){display:none}
+ .stat-icon{width:23px;height:23px;font-size:12px}
+ .top-stat small{font-size:6px}
+ .top-stat strong{font-size:9px}
+ .top-actions{gap:4px;margin-left:0}
+ .cloud-state{padding:5px 6px;font-size:7px}
+ .icon-btn{width:27px;height:27px}
+ .app-layout{grid-template-columns:minmax(0,1fr) 270px;gap:8px}
+ .world-frame{height:calc(100dvh - 145px);min-height:205px;max-height:none;border-radius:10px}
+ .control-column{min-height:0;max-height:calc(100dvh - 150px)}
+ .panel-view{max-height:calc(100dvh - 215px)}
+ .bottom-dock{min-height:32px;padding:4px 8px}
+ .bottom-dock button{min-height:24px;padding:3px 6px}
+}

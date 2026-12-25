@@ -337,6 +337,8 @@ function updateMainMenu(){
 function showMainMenu(options={}){
  if(gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;
  gameSessionStarted=false;
+ try{screen.orientation?.unlock?.()}catch{}
+ syncMobileLandscapeGate();
  clearAdventureInput();
  if(document.pointerLockElement===canvas)document.exitPointerLock();
  document.documentElement.classList.remove("factory-pointer-locked");
@@ -382,8 +384,10 @@ function advancePrologue(){
  renderPrologueScene();
 }
 function startGameSession(options={}){
+ requestMobileLandscapeMode();
  $("main-menu").hidden=true;$("story-intro").hidden=true;
  gameSessionStarted=true;
+ syncMobileLandscapeGate();
  S.paused=options.preservePause?!!savedPauseStateBeforeMenu:false;
  S.campaign??={};if(hasViewedStory())S.campaign.storySeenEver=true;S.campaign.started=true;markDirty();
  hasExistingSave=saveHasProgress();
@@ -445,6 +449,30 @@ function toggleControlPanel(name=activePanel){const wasOpen=controlPanelOpen,pre
 function closeControlPanel(){controlPanelOpen=false;$("control-column")?.classList.remove("panel-open");$("game-menu-toggle")?.classList.remove("active");$("game-menu-toggle")?.focus({preventScroll:true})}
 let fullscreenRequestPending=false;
 function isCoarsePointer(){return window.matchMedia?.("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0);}
+function syncMobileLandscapeGate(){
+ const gate=$("mobile-landscape-gate");
+ if(!gate)return;
+ const portrait=gameSessionStarted&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
+ gate.hidden=!portrait;
+ document.documentElement.classList.toggle("factory-mobile-portrait-gate",portrait);
+}
+function requestMobileLandscapeMode(){
+ if(E2E_MODE||!isCoarsePointer())return;
+ const orientation=screen.orientation;
+ if(!orientation||typeof orientation.lock!=="function"||typeof document.documentElement.requestFullscreen!=="function"){
+  syncMobileLandscapeGate();return;
+ }
+ try{
+  const fullscreen=document.fullscreenElement?Promise.resolve():document.documentElement.requestFullscreen();
+  Promise.resolve(fullscreen)
+   .then(()=>orientation.lock("landscape"))
+   .catch(error=>console.info("Landscape orientation lock unavailable; showing manual rotation guidance.",error))
+   .finally(syncMobileLandscapeGate);
+ }catch(error){
+  console.info("Landscape orientation request unavailable.",error);
+  syncMobileLandscapeGate();
+ }
+}
 function requestDesktopImmersion(){if(E2E_MODE||isCoarsePointer()||document.fullscreenElement||fullscreenRequestPending)return;try{const request=document.documentElement.requestFullscreen?.();if(!request||typeof request.then!=="function")return;fullscreenRequestPending=true;request.catch(()=>{}).finally(()=>{fullscreenRequestPending=false;});}catch{fullscreenRequestPending=false;}}
 async function toggleFullscreen(){try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.();if(isCoarsePointer()){try{await screen.orientation?.lock?.("landscape")}catch{}}else{try{await canvas.requestPointerLock?.()}catch{}}}else{if(document.pointerLockElement===canvas)document.exitPointerLock();await document.exitFullscreen?.();if(isCoarsePointer())try{screen.orientation?.unlock?.()}catch{}}}catch{toast("브라우저에서 전체 화면 전환을 허용하지 않았습니다. F 키 또는 전체 화면 버튼으로 다시 시도하세요.","warn")}}
 function quality(s,id){return s.meta?.[id]?.quality??(s.inventory?.[id]>0?90:0)}
@@ -2237,7 +2265,10 @@ function wireControls(){
  // Browsers may not deliver keyup after focus changes. Never leave movement,
  // jump, or continuous mining held when the game loses focus.
  window.addEventListener("blur",clearAdventureInput);
- document.addEventListener("fullscreenchange",()=>{document.documentElement.classList.toggle("factory-fullscreen",!!document.fullscreenElement);drawWorld()});
+ document.addEventListener("fullscreenchange",()=>{document.documentElement.classList.toggle("factory-fullscreen",!!document.fullscreenElement);syncMobileLandscapeGate();drawWorld()});
+ window.addEventListener("resize",syncMobileLandscapeGate,{passive:true});
+ window.addEventListener("orientationchange",syncMobileLandscapeGate,{passive:true});
+ screen.orientation?.addEventListener?.("change",syncMobileLandscapeGate);
  // Native mouse clicks are enabled for desktop menus, dialogs, and game controls.
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.addEventListener("click",()=>setViewMode(b.dataset.viewMode)));
  document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>selectTool(b.dataset.tool)));
@@ -2257,6 +2288,7 @@ function wireControls(){
   const text=button.querySelector("span");if(text)text.textContent=expanded?"닫기":"정보";
  });
  $("fullscreen-button")?.addEventListener("click",toggleFullscreen);
+ $("mobile-landscape-retry")?.addEventListener("click",requestMobileLandscapeMode);
  $("doronium-tutorial-action")?.addEventListener("click",()=>{if(S.campaign?.doroniumTutorialComplete){doroniumTutorialCollapsed=true;renderDoroniumTutorial()}else focusDoroniumTutorialTarget()});
  $("doronium-tutorial-hide")?.addEventListener("click",()=>{doroniumTutorialCollapsed=true;renderDoroniumTutorial()});
  $("doronium-tutorial-reopen")?.addEventListener("click",()=>{doroniumTutorialCollapsed=false;renderDoroniumTutorial()});
