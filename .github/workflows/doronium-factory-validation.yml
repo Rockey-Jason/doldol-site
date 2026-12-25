@@ -196,7 +196,7 @@ jobs:
           grep -q 'ACADEMY_LESSONS' doronium-factory/academy-core.js
           grep -q 'id="story-scene-title"' doronium-factory/index.html
           grep -q 'story-start-button' doronium-factory/index.html
-          grep -q 'id="mission-alert"' doronium-factory/index.html
+          ! grep -q 'id="mission-alert"' doronium-factory/index.html
           grep -q 'id="game-menu-toggle"' doronium-factory/index.html
           grep -q 'WebGLRenderer' doronium-factory/world3d.js
           grep -q 'createWorld3D' doronium-factory/factory.js
