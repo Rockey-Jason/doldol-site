@@ -2,9 +2,11 @@
  * This module audits active locations; custody event history remains the immutable
  * transfer journal. It never changes item quantities or silently repairs state.
  */
+import { canRecordCustodyTransfer, recordCustodyTransfer } from "./custody-runtime.js";
+
 export const OWNERSHIP_DOMAIN_ORDER = Object.freeze([
   "INVENTORY","GROUND_DROP","CARRIED","MACHINE_INPUT","MACHINE_OUTPUT",
-  "CONVEYOR","ELEVATOR_BUFFER","WAREHOUSE_STORAGE","PACKAGING","IN_TRANSIT"
+  "CONVEYOR","ELEVATOR_BUFFER","WAREHOUSE_STORAGE","PACKAGING","PALLET","IN_TRANSIT"
 ]);
 
 const finiteQty = value => Number.isSafeInteger(Number(value)) ? Math.max(0, Number(value)) : 0;
@@ -150,6 +152,33 @@ export function snapshotOwnershipByDomain(state) {
     }
   }
 
+
+  // Pallets are a separate owner: cargo stacked on a pallet is no longer
+  // counted as loose floor cargo or warehouse stock.
+  const pallets = Array.isArray(runtime.pallets) ? runtime.pallets
+    : (Array.isArray(state.pallets) ? state.pallets : []);
+  for (const pallet of pallets) {
+    if (!pallet || typeof pallet !== "object") continue;
+    const palletID = String(pallet.id || pallet.palletID || "");
+    if (!palletID) continue;
+    const rows = Array.isArray(pallet.stacks) ? pallet.stacks
+      : (Array.isArray(pallet.cargo) ? pallet.cargo : []);
+    rows.forEach((stack, index) => {
+      const meta = stack?.meta || {};
+      add(domains, "PALLET", {
+        ownerID: "PALLET:" + palletID,
+        refID: String(stack?.stackID || stack?.id || palletID + ":" + index),
+        itemID: stack?.itemID || stack?.id,
+        quantity: finiteQty(stack?.quantity ?? stack?.qty),
+        quality: stack?.quality ?? meta.quality,
+        purity: stack?.purity ?? meta.purity,
+        synthetic: stack?.synthetic ?? meta.synthetic,
+        packageStage: stack?.packaging?.stage ?? meta.packaging?.stage,
+        sourceStackIDs: stack?.sourceStackIDs || meta.sourceStackIDs
+      });
+    });
+  }
+
   for (const shipment of Array.isArray(state.deliveryLedger) ? state.deliveryLedger : []) {
     if (!shipment || shipment.status !== "IN_TRANSIT") continue;
     for (const [itemID, quantityValue] of entries(shipment.cargo)) {
@@ -223,4 +252,78 @@ export function reconcileWorldOwnership(state) {
     hasIndependentWarehouseStore: !!(state?.warehouseStorage && typeof state.warehouseStorage === "object"),
     note: "Inventory, drops, carried crates, machine buffers, conveyor items, elevator buffers, packaging outputs and in-transit shipments are sampled. A separate warehouse ledger is only reported when the runtime exposes one."
   };
+}
+
+
+/**
+ * Runs a cross-owner item move as one rollback boundary. The caller supplies
+ * the authoritative source withdrawal, destination deposit, and state snapshot
+ * functions so no renderer-side mirror can become an item owner.
+ *
+ * withdraw() must return { ok:true, stacks:[{itemID, quantity, ...metadata}] }.
+ * deposit(stack) must return true or {ok:true}; every source stack is retained.
+ */
+export function transferOwnershipAtomically({
+  runtime, itemID, quantity, fromOwner, toOwner, reason = "OWNERSHIP_TRANSFER",
+  tick = 0, snapshot, restore, withdraw, deposit
+} = {}) {
+  const id = String(itemID || ""), qty = finiteQty(quantity);
+  const from = String(fromOwner || ""), to = String(toOwner || "");
+  if (!runtime || !id || qty <= 0 || !from || !to || from === to) {
+    return { ok: false, reason: "INVALID_TRANSFER" };
+  }
+  if (typeof snapshot !== "function" || typeof restore !== "function" ||
+      typeof withdraw !== "function" || typeof deposit !== "function") {
+    return { ok: false, reason: "TRANSFER_CALLBACKS_REQUIRED" };
+  }
+  if (!canRecordCustodyTransfer(runtime, {
+    itemID: id, quantity: qty, fromOwner: from, toOwner: to
+  })) return { ok: false, reason: "CUSTODY_PREFLIGHT_FAILED" };
+
+  let before;
+  let restoreAttempted = false;
+  const rollback = reasonCode => {
+    if (before !== undefined && !restoreAttempted) {
+      restoreAttempted = true;
+      restore(before);
+    }
+    return { ok: false, reason: reasonCode };
+  };
+  try {
+    before = snapshot();
+    const source = withdraw({ itemID: id, quantity: qty, fromOwner: from, toOwner: to });
+    if (!source?.ok || !Array.isArray(source.stacks)) {
+      return rollback(source?.reason || "SOURCE_WITHDRAW_FAILED");
+    }
+    const stacks = source.stacks;
+    const total = stacks.reduce((sum, stack) => {
+      if (stack?.itemID !== id || !Number.isSafeInteger(stack.quantity) || stack.quantity <= 0) return NaN;
+      return sum + stack.quantity;
+    }, 0);
+    if (total !== qty) return rollback("SOURCE_QUANTITY_MISMATCH");
+
+    for (const stack of stacks) {
+      const accepted = deposit(stack, { itemID: id, quantity: stack.quantity, fromOwner: from, toOwner: to });
+      if (accepted !== true && accepted?.ok !== true) return rollback("DESTINATION_REJECTED");
+    }
+    for (const stack of stacks) {
+      const sourceStackIDs = [
+        ...(Array.isArray(stack.sourceStackIDs) ? stack.sourceStackIDs : []),
+        ...(typeof stack.stackID === "string" ? [stack.stackID] : [])
+      ];
+      const event = recordCustodyTransfer(runtime, {
+        itemID: id, quantity: stack.quantity, fromOwner: from, toOwner: to,
+        reason, tick,
+        quality: stack.quality ?? stack.meta?.quality,
+        purity: stack.purity ?? stack.meta?.purity,
+        synthetic: stack.synthetic ?? stack.meta?.synthetic,
+        sourceStackIDs
+      });
+      if (!event) return rollback("CUSTODY_COMMIT_FAILED");
+    }
+    return { ok: true, transferred: qty, stacks: stacks.map(stack => ({ ...stack })), source };
+  } catch (error) {
+    rollback("TRANSFER_EXCEPTION");
+    return { ok: false, reason: "TRANSFER_EXCEPTION", error: String(error?.message || error) };
+  }
 }
