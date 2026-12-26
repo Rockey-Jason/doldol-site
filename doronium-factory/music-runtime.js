@@ -216,7 +216,12 @@ export function createFactoryMusicController(options={}) {
   const persist=()=>{try{globalThis.localStorage?.setItem(storageKey,JSON.stringify({enabled:state.enabled,volume:state.volume}))}catch{}};
   const notify=()=>{state.contextState=context?.state||"uninitialized";onStateChange({...state});};
   const ramp=(param,value,when,duration=0.25)=>{
-    try{param.cancelScheduledValues(when);param.setValueAtTime(Math.max(0.0001,param.value||0.0001),when);if(duration>0)param.linearRampToValueAtTime(Math.max(0.0001,value),when+duration);else param.setValueAtTime(Math.max(0.0001,value),when)}catch{}
+    try{
+      if(typeof param.cancelAndHoldAtTime==="function")param.cancelAndHoldAtTime(when);
+      else{param.cancelScheduledValues(when);param.setValueAtTime(Math.max(0.0001,param.value||0.0001),when)}
+      if(duration>0)param.linearRampToValueAtTime(Math.max(0.0001,value),when+duration);
+      else param.setValueAtTime(Math.max(0.0001,value),when);
+    }catch{}
   };
   function ensureAudio() {
     if(context)return true;
@@ -266,10 +271,11 @@ export function createFactoryMusicController(options={}) {
     ramp(master.gain,target,context.currentTime,duration);
   }
   function fadeDeck(deck,when,duration,target=0) {
-    if(!deck||deck.retireAt)return;
-    ramp(deck.bus.gain,target,Math.max(context.currentTime,when),duration);
-    deck.cutoffAt=when+duration;
-    deck.retireAt=when+duration+2.2;
+    if(!deck)return;
+    const startAt=Math.max(context.currentTime,when);
+    ramp(deck.bus.gain,target,startAt,duration);
+    deck.cutoffAt=startAt+duration;
+    deck.retireAt=startAt+duration+2.2;
   }
   function spawnDeck(tier,trackIndex,startAt,fadeSeconds=FACTORY_MUSIC_CROSSFADE_SECONDS) {
     const score=buildFactoryMusicTrack(tier,trackIndex);
