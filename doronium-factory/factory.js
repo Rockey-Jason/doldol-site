@@ -3704,6 +3704,34 @@ move:(dx,dy)=>movePlayer(dx,dy),
     return {firstStage,supply:{recipe:recipe.id||recipe.name,before,supplied,input:{...smelter.input},warehouseAfter,inventory:Object.fromEntries(Object.keys(recipe.inputs||{}).map(id=>[id,itemCount(id)])),ownershipValid:ownership.valid,custodyValid:custody.valid,ownershipDomains:ownership.snapshot.domains.WAREHOUSE_STORAGE.length}};
    }finally{S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
   },
+  custodyAtomicTransferTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    const tamperJournal=()=>{
+     S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"wood",quantity:1,fromOwner:"WORLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
+     S.runtime.custodyLedger.nextEventID=1;
+    };
+    tamperJournal();
+    const addRejected=addItem("ironOre",2,{quality:95,purity:96,synthetic:false},false,"WORLD");
+    const addRejectedCount=itemCount("ironOre"),addRejectedStacks=S.runtime.itemStacks.filter(row=>row.itemID==="ironOre").length;
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    const seeded=addItem("ironOre",5,{quality:94,purity:93,synthetic:false},false,"WORLD");
+    const countBeforeTake=itemCount("ironOre");
+    tamperJournal();
+    const takeRejected=takeItemDetailed("ironOre",3,"BUILDING_INPUT:E2E");
+    const countAfterTake=itemCount("ironOre"),stacksAfterTake=S.runtime.itemStacks.filter(row=>row.itemID==="ironOre").reduce((sum,row)=>sum+row.quantity,0);
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    const machine={uid:"E2E-OUTPUT-LOCK",type:"smelter",x:55,y:80,dir:1,condition:100,status:"OUTPUT_READY",output:{id:"ironPlate",qty:4,meta:{quality:97,purity:96,synthetic:false}}};
+    S.buildings=[machine];tamperJournal();
+    const collected=collectOutput(machine);
+    return {
+     add:{rejected:addRejected===false,count:addRejectedCount,stacks:addRejectedStacks},
+     take:{seeded,countBefore:countBeforeTake,rejected:takeRejected===null,countAfter:countAfterTake,stackTotal:stacksAfterTake},
+     output:{collected:collected===false,stillBuffered:machine.output?.qty===4,inventory:itemCount("ironPlate")}
+    };
+   }finally{S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
+  },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
    const b={uid:"test-reactor",type:"reactor",x:1,y:1,dir:1,progress:0,input:{},inputMeta:{},output:null,activeMeta:null,temp:25,pressure:0,status:"IDLE"};
