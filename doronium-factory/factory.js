@@ -3294,6 +3294,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     S=freshState();S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);ensureCustodyLedger(S.runtime);
     const machine={uid:"phase5-custody-fixture",type:"smelter",x:20,y:20,dir:1,condition:100,progress:0,input:{},inputMeta:{},inputStackIDs:{},output:null,status:"IDLE"};
     S.buildings=[machine];selectedBuilding=machine.uid;markSceneDirty();
+    if(!addItem("ironOre",1,{quality:90,purity:90,synthetic:false},false))throw new Error("Phase 5 custody fixture system credit failed");
     addItem("ironOre",2,{quality:94,purity:96,synthetic:false});
     addItem("coal",1,{quality:90,purity:91,synthetic:false});
     supplyMachine(machine);

@@ -14,7 +14,19 @@ test("snapshots every declared item ownership domain with item totals", () => {
       {uid:"lift",type:"catalog_item_elevator",liftBuffer:{ironPlate:{quantity:5,quality:90,purity:90}}}
     ],
     deliveryLedger:[{claimId:"S-1",status:"IN_TRANSIT",cargo:{coal:12}}],
-    warehouseStorage:{}
+    warehouseStorage:{
+      schemaVersion:1,nextStackId:2,
+      warehouses:{
+        "wh-a":{
+          warehouseID:"wh-a",buildingType:"warehouse",capacity:100,
+          stacks:[{
+            stackID:"WH-wh-a-1",itemID:"ironPlate",quantity:4,
+            quality:97,purity:96,synthetic:false,packaging:{stage:2},
+            sourceStackIDs:["IS-WH-1"]
+          }]
+        }
+      }
+    }
   };
   state.runtime.physics={bodies:[
     {id:"CR-1",itemID:"ironPlate",quantity:1,payload:{id:"ironPlate",qty:1,meta:{quality:90,purity:90}},carried:true},
@@ -28,9 +40,14 @@ test("snapshots every declared item ownership domain with item totals", () => {
   assert.equal(snap.domains.MACHINE_OUTPUT.length,1);
   assert.equal(snap.domains.CONVEYOR.length,1);
   assert.equal(snap.domains.ELEVATOR_BUFFER.length,1);
+  assert.equal(snap.domains.WAREHOUSE_STORAGE.length,1);
+  assert.equal(snap.domains.WAREHOUSE_STORAGE[0].quality,97);
+  assert.equal(snap.domains.WAREHOUSE_STORAGE[0].purity,96);
+  assert.equal(snap.domains.WAREHOUSE_STORAGE[0].packageStage,2);
+  assert.deepEqual(snap.domains.WAREHOUSE_STORAGE[0].sourceStackIDs,["IS-WH-1"]);
   assert.equal(snap.domains.IN_TRANSIT.length,1);
   assert.equal(snap.quantityByItem.ironOre,5);
-  assert.equal(snap.quantityByItem.ironPlate,7);
+  assert.equal(snap.quantityByItem.ironPlate,11);
   assert.equal(validateOwnershipSnapshot(snap).valid,true);
 });
 
