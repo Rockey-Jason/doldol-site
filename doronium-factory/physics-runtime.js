@@ -203,7 +203,7 @@ function resolveDynamicPair(a, b) {
   const oy = a.halfY + b.halfY - Math.abs(dy);
   const oz = a.halfZ + b.halfZ - Math.abs(dz);
   if (ox <= 0 || oy <= 0 || oz <= 0) return false;
-  const fixedA = !!a.grounded, fixedB = !!b.grounded;
+  const fixedA = !!a.grounded || !!a.sleeping, fixedB = !!b.grounded || !!b.sleeping;
   let axis = "x", penetration = ox, sign = dx >= 0 ? 1 : -1;
   if (fixedA && !fixedB) {
     // If A is the floor-supported base, always resolve B upward—even if the
@@ -245,6 +245,7 @@ function fixedStep(state, options) {
   const staticColliders = Array.isArray(options.staticColliders) ? options.staticColliders : [];
   const conveyorSurfaces = Array.isArray(options.conveyorSurfaces) ? options.conveyorSurfaces : [];
   const bodies = state.bodies.filter(body => !body.carried && !body.sleeping);
+  const collisionBodies = state.bodies.filter(body => !body.carried);
   for (const body of bodies) {
     body.vy += gravity * CARGO_PHYSICS_STEP;
     body.vx *= 0.999;
@@ -265,7 +266,7 @@ function fixedStep(state, options) {
       applyGround(body, floorY);
       applyBounds(body, options.bounds);
     }
-    for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) resolveDynamicPair(bodies[i], bodies[j]);
+    for (let i = 0; i < collisionBodies.length; i++) for (let j = i + 1; j < collisionBodies.length; j++) resolveDynamicPair(collisionBodies[i], collisionBodies[j]);
   }
   for (const body of bodies) {
     const quiet = body.grounded && Math.abs(body.vx) < 0.045 && Math.abs(body.vy) < 0.045 && Math.abs(body.vz) < 0.045 && Math.abs(body.angularVelocityY) < 0.01;
