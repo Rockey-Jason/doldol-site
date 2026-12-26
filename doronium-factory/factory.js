@@ -659,9 +659,9 @@ function takeItemDetailed(id,qty,ownerID="direct-consume"){
 }
 function takeItem(id,qty){return !!takeItemDetailed(id,qty)}
 function hasItems(items){return Object.entries(items||{}).every(([id,n])=>availableItemCount(S,id)>=n)}
-function takeItems(items,ownerID="MULTI_ITEM_CONSUMPTION"){
+function takeItems(items,ownerID="MULTI_ITEM_CONSUMPTION",custodyOwnerForItem=null,returnDetails=false){
  const requirements=Object.fromEntries(Object.entries(items||{}).filter(([,quantity])=>Number(quantity)>0));
- if(!Object.keys(requirements).length)return true;
+ if(!Object.keys(requirements).length)return returnDetails?{}:true;
  if(!hasItems(requirements))return false;
  const reservations=reserveItemBatch(S,requirements,String(ownerID));if(!reservations)return false;
  const removed=commitItemReservations(S,reservations);
@@ -672,8 +672,14 @@ function takeItems(items,ownerID="MULTI_ITEM_CONSUMPTION"){
   row.quantity+=stack.quantity;row.quality+=stack.quality*stack.quantity;row.purity+=stack.purity*stack.quantity;
   row.synthetic=row.synthetic||stack.synthetic;row.stackIDs.push(stack.runtimeID,...(Array.isArray(stack.sourceStackIDs)?stack.sourceStackIDs:[]));grouped.set(stack.itemID,row);
  }
- for(const [id,row] of grouped)recordCustody(id,row.quantity,"INVENTORY",String(ownerID),"BULK_INVENTORY_TRANSFER",{quality:row.quality/row.quantity,purity:row.purity/row.quantity,synthetic:row.synthetic},row.stackIDs);
- syncLegacyInventory(S);markDirty();return true;
+ const details={};
+ for(const [id,row] of grouped){
+  const meta={quality:row.quality/row.quantity,purity:row.purity/row.quantity,synthetic:row.synthetic};
+  const destination=typeof custodyOwnerForItem==="function"?String(custodyOwnerForItem(id,row)||ownerID):String(ownerID);
+  recordCustody(id,row.quantity,"INVENTORY",destination,"BULK_INVENTORY_TRANSFER",meta,row.stackIDs);
+  details[id]={quantity:row.quantity,...meta,sourceStackIDs:[...new Set(row.stackIDs)]};
+ }
+ syncLegacyInventory(S);markDirty();return returnDetails?details:true;
 }function buildingMoneyCost(b){const discounted=["storage","warehouse"].includes(b.id)&&S.skills?.unlockedSkillIDs?.includes("BUFFER_ENGINEER");return discounted?Math.max(0,Math.floor(b.cost*.95)):b.cost}
 function canAfford(b){const hasMachineItem=!!b.catalogItemId&&availableItemCount(S,b.catalogItemId)>=1;const hasBuildMaterials=Object.keys(b.materials||{}).length>0&&hasItems(b.materials);return S.money>=buildingMoneyCost(b)&&(b.catalogItemId?hasMachineItem||hasBuildMaterials:hasItems(b.materials))}
 function unlockOk(b){return !b.unlock||S.research.includes(b.unlock)}
@@ -836,9 +842,11 @@ function renderDeliveryContracts(){
  }).join("");
 }
 function startDeliveryContract(contractId,routeId="standard",insured=false){
+ const contractDefinition=DELIVERY_CONTRACTS.find(row=>row.id===contractId);
  const result=startDeliveryShipment(S,contractId,{
   hasItems:requirements=>Object.entries(requirements).every(([id,quantity])=>availableItemCount(S,id)>=quantity),
-  takeItems:(requirements,claimId)=>takeItems(requirements,claimId),
+  takeItems:(requirements,claimId)=>takeItems(requirements,claimId,
+   itemID=>Object.prototype.hasOwnProperty.call(contractDefinition?.cargo||{},itemID)?"SHIPMENT:"+claimId:"DELIVERY_PACKAGING:"+claimId,true),
   tick:S.tick,routeId,insured
  });
  if(!result.ok){
@@ -2165,7 +2173,7 @@ function tick(dt){
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
   CONVEYOR_TRANSFER(){tickMergerBuffers();tickBelts(dt)},
-  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
 }
