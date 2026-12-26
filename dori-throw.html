@@ -392,6 +392,7 @@ img,svg,canvas,video{
 }
 
 </style>
+<script type="module" src="./assets/js/dori-3d-sprite-renderer.js?v=1"></script>
 <script type="module">
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const URL="https://scttowfhygcpdirrekqm.supabase.co";
@@ -1084,8 +1085,10 @@ function drawTarget(now=0,targetX=560){
 }
 function drawDori(x,y,angle,scale=1,alpha=1){
  const w=148*scale,h=162*scale;ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(angle);
- if(doriReady){if(alpha>.8){ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=22*scale;ctx.shadowOffsetY=13*scale}else{ctx.shadowBlur=0;ctx.shadowOffsetY=0}ctx.drawImage(doriSpriteCanvas,-w/2,-h/2,w,h)}
- else{ctx.fillStyle="#c88d50";ctx.beginPath();ctx.ellipse(0,0,44*scale,36*scale,0,0,TAU);ctx.fill();ctx.fillStyle="#f8e9d3";ctx.beginPath();ctx.ellipse(0,14*scale,25*scale,15*scale,0,0,TAU);ctx.fill()}
+ if(alpha>.8){ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=22*scale;ctx.shadowOffsetY=13*scale}else{ctx.shadowBlur=0;ctx.shadowOffsetY=0}
+ const drawn3D=window.Dori3D?.drawTo2D(ctx,"dori",-w/2,-h/2,w,h,{time:performance.now()/1000,walk:0})===true;
+ if(!drawn3D&&doriReady)ctx.drawImage(doriSpriteCanvas,-w/2,-h/2,w,h);
+ else if(!drawn3D){ctx.fillStyle="#c88d50";ctx.beginPath();ctx.ellipse(0,0,44*scale,36*scale,0,0,TAU);ctx.fill();ctx.fillStyle="#f8e9d3";ctx.beginPath();ctx.ellipse(0,14*scale,25*scale,15*scale,0,0,TAU);ctx.fill()}
  ctx.restore();
 }
 function drawChargeAura(x,y,now){

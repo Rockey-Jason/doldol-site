@@ -1194,16 +1194,15 @@ function drawPlayer(){
   tilt=player.face*-.34;stretchX=1.2;stretchY=.82;bodyY=-2;
  }
  if(player.z>0){stretchY*=.97;bodyY-=Math.min(4,player.z*.025)}
- // Use the exact silhouette and markings traced from the user's supplied Dori drawing.
- if(doriSprite.complete&&doriSprite.naturalWidth){
-  ctx.save();ctx.translate(0,-42+bodyY);ctx.rotate(tilt);ctx.scale(stretchX,stretchY);ctx.translate(0,42-bodyY);
-  ctx.scale(player.face===1?-1:1,1);
-  ctx.drawImage(doriSprite,-40,-84,80,84);
-  ctx.restore();
- }else{
-  ctx.fillStyle="#ffe6a3";ctx.strokeStyle="#242321";ctx.lineWidth=5;
-  ctx.beginPath();ctx.ellipse(0,-42,27,24,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+ // Keep movement, attack pose and hitboxes in the 2D simulation while using the shared 3D plush model for presentation.
+ ctx.save();ctx.translate(0,-42+bodyY);ctx.rotate(tilt);ctx.scale(stretchX,stretchY);ctx.translate(0,42-bodyY);
+ ctx.scale(player.face===1?-1:1,1);
+ const drawn3D=window.Dori3D?.drawTo2D(ctx,"dori",-40,-84,80,84,{time:elapsed,walk:Math.min(1,Math.abs(player.vx)/150),lowQuality:true})===true;
+ if(!drawn3D){
+  if(doriSprite.complete&&doriSprite.naturalWidth)ctx.drawImage(doriSprite,-40,-84,80,84);
+  else{ctx.fillStyle="#ffe6a3";ctx.strokeStyle="#242321";ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,-42,27,24,0,0,Math.PI*2);ctx.fill();ctx.stroke()}
  }
+ ctx.restore();
  ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(0,2,31,5,0,0,Math.PI*2);ctx.fill();
  ctx.restore();
  // Keep attack and skill feedback separate from the character artwork.
@@ -1513,6 +1512,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&mode==="pl
 showStageSelect();refreshLoadoutUI();refreshUI();requestAnimationFrame(loop);syncAccountSave();if(supabaseClient?.auth){supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session?.user?.id&&session.user.id!==cloudUserId){Promise.resolve().then(()=>syncAccountSave())}else if(event==="SIGNED_OUT"){if(cloudWriteTimer){clearTimeout(cloudWriteTimer);cloudWriteTimer=null;persistCloudSave()}cloudUserId=null;cloudSyncReady=true;setCloudMessage("로그인하면 PC·휴대폰에서 진행 상황과 아이템을 공유할 수 있어.")}})}window.addEventListener("pagehide",()=>{if(cloudWriteTimer){clearTimeout(cloudWriteTimer);cloudWriteTimer=null;persistCloudSave()}},{capture:true});document.addEventListener("visibilitychange",()=>{if(!document.hidden&&cloudUserId)Promise.resolve().then(()=>syncAccountSave())});
 })();
 </script>
+<script type="module" src="./assets/js/dori-3d-sprite-renderer.js?v=1"></script>
 <script src="js/dori-text-scale.js?v=20261126-font-scale-stability-1"></script>
 </body>
 </html>

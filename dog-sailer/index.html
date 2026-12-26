@@ -885,17 +885,18 @@ function drawPlayer(){
  const y=groundY-bob;
  ctx.imageSmoothingEnabled=false;ctx.fillStyle=player.boat?'rgba(8,24,31,.24)':'rgba(8,24,31,.30)';
  ctx.beginPath();ctx.ellipse(x,y+2,onFoot?8.5:9,onFoot?2.2:2.6,0,0,Math.PI*2);ctx.fill();
- if(spriteSheetReady){
+ const drawn3D=window.Dori3D?.drawTo2D(ctx,"dori",visualX-16,y-29,32,32,{time:elapsed,walk:onFoot?1:0,direction:player.dir,pixelated:true,lowQuality:true})===true;
+ if(!drawn3D&&spriteSheetReady){
   const row=player.dir==='down'?0:player.dir==='up'?1:player.dir==='left'?2:3;
   const frame=onFoot?Math.floor(walkT*8.8)%4:sailing?Math.floor(elapsed*3.2)%2:(Math.sin(elapsed*1.6)>0.965?1:0);
   ctx.drawImage(spriteSheet,frame*32,row*32,32,32,visualX-16,y-29,32,32);
- }else if(sprite.complete&&sprite.naturalWidth){ctx.drawImage(sprite,visualX-16,y-29,32,32)}
- else{
+ }else if(!drawn3D&&sprite.complete&&sprite.naturalWidth){ctx.drawImage(sprite,visualX-16,y-29,32,32)}
+ else if(!drawn3D){
   ctx.fillStyle='#272a29';ctx.fillRect(x-7,y-10,14,14);ctx.fillStyle='#f4d996';ctx.fillRect(x-5,y-9,10,10);
   ctx.fillStyle='#fff7e5';ctx.fillRect(x-4,y-3,8,6);ctx.fillStyle='#292b2a';ctx.fillRect(x-3,y-4,2,2);ctx.fillRect(x+2,y-4,2,2);ctx.fillRect(x-2,y,4,2)
  }
 }
-function drawBoat(x,y,scale){x=Math.round(x);y=Math.round(y+Math.sin(elapsed*2.1+x*.025)*1.1);scale=scale||1;ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.rotate(Number.isFinite(boat.heading)?boat.heading:0);ctx.fillStyle='#133b4b44';ctx.beginPath();ctx.ellipse(0,7,23,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#634635';ctx.fillRect(-19,-2,38,10);ctx.fillStyle='#bd8d5a';ctx.fillRect(-17,-2,34,4);ctx.fillStyle='#855a40';for(let j=-13;j<16;j+=7)ctx.fillRect(j,1,4,5);ctx.fillStyle='#352e2a';ctx.fillRect(-20,4,40,2);ctx.fillStyle='#55463a';ctx.fillRect(-1,-28,2,28);ctx.fillStyle='#fff0ce';ctx.fillRect(1,-26,12,23);ctx.fillStyle='#d3e7d9';ctx.fillRect(-14,-23,1,19);ctx.fillStyle='#e5d8b8';ctx.fillRect(-15,-24,13,21);ctx.fillStyle='#5b6d66';ctx.fillRect(-13,-22,2,17);ctx.fillStyle='#fff5d6';ctx.fillRect(3,-23,7,2);ctx.restore()}
+function drawBoat(x,y,scale){x=Math.round(x);y=Math.round(y+Math.sin(elapsed*2.1+x*.025)*1.1);scale=scale||1;ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.rotate(Number.isFinite(boat.heading)?boat.heading:0);const drawn3D=window.Dori3D?.drawTo2D(ctx,'boat',-24,-34,48,42,{time:elapsed,lowQuality:true,pixelated:true})===true;if(!drawn3D){ctx.fillStyle='#133b4b44';ctx.beginPath();ctx.ellipse(0,7,23,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#634635';ctx.fillRect(-19,-2,38,10);ctx.fillStyle='#bd8d5a';ctx.fillRect(-17,-2,34,4);ctx.fillStyle='#855a40';for(let j=-13;j<16;j+=7)ctx.fillRect(j,1,4,5);ctx.fillStyle='#352e2a';ctx.fillRect(-20,4,40,2);ctx.fillStyle='#55463a';ctx.fillRect(-1,-28,2,28);ctx.fillStyle='#fff0ce';ctx.fillRect(1,-26,12,23);ctx.fillStyle='#d3e7d9';ctx.fillRect(-14,-23,1,19);ctx.fillStyle='#e5d8b8';ctx.fillRect(-15,-24,13,21);ctx.fillStyle='#5b6d66';ctx.fillRect(-13,-22,2,17);ctx.fillStyle='#fff5d6';ctx.fillRect(3,-23,7,2)}ctx.restore()}
 function drawResourceSprite(item,x,y,scale=1){
  const z=scale,px=(ox,oy,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x+ox*z),Math.round(y+oy*z),Math.max(1,Math.round(w*z)),Math.max(1,Math.round(h*z)))};
  // Small dark backing and bright edge make silhouettes readable on both sand and water.
@@ -1091,6 +1092,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 boot();
 })();
 </script>
+<script type="module" src="../assets/js/dori-3d-sprite-renderer.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body>
 </html>

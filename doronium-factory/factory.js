@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=44";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=45";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=1";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
@@ -18,6 +18,7 @@ import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, adva
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
+import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -258,6 +259,7 @@ function notifyNewMission(q){
  hud.classList.remove("mission-hud-visible");void hud.offsetWidth;hud.classList.add("mission-hud-visible");
 }
 let storySceneIndex=0;
+let storyCinematic3D=null;
 const DORONIUM_PROLOGUE=[
  {art:1,icon:"🏭",eyebrow:"THE FACTORY AWAKENS",title:"버려진 생산 기지가 다시 깨어났습니다",text:"오랫동안 멈춰 있던 산업 단지가 새로운 운영자를 기다리고 있었습니다. 설비와 전력망을 다시 연결하면 도로늄 생산을 시작할 수 있습니다.",speaker:"산업 기록",line:"“시설을 복구하고 생산 라인을 연결하세요. 이곳을 가장 정교한 공장으로 만들어 봅시다.”"},
  {art:2,icon:"🐕",eyebrow:"DORI · THE ORIGINAL SOURCE",title:"돌이가 공장의 첫 생산 파트너가 되었습니다",text:"돌이는 공장 부지 한쪽에서 사람들을 기다리고 있었습니다. 돌이에게서 얻는 특별한 털은 도로늄을 만드는 데 필요한 핵심 원료입니다.",speaker:"운영 매뉴얼",line:"돌이에게 인사하면 돌이 털을 얻을 수 있습니다. 털은 창고에 쌓이고 생산 공정에서 사용됩니다."},
@@ -346,12 +348,19 @@ function showMainMenu(options={}){
  if(document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
  $("main-menu").hidden=false;
  $("story-intro").hidden=true;
+ storyCinematic3D?.setVisible(false);
  updateMainMenu();
 }
 function renderPrologueScene(){
  const scene=DORONIUM_PROLOGUE[storySceneIndex];if(!scene)return;
  const art=$("story-scene-art");
- if(art){art.dataset.scene=String(scene.art);art.setAttribute("aria-label",scene.title+" 장면을 그린 2D 일러스트")}
+ if(art){
+  art.dataset.scene=String(scene.art);
+  art.setAttribute("aria-label",scene.title+" 실시간 3D 시네마틱 장면");
+  if(!storyCinematic3D)storyCinematic3D=createDoroniumStoryCinematic(art);
+  storyCinematic3D.setScene(storySceneIndex);
+  storyCinematic3D.setVisible(true);
+ }
  $("story-scene-eyebrow").textContent=scene.eyebrow;
  $("story-scene-count").textContent="PROLOGUE · "+String(storySceneIndex+1).padStart(2,"0")+" / "+String(DORONIUM_PROLOGUE.length).padStart(2,"0");
  $("story-scene-title").textContent=scene.title;
@@ -402,6 +411,7 @@ function startGameSession(options={}){
 function finishCampaignIntro(){
  const storyOverlay=$("story-intro");
  if(storyOverlay){storyOverlay.hidden=true;storyOverlay.style.display="none";}
+ storyCinematic3D?.setVisible(false);
  S.campaign??={};S.campaign.introSeen=true;S.campaign.prologueVersion=2;
  markStoryViewed();markDirty();
  const action=pendingStoryAction;pendingStoryAction="none";
