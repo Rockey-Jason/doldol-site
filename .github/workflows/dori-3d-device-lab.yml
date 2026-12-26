@@ -9,6 +9,14 @@ on:
       - "dori-3d-device-check.html"
       - "scripts/run-dori-3d-device-lab.mjs"
       - ".github/workflows/dori-3d-device-lab.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "assets/models/**"
+      - "assets/js/dori-3d-sprite-renderer.js"
+      - "dori-3d-device-check.html"
+      - "scripts/run-dori-3d-device-lab.mjs"
+      - ".github/workflows/dori-3d-device-lab.yml"
   workflow_dispatch:
 
 permissions:
