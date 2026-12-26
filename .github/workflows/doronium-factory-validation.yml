@@ -31,6 +31,8 @@ jobs:
           node --check doronium-factory/machine-presentation.test.mjs
           node --check doronium-factory/industrial-machine-models.js
           node --check doronium-factory/industrial-machine-models.test.mjs
+          node --check doronium-factory/premium-asset-models.js
+          node --check doronium-factory/premium-asset-models.test.mjs
           node --check doronium-factory/performance-runtime.js
           node --check doronium-factory/performance-runtime.test.mjs
           grep -q "analyzeFactoryOverview" doronium-factory/factory.js
@@ -68,6 +70,7 @@ jobs:
           node --test doronium-factory/performance-runtime.test.mjs
           node --test doronium-factory/machine-presentation.test.mjs
           node --test doronium-factory/industrial-machine-models.test.mjs
+          node --test doronium-factory/premium-asset-models.test.mjs
           node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
@@ -142,6 +145,8 @@ jobs:
           test -s doronium-factory/delivery-runtime.js
           test -s doronium-factory/delivery-runtime.test.mjs
           test -s doronium-factory/world3d.js
+          test -s doronium-factory/premium-asset-models.js
+          test -s doronium-factory/premium-asset-models.test.mjs
           test -s doronium-factory/assets/industrial-equipment-mini.glb.gz.b64
           test -s doronium-factory/industrial-assets.test.mjs
           test -s doronium-factory/industrial-visual-upgrade.css
