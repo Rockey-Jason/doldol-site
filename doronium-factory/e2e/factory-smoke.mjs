@@ -684,6 +684,20 @@ try {
   assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
   assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The final cargo item must reside in the independent warehouse ownership domain");
 
+  const cargoOwnershipAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoOwnershipFailClosedTest());
+  assert.equal(cargoOwnershipAtomic.created,true,"The ownership fixture must create one physical ground crate");
+  assert.equal(cargoOwnershipAtomic.refusedPickup,true,"A corrupt journal must refuse physical crate pickup");
+  assert.equal(cargoOwnershipAtomic.pickupUnchanged,true,"A refused pickup must leave the crate grounded and uncarried");
+  assert.equal(cargoOwnershipAtomic.picked,true,"The crate must be pickable after the custody journal is restored");
+  assert.equal(cargoOwnershipAtomic.refusedDrop,true,"A corrupt journal must refuse release of a carried crate");
+  assert.equal(cargoOwnershipAtomic.carryUnchanged,true,"A refused release must preserve the carried crate state");
+  assert.equal(cargoOwnershipAtomic.dropped,true,"The crate must be releasable after custody is restored");
+  assert.equal(cargoOwnershipAtomic.finalCarriedBodyId,null,"Successful release must clear the carried slot");
+  assert.equal(cargoOwnershipAtomic.finalBodyCarried,false,"Successful release must leave the crate in the world");
+  assert.equal(cargoOwnershipAtomic.cargoValid,true,"Cargo physics state must remain valid after failed and successful transfers");
+  assert.equal(cargoOwnershipAtomic.custodyValid,true,"Custody journal must remain valid after restoring the valid ledger");
+  assert.equal(cargoOwnershipAtomic.ownership.valid,true,"World ownership must reconcile after physical transfer retries");
+
   const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
   assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
   assert.equal(custodyAtomic.add.count, 0, "A rejected inventory credit must not add aggregate quantity");

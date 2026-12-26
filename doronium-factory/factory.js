@@ -3795,6 +3795,50 @@ move:(dx,dy)=>movePlayer(dx,dy),
   removeFusionMachineForRecoveryTest(){
    S.buildings=S.buildings.filter(b=>b.type!=="fusion");markSceneDirty();updateFusion(STEP);return {status:window.__doroniumFactoryTest.fusionStatus(),toast:document.querySelector("#toast-stack")?.textContent||""};
   },
+  cargoOwnershipFailClosedTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);ensureCustodyLedger(S.runtime);
+    S.paused=false;S.player={...S.player,x:57,y:80,layer:"surface",floor:0};
+    playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    const payload={id:"ironPlate",qty:2,meta:{quality:97,purity:96,synthetic:false,sourceStackIDs:["E2E-CRATE-OWNER"]}};
+    const created=createCargoCrate(S.runtime,payload,{x:57*32,y:12,z:80*32});
+    if(!created.ok)throw new Error("Could not create cargo ownership fixture");
+    const bodyID=created.body.id;
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    if(!recordCustody(payload.id,payload.qty,"MACHINE_OUTPUT:E2E-CARGO","GROUND_DROP","OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs))throw new Error("Could not record initial ground-drop custody");
+    const makeCorrupt=()=>{
+     S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"wood",quantity:1,fromOwner:"WORLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
+     S.runtime.custodyLedger.nextEventID=1;
+    };
+    const validGroundLedger=structuredClone(S.runtime.custodyLedger);
+    makeCorrupt();
+    const refusedPickup=pickUpCargoCrate(bodyID)===false;
+    const afterRefusedPickup=S.runtime.physics.bodies.find(row=>row.id===bodyID);
+    const pickupUnchanged=!!afterRefusedPickup&&!afterRefusedPickup.carried&&S.runtime.physics.carriedBodyId===null;
+    S.runtime.custodyLedger=validGroundLedger;
+    const picked=pickUpCargoCrate(bodyID);
+    const validCarryLedger=structuredClone(S.runtime.custodyLedger);
+    makeCorrupt();
+    const refusedDrop=releaseCarriedCargo(0)===false;
+    const afterRefusedDrop=S.runtime.physics.bodies.find(row=>row.id===bodyID);
+    const carryUnchanged=!!afterRefusedDrop&&afterRefusedDrop.carried&&S.runtime.physics.carriedBodyId===bodyID;
+    S.runtime.custodyLedger=validCarryLedger;
+    const dropped=releaseCarriedCargo(0);
+    const finalBody=S.runtime.physics.bodies.find(row=>row.id===bodyID);
+    return {
+     created:created.ok,refusedPickup,pickupUnchanged,picked,refusedDrop,carryUnchanged,dropped,
+     finalCarriedBodyId:S.runtime.physics.carriedBodyId,finalBodyCarried:!!finalBody?.carried,
+     cargoValid:validateCargoPhysicsState(S.runtime).valid,
+     custodyValid:validateCustodyLedger(S.runtime).valid,
+     ownership:reconcileWorldOwnership(S)
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    syncCargoActionControls();markSceneDirty();renderAll();drawWorld();
+   }
+  },
   async cargoCrateFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
    try{
