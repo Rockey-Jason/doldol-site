@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.rockey.doldolsite",
+    "sha256_cert_fingerprints": ["6D:C4:73:F1:64:63:36:60:CE:29:B3:CA:23:38:9C:CE:95:5E:F1:39:AE:51:D2:AD:20:D3:A4:65:5C:D3:89:A6"]
+  }
+}]
