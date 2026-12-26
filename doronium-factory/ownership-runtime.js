@@ -135,10 +135,12 @@ export function snapshotOwnershipByDomain(state) {
   for (const shipment of Array.isArray(state.deliveryLedger) ? state.deliveryLedger : []) {
     if (!shipment || shipment.status !== "IN_TRANSIT") continue;
     for (const [itemID, quantityValue] of entries(shipment.cargo)) {
+      const meta = shipment.cargoMeta?.[itemID] || {};
       add(domains, "IN_TRANSIT", {
         ownerID: "SHIPMENT:" + String(shipment.claimId || shipment.contractId || "unknown"),
         refID: String(shipment.claimId || shipment.contractId || ""),
-        itemID, quantity: finiteQty(quantityValue)
+        itemID, quantity: finiteQty(quantityValue), quality: meta.quality, purity: meta.purity,
+        synthetic: meta.synthetic, sourceStackIDs: meta.sourceStackIDs
       });
     }
   }
