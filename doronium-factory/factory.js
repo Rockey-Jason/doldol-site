@@ -19,6 +19,7 @@ import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } fro
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
+import { createFactoryMusicController, resolveFactoryMusicTier, FACTORY_MUSIC_THEMES, FACTORY_MUSIC_TRACKS_PER_TIER, FACTORY_MUSIC_TRACK_SECONDS, FACTORY_MUSIC_CROSSFADE_SECONDS } from "./music-runtime.js?v=1";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -67,6 +68,22 @@ const nonNegativeFluid=value=>Math.max(0,Number.isFinite(Number(value))?Number(v
 const fmt = (n)=>Math.floor(Number(n)||0).toLocaleString("ko-KR");
 const short = (n)=>{n=Number(n)||0;return n>=1e9?(n/1e9).toFixed(1)+"B":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":fmt(n)};
 const nowISO=()=>new Date().toISOString();
+function syncFactoryMusicControls(state){
+ const button=$("music-toggle");
+ if(button&&state){
+  const theme=FACTORY_MUSIC_THEMES[state.tier];
+  const title=theme?.titles?.[state.trackIndex]||"도로늄 공장 오리지널 음악";
+  button.style.color=state.enabled?"var(--cyan)":"var(--muted)";
+  button.setAttribute("aria-pressed",state.enabled?"true":"false");
+  button.setAttribute("aria-label","배경 음악 "+(state.enabled?"끄기":"켜기")+" · TIER "+state.tier+" · "+title);
+  button.title="배경 음악 "+(state.enabled?"켜짐":"꺼짐")+" · TIER "+state.tier+" · "+title;
+ }
+ const slider=$("setting-music-volume");
+ const value=$("setting-music-volume-value");
+ if(slider&&state)slider.value=String(Math.round(state.volume*100));
+ if(value&&state)value.textContent=Math.round(state.volume*100)+"%";
+}
+const factoryMusic=createFactoryMusicController({onStateChange:syncFactoryMusicControls});
 const checksumText=(value)=>{let h=0x811c9dc5;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,0x01000193)}return (h>>>0).toString(16).padStart(8,"0")};
 const DIRS=[{x:0,y:-1,name:"북"},{x:1,y:0,name:"동"},{x:0,y:1,name:"남"},{x:-1,y:0,name:"서"}];
 const RESOURCE={
@@ -340,6 +357,7 @@ function updateMainMenu(){
 function showMainMenu(options={}){
  if(gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;
  gameSessionStarted=false;
+ factoryMusic.stop();
  try{screen.orientation?.unlock?.()}catch{}
  syncMobileLandscapeGate();
  clearAdventureInput();
@@ -397,6 +415,7 @@ function startGameSession(options={}){
  requestMobileLandscapeMode();
  $("main-menu").hidden=true;$("story-intro").hidden=true;
  gameSessionStarted=true;
+ factoryMusic.start(resolveFactoryMusicTier(S.research));
  syncMobileLandscapeGate();
  S.paused=options.preservePause?!!savedPauseStateBeforeMenu:false;
  S.campaign??={};if(hasViewedStory())S.campaign.storySeenEver=true;S.campaign.started=true;markDirty();
@@ -767,7 +786,7 @@ function questCheck(){
  if(!finalMission)setTimeout(()=>notifyNewMission(getQuest()),650);
 }
 function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));document.querySelectorAll(".panel-view").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));if(name==="inventory")renderInventory();if(name==="catalog")renderCatalog();if(name==="research")renderResearch();if(name==="mission")renderMissions();if(name==="factory")renderFactory()}
-function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";$("hud-tier").textContent="TIER "+Math.min(7,Math.floor(S.research.length/2));$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";renderDoroniumTutorial();
+function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";const currentMusicTier=resolveFactoryMusicTier(S.research);$("hud-tier").textContent="TIER "+currentMusicTier;factoryMusic.setTier(currentMusicTier);$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";renderDoroniumTutorial();
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=S.activeTool==="axe"?"도끼 장착":"곡괭이 장착";
 }
 function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?'<span class="build-cost-item">'+renderIndustrialItemIcon(b.catalogItemId,22)+'<small>'+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요")+'</small></span>':Object.entries(b.materials||{}).map(([id,n])=>'<span class="build-cost-item">'+renderIndustrialItemIcon(id,20)+'<small>×'+fmt(n)+'</small></span>').join("");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+renderIndustrialItemIcon(b.catalogItemId||("machine_"+b.id),36)+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
@@ -1584,8 +1603,8 @@ function tickResearch(dt,power){
   if(ratio<.8){updateResearchCountdownDisplays();return}
   S.researchProgress+=dt*ratio*Math.min(2,1+(labs.length-1)*.35)*(S.research.includes("automation")?1.15:1);
   if(S.researchProgress>=r.time){
-    S.research.push(r.id);awardResearchTierSkillPoints();S.activeResearch=null;S.researchProgress=0;
-    log("연구 완료 · "+r.name,"good");toast("기술 연구 완료 · "+r.name);
+    S.research.push(r.id);factoryMusic.setTier(resolveFactoryMusicTier(S.research));awardResearchTierSkillPoints();S.activeResearch=null;S.researchProgress=0;
+    log("연구 완료 · "+r.name,"good");toast("기술 연구 완료 · "+r.name);renderHud();
     $("orbit-dialogue").textContent="“"+r.name+" 연구 데이터가 연구소에 등록되었습니다.”";
     playTone(820,.22,"triangle");markDirty();renderResearch();renderBuildList();renderMissions();questCheck();
   }else updateResearchCountdownDisplays();
@@ -2146,7 +2165,10 @@ function updatePerformanceSettingsUI(){
  const status=$("performance-state");if(status)status.className="performance-state "+(stats.state==="부하 감지"?"warning":stats.state==="안정"?"stable":"");
 }
 function settingsModal(){
+ const musicState=factoryMusic.getState();
  const body='<div class="setting-row"><div><strong>효과음</strong><small>건설·채집·연구 알림 소리</small></div><button class="toggle '+(S.settings.sound?"on":"")+'" id="setting-sound"><i></i></button></div>'+
+ '<div class="setting-row"><div><strong>공장 배경 음악</strong><small>기술 단계별 오리지널 5곡 · 약 2분 · 자동 크로스페이드</small></div><button class="toggle '+(musicState.enabled?"on":"")+'" id="setting-music"><i></i></button></div>'+
+ '<div class="setting-row"><div><strong>음악 음량</strong><small>배경 음악 전용 음량</small></div><input id="setting-music-volume" type="range" min="0" max="100" step="1" value="'+Math.round(musicState.volume*100)+'" aria-label="배경 음악 음량"><strong id="setting-music-volume-value">'+Math.round(musicState.volume*100)+'%</strong></div>'+
  '<div class="setting-row"><div><strong>모션 감소</strong><small>UI 전환과 장식 애니메이션을 줄입니다.</small></div><button class="toggle '+(S.settings.reducedMotion?"on":"")+'" id="setting-motion"><i></i></button></div>'+
  '<section class="performance-monitor" id="performance-monitor"><header><div><strong>기기 자동 분석 · 그래픽 자동 조절</strong><small>실시간 프레임 지연에 따라 해상도·그림자·렌더 속도·장식 효과를 조절합니다.</small></div><span class="performance-auto-badge">AUTO</span></header>'+
  '<div class="performance-metrics"><div><small>기기</small><b id="performance-device">분석 중</b></div><div><small>장치 사양</small><b id="performance-hardware">분석 중</b></div><div><small>현재 FPS</small><b id="performance-fps">측정 중</b></div><div><small>목표 FPS</small><b id="performance-target-fps">60 FPS</b></div><div><small>그래픽 품질</small><b id="performance-tier">자동</b></div><div><small>렌더 배율</small><b id="performance-render-scale">—</b></div><div><small>프레임 지연 P95</small><b id="performance-frame-latency">측정 중</b></div><div><small>시뮬레이션 비용</small><b id="performance-simulation-cost">—</b></div><div><small>Draw calls</small><b id="performance-draw-calls">—</b></div></div>'+
@@ -2156,6 +2178,8 @@ function settingsModal(){
  showModal("게임 설정",body,[{label:"닫기",cls:"primary"}]);
  applyMotionPreference();updatePerformanceSettingsUI();
  $("setting-sound").onclick=()=>{S.settings.sound=!S.settings.sound;settingsModal();markDirty()};
+ $("setting-music").onclick=()=>{factoryMusic.setEnabled(!factoryMusic.getState().enabled);settingsModal()};
+ $("setting-music-volume").oninput=event=>factoryMusic.setVolume(Number(event.currentTarget.value)/100);
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
@@ -2255,7 +2279,7 @@ function wireControls(){
  $("overview-toggle").onclick=()=>toggleControlPanel("factory");$("clear-selection").onclick=()=>{selectedBuilding=null;renderMachineDetails();drawWorld()};
  $("pause-sim").onclick=()=>{S.paused=!S.paused;renderHud();markDirty();toast(S.paused?"시뮬레이션 일시정지":"시뮬레이션 재개")};
  $("speed-sim").onclick=()=>{S.simSpeed=S.simSpeed===1?2:S.simSpeed===2?3:1;renderHud();markDirty()};
- $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("settings-open").onclick=settingsModal;$("game-settings-open").onclick=settingsModal;
+ $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("music-toggle")?.addEventListener("click",()=>{factoryMusic.setEnabled(!factoryMusic.getState().enabled);syncFactoryMusicControls(factoryMusic.getState())});$("settings-open").onclick=settingsModal;$("game-settings-open").onclick=settingsModal;
  $("help-toggle").onclick=()=>$("world-help").classList.toggle("hidden");$("map-toggle").onclick=()=>showModal("돌돌행성 지도","<p>현재 탐험 구역은 Factory Valley입니다. 숲·수원지·광맥·돌이 고기 숲을 탐험하고, 지도 위에 생산 시설을 직접 배치하세요.</p><p>지도 좌표는 타일당 32m입니다. 이동은 WASD 또는 빈 타일 클릭, 화면 이동은 드래그, 확대는 휠 또는 +/− 버튼입니다.</p>",[{label:"확인",cls:"primary"}]);
  const card=canvas;
  let pointer=null,mapPointer=null;const activePointers=new Map();
@@ -2939,6 +2963,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    }
   },
   audit:()=>({
+   music:{tier:resolveFactoryMusicTier(S.research),tierCount:FACTORY_MUSIC_THEMES.length,tracksPerTier:FACTORY_MUSIC_TRACKS_PER_TIER,totalTracks:FACTORY_MUSIC_THEMES.length*FACTORY_MUSIC_TRACKS_PER_TIER,trackSeconds:FACTORY_MUSIC_TRACK_SECONDS,crossfadeSeconds:FACTORY_MUSIC_CROSSFADE_SECONDS},
    dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialStarterPlotCount:INDUSTRIAL_STARTER_PLOTS.length,industrialStarterLayoutVersion:S.industrial?.starterLayoutVersion||0,industrialFloorCount:Number(S.industrial?.unlockedFloors)||1,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogLegacySurvivalItemsPresent:["bread","steak","treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","oldAxe","woodAxe","ironAxe","steelAxe","doroniumAxe","woodShovel","ironShovel","steelShovel","doroniumShovel"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogIndustrialCoreItemsPresent:["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
    variantCount:VARIANTS.length,
    uniqueVariants:new Set(VARIANTS).size,
