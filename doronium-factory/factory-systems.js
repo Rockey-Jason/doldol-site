@@ -233,7 +233,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     const target=getBuildingAt(source.x+dir.x,source.y+dir.y,Math.max(0,Math.floor(Number(source.floor)||0)));if(!target)continue;
     if(isBelt(target.type)){
       const id=String(target.uid);if(target.item||reserved.has(id))continue;
-      if(typeof canTransfer==="function"&&!canTransfer({from:source,to:target,item:source.output,belt:true,fromOwner:"BUILDING_OUTPUT:"+String(source.uid),toOwner:"BELT:"+String(target.uid)}))continue;
+      if(typeof canTransfer==="function"&&!canTransfer({from:source,to:target,item:source.output,belt:true,fromOwner:"MACHINE_OUTPUT:"+String(source.uid),toOwner:"BELT:"+String(target.uid)}))continue;
       reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
     }else if(typeof acceptItem==="function"){
       const accepted=acceptItem(target,source.output,source);
@@ -254,8 +254,8 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     ...(acceptance?.custodyRecorded===true?{custodyRecorded:true}:{})
   });
   const transfers=[
-    ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"BUILDING_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER",move.acceptance)),
-    ...completedOutputs.map(move=>custodyTransfer(move.item,"BUILDING_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"BUILDING_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER",move.acceptance))
+    ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"MACHINE_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER",move.acceptance)),
+    ...completedOutputs.map(move=>custodyTransfer(move.item,"MACHINE_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"MACHINE_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER",move.acceptance))
   ].filter(event=>event.itemID&&Number.isSafeInteger(event.quantity)&&event.quantity>0);
   return {beltMoves:completedMoves.length,outputMoves:completedOutputs.length,transfers};
 }
