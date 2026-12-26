@@ -218,7 +218,8 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
       const id=String(target.uid);if(occupied.has(id)||reserved.has(id)){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
       reserved.add(id);moves.push({from:belt,to:target,item:belt.item,belt:true});continue;
     }
-    if(typeof acceptItem==="function"&&acceptItem(target,belt.item,belt))moves.push({from:belt,to:target,item:belt.item,belt:false});
+    const accepted=typeof acceptItem==="function"?acceptItem(target,belt.item,belt):false;
+    if(accepted)moves.push({from:belt,to:target,item:belt.item,belt:false,acceptance:accepted===true?null:accepted});
     else belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);
   }
   const completedMoves=[];
@@ -232,7 +233,10 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     if(isBelt(target.type)){
       const id=String(target.uid);if(target.item||reserved.has(id))continue;
       reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
-    }else if(typeof acceptItem==="function"&&acceptItem(target,source.output,source))outputs.push({source,target,item:source.output,belt:false});
+    }else if(typeof acceptItem==="function"){
+      const accepted=acceptItem(target,source.output,source);
+      if(accepted)outputs.push({source,target,item:source.output,belt:false,acceptance:accepted===true?null:accepted});
+    }
   }
   const completedOutputs=[];
   for(const move of outputs){
@@ -241,10 +245,15 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     move.source.output=null;move.source.completionBuffer=null;move.source.status="IDLE";move.source.outputDir=null;
     completedOutputs.push(move);
   }
-  const custodyTransfer=(item,fromOwner,toOwner,reason)=>({itemID:String(item?.id||""),quantity:Number(item?.qty)||0,fromOwner,toOwner,reason,sourceStackIDs:Array.isArray(item?.meta?.sourceStackIDs)?item.meta.sourceStackIDs:[]});
+  const custodyTransfer=(item,fromOwner,toOwner,reason,acceptance=null)=>({
+    itemID:String(item?.id||""),quantity:Number(item?.qty)||0,fromOwner,
+    toOwner:String(acceptance?.toOwner||toOwner),reason,
+    sourceStackIDs:Array.isArray(item?.meta?.sourceStackIDs)?item.meta.sourceStackIDs:[],
+    ...(acceptance?.custodyRecorded===true?{custodyRecorded:true}:{})
+  });
   const transfers=[
-    ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"BUILDING_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER")),
-    ...completedOutputs.map(move=>custodyTransfer(move.item,"BUILDING_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"BUILDING_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER"))
+    ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"BUILDING_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER",move.acceptance)),
+    ...completedOutputs.map(move=>custodyTransfer(move.item,"BUILDING_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"BUILDING_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER",move.acceptance))
   ].filter(event=>event.itemID&&Number.isSafeInteger(event.quantity)&&event.quantity>0);
   return {beltMoves:completedMoves.length,outputMoves:completedOutputs.length,transfers};
 }
