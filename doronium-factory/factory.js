@@ -1351,33 +1351,63 @@ function recipeSupportsStation(recipe,station){return !!recipe&&(recipe.station=
 function canConsumeRecipe(b,r){return Object.entries(r.inputs).every(([id,n])=>(b.input?.[id]||0)+availableItemCount(S,id)>=n)}
 function consumeRecipe(b,r){
  if(!canConsumeRecipe(b,r))return null;
- const inventoryNeed={};
- for(const[id,n]of Object.entries(r.inputs)){const buffered=Math.min(n,b.input?.[id]||0),remaining=n-buffered;if(remaining>0)inventoryNeed[id]=remaining}
- const ownerID="recipe:"+String(b.uid||b.type),reservations=reserveItemBatch(S,inventoryNeed,ownerID);
+ const inventoryNeed={},bufferNeed={};
+ for(const[id,n]of Object.entries(r.inputs)){
+  const buffered=Math.min(n,b.input?.[id]||0),remaining=n-buffered;
+  if(buffered>0)bufferNeed[id]=buffered;
+  if(remaining>0)inventoryNeed[id]=remaining;
+ }
+ const machineID=String(b.uid||b.type),buildingInputOwner="BUILDING_INPUT:"+machineID,processOwner="MACHINE_PROCESS:"+machineID;
+ for(const[id,quantity]of Object.entries(bufferNeed)){
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner:buildingInputOwner,toOwner:processOwner}))return null;
+ }
+ for(const[id,quantity]of Object.entries(inventoryNeed)){
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner:"INVENTORY",toOwner:processOwner}))return null;
+ }
+ const transaction=captureItemTransaction(b);
+ const ownerID="recipe:"+machineID;
+ const reservations=reserveItemBatch(S,inventoryNeed,ownerID);
  if(!reservations)return null;
  const committed=reservations.length?commitItemReservations(S,reservations):[];
- if(!committed){for(const id of reservations)releaseItemReservation(S,id);return null}
- let qsum=0,psum=0,weight=0,hasSynthetic=false;const sourceStackIDs=[];
- const absorb=m=>{qsum+=m.quality*m.quantity;psum+=m.purity*m.quantity;weight+=m.quantity;hasSynthetic=hasSynthetic||m.synthetic;sourceStackIDs.push(...(m.sourceStackIDs||[]));if(m.runtimeID)sourceStackIDs.push(m.runtimeID)};
- const buildingInputOwner="BUILDING_INPUT:"+String(b.uid||b.type),processOwner="MACHINE_PROCESS:"+String(b.uid||b.type);
- for(const[id,n]of Object.entries(r.inputs)){
-  const fromBuffer=Math.min(n,b.input?.[id]||0);
-  if(fromBuffer>0){
-   const m=b.inputMeta?.[id]||{quality:90,purity:90,synthetic:false},lineage=b.inputStackIDs?.[id]||[];
-   recordCustody(id,fromBuffer,buildingInputOwner,processOwner,"RECIPE_CONSUMPTION",m,lineage);
-   absorb({...m,quantity:fromBuffer,sourceStackIDs:lineage});b.input[id]-=fromBuffer;
-   if(b.input[id]<=0){delete b.input[id];delete b.inputMeta[id];if(b.inputStackIDs)delete b.inputStackIDs[id]}
+ if(!committed){restoreItemTransaction(transaction,b);return null}
+ const committedByItem=new Map();
+ for(const stack of committed){
+  const row=committedByItem.get(stack.itemID)||{quantity:0,quality:0,purity:0,synthetic:false,stackIDs:[]};
+  row.quantity+=stack.quantity;row.quality+=stack.quality*stack.quantity;row.purity+=stack.purity*stack.quantity;
+  row.synthetic=row.synthetic||stack.synthetic;row.stackIDs.push(stack.runtimeID,...(Array.isArray(stack.sourceStackIDs)?stack.sourceStackIDs:[]));committedByItem.set(stack.itemID,row);
+ }
+ for(const[id,quantity]of Object.entries(inventoryNeed)){
+  if((committedByItem.get(id)?.quantity||0)!==quantity){restoreItemTransaction(transaction,b);return null}
+ }
+ let qsum=0,psum=0,weight=0,hasSynthetic=false;
+ const sourceStackIDs=[];
+ const absorb=(meta,quantity,lineage=[])=>{
+  const q=Number(meta?.quality??90),p=Number(meta?.purity??90);
+  qsum+=q*quantity;psum+=p*quantity;weight+=quantity;hasSynthetic=hasSynthetic||!!meta?.synthetic;
+  sourceStackIDs.push(...lineage);
+ };
+ const pending=[];
+ for(const[id,quantity]of Object.entries(bufferNeed)){
+  const meta=b.inputMeta?.[id]||{quality:90,purity:90,synthetic:false};
+  const lineage=b.inputStackIDs?.[id]||[];
+  pending.push({id,quantity,from:buildingInputOwner,to:processOwner,meta,lineage});
+  absorb(meta,quantity,lineage);
+ }
+ for(const[id,row]of committedByItem){
+  const meta={quality:row.quality/row.quantity,purity:row.purity/row.quantity,synthetic:row.synthetic};
+  pending.push({id,quantity:row.quantity,from:"INVENTORY",to:processOwner,meta,lineage:row.stackIDs});
+  absorb(meta,row.quantity,row.stackIDs);
+ }
+ for(const transfer of pending){
+  if(!recordCustody(transfer.id,transfer.quantity,transfer.from,transfer.to,"RECIPE_CONSUMPTION",transfer.meta,transfer.lineage)){
+   restoreItemTransaction(transaction,b);return null;
   }
  }
- const grouped=new Map();
- for(const stack of committed){
-  absorb(stack);
-  const row=grouped.get(stack.itemID)||{quantity:0,quality:0,purity:0,synthetic:false,stackIDs:[]};
-  row.quantity+=stack.quantity;row.quality+=stack.quality*stack.quantity;row.purity+=stack.purity*stack.quantity;
-  row.synthetic=row.synthetic||stack.synthetic;row.stackIDs.push(stack.runtimeID,...(Array.isArray(stack.sourceStackIDs)?stack.sourceStackIDs:[]));grouped.set(stack.itemID,row);
+ for(const[id,quantity]of Object.entries(bufferNeed)){
+  b.input[id]-=quantity;
+  if(b.input[id]<=0){delete b.input[id];delete b.inputMeta[id];if(b.inputStackIDs)delete b.inputStackIDs[id]}
  }
- for(const[id,row]of grouped)recordCustody(id,row.quantity,"INVENTORY",processOwner,"RECIPE_CONSUMPTION",{quality:row.quality/row.quantity,purity:row.purity/row.quantity,synthetic:row.synthetic},row.stackIDs);
- syncLegacyInventory(S);
+ syncLegacyInventory(S);markDirty();
  return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic,sourceStackIDs:[...new Set(sourceStackIDs)]};
 }
 function createOutput(b,id,qty,meta){
