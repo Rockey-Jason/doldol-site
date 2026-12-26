@@ -10,7 +10,7 @@ import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=1";
 import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
-import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs } from "./fusion-runtime.js?v=1";
+import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs, inspectFusionInputAvailability } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=5";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
@@ -663,9 +663,9 @@ function restoreItemTransaction(snapshot,building=null){
  }
  markDirty();
 }
-function withdrawWarehouseToInventory(warehouseID,itemID,qty,quiet=false){
+function withdrawWarehouseToInventory(warehouseID,itemID,qty,quiet=false,allowStack=null){
  const before=captureItemTransaction();
- const result=withdrawWarehouseItems(S,warehouseID,itemID,qty);
+ const result=withdrawWarehouseItems(S,warehouseID,itemID,qty,allowStack?{allowStack}:{});
  if(!result.ok){if(!quiet)toast(result.reason==="INSUFFICIENT_STOCK"?"창고 재고가 부족합니다.":"창고 출고에 실패했습니다.","warn");return false}
  for(const stack of result.stacks){
   const added=addItem(stack.itemID,stack.quantity,{
@@ -702,6 +702,29 @@ function supplyWarehouseItemsForMachine(building,requirements){
   if(remaining>0){restoreItemTransaction(before);return {ok:false,shortages:[{itemID:id,quantity:remaining}],reason:"WAREHOUSE_STOCK_CHANGED"}}
  }
  return {ok:true,items:Object.keys(deficits)};
+}
+function supplyFusionWarehouseInputs(){
+ const audit=inspectFusionInputAvailability(S,VARIANTS);
+ if(!audit.validManifest||!audit.ready)return {ok:false,reason:"INSUFFICIENT_QUALIFIED_STOCK",audit,moved:[]};
+ const moved=[];
+ for(const row of audit.rows){
+  let remaining=Math.max(0,100-row.inventoryEligibleQuantity);
+  if(remaining<=0)continue;
+  const eligible=stack=>stack?.itemID===row.itemID&&Number(stack.quality)>=90&&Number(stack.purity)>=90&&stack.synthetic!==true;
+  for(const warehouse of (S.buildings||[]).filter(building=>building&&["storage","warehouse"].includes(building.type))){
+   if(remaining<=0)break;
+   const warehouseID=String(warehouse.uid||warehouse.type);
+   const available=listWarehouseStacks(S,warehouseID).filter(eligible).reduce((sum,stack)=>sum+Math.max(0,Math.floor(Number(stack.quantity)||0)),0);
+   const amount=Math.min(remaining,available);
+   if(amount<=0)continue;
+   const result=withdrawWarehouseToInventory(warehouseID,row.itemID,amount,true,eligible);
+   if(!result){return {ok:false,reason:"WAREHOUSE_QUALIFIED_TRANSFER_FAILED",audit,moved};}
+   moved.push({warehouseID,itemID:row.itemID,quantity:amount});
+   remaining-=amount;
+  }
+  if(remaining>0)return {ok:false,reason:"WAREHOUSE_QUALIFIED_STOCK_CHANGED",audit,moved};
+ }
+ return {ok:true,reason:null,audit,moved};
 }
 function recordCustody(itemID,quantity,fromOwner,toOwner,reason,meta={},sourceStackIDs=[]){
  return recordCustodyTransfer(S.runtime,{itemID,quantity,fromOwner,toOwner,reason,tick:S.tick,quality:meta?.quality,purity:meta?.purity,synthetic:!!meta?.synthetic,sourceStackIDs});
@@ -1985,7 +2008,7 @@ function tickResearch(dt,power){
     playTone(820,.22,"triangle");markDirty();renderResearch();renderBuildList();renderMissions();questCheck();
   }else updateResearchCountdownDisplays();
  }
-function abortFusionJob(reason){const job=S.fusionJob;if(!job)return;let released=0;if(job.inputCustody==="reserved"){released=releaseFusionInputs(S,job.reservationIDs||[]);syncLegacyInventory(S)}S.fusionJob=null;const detail=released?reason+" · 예약 원료 1,500개를 창고로 반환했습니다.":reason;log("퓨전 중단 · "+detail,"warn");toast(detail,"warn");markDirty();renderFactory();renderInventory()}
+function abortFusionJob(reason){const job=S.fusionJob;if(!job)return;let released=0;if(job.inputCustody==="reserved"){released=releaseFusionInputs(S,job.reservationIDs||[]);syncLegacyInventory(S)}S.fusionJob=null;const detail=released?reason+" · 예약 원료 1,500개를 인벤토리로 반환했습니다.":reason;log("퓨전 중단 · "+detail,"warn");toast(detail,"warn");markDirty();renderFactory();renderInventory()}
 function getFusionReadiness(){
  const fusion=S.buildings.find(x=>x.type==="fusion");
  const cooling=S.buildings.find(x=>x.type==="cooling"||x.type==="catalog_rapid_cooler");
@@ -2000,14 +2023,17 @@ function getFusionReadiness(){
 function fusionDiagnosticsHTML(result){
  const rows=(result?.tests||[]).map(test=>'<div class="machine-buffer"><span>'+(test.passed?"✓ ":"! ")+test.name+'</span><b>'+test.detail+'</b></div>').join("");
  const errors=result?.failures?.length?'<p class="muted-small">미통과 조건 · '+result.failures.join(" / ")+'</p>':'<p class="muted-small">안전 진단이 모두 통과했습니다.</p>';
- return rows+errors;
+ const audit=result?.inputAudit?.length?result.inputAudit:inspectFusionInputAvailability(S,VARIANTS).rows;
+ const enhanced=calculateSkillBonuses(S.skills).hasInfinitySafety;
+ const materialReport=enhanced?'<section class="catalog-machine-recipe"><strong>INFINITY SAFETY · 입력 재료 정밀 검사</strong><div class="machine-buffer"><span>적격 원료</span><b>'+fmt(audit.reduce((sum,row)=>sum+row.eligibleQuantity,0))+' / 1,500</b></div>'+audit.map(row=>'<div class="machine-buffer"><span>'+(RESOURCE[row.itemID]?.name||row.itemID)+'</span><b>'+fmt(row.eligibleQuantity)+'/100 · 창고 '+fmt(row.warehouseEligibleQuantity)+' · Q '+(row.averageQuality===null?"—":Math.round(row.averageQuality))+' / P '+(row.averagePurity===null?"—":Math.round(row.averagePurity))+(row.syntheticQuantity>0?' · 합성 '+fmt(row.syntheticQuantity):'')+'</b></div>').join("")+'</section>':'';
+ return rows+errors+materialReport;
 }
 function runFusionDiagnostics(){
- const result=getFusionReadiness();
- S.fusionDiagnostics={passed:result.passed,tests:result.tests,failures:result.failures,checkedAt:S.seconds};
+ const result=getFusionReadiness(),inputAudit=inspectFusionInputAvailability(S,VARIANTS);
+ S.fusionDiagnostics={passed:result.passed,tests:result.tests,failures:result.failures,inputAudit:inputAudit.rows,checkedAt:S.seconds};
  markDirty();renderMachineDetails();
- showModal("INFINITY FUSION · 안전 진단",fusionDiagnosticsHTML(result),[{label:"확인",cls:"primary"}]);
- return result;
+ showModal("INFINITY FUSION · 안전 진단",fusionDiagnosticsHTML({...result,inputAudit:inputAudit.rows}),[{label:"확인",cls:"primary"}]);
+ return {...result,inputAudit};
 }
 function updateFusion(dt,power=currentPower()){
  if(S.factoryAutomationPaused||!S.fusionJob)return;
@@ -2054,24 +2080,32 @@ function startFusion(){
  const fusion=S.buildings.find(x=>x.type==="fusion");
  if(!fusion){toast("인피니티 퓨전 설비가 필요합니다.","warn");return}
  if(fusion.output){toast("퓨전 설비의 기존 출력물을 먼저 회수하세요.","warn");return}
- const readiness=getFusionReadiness();
- S.fusionDiagnostics={passed:readiness.passed,tests:readiness.tests,failures:readiness.failures,checkedAt:S.seconds};
- if(!readiness.passed){renderMachineDetails();showModal("퓨전 시작 불가 · 안전 조건 미충족",fusionDiagnosticsHTML(readiness),[{label:"확인",cls:"primary"}]);markDirty();return;}
- const invalid=VARIANTS.filter(id=>availableItemCount(S,id)<100||quality(S,id)<90||purity(S,id)<90||synthetic(S,id));
+ const readiness=getFusionReadiness(),inputAudit=inspectFusionInputAvailability(S,VARIANTS);
+ S.fusionDiagnostics={passed:readiness.passed,tests:readiness.tests,failures:readiness.failures,inputAudit:inputAudit.rows,checkedAt:S.seconds};
+ if(!readiness.passed){renderMachineDetails();showModal("퓨전 시작 불가 · 안전 조건 미충족",fusionDiagnosticsHTML({...readiness,inputAudit:inputAudit.rows}),[{label:"확인",cls:"primary"}]);markDirty();return;}
+ const invalid=inputAudit.rows.filter(row=>!row.ready);
  if(invalid.length){
-  const details=invalid.map(id=>(RESOURCE[id]?.name||id)+" · 사용 가능 "+fmt(availableItemCount(S,id))+"/100 · Q "+Math.round(quality(S,id))+" · P "+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":"")).join("<br>");
-  showModal("퓨전 입력 검증 실패","<p>정식 도로늄 15종을 각각 100개씩 준비해야 합니다. 모든 스택은 품질·순도 90 이상, 비합성이어야 합니다.</p><div class='research-requirements'>"+details+"</div>",[{label:"확인",cls:"primary"}]);
+  const details=invalid.map(row=>(RESOURCE[row.itemID]?.name||row.itemID)+" · 적격 "+fmt(row.eligibleQuantity)+"/100 · 전체 "+fmt(row.totalAvailable)+" · 인벤토리 "+fmt(row.inventoryEligibleQuantity)+" · 창고 "+fmt(row.warehouseEligibleQuantity)+" · 낮은 품질 "+fmt(row.lowQualityQuantity)+" · 낮은 순도 "+fmt(row.lowPurityQuantity)+" · 합성 "+fmt(row.syntheticQuantity)).join("<br>");
+  showModal("퓨전 입력 검증 실패","<p>인벤토리와 공장 창고에서 정식 도로늄 15종을 각각 적격 원료 100개씩 확보해야 합니다. 품질·순도 90 이상, 비합성 스택만 사용할 수 있습니다.</p><div class='research-requirements'>"+details+"</div>",[{label:"확인",cls:"primary"}]);
   return;
  }
- showModal("인피니티 퓨전 시작","<p>정식 도로늄 15종 × 100개, 총 1,500개를 예약합니다.</p><p>7단계 목표 전력은 500 / 1,000 / 1,500 / 2,500 / 3,500 / 4,500 / 5,000 kW이며, 이상적인 순수 가동 시간은 260초입니다.</p><p>전력 안정성·압력 센서 교정·비상 냉각 진단을 통과했습니다. 모든 입력은 예약 후 공정 완료 시에만 소비됩니다.</p>",[{label:"취소",cls:"secondary"},{label:"퓨전 시작",cls:"gold",action:()=>{
+ showModal("인피니티 퓨전 시작","<p>인벤토리와 공장 창고에서 정식 도로늄 15종 × 100개, 총 1,500개를 확보해 예약합니다.</p><p>창고 원료는 필요한 수량만 인벤토리로 원자적으로 출고합니다. 적격 스택이 아닌 원료는 출고하지 않습니다.</p><p>7단계 목표 전력은 500 / 1,000 / 1,500 / 2,500 / 3,500 / 4,500 / 5,000 kW이며, 이상적인 순수 가동 시간은 260초입니다.</p><p>예약이나 출고가 실패하면 창고·인벤토리·소유권 기록을 모두 원상 복구합니다. 입력은 공정 완료 시에만 소비됩니다.</p>",[{label:"취소",cls:"secondary"},{label:"퓨전 시작",cls:"gold",action:()=>{
+  const transaction=captureItemTransaction();
+  const sourced=supplyFusionWarehouseInputs();
+  if(!sourced.ok){
+   restoreItemTransaction(transaction);syncLegacyInventory(S);
+   const detail=(sourced.audit?.rows||[]).filter(row=>!row.ready).map(row=>(RESOURCE[row.itemID]?.name||row.itemID)+" "+fmt(row.eligibleQuantity)+"/100").join(" · ");
+   toast("적격 원료의 창고 출고에 실패했습니다. "+(detail||"재고를 다시 확인하세요."),"warn");closeModal();return;
+  }
   const reserved=reserveFusionInputs(S,VARIANTS);
   if(!reserved.ok){
-   const message=reserved.reason==="INPUT_QUALITY_OR_PROVENANCE_REJECTED"?"실제 투입 스택의 품질·순도·합성 여부 검증에 실패했습니다.":"정식 15종 원료를 각 100개씩 확보하거나 예약하는 데 실패했습니다.";
+   restoreItemTransaction(transaction);syncLegacyInventory(S);
+   const message=reserved.reason==="INPUT_QUALITY_OR_PROVENANCE_REJECTED"?"실제 투입 스택의 품질·순도·합성 여부 검증에 실패했습니다. 모든 출고를 되돌렸습니다.":"정식 15종 원료 예약에 실패했습니다. 모든 출고를 되돌렸습니다.";
    toast(message,"warn");closeModal();return;
   }
-  S.fusionJob={stage:0,progress:0,startedAt:S.seconds,inputCustody:"reserved",reservationIDs:reserved.reservationIDs,manifestVersion:2};
+  S.fusionJob={stage:0,progress:0,startedAt:S.seconds,inputCustody:"reserved",reservationIDs:reserved.reservationIDs,manifestVersion:2,warehouseSourced:sourced.moved};
   syncLegacyInventory(S);fusion.temp=25;fusion.pressure=0;
-  log("인피니티 퓨전 시작 · 정식 15종 × 100개 원료 예약 및 잠금");
+  log("인피니티 퓨전 시작 · 인벤토리·창고의 적격 15종 × 100개 원료 예약 및 잠금");
   toast("INFINITY FUSION STARTED");closeModal();markDirty();renderFactory();renderMachineDetails();renderInventory();
  }}]);
 }
