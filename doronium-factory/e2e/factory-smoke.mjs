@@ -136,6 +136,13 @@ try {
     "The live settings panel must expose detected device hardware");
   await menuPage.locator("#modal-x").focus();
   await menuPage.locator("#modal-x").press("Enter");
+  const musicButton=menuPage.locator("#music-toggle");
+  assert.equal(await musicButton.isVisible(),true,"The factory must expose a dedicated background-music control");
+  const musicBefore=await musicButton.getAttribute("aria-pressed");
+  await musicButton.click();
+  assert.equal(await musicButton.getAttribute("aria-pressed"),musicBefore==="true"?"false":"true","The background-music control must toggle independently");
+  await musicButton.click();
+  assert.equal(await musicButton.getAttribute("aria-pressed"),musicBefore,"The background-music control must restore its prior state");
   await menuContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
@@ -314,6 +321,8 @@ try {
   assert.ok(perfAfter.pixelRatio > 0 && perfAfter.pixelRatio <= perfAfter.basePixelRatio, "Adaptive render resolution must remain within device limits");
 
   const audit = await desktop.evaluate(() => window.__doroniumFactoryTest.audit());
+  assert.deepEqual(audit.music,{tier:0,tierCount:8,tracksPerTier:5,totalTracks:40,trackSeconds:120,crossfadeSeconds:7},
+    "The factory must expose eight five-track original soundtrack tiers with two-minute tracks and smooth handoffs");
   assert.equal(audit.dataValidation.valid, true, "All game data references and research dependencies must validate");
   assert.equal(audit.catalogValidation.valid, true, "Every catalogue recipe must resolve all input and output items");
   assert.ok(audit.catalogItemCount >= 240, "The trimmed industrial item, machine and packaging catalogue must remain complete after retiring survival and combat items");
