@@ -3400,6 +3400,42 @@ move:(dx,dy)=>movePlayer(dx,dy),
   removeFusionMachineForRecoveryTest(){
    S.buildings=S.buildings.filter(b=>b.type!=="fusion");markSceneDirty();updateFusion(STEP);return {status:window.__doroniumFactoryTest.fusionStatus(),toast:document.querySelector("#toast-stack")?.textContent||""};
   },
+  cargoCrateFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+    S.inventory={};S.meta={};S.buildings=[];
+    playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:57,y:80,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    const outputMachine={uid:"E2E-CARGO-OUTPUT",type:"smelter",x:56,y:80,dir:1,condition:100,progress:0,input:{},inputMeta:{},output:{id:"ironPlate",qty:3,meta:{quality:96,purity:95,synthetic:false}},status:"OUTPUT_READY"};
+    const storage={uid:"E2E-CARGO-STORAGE",type:"storage",x:57,y:79,dir:1,input:{},status:"IDLE"};
+    S.buildings=[outputMachine,storage];markSceneDirty();renderAll();
+    const created=createCargoFromBuildingOutput(outputMachine);
+    const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies[0];
+    if(!created||!body)throw new Error("Physical crate could not be created from the machine output buffer");
+    drawWorld();
+    const rendered=world3d.inspect();
+    const picked=pickUpCargoCrate(body.id);
+    if(!picked)throw new Error("The player could not pick up the physical cargo crate");
+    const rotated=rotateCargoCrate(S.runtime,body.id,Math.PI/2);
+    updateCarriedCargoAnchor();
+    const held=validateCargoPhysicsState(S.runtime);
+    const inserted=insertCarriedCargoIntoBuilding(storage);
+    const after=ensureCargoPhysicsState(S.runtime);
+    const cargoValidation=validateCargoPhysicsState(S.runtime);
+    const custodyValidation=validateCustodyLedger(S.runtime);
+    const ownershipValidation=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    return {
+     created,crateID:body.id,renderedCount:rendered.cargoCrateCount,renderedIDs:rendered.cargoCrateIDs,
+     picked,rotated,heldValid:held.valid,inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
+     inventoryIronPlate:itemCount("ironPlate"),quality:quality(S,"ironPlate"),purity:purity(S,"ironPlate"),
+     cargoValid:cargoValidation.valid,custodyValid:custodyValidation.valid,ownershipValid:ownershipValidation.valid,
+     ownershipDomains:ownershipValidation.domainCounts
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
+   }
+  },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
    const b={uid:"test-reactor",type:"reactor",x:1,y:1,dir:1,progress:0,input:{},inputMeta:{},output:null,activeMeta:null,temp:25,pressure:0,status:"IDLE"};
