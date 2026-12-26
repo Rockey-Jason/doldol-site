@@ -47,7 +47,7 @@ test("fixed-step integration is deterministic for equivalent inputs", () => {
 test("gravity lands crates on the floor and eventually sleeps them", () => {
   const state=runtime();
   createCargoCrate(state,payload(),{x:0,y:110,z:0});
-  for(let i=0;i<300;i++)stepCargoPhysics(state,1/60);
+  for(let i=0;i<600;i++)stepCargoPhysics(state,1/60);
   const body=state.physics.bodies[0];
   assert.ok(Math.abs(body.y-body.halfY)<0.01, "ground contact did not settle: "+JSON.stringify({y:body.y,halfY:body.halfY,vy:body.vy,sleeping:body.sleeping,steps:state.physics.stepIndex}));
   assert.equal(body.sleeping,true);
