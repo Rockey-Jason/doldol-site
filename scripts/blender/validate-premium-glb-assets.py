@@ -12,6 +12,7 @@ EXPECTED = [
     "engineer-premium.glb",
     "meat-tree-premium.glb",
     "doronium-crystal-premium.glb",
+    "dori-meat-premium.glb",
     "factory-press-premium.glb",
     "boat-premium.glb",
     "coin-premium.glb",
@@ -85,6 +86,8 @@ def validate(path: Path):
         ):
             if required not in names:
                 raise ValueError(f"Dori model is missing named part: {required}")
+    if path.name == "dori-meat-premium.glb" and "Dori_Meat_Heart" not in names:
+        raise ValueError("Dori meat model is missing its named central pod")
     if path.name.startswith("chess-"):
         if not any("Chess_" in name for name in names):
             raise ValueError("chess model has no named chess parts")
