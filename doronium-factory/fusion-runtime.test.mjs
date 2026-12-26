@@ -122,6 +122,21 @@ test("successful fusion commits all 1,500 ingredients exactly once",()=>{
   assert.equal(validateRuntimeState(state).valid,true);
 });
 
+test("fusion reserves eligible natural stacks before earlier ineligible stacks",()=>{
+  const state=makeState(),itemID=IDS[0];
+  addItemStack(state,itemID,10,{quality:89,purity:96,synthetic:false});
+  const eligible=state.runtime.itemStacks.find(stack=>stack.itemID===itemID&&stack.quality===96);
+  const ineligible=state.runtime.itemStacks.find(stack=>stack.itemID===itemID&&stack.quality===89);
+  state.runtime.itemStacks=[ineligible,...state.runtime.itemStacks.filter(stack=>stack!==ineligible)];
+  const result=reserveFusionInputs(state,IDS);
+  assert.equal(result.ok,true);
+  assert.equal(validateFusionReservations(state,IDS,result.reservationIDs),true);
+  const reservation=Object.values(state.runtime.reservations).find(row=>row.itemID===itemID);
+  assert.ok(reservation.allocations.every(row=>row.stackID===eligible.runtimeID),
+    "The reservation must allocate only from qualifying quality/purity/provenance stacks");
+  assert.equal(availableItemCount(state,itemID),15);
+});
+
 test("a low-quality, low-purity or synthetic stack is rejected and reservations roll back",()=>{
   for(const badMeta of [{quality:89,purity:99},{quality:99,purity:89},{quality:99,purity:99,synthetic:true}]){
     const state=makeState();
