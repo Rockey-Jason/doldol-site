@@ -173,3 +173,9 @@ test("Blender GLB parser rejects truncated and non-GLB inputs", () => {
   new DataView(invalid).setUint32(0, 0, true);
   assert.throws(() => parsePremiumGlb(TestTHREE, invalid), /valid GLB/);
 });
+
+
+test("published Blender GLB requests use a fresh cache key", () => {
+  const source = readFileSync(new URL("./dori-3d-sprite-renderer.js", import.meta.url), "utf8");
+  assert.ok(source.includes('config.file + "?v=2"'));
+});
