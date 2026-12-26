@@ -349,7 +349,6 @@ function updateMainMenu(){
 function showMainMenu(options={}){
  if(gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;
  gameSessionStarted=false;
- factoryMusic.stop();
  try{screen.orientation?.unlock?.()}catch{}
  syncMobileLandscapeGate();
  clearAdventureInput();
