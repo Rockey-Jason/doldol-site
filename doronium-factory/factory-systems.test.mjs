@@ -108,11 +108,14 @@ test("conveyor receiver may declare an explicit owner and mark an already-record
 
 test("conveyor ownership transfer preserves full quality, purity, synthetic and packaging metadata",()=>{
  const belt={uid:"belt-quality",type:"belt",x:0,y:0,dir:1,item:{id:"pack1_doronium_normal",qty:2,meta:{quality:97,purity:96,synthetic:false,packaging:{stage:1,barcode:"DF-001"},sourceStackIDs:["IS-31"]}},moveTimer:0};
- const map=new Map([["0,0",belt]]);
+ const receiver={uid:"storage-quality",type:"storage",x:1,y:0};
+ const map=new Map([["0,0",belt],["1,0",receiver]]);
  const result=transferConveyorItems({
-  buildings:[belt],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:type=>type==="belt",
+  buildings:[belt,receiver],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:type=>type==="belt",
   directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.75,
-  acceptItem:()=>false
+  acceptItem:()=>({toOwner:"WAREHOUSE:storage-quality",custodyRecorded:true})
  });
- assert.equal(result.transfers.length,0,"No receiver means no committed owner transfer");
+ assert.equal(result.transfers.length,1);
+ assert.deepEqual(result.transfers[0].meta,{quality:97,purity:96,synthetic:false,packaging:{stage:1,barcode:"DF-001"},sourceStackIDs:["IS-31"]});
+ assert.equal(result.transfers[0].toOwner,"WAREHOUSE:storage-quality");
 });
