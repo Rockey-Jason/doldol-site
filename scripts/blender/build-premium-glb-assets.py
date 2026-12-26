@@ -736,12 +736,17 @@ def make_preview(coll, root, path):
         preview.objects.link(lo)
         lo.location = loc
         lo.rotation_euler = (Vector((0, 0, 0.09)) - lo.location).to_track_quat("-Z", "Y").to_euler()
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
-    scene.eevee.taa_render_samples = 64
-    scene.render.resolution_x = 1200
-    scene.render.resolution_y = 1200
+    # CPU Cycles produces a deterministic headless review preview without
+    # requiring a GPU/EGL context on the GitHub runner.
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 32
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 960
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = True
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
