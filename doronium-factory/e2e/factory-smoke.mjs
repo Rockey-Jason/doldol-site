@@ -683,6 +683,18 @@ try {
   assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
   assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
 
+  const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
+  assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
+  assert.equal(custodyAtomic.add.count, 0, "A rejected inventory credit must not add aggregate quantity");
+  assert.equal(custodyAtomic.add.stacks, 0, "A rejected inventory credit must not create physical ItemStacks");
+  assert.equal(custodyAtomic.take.seeded, true, "The valid seed inventory transfer must succeed");
+  assert.equal(custodyAtomic.take.rejected, true, "Inventory consumption must reject a corrupt custody journal before reservation commit");
+  assert.equal(custodyAtomic.take.countAfter, custodyAtomic.take.countBefore, "A rejected inventory debit must preserve the original quantity");
+  assert.equal(custodyAtomic.take.stackTotal, custodyAtomic.take.countBefore, "A rejected inventory debit must preserve physical stack quantity");
+  assert.equal(custodyAtomic.output.collected, true, "Output collection must fail closed when inventory ownership cannot be recorded");
+  assert.equal(custodyAtomic.output.stillBuffered, true, "A failed output collection must preserve the machine output buffer");
+  assert.equal(custodyAtomic.output.inventory, 0, "A failed output collection must not duplicate inventory");
+
   const warehouseFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.warehouseStorageFlowTest());
   assert.equal(warehouseFlow.firstStage.first, true, "Storage must accept cargo into its own owner domain");
   assert.equal(warehouseFlow.firstStage.rejectedReason, "WAREHOUSE_FULL", "Storage must reject deposits beyond its capacity without partial writes");
