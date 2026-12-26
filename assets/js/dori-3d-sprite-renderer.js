@@ -26,7 +26,7 @@ let models = new Map();
 let rigs = new Map();
 let elapsedOffset = 0;
 
-const DORI_3D_GLTF_ASSETS = Object.freeze({
+export const DORI_3D_GLTF_ASSETS = Object.freeze({
   dori: { file: "dori-plush-premium.glb", scale: 95 },
   engineer: { file: "engineer-premium.glb", scale: 13 },
   "meat-tree": { file: "meat-tree-premium.glb", scale: 9 },
@@ -85,7 +85,7 @@ function readGlbAccessor(document, binary, accessorIndex, asIndices = false) {
   };
 }
 
-function parsePremiumGlb(THREE, arrayBuffer) {
+export function parsePremiumGlb(THREE, arrayBuffer) {
   const view = new DataView(arrayBuffer);
   if (view.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67) {
     throw new Error("Not a valid GLB 2.0 file");
@@ -201,7 +201,7 @@ function parsePremiumGlb(THREE, arrayBuffer) {
   const sceneDefinition = document.scenes?.[sceneIndex];
   const roots = sceneDefinition?.nodes || document.nodes
     .map((node, index) => ({ node, index }))
-    .filter(({ node }) => !document.nodes.some(parent => (parent.children || []).includes(index)))
+    .filter(({ index }) => !document.nodes.some(parent => (parent.children || []).includes(index)))
     .map(({ index }) => index);
   for (const index of roots) result.add(buildNode(index));
   if (!result.children.length) throw new Error("GLB scene contains no root nodes");
