@@ -409,6 +409,9 @@ export function createWorld3D(canvas, getState) {
   const worldRoot = new THREE.Group(); scene.add(worldRoot);
   const terrainChunks = [];
   const machineRoot = new THREE.Group(); scene.add(machineRoot);
+  const cargoRoot = new THREE.Group(); scene.add(cargoRoot);
+  const cargoGroupsById = new Map();
+  const cargoLabelTextures = new Map();
   let cameraCollisionBuildingByCell = new Map();
   const nodeRoot = new THREE.Group(); scene.add(nodeRoot);
   const nodeGroupsByKey = new Map();
@@ -653,7 +656,7 @@ export function createWorld3D(canvas, getState) {
         continue;
       }
       let root=hit.object;
-      while(root&&root.parent!==nodeRoot&&root.parent!==machineRoot&&root.parent!==mineRoot&&root.parent!==worldRoot)root=root.parent;
+      while(root&&root.parent!==nodeRoot&&root.parent!==machineRoot&&root.parent!==mineRoot&&root.parent!==worldRoot&&root.parent!==cargoRoot)root=root.parent;
       if(!root?.userData?.targetKind)continue;
       return {...root.userData.targetKind,...root.userData.cell,distance:hit.distance};
     }
@@ -663,7 +666,7 @@ export function createWorld3D(canvas, getState) {
     raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
     const roots=stateLayerForPicking==="mine"
       ?mineRoot.children
-      :[...(nodeHitMesh&&nodeHitMesh.count?[nodeHitMesh]:[]),...nodeGroupsByKey.values(),...nodeDropGroups.values(),...machineRoot.children,...lockedWallHitMeshes,...(gateHitMesh?[gateHitMesh]:[])];
+      :[...(nodeHitMesh&&nodeHitMesh.count?[nodeHitMesh]:[]),...nodeGroupsByKey.values(),...nodeDropGroups.values(),...machineRoot.children,...[...cargoRoot.children].filter(group=>!group.userData?.carried),...lockedWallHitMeshes,...(gateHitMesh?[gateHitMesh]:[])];
     return resolveTargetHits(raycaster.intersectObjects(roots,true),maxDistance);
   }
   function projectWorldPoint(worldX,worldY,worldZ){
@@ -947,6 +950,66 @@ export function createWorld3D(canvas, getState) {
       if(active.has(id))continue;
       nodeRoot.remove(group);disposeMeatDropGroup(group);nodeDropGroups.delete(id);
     }
+  }
+  function createCargoLabelTexture(itemID){
+    const key=String(itemID||"unknown");
+    if(cargoLabelTextures.has(key))return cargoLabelTextures.get(key);
+    const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#f4f1e8";ctx.fillRect(0,0,512,256);
+    ctx.fillStyle="#17384d";ctx.fillRect(0,0,512,28);ctx.fillRect(0,228,512,28);
+    ctx.strokeStyle="#c69b43";ctx.lineWidth=8;ctx.strokeRect(12,12,488,232);
+    ctx.fillStyle="#17384d";ctx.font="700 38px Arial,sans-serif";ctx.textAlign="center";ctx.fillText("DORONIUM WORKS",256,92);
+    ctx.fillStyle="#324c59";ctx.font="600 31px Arial,sans-serif";ctx.fillText(key.toUpperCase().slice(0,23),256,150);
+    ctx.fillStyle="#607783";ctx.font="22px Arial,sans-serif";ctx.fillText("HANDLE WITH CARE",256,190);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    cargoLabelTextures.set(key,texture);return texture;
+  }
+  function createCargoCrateModel(body){
+    const group=new THREE.Group();group.name="physical-cargo-"+body.id;
+    const wood=mat(0x9a7048,.08,.82),woodLight=mat(0xc49763,.06,.78),darkBand=mat(0x344955,.68,.35),brass=mat(0xd7ad52,.72,.26);
+    const sx=Math.max(4,Number(body.halfX)||11)*2,sy=Math.max(4,Number(body.halfY)||11)*2,sz=Math.max(4,Number(body.halfZ)||11)*2;
+    makeBox(group,0,0,0,sx,sy,sz,wood);
+    for(const x of [-1,1])for(const z of [-1,1])makeBox(group,x*(sx/2-1.5),0,z*(sz/2-1.5),2.4,sy+1.2,2.4,woodLight);
+    for(const y of [-1,1])makeBox(group,0,y*(sy/2-1.3),0,sx+1.2,2.2,sz+1.2,darkBand);
+    for(const x of [-1,1])for(const z of [-1,1])for(const y of [-1,1])makeBox(group,x*(sx/2-1.2),y*(sy/2-1.2),z*(sz/2-1.2),3,2.8,3,brass);
+    const labelTexture=createCargoLabelTexture(body.itemID);
+    const labelMaterial=new THREE.MeshBasicMaterial({map:labelTexture,side:THREE.DoubleSide});
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(sx*.68,sy*.53),labelMaterial);
+    label.position.set(0,0,sz/2+1.25);group.add(label);
+    group.userData={targetKind:{kind:"physicsCrate",bodyId:body.id},bodyID:body.id,carried:!!body.carried,itemID:body.itemID};
+    return group;
+  }
+  function syncCargoCrateModels(state){
+    const active=new Set();
+    const bodies=Array.isArray(state?.physicsBodies)?state.physicsBodies:[];
+    for(const body of bodies){
+      if(!body||typeof body.id!=="string"||!body.itemID)continue;
+      active.add(body.id);
+      let group=cargoGroupsById.get(body.id);
+      if(!group){group=createCargoCrateModel(body);cargoRoot.add(group);cargoGroupsById.set(body.id,group);}
+      group.userData.carried=!!body.carried;
+      if(group.userData.itemID!==body.itemID){
+        cargoRoot.remove(group);disposeCargoCrateModel(group);cargoGroupsById.delete(body.id);
+        group=createCargoCrateModel(body);cargoRoot.add(group);cargoGroupsById.set(body.id,group);
+      }
+      group.position.set(Number(body.x)||0,Number(body.y)||0,Number(body.z)||0);
+      group.rotation.set(0,Number(body.angleY)||0,0);
+      group.visible=true;
+    }
+    for(const [id,group] of cargoGroupsById){
+      if(active.has(id))continue;
+      cargoRoot.remove(group);disposeCargoCrateModel(group);cargoGroupsById.delete(id);
+    }
+  }
+  function disposeCargoCrateModel(group){
+    group.traverse(object=>{
+      if(object.geometry&&object.geometry!==boxGeo)object.geometry.dispose();
+      if(object.material&&object.material!==mats.woodTrunk&&object.material!==mats.trim){
+        const list=Array.isArray(object.material)?object.material:[object.material];
+        for(const material of list){const texture=material.map;if(texture&&!Array.from(cargoLabelTextures.values()).includes(texture))texture.dispose();material.dispose();}
+      }
+    });
   }
   let factoryBuildEpoch=0;
   let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
@@ -1762,10 +1825,11 @@ export function createWorld3D(canvas, getState) {
     const inMine=state.player?.layer==="mine";stateLayerForPicking=inMine?"mine":"surface";
     if(state.visibilityRevision!==lastVisibilityRevision){addSeenNodeModels(state);lastVisibilityRevision=state.visibilityRevision;}
     syncMeatDropModels(state);
+    syncCargoCrateModels(state);
     const selectedMachine=!inMine&&state.selectedBuilding?(state.buildings||[]).find(b=>b.uid===state.selectedBuilding):null;
     selectionRoot.visible=!!selectedMachine;
     if(selectedMachine)selectionRoot.position.set(selectedMachine.x*32,surfaceY(state,selectedMachine.x,selectedMachine.y)+3,selectedMachine.y*32);
-    worldRoot.visible=!inMine;machineRoot.visible=!inMine;nodeRoot.visible=!inMine;mineRoot.visible=inMine;markerRoot.visible=true;
+    worldRoot.visible=!inMine;machineRoot.visible=!inMine;nodeRoot.visible=!inMine;cargoRoot.visible=!inMine;mineRoot.visible=inMine;markerRoot.visible=true;
     const hover=state.hoverCell,showHover=!inMine&&!!hover&&!!(state.selectedBuild||state.selectedLandTool);hoverRoot.visible=showHover;
     if(showHover){const h=surfaceY(state,hover.x,hover.y);hoverRoot.position.set(hover.x*32,h+2.2,hover.y*32);const color=state.canBuildPreview?0x6de4bb:0xf2a46e;hoverFillMaterial.color.setHex(color);hoverEdgeMaterial.color.setHex(color);}
     if(inMine){activeViewMode=state.player?.viewMode==="third"?"third":"first";updateGameCamera(state);if(playerModel)playerModel.visible=activeViewMode!=="first";firstPersonRig.visible=activeViewMode==="first";}
@@ -1883,5 +1947,5 @@ export function createWorld3D(canvas, getState) {
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   applyPerformanceTier(currentTierConfig);
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pickTargetAt,projectWorldPoint,pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,lockedPlotWallMeshes:lockedWallHitMeshes.length,factoryVisualAudit:{...factoryVisualAudit},factoryGateLeafCount:factoryGateLeaves.length,factoryGateProgress:factoryGateLeaves.length?factoryGateLeaves.reduce((sum,leaf)=>sum+leaf.progress,0)/factoryGateLeaves.length:0,factoryGateLeafPositions:factoryGateLeaves.map(leaf=>Number(leaf.group.position.x.toFixed(2))),groundMeatPickupCount:nodeDropGroups.size,groundMeatPickupIDs:[...nodeDropGroups.keys()],cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pickTargetAt,projectWorldPoint,pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,lockedPlotWallMeshes:lockedWallHitMeshes.length,factoryVisualAudit:{...factoryVisualAudit},factoryGateLeafCount:factoryGateLeaves.length,factoryGateProgress:factoryGateLeaves.length?factoryGateLeaves.reduce((sum,leaf)=>sum+leaf.progress,0)/factoryGateLeaves.length:0,factoryGateLeafPositions:factoryGateLeaves.map(leaf=>Number(leaf.group.position.x.toFixed(2))),groundMeatPickupCount:nodeDropGroups.size,groundMeatPickupIDs:[...nodeDropGroups.keys()],cargoCrateCount:cargoGroupsById.size,cargoCrateIDs:[...cargoGroupsById.keys()],carriedCargoCount:[...cargoGroupsById.values()].filter(group=>group.userData?.carried).length,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
 }
