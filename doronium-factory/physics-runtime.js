@@ -205,8 +205,12 @@ function resolveDynamicPair(a, b) {
   if (ox <= 0 || oy <= 0 || oz <= 0) return false;
   const fixedA = !!a.grounded, fixedB = !!b.grounded;
   let axis = "x", penetration = ox, sign = dx >= 0 ? 1 : -1;
-  if (fixedA !== fixedB) {
-    axis = "y"; penetration = oy; sign = dy >= 0 ? 1 : -1;
+  if (fixedA && !fixedB) {
+    // If A is the floor-supported base, always resolve B upward—even if the
+    // previous frame allowed B to cross its center and appear below A.
+    axis = "y"; penetration = oy; sign = -1;
+  } else if (!fixedA && fixedB) {
+    axis = "y"; penetration = oy; sign = 1;
   } else {
     if (oy <= penetration) { axis = "y"; penetration = oy; sign = dy >= 0 ? 1 : -1; }
     if (oz < penetration && oz < oy) { axis = "z"; penetration = oz; sign = dz >= 0 ? 1 : -1; }
