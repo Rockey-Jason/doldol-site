@@ -885,7 +885,7 @@ function drawPlayer(){
  const y=groundY-bob;
  ctx.imageSmoothingEnabled=false;ctx.fillStyle=player.boat?'rgba(8,24,31,.24)':'rgba(8,24,31,.30)';
  ctx.beginPath();ctx.ellipse(x,y+2,onFoot?8.5:9,onFoot?2.2:2.6,0,0,Math.PI*2);ctx.fill();
- const drawn3D=window.Dori3D?.drawTo2D(ctx,"dori",visualX-16,y-29,32,32,{time:elapsed,walk:onFoot?1:0,pixelated:true,lowQuality:true})===true;
+ const drawn3D=window.Dori3D?.drawTo2D(ctx,"dori",visualX-16,y-29,32,32,{time:elapsed,walk:onFoot?1:0,direction:player.dir,pixelated:true,lowQuality:true})===true;
  if(!drawn3D&&spriteSheetReady){
   const row=player.dir==='down'?0:player.dir==='up'?1:player.dir==='left'?2:3;
   const frame=onFoot?Math.floor(walkT*8.8)%4:sailing?Math.floor(elapsed*3.2)%2:(Math.sin(elapsed*1.6)>0.965?1:0);
