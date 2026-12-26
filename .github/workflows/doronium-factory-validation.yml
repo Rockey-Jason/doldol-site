@@ -207,7 +207,7 @@ jobs:
           grep -q 'meatTreeDropFlowTest' doronium-factory/factory.js
           grep -q 'meatTreeDropFlowTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'Native mouse clicks are enabled' doronium-factory/factory.js
-          grep -q 'factory.css?v=33' doronium-factory/index.html
+          grep -q 'factory.css?v=34' doronium-factory/index.html
           grep -q 'transform:none!important' doronium-factory/factory.css
           grep -q 'height:100dvh!important' doronium-factory/factory.css
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
