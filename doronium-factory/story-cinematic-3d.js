@@ -456,6 +456,7 @@ export function createDoroniumStoryCinematic(container, options = {}) {
       } else {
         window.addEventListener("resize", resize);
       }
+      resize();
       if (isVisible) start();
     }).catch(error => {
       initialized = false;
