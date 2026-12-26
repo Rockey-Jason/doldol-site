@@ -222,7 +222,7 @@ async function loadPremiumGlb(kind) {
   if (!config) return false;
   if (glbLoads.has(kind)) return glbLoads.get(kind);
   const load = (async () => {
-    const url = new URL("../models/" + config.file + "?v=1", import.meta.url);
+    const url = new URL("../models/" + config.file + "?v=2", import.meta.url);
     const response = await fetch(url, { cache: "force-cache" });
     if (!response.ok) throw new Error("GLB request failed: " + response.status);
     const asset = parsePremiumGlb(THREE, await response.arrayBuffer());
