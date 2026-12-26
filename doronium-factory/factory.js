@@ -1325,7 +1325,8 @@ function setViewMode(mode){
  $("app-layout").classList.toggle("adventure-active",next!=="map");
  $("world-frame").classList.toggle("adventure-active",next!=="map");
  if($("adventure-crosshair"))$("adventure-crosshair").hidden=next==="map";
- if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>화물: E 집기/시설 투입 · Z 내려놓기 · Q 던지기 · R 회전</span><span>마우스 시점 회전 · 좌클릭 채집/사용 · V 시점 전환 · M 지도 · B/O/I/C/T/J 메뉴</span>";
+ syncCargoActionControls();
+ if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>화물: E 집기/투입 · Z/Q/R 조작 (모바일은 화물 버튼 표시)</span><span>마우스 시점 회전 · 좌클릭 채집/사용 · V 시점 전환 · M 지도 · B/O/I/C/T/J 메뉴</span>";
  renderHud();drawWorld();markDirty();
 }
 function isAdventureCellFree(x,z,allowCurrentCell=true){
@@ -1433,6 +1434,7 @@ function updatePlayerMotion(dt){
  adventureHudClock+=dt;if(adventureHudClock>.15){adventureHudClock=0;updateAdventureHud()}
 }
 function updateAdventureHud(){
+ syncCargoActionControls();
  const target=world3d.pickTarget(190);adventureTarget=target;
  renderMeatTreeStatus(target);
  const geology=S.player.layer==="mine"?mineGeologyForLevel(S.player.mineLevel):null;
@@ -1508,13 +1510,28 @@ function createCargoFromBuildingOutput(building){
  markDirty();renderMachineDetails();renderInventory();drawWorld();
  return true;
 }
+function syncCargoActionControls(){
+ const root=$("cargo-action-controls"),status=$("cargo-action-status");
+ if(!root)return;
+ const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
+ const body=id?physics.bodies.find(row=>row.id===id):null;
+ const visible=!!body&&gameSessionStarted&&adventureMode()&&S.player.layer!=="mine";
+ root.hidden=!visible;
+ if(status)status.textContent=body?(RESOURCE[body.itemID]?.name||body.itemID)+" × "+fmt(body.quantity):"화물 운반 중";
+ for(const [buttonID,label] of [["cargo-drop-button","화물 상자 내려놓기"],["cargo-throw-button","화물 상자 던지기"],["cargo-rotate-button","화물 상자 90도 회전"]]){
+  const button=$(buttonID);if(!button)continue;
+  button.disabled=!visible;
+  button.setAttribute("aria-label",label);
+ }
+ return visible;
+}
 function pickUpCargoCrate(bodyId){
  const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===bodyId);
  if(!body)return false;
  if(physics.carriedBodyId){toast("이미 화물 상자를 들고 있습니다. Z 키로 내려놓거나 Q 키로 던지세요.","warn");return false}
  if(!setCargoCarried(S.runtime,bodyId,true))return false;
  recordCustody(body.itemID,body.quantity,"GROUND_DROP","CARRIED","CRATE_PICKUP",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
- updateCarriedCargoAnchor();markDirty();drawWorld();
+ updateCarriedCargoAnchor();syncCargoActionControls();markDirty();drawWorld();
  toast((RESOURCE[body.itemID]?.name||body.itemID)+" "+fmt(body.quantity)+"개 상자 운반 중 · Z 내려놓기 / Q 던지기 / R 회전");
  return true;
 }
@@ -1535,7 +1552,7 @@ function releaseCarriedCargo(throwForce=0){
   toast("화물 상자를 바닥에 내려놓았습니다.");
  }
  recordCustody(body.itemID,body.quantity,"CARRIED","GROUND_DROP",throwForce>0?"CRATE_THROW":"CRATE_SET_DOWN",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
- markDirty();drawWorld();return true;
+ syncCargoActionControls();markDirty();drawWorld();return true;
 }
 function insertCarriedCargoIntoBuilding(building){
  const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
@@ -1559,7 +1576,7 @@ function insertCarriedCargoIntoBuilding(building){
   recordCustody(body.itemID,body.quantity,sourceOwner,destination,"CARRIED_CRATE_INSERT",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
  }
  removeCargoCrate(S.runtime,body.id);
- markDirty();renderAll();drawWorld();
+ syncCargoActionControls();markDirty();renderAll();drawWorld();
  toast((RESOURCE[payload.id]?.name||payload.id)+" 상자 "+fmt(payload.qty)+"개 투입 완료");
  return true;
 }
@@ -2530,6 +2547,25 @@ function wireControls(){
   });
  };
  bindAdventureButton("action-button",performAdventureAction);
+ const bindCargoButton=(id,action)=>{
+  const button=$(id);if(!button)return;
+  button.addEventListener("click",event=>{
+   event.preventDefault();event.stopPropagation();
+   if(!ensureCargoPhysicsState(S.runtime).carriedBodyId)return;
+   if(document.pointerLockElement===canvas)document.exitPointerLock();
+   action();
+   syncCargoActionControls();
+  });
+ };
+ bindCargoButton("cargo-drop-button",()=>releaseCarriedCargo(0));
+ bindCargoButton("cargo-throw-button",()=>releaseCarriedCargo(1100));
+ bindCargoButton("cargo-rotate-button",()=>{
+  const id=ensureCargoPhysicsState(S.runtime).carriedBodyId;
+  if(!id)return;
+  rotateCargoCrate(S.runtime,id,Math.PI/2);
+  updateCarriedCargoAnchor();markDirty();drawWorld();
+ });
+ syncCargoActionControls();
  $("jump-button").addEventListener("pointerdown",e=>{e.preventDefault();adventureKeys.add(" ")});
  $("jump-button").addEventListener("pointerup",()=>adventureKeys.delete(" "));
  $("jump-button").addEventListener("pointercancel",()=>adventureKeys.delete(" "));
