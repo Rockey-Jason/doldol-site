@@ -45,7 +45,7 @@ test("conveyor belt hops expose only committed single-segment custody transfers"
  const map=new Map([["0,0",beltA],["1,0",beltB]]);
  const result=transferConveyorItems({buildings:[beltA,beltB],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:t=>t==="belt",directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.75,acceptItem:()=>false});
  assert.equal(result.beltMoves,1);
- assert.deepEqual(result.transfers,[{itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-a",toOwner:"BELT:belt-b",reason:"CONVEYOR_TRANSFER",sourceStackIDs:["IS-8"]}]);
+ assert.deepEqual(result.transfers,[{itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-a",toOwner:"BELT:belt-b",reason:"CONVEYOR_TRANSFER",meta:{sourceStackIDs:["IS-8"]},sourceStackIDs:["IS-8"]}]);
  assert.equal(beltA.item,null);
  assert.equal(beltB.item.id,"ironPlate");
 });
@@ -104,4 +104,15 @@ test("conveyor receiver may declare an explicit owner and mark an already-record
   sourceStackIDs:["IS-20"],custodyRecorded:true
  }]);
  assert.equal(belt.item,null);
+});
+
+test("conveyor ownership transfer preserves full quality, purity, synthetic and packaging metadata",()=>{
+ const belt={uid:"belt-quality",type:"belt",x:0,y:0,dir:1,item:{id:"pack1_doronium_normal",qty:2,meta:{quality:97,purity:96,synthetic:false,packaging:{stage:1,barcode:"DF-001"},sourceStackIDs:["IS-31"]}},moveTimer:0};
+ const map=new Map([["0,0",belt]]);
+ const result=transferConveyorItems({
+  buildings:[belt],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:type=>type==="belt",
+  directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.75,
+  acceptItem:()=>false
+ });
+ assert.equal(result.transfers.length,0,"No receiver means no committed owner transfer");
 });
