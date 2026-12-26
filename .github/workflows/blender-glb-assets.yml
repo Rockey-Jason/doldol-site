@@ -40,20 +40,20 @@ jobs:
             libxxf86vm1 libxcursor1 libxinerama1
           sudo rm -rf /var/lib/apt/lists/*
 
-      - name: Download verified Blender 5.2.6 LTS
+      - name: Download verified Blender 5.2.5 LTS
         shell: bash
         run: |
           set -euo pipefail
           BASE="https://download.blender.org/release/Blender5.2"
-          ARCHIVE="blender-5.2.6-linux-x64.tar.xz"
+          ARCHIVE="blender-5.2.5-linux-x64.tar.xz"
           curl -fL --retry 3 --retry-delay 2 "$BASE/$ARCHIVE" -o "$ARCHIVE"
-          curl -fL --retry 3 --retry-delay 2 "$BASE/blender-5.2.6.sha256" -o blender.sha256
+          curl -fL --retry 3 --retry-delay 2 "$BASE/blender-5.2.5.sha256" -o blender.sha256
           EXPECTED="$(grep "$ARCHIVE" blender.sha256 | head -n 1 | awk '{print $1}')"
           test -n "$EXPECTED"
           printf '%s  %s\n' "$EXPECTED" "$ARCHIVE" | sha256sum --check -
           tar -xJf "$ARCHIVE"
-          echo "BLENDER_BIN=$PWD/blender-5.2.6-linux-x64/blender" >> "$GITHUB_ENV"
-          "$PWD/blender-5.2.6-linux-x64/blender" --background --version | head -n 3
+          echo "BLENDER_BIN=$PWD/blender-5.2.5-linux-x64/blender" >> "$GITHUB_ENV"
+          "$PWD/blender-5.2.5-linux-x64/blender" --background --version | head -n 3
 
       - name: Compile Blender authoring scripts
         run: python3 -m py_compile scripts/blender/*.py
