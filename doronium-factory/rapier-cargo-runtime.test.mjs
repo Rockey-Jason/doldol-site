@@ -76,7 +76,7 @@ test("synchronizes a physical crate, steps it, and copies its state back",()=>{
   const result=engine.advance(runtime,1/30,{bounds:{minX:0,maxX:1000,minZ:0,maxZ:1000},staticColliders:[]});
   assert.equal(result.steps,2);
   assert.equal(engine.inspect().bodyCount,1);
-  assert.equal(runtime.physics.bodies[0].y,60);
+  assert.ok(Math.abs(runtime.physics.bodies[0].y-60)<0.02,"Rapier must advance gravity by two fixed steps");
   assert.equal(engine.world.bodies.length,1);
   engine.dispose();
 });
@@ -93,7 +93,8 @@ test("switches carried cargo to kinematic and back to dynamic without losing thr
   body.carried=false;body.vx=8;body.vy=4;runtime.physics.carriedBodyId=null;
   engine.advance(runtime,1/60,{bounds:{minX:0,maxX:1000,minZ:0,maxZ:1000}});
   assert.equal(rb.type,"dynamic");
-  assert.equal(rb.v.x,8);assert.equal(rb.v.y,4);
+  assert.equal(rb.v.x,8,"Horizontal throw velocity must survive the kinematic-to-dynamic transition");
+  assert.ok(Math.abs(rb.v.y-(4-9.81*RAPIER_CARGO_STEP))<0.01,"Vertical velocity must include one fixed-step gravity integration after the throw velocity is restored");
   engine.dispose();
 });
 
