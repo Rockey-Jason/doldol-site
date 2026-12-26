@@ -84,6 +84,7 @@ function syncFactoryMusicControls(state){
  if(value&&state)value.textContent=Math.round(state.volume*100)+"%";
 }
 const factoryMusic=createFactoryMusicController({onStateChange:syncFactoryMusicControls});
+syncFactoryMusicControls(factoryMusic.getState());
 const checksumText=(value)=>{let h=0x811c9dc5;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,0x01000193)}return (h>>>0).toString(16).padStart(8,"0")};
 const DIRS=[{x:0,y:-1,name:"북"},{x:1,y:0,name:"동"},{x:0,y:1,name:"남"},{x:-1,y:0,name:"서"}];
 const RESOURCE={
