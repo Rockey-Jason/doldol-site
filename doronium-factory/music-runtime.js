@@ -389,7 +389,8 @@ export function createFactoryMusicController(options={}) {
     return true;
   }
   function setVolume(volume) {
-    state.volume=Math.max(0,Math.min(1,Number(volume)||0));persist();
+    const requested=Number(volume);
+    state.volume=Math.max(0.05,Math.min(1,Number.isFinite(requested)?requested:state.volume));persist();
     if(context&&master)applyMaster(state.volume,0.18);
     notify();return state.volume;
   }
