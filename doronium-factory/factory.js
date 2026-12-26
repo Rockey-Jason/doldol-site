@@ -1577,11 +1577,12 @@ function updateCarriedCargoAnchor(){
  body.y=floor+Math.max(0,Math.floor(Number(S.player.floor)||0))*38+42+(Number(playerMotion.y)||0);
  body.z=playerMotion.z*32+forwardZ*39;
  body.angleY=(Number(playerMotion.yaw)||0)+(Number(body.carryYawOffset)||0);
+ const halfYaw=body.angleY*.5;body.rotationQuat={x:0,y:Math.sin(halfYaw),z:0,w:Math.cos(halfYaw)};
  body.vx=body.vy=body.vz=body.angularVelocityY=0;
  body.sleeping=false;body.sleepTime=0;
  return true;
 }
-async function createCargoFromBuildingOutput(building){
+async async function createCargoFromBuildingOutput(building){
  if(!building?.output)return false;
  if(world3d.backend!=="webgl"){toast("실제 3D 화물 운반은 WebGL 3D 모드에서 사용할 수 있습니다.","warn");return false}
  toast("실물 화물 물리 엔진을 준비하고 있습니다…");
@@ -3583,7 +3584,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const thrown=releaseCarriedCargo(1100);
     const thrownBody=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===body.id);
     const throwSpeed=thrownBody?Math.hypot(thrownBody.vx,thrownBody.vy,thrownBody.vz):0;
-    stepCargoPhysics(S.runtime,.1,cargoPhysicsEnvironment());
+    advanceCargoPhysics(.1);
     const recovered=pickUpCargoCrate(body.id);
     playerMotion.x=57;playerMotion.z=80;S.player.x=57;S.player.y=80;
     updateCarriedCargoAnchor();
@@ -3598,7 +3599,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
      inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
      inventoryIronPlate:itemCount("ironPlate"),warehouseIronPlate:warehouseItemCount(S,String(storage.uid),"ironPlate"),warehouseUsed:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(storage.uid)]),quality:quality(S,"ironPlate"),purity:purity(S,"ironPlate"),
      cargoValid:cargoValidation.valid,custodyValid:custodyValidation.valid,ownershipValid:ownershipValidation.valid,
-     ownershipDomains:ownershipValidation.domainCounts
+     ownershipDomains:ownershipValidation.domainCounts,physicsBackend:cargoPhysicsStatus().backend,physicsStatus:cargoPhysicsStatus()
     };
    }finally{
     S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
@@ -3616,7 +3617,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    if(!created.ok)throw new Error("Could not prepare mobile cargo control crate");
    const picked=pickUpCargoCrate(created.body.id);
    setViewMode("first");syncCargoActionControls();drawWorld();
-   return {bodyId:created.body.id,picked,visible:!$("cargo-action-controls").hidden,hidden:$("cargo-action-controls").hidden};
+   return {bodyId:created.body.id,picked,visible:!$("cargo-action-controls").hidden,hidden:$("cargo-action-controls").hidden,physicsBackend:cargoPhysicsStatus().backend,physicsStatus:cargoPhysicsStatus()};
   },
   repickCargoTouchControlsTest(){
    const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId)||physics.bodies[0];
