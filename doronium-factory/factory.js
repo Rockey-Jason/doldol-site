@@ -674,7 +674,7 @@ function recordCustody(itemID,quantity,fromOwner,toOwner,reason,meta={},sourceSt
  return recordCustodyTransfer(S.runtime,{itemID,quantity,fromOwner,toOwner,reason,tick:S.tick,quality:meta?.quality,purity:meta?.purity,synthetic:!!meta?.synthetic,sourceStackIDs});
 }
 function addItem(id,qty,meta={},record=true,custodyFrom=null){
- if(!RESOURCE[id]||qty<=0)return;
+ if((!RESOURCE[id]&&!CATALOG_ITEMS[id])||qty<=0)return;
  ensureItemStacks(S);addItemStack(S,id,qty,meta);syncLegacyInventory(S);
  recordCustody(id,qty,custodyFrom||(record?"WORLD":"SYSTEM"),"INVENTORY",record?"RESOURCE_ACQUISITION":(custodyFrom?"OWNER_TRANSFER":"SYSTEM_CREDIT"),meta,meta?.sourceStackIDs||meta?.lineageStackIDs||[]);
  if(record)S.stats.produced[id]=(S.stats.produced[id]||0)+qty;
@@ -3596,7 +3596,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
      created,crateID:body.id,renderedCount:rendered.cargoCrateCount,renderedIDs:rendered.cargoCrateIDs,
      picked,rotated,heldValid:held.valid,dropped,droppedState,repicked,thrown,throwSpeed,recovered,
      inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
-     inventoryIronPlate:itemCount("ironPlate"),quality:quality(S,"ironPlate"),purity:purity(S,"ironPlate"),
+     inventoryIronPlate:itemCount("ironPlate"),warehouseIronPlate:warehouseItemCount(S,String(storage.uid),"ironPlate"),warehouseUsed:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(storage.uid)]),quality:quality(S,"ironPlate"),purity:purity(S,"ironPlate"),
      cargoValid:cargoValidation.valid,custodyValid:custodyValidation.valid,ownershipValid:ownershipValidation.valid,
      ownershipDomains:ownershipValidation.domainCounts
     };
@@ -3630,6 +3630,39 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const body=(bodyID&&physics.bodies.find(row=>row.id===bodyID))||
     physics.bodies.find(row=>row.id===physics.carriedBodyId)||physics.bodies[0]||null;
    return {visible:!$("cargo-action-controls")?.hidden,carriedBodyId:physics.carriedBodyId,bodyID:body?.id||null,carried:!!body?.carried,angleY:body?.angleY??null,velocity:body?{x:body.vx,y:body.vy,z:body.vz}:null};
+  },
+  warehouseStorageFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);S.inventory={};S.meta={};S.buildings=[];
+    const storage={uid:"E2E-WAREHOUSE-UI",type:"storage",x:57,y:80,dir:1,condition:100,status:"IDLE",storageCapacity:5,input:{}};
+    S.buildings=[storage];markSceneDirty();
+    const first=acceptFactoryLogisticsItem(storage,{id:"ironPlate",qty:3,meta:{quality:96,purity:95,synthetic:false,sourceStackIDs:["E2E-ORIGIN-STACK"]}},{uid:"E2E-FEED-BELT",type:"belt"});
+    const rejected=acceptFactoryLogisticsItem(storage,{id:"ironPlate",qty:3,meta:{quality:90,purity:90,synthetic:false}},{uid:"E2E-SECOND-BELT",type:"belt"});
+    selectedBuilding=storage.uid;renderMachineDetails();
+    const panelVisible=!!$("machine-details")?.querySelector(".warehouse-stock-panel");
+    const rowVisible=!!$("machine-details")?.querySelector('[data-warehouse-withdraw="ironPlate"]');
+    $("machine-details")?.querySelector('[data-warehouse-withdraw="ironPlate"]')?.click();
+    const manuallyWithdrawn=itemCount("ironPlate")===3&&warehouseItemCount(S,storage.uid,"ironPlate")===0;
+    const inventoryStacks=S.runtime.itemStacks.filter(stack=>stack.itemID==="ironPlate");
+    const metadataPreserved=inventoryStacks.length===1&&inventoryStacks[0].quality===96&&inventoryStacks[0].purity===95&&inventoryStacks[0].synthetic===false&&inventoryStacks[0].sourceStackIDs.includes("E2E-ORIGIN-STACK");
+    const firstStage={first,rejectedReason:storage.lastStorageError||null,used:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[storage.uid]),panelVisible,rowVisible,manuallyWithdrawn,metadataPreserved};
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);S.inventory={};S.meta={};
+    const store={uid:"E2E-WAREHOUSE-SUPPLY",type:"warehouse",x:56,y:80,dir:1,condition:100,status:"IDLE"};
+    const smelter={uid:"E2E-WAREHOUSE-SMELTER",type:"smelter",x:57,y:80,dir:1,condition:100,status:"IDLE",input:{},inputMeta:{},output:null,progress:0};
+    S.buildings=[store,smelter];const recipe=recipeFor(smelter);
+    for(const [id,qty] of Object.entries(recipe.inputs||{})){
+     const accepted=acceptFactoryLogisticsItem(store,{id,qty,meta:{quality:94,purity:93,synthetic:false,sourceStackIDs:["SUPPLY-"+id]}},{uid:"E2E-SUPPLY-BELT",type:"belt"});
+     if(!accepted)throw new Error("Warehouse could not accept machine input "+id);
+    }
+    const before=warehouseTotals(S);
+    supplyMachine(smelter);
+    const supplied=Object.entries(recipe.inputs||{}).every(([id,qty])=>(smelter.input?.[id]||0)===qty);
+    const warehouseAfter=warehouseTotals(S);
+    const ownership=reconcileWorldOwnership(S);
+    const custody=validateCustodyLedger(S.runtime);
+    return {firstStage,supply:{recipe:recipe.id||recipe.name,before,supplied,input:{...smelter.input},warehouseAfter,inventory:Object.fromEntries(Object.keys(recipe.inputs||{}).map(id=>[id,itemCount(id)])),ownershipValid:ownership.valid,custodyValid:custody.valid,ownershipDomains:ownership.snapshot.domains.WAREHOUSE_STORAGE.length}};
+   }finally{S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
   },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
