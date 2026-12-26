@@ -101,7 +101,7 @@ test("conveyor receiver may declare an explicit owner and mark an already-record
  assert.deepEqual(result.transfers,[{
   itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-storage-source",
   toOwner:"WAREHOUSE:warehouse-9",reason:"CONVEYOR_TRANSFER",
-  sourceStackIDs:["IS-20"],custodyRecorded:true
+  meta:{sourceStackIDs:["IS-20"]},sourceStackIDs:["IS-20"],custodyRecorded:true
  }]);
  assert.equal(belt.item,null);
 });
