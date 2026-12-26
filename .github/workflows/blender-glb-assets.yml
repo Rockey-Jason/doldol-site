@@ -44,10 +44,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BASE="https://download.blender.org/release/Blender5.2"
+          BASE="https://mirror.blender.org/release/Blender5.2"
           ARCHIVE="blender-5.2.5-linux-x64.tar.xz"
-          curl -fL --retry 3 --retry-delay 2 "$BASE/$ARCHIVE" -o "$ARCHIVE"
-          curl -fL --retry 3 --retry-delay 2 "$BASE/blender-5.2.5.sha256" -o blender.sha256
+          curl -fL -A "Mozilla/5.0 Dori-GLB-CI" --retry 3 --retry-delay 2 "$BASE/$ARCHIVE" -o "$ARCHIVE"
+          curl -fL -A "Mozilla/5.0 Dori-GLB-CI" --retry 3 --retry-delay 2 "$BASE/blender-5.2.5.sha256" -o blender.sha256
           EXPECTED="$(grep "$ARCHIVE" blender.sha256 | head -n 1 | awk '{print $1}')"
           test -n "$EXPECTED"
           printf '%s  %s\n' "$EXPECTED" "$ARCHIVE" | sha256sum --check -
