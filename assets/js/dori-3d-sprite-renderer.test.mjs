@@ -15,18 +15,18 @@ test("shared runtime uses repository-owned premium model builders and preserves 
   for (const token of [
     "createPremiumDoriModel", "createPremiumEngineerModel", "createPremiumMeatTreeModel",
     "createPremiumResourceItemModel", "drawTo2D", "mount", "Dori 3D",
-    "the original game artwork remains active", "powerPreference: \\"low-power\\""
+    "the original game artwork remains active", 'powerPreference: "low-power"'
   ]) assert.ok(source.includes(token), "missing shared model contract: " + token);
 });
 
 test("targeted games are wired to the shared model runtime without replacing their game loop", () => {
   const root = new URL("../../", import.meta.url);
   const pages = [
-    ["dori-throw.html", "drawTo2D(ctx, \\"dori\\""],
-    ["dori-full-throttle.html", "drawTo2D(ctx,\\"dori\\""],
-    ["dog-sailer/index.html", "drawTo2D(ctx,\\"dori\\""],
-    ["dog-sailer/index.html", "drawTo2D(ctx,\\"boat\\""],
-    ["rockey-clicker.html", "data-dori-3d-model=\\"coin\\""]
+    ["dori-throw.html", 'drawTo2D(ctx,"dori"'],
+    ["dori-full-throttle.html", 'drawTo2D(ctx,"dori"'],
+    ["dog-sailer/index.html", 'drawTo2D(ctx,"dori"'],
+    ["dog-sailer/index.html", "drawTo2D(ctx,'boat'"],
+    ["rockey-clicker.html", 'data-dori-3d-model="coin"']
   ];
   for (const [path, expected] of pages) {
     const html = readFileSync(new URL(path, root), "utf8");
