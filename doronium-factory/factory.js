@@ -581,10 +581,15 @@ function collectMeatDrop(dropId,collector="player"){
    toast("돌이고기에 더 가까이 다가가 상호작용하세요.","warn");return false;
   }
  }
+ const quantity=Math.max(1,Math.floor(Number(found.drop.qty)||1));
+ const fromOwner="MEAT_TREE:"+found.treeKey;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:"doriMeat",quantity,fromOwner,toOwner:"INVENTORY"}))return false;
+ const runtimeBefore=structuredClone(S.runtime);
+ if(!addItem("doriMeat",quantity,{quality:found.drop.quality,purity:found.drop.purity,synthetic:false,sourceStackIDs:found.drop.sourceStackIDs||[]},false,fromOwner))return false;
  const drop=removeMeatDrop(S.nodes,dropId);
- if(!drop)return false;
- const quantity=Math.max(1,Math.floor(Number(drop.qty)||1));
- addItem("doriMeat",quantity,{quality:drop.quality,purity:drop.purity,synthetic:false},false,"MEAT_TREE_DROP:"+drop.id);
+ if(!drop){
+  S.runtime=runtimeBefore;syncLegacyInventory(S);markDirty();return false;
+ }
  if(collector==="player")S.stats.gathered.doriMeat=(S.stats.gathered.doriMeat||0)+quantity;
  log((collector==="player"?"돌이고기 수집":"자동 수확기 회수")+" · "+quantity+"개 · "+drop.id,"good");
  if(collector==="player"){
@@ -1605,7 +1610,20 @@ function exitMine(){
  world3d.setViewMode(S.player.viewMode);toast("지상으로 귀환했습니다.");markDirty();renderAll()
 }
 function descendMine(){clearAdventureInput();lookPointer=null;if(S.player.mineLevel>=MINE_LEVELS){toast("현재 도달 가능한 최심부입니다.","warn");return}S.player.mineLevel++;if(S.player.mineLevel>=3)claimSkillPoint("EXPLORATION_MINE_DEPTH_3");if(S.player.mineLevel>=5)claimSkillPoint("EXPLORATION_MINE_DEPTH_5");S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};toast("광산 "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");log("광산 심층 진입 · "+S.player.mineLevel+"층 · Y="+mineFloorY(S.player.mineLevel)+"m");markDirty();drawWorld()}
-function harvestMineDeposit(node){if(S.player.layer!=="mine"||S.activeTool!=="pickaxe"){toast("곡괭이를 장착해야 광물을 채굴할 수 있습니다.","warn");return}if(node.amount<=0){toast("광맥이 고갈되었습니다.","warn");return}const amount=Math.min(node.amount,node.type.startsWith("doronium_")?1:node.type==="diamond"?1:2),id=node.type;node.amount-=amount;if(node.amount<=0)markSceneDirty();if(RESOURCE[id]){const qualityValue=Number.isFinite(Number(node.quality))?clamp(Number(node.quality),0,100):clamp(82+Math.floor((node.seed%1700)/100)+Math.max(0,node.level-2),80,99),purityValue=Number.isFinite(Number(node.purity))?clamp(Number(node.purity),0,100):Math.min(99,86+node.level*2);addItem(id,amount,{quality:qualityValue,purity:purityValue,synthetic:false});S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;log(RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");toast(RESOURCE[id].name+" +"+amount+" · Y="+node.depthY+"m");playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld()}}
+function harvestMineDeposit(node){
+ if(S.player.layer!=="mine"||S.activeTool!=="pickaxe"){toast("곡괭이를 장착해야 광물을 채굴할 수 있습니다.","warn");return false}
+ if(node.amount<=0){toast("광맥이 고갈되었습니다.","warn");return false}
+ const amount=Math.min(node.amount,node.type.startsWith("doronium_")?1:node.type==="diamond"?1:2),id=node.type;
+ if(!RESOURCE[id])return false;
+ const qualityValue=Number.isFinite(Number(node.quality))?clamp(Number(node.quality),0,100):clamp(82+Math.floor((node.seed%1700)/100)+Math.max(0,node.level-2),80,99);
+ const purityValue=Number.isFinite(Number(node.purity))?clamp(Number(node.purity),0,100):Math.min(99,86+node.level*2);
+ const fromOwner="MINE_DEPOSIT:"+String(node.level)+":"+String(node.x)+":"+String(node.z);
+ if(!addItem(id,amount,{quality:qualityValue,purity:purityValue,synthetic:false},true,fromOwner)){toast("광물 소유권 기록에 실패해 광맥을 보존했습니다.","warn");return false}
+ node.amount-=amount;if(node.amount<=0)markSceneDirty();
+ S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;
+ log(RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");toast(RESOURCE[id].name+" +"+amount+" · Y="+node.depthY+"m");
+ playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld();return true;
+}
 function selectTool(tool){if(tool!=="pickaxe"){toast("산업 공장에서는 도끼를 사용하지 않습니다.");return}S.activeTool="pickaxe";document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool==="pickaxe"));const label=$("equipped-tool-label");if(label)label.textContent="곡괭이 장착";toast("곡괭이 장착")}
 let rapierCargoEngine=null,rapierCargoLoadPromise=null,rapierCargoLoadError=null;
 async function ensureRapierCargoEngine(){
@@ -1875,8 +1893,8 @@ function harvestNode(x,y,node){
  if(node?.type==="wildDori"){
   const result=harvestIndustrialProducer(S.industrial,"dori",S.seconds);
   if(!result.ok){toast("돌이가 털을 다시 정리하고 있어요. "+Math.ceil(result.remainingSeconds||0)+"초 후 다시 얻을 수 있습니다.","warn");return}
+  if(!addItem(result.item.id,result.item.qty,{quality:result.item.quality,purity:result.item.purity,synthetic:false},true,"DORI_PRODUCER")){toast("돌이 털 소유권 기록에 실패해 수집을 취소했습니다.","warn");return}
   S.industrial=result.state;
-  addItem(result.item.id,result.item.qty,{quality:result.item.quality,purity:result.item.purity,synthetic:false});
   S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
   log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
  }
@@ -1908,11 +1926,16 @@ function harvestNode(x,y,node){
  const spec=gatherSpec[node.type];
  if(!spec){toast("이 자원은 현재 방식으로 채집할 수 없습니다. 원유는 시추기를 사용하세요.","warn");return}
  const drops=spec.drops,depletion=Math.min(node.amount,spec.depletion);
- node.amount-=depletion;if(node.amount<=0)markVisibilityDirty();
+ const runtimeBefore=structuredClone(S.runtime),producedBefore=structuredClone(S.stats.produced||{});
+ const sourceOwner="WORLD_RESOURCE:"+String(x)+":"+String(y);
  for(const[id,qty]of drops){
-  addItem(id,qty,{quality:node.type==="water"?100:86,purity:node.type==="water"?100:88,synthetic:false});
-  S.stats.gathered[id]=(S.stats.gathered[id]||0)+qty;
+  if(!addItem(id,qty,{quality:node.type==="water"?100:86,purity:node.type==="water"?100:88,synthetic:false},true,sourceOwner)){
+   S.runtime=runtimeBefore;S.stats.produced=producedBefore;syncLegacyInventory(S);
+   toast("자원 소유권 기록에 실패해 채집을 취소했습니다.","warn");return;
+  }
  }
+ node.amount-=depletion;if(node.amount<=0)markVisibilityDirty();
+ for(const[id,qty]of drops)S.stats.gathered[id]=(S.stats.gathered[id]||0)+qty;
  const message=drops.map(([id,qty])=>RESOURCE[id].name+" +"+qty).join(" · ");
  log(message+" 채집");toast(message);playTone(420,.07,"triangle");questCheck();renderAll();drawWorld();
 }
@@ -2514,7 +2537,8 @@ function buyShopItem(itemID){
  const item=RESOURCE[itemID];if(!item||item.kind==="packaged"||item.kind==="machine")return false;
  const price=Math.max(1,Math.floor(Number(item.price)||0));
  if(S.money<price){toast("구매 자금이 부족합니다.","warn");return false}
- S.money-=price;addItem(itemID,1,{quality:item.kind==="doronium"?90:100,purity:item.kind==="doronium"?90:100,synthetic:false});
+ if(!addItem(itemID,1,{quality:item.kind==="doronium"?90:100,purity:item.kind==="doronium"?90:100,synthetic:false},false,"INDUSTRIAL_SHOP")){toast("구매 아이템의 소유권 기록에 실패했습니다. 자금은 차감되지 않았습니다.","warn");return false}
+ S.money-=price;
  log("판매소 구매 · "+item.name+" × 1");toast(item.name+" 구매 완료 · -"+fmt(price)+" D");markDirty();renderInventory();renderHud();return true;
 }
 function openSalesShop(){
