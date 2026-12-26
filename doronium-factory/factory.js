@@ -3672,9 +3672,16 @@ move:(dx,dy)=>movePlayer(dx,dy),
    revealAround();renderAll();return structuredClone(S)
   },
   prepareFusionTest(){
-   S=freshState();S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);
-   for(const id of VARIANTS)addItem(id,100,{quality:96,purity:95,synthetic:false},false);
+   S=freshState();S.inventory={};S.meta={};S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);
    S.buildings=Array.from({length:6},(_,i)=>({uid:"test-doronium-generator-"+i,type:"catalog_doronium_generator",x:10+i,y:10,dir:1,progress:0,condition:100,fuelTimer:1000,status:"RUNNING"}));
+   const fusionWarehouseID="test-fusion-warehouse";
+   S.buildings.push({uid:fusionWarehouseID,type:"warehouse",x:18,y:10,dir:1,condition:100,status:"IDLE"});
+   for(const id of VARIANTS){
+    const meta={quality:96,purity:95,synthetic:false,sourceStackIDs:["E2E-FUSION-"+id]};
+    const deposited=depositWarehousePayload(S,fusionWarehouseID,{id,qty:100,meta},{buildingType:"warehouse"});
+    if(!deposited.ok)throw new Error("Fusion test warehouse could not stock "+id);
+    if(!recordCustody(id,100,"SYSTEM","WAREHOUSE:"+fusionWarehouseID,"E2E_FUSION_FIXTURE",meta,meta.sourceStackIDs))throw new Error("Fusion fixture custody transfer failed for "+id);
+   }
    S.buildings.push(
     {uid:"test-transformer",type:"catalog_transformer",x:16,y:10,dir:1,progress:0,condition:100,status:"IDLE"},
     {uid:"test-backup-battery",type:"catalog_large_energy_battery",x:17,y:10,dir:1,progress:0,condition:100,storedEnergyKJ:100000,status:"IDLE"},
@@ -3685,10 +3692,10 @@ move:(dx,dy)=>movePlayer(dx,dy),
    S.fusionJob=null;S.fusionDone=false;S.fusionDiagnostics=null;S.paused=false;S.victory=false;
    selectedBuild=null;selectedBuilding="test-fusion";markSceneDirty();changePanel("factory");renderMachineDetails();renderHud();drawWorld();
    const power=currentPower(),readiness=getFusionReadiness();
-   return {power,readiness,items:VARIANTS.length,stock:VARIANTS.map(id=>itemCount(id))};
+   return {power,readiness,items:VARIANTS.length,stock:VARIANTS.map(id=>itemCount(id)),warehouseStock:Object.fromEntries(VARIANTS.map(id=>[id,warehouseItemCount(S,"test-fusion-warehouse",id)]))};
   },
   fusionStatus(){
-   return {job:S.fusionJob?structuredClone(S.fusionJob):null,stock:Object.fromEntries(VARIANTS.map(id=>[id,itemCount(id)])),available:Object.fromEntries(VARIANTS.map(id=>[id,availableItemCount(S,id)])),activeReservations:Object.keys(S.runtime.reservations||{}).length,valid:validateRuntimeState(S).valid};
+   return {job:S.fusionJob?structuredClone(S.fusionJob):null,stock:Object.fromEntries(VARIANTS.map(id=>[id,itemCount(id)])),warehouseStock:Object.fromEntries(VARIANTS.map(id=>[id,warehouseTotals(S)[id]||0])),available:Object.fromEntries(VARIANTS.map(id=>[id,availableItemCount(S,id)])),activeReservations:Object.keys(S.runtime.reservations||{}).length,warehouseValid:validateWarehouseStorage(S).valid,custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:reconcileWorldOwnership(S).valid,valid:validateRuntimeState(S).valid};
   },
   attemptSpendFusionInput(){return takeItem(VARIANTS[0],1)},
   reservationGuardTest(){
