@@ -164,6 +164,7 @@ export function validateOwnershipSnapshot(snapshot) {
     return { valid: false, errors: ["invalid-ownership-snapshot"], entryCount: 0 };
   }
   const refs = new Set();
+  const calculatedTotals = {};
   let entryCount = 0;
   for (const domain of OWNERSHIP_DOMAIN_ORDER) {
     const rows = snapshot.domains[domain];
@@ -172,6 +173,7 @@ export function validateOwnershipSnapshot(snapshot) {
       entryCount++;
       if (row.domain !== domain || !row.ownerID || !row.itemID || !row.refID) errors.push("invalid-ownership-entry:" + domain);
       if (!Number.isSafeInteger(row.quantity) || row.quantity <= 0) errors.push("invalid-ownership-quantity:" + domain + ":" + row.refID);
+      else calculatedTotals[row.itemID] = (calculatedTotals[row.itemID] || 0) + row.quantity;
       const identity = domain + "|" + row.ownerID + "|" + row.refID + "|" + row.itemID;
       if (refs.has(identity)) errors.push("duplicate-ownership-ref:" + identity);
       refs.add(identity);
@@ -180,8 +182,13 @@ export function validateOwnershipSnapshot(snapshot) {
     }
   }
   if (entryCount !== snapshot.entryCount) errors.push("ownership-entry-count-mismatch");
-  for (const [itemID, quantity] of entries(snapshot.quantityByItem)) {
+  const reportedTotals = snapshot.quantityByItem && typeof snapshot.quantityByItem === "object" ? snapshot.quantityByItem : {};
+  if (!snapshot.quantityByItem || typeof snapshot.quantityByItem !== "object") errors.push("missing-ownership-item-totals");
+  for (const [itemID, quantity] of entries(reportedTotals)) {
     if (!itemID || !Number.isSafeInteger(quantity) || quantity <= 0) errors.push("invalid-ownership-item-total:" + itemID);
+  }
+  for (const itemID of new Set([...Object.keys(calculatedTotals), ...Object.keys(reportedTotals)])) {
+    if (Number(calculatedTotals[itemID] || 0) !== Number(reportedTotals[itemID] || 0)) errors.push("ownership-item-total-mismatch:" + itemID);
   }
   return { valid: errors.length === 0, errors, entryCount, domainCounts: Object.fromEntries(OWNERSHIP_DOMAIN_ORDER.map(domain => [domain, snapshot.domains[domain]?.length || 0])) };
 }
