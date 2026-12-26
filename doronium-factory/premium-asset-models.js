@@ -549,7 +549,7 @@ export function enhancePremiumMachineModel(THREE, building, root, anim, helpers 
   };
   const addSphereInstance = (mat, position, radius, scale = [1, 1, 1]) => {
     if (!spheres.has(mat)) spheres.set(mat, []);
-    spheres.get(mat).push({ position, radius, scale });
+    spheres.get(mat).push({ position, radius, scale: [radius * scale[0], radius * scale[1], radius * scale[2]] });
   };
   const flushInstances = (map, geometryFactory) => {
     for (const [mat, entries] of map) {
@@ -560,8 +560,8 @@ export function enhancePremiumMachineModel(THREE, building, root, anim, helpers 
         dummy.position.set(...entry.position);
         if (entry.rotation) dummy.rotation.set(...entry.rotation);
         if (entry.size) dummy.scale.set(...entry.size);
-        else if (entry.radius !== undefined) dummy.scale.set(entry.radius * 2, entry.height, entry.radius * 2);
-        if (entry.scale) dummy.scale.multiply(new THREE.Vector3(...entry.scale));
+        else if (entry.radius !== undefined) dummy.scale.set(entry.radius * 2, entry.height ?? entry.radius * 2, entry.radius * 2);
+        if (entry.scale) dummy.scale.set(...entry.scale);
         dummy.updateMatrix();
         instance.setMatrixAt(index, dummy.matrix);
         dummy.rotation.set(0, 0, 0);
