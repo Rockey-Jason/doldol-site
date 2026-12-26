@@ -388,7 +388,37 @@ export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
   const accent = physical(THREE, color, 0.24, 0.22, { clearcoat: 0.78 });
   const light = physical(THREE, 0xeaf7f6, 0.05, 0.18, { transparent: true, opacity: 0.8 });
 
-  if (id.startsWith("doronium_") || id === "infinity") {
+  if (options.compact) {
+    if (id.startsWith("doronium_") || id === "infinity") {
+      const crystal = new THREE.Mesh(id === "infinity" ? new THREE.TorusKnotGeometry(1.35, 0.38, 36, 8, 2, 3) : createDoroniumGeometry(THREE, id), physical(THREE, color, 0.24, 0.17, { emissive: color, emissiveIntensity: 0.2 }));
+      crystal.scale.set(0.92, 1.25, 0.9); crystal.castShadow = true; root.add(crystal);
+    } else if (id === "doriMeat" || id === "enchantedDoriMeat") {
+      addSphere(THREE, root, accent, [0, 0, 0], [2.2, 1.55, 1.9], 18, 12);
+      if (options.highEndDevice) addSphere(THREE, root, light, [0.25, 0.78, 1.4], [0.5, 0.16, 0.15], 10, 8);
+    } else if (id === "wire") {
+      addRing(THREE, root, accent, [0, 0, 0], 1.45, 0.3, 20);
+      addCylinder(THREE, root, dark, [0, 0, 0], 0.72, 0.72, 0.9, 12);
+    } else if (id === "wood") {
+      addCylinder(THREE, root, accent, [0, 0, 0], 0.85, 0.95, 3.8, 8, [0, 0, Math.PI / 2]);
+    } else if (id === "water") {
+      addSphere(THREE, root, light, [0, 0, 0], [1.65, 1.8, 1.5], 18, 12);
+    } else if (id === "ironPlate") {
+      addBox(THREE, root, steel, [0, 0, 0], [3.6, 0.7, 2.7]);
+    } else if (id === "circuit") {
+      addBox(THREE, root, accent, [0, 0, 0], [3.0, 0.65, 2.5]);
+      addBox(THREE, root, gold, [0, 0.5, 0], [0.8, 0.25, 0.8]);
+    } else if (id === "doriFur") {
+      addCylinder(THREE, root, accent, [0, 0, 0], 1.0, 1.0, 2.0, 16);
+      addRing(THREE, root, gold, [0, 0, 0], 1.2, 0.16, 20);
+    } else if (id.startsWith("pack")) {
+      addBox(THREE, root, accent, [0, 0, 0], [3.0, 2.8, 2.8]);
+      addBox(THREE, root, gold, [0, 0, 1.48], [1.2, 1.1, 0.12]);
+    } else if (["stone", "ironOre", "copperOre", "coal", "quartz", "goldOre", "diamond"].includes(id)) {
+      addMesh(THREE, root, new THREE.DodecahedronGeometry(1.45, 0), accent, [0, 0, 0], [1.15, 0.95, 1.05]);
+    } else {
+      addBox(THREE, root, accent, [0, 0, 0], [3.0, 2.0, 2.8]);
+    }
+  } else if (id.startsWith("doronium_") || id === "infinity") {
     const glassCrystal = id === "doronium_translucent" || id === "doronium_clear" || id === "doronium_cold_crystal";
     const crystal = new THREE.Mesh(id === "infinity" ? new THREE.TorusKnotGeometry(1.65, 0.46, 64, 12, 2, 3) : createDoroniumGeometry(THREE, id), physical(THREE, color, 0.24, glassCrystal ? 0.075 : 0.15, { transmission: glassCrystal ? 0.78 : 0.18, transparent: glassCrystal, opacity: glassCrystal ? 0.82 : 1, emissive: color, emissiveIntensity: 0.26, clearcoat: 1 }));
     crystal.scale.set(1.0, 1.45, 0.95);
@@ -503,108 +533,119 @@ export function enhancePremiumMachineModel(THREE, building, root, anim, helpers 
   const steel = helpers.factoryFrameMaterial || material(THREE, PALETTE.steel, 0.72, 0.3);
   const safety = helpers.factorySafetyMaterial || material(THREE, PALETTE.safety, 0.22, 0.46);
   const cyan = helpers.mats?.cyan || material(THREE, PALETTE.cyan, 0.28, 0.2, { emissive: 0x164b5b, emissiveIntensity: 0.26 });
-  const makeBox = helpers.makeBox;
-  let details = 0;
 
-  // Individual mounting feet, anchor bolts and layered perimeter rails.
-  for (const x of [-11.8, 11.8]) {
-    for (const z of [-11.8, 11.8]) {
-      makeBox(root, x, 2.0, z, 3.3, 3.5, 3.3, dark);
-      if (helpers.makeCyl) helpers.makeCyl(root, x, 3.85, z, 0.72, 0.75, steel, high ? 16 : 8);
-      details += 2;
+  // Batch repeated armor, vents, bolts and indicator lenses per machine. This keeps
+  // the added fidelity to a small number of draw calls instead of one draw per screw.
+  const boxes = new Map();
+  const cylinders = new Map();
+  const spheres = new Map();
+  const addBoxInstance = (mat, position, size, rotation = [0, 0, 0]) => {
+    if (!boxes.has(mat)) boxes.set(mat, []);
+    boxes.get(mat).push({ position, size, rotation });
+  };
+  const addCylinderInstance = (mat, position, radius, height, rotation = [0, 0, 0]) => {
+    if (!cylinders.has(mat)) cylinders.set(mat, []);
+    cylinders.get(mat).push({ position, radius, height, rotation });
+  };
+  const addSphereInstance = (mat, position, radius, scale = [1, 1, 1]) => {
+    if (!spheres.has(mat)) spheres.set(mat, []);
+    spheres.get(mat).push({ position, radius, scale });
+  };
+  const flushInstances = (map, geometryFactory) => {
+    for (const [mat, entries] of map) {
+      if (!entries.length) continue;
+      const instance = new THREE.InstancedMesh(geometryFactory(), mat, entries.length);
+      const dummy = new THREE.Object3D();
+      entries.forEach((entry, index) => {
+        dummy.position.set(...entry.position);
+        if (entry.rotation) dummy.rotation.set(...entry.rotation);
+        if (entry.size) dummy.scale.set(...entry.size);
+        else if (entry.radius !== undefined) dummy.scale.set(entry.radius * 2, entry.height, entry.radius * 2);
+        if (entry.scale) dummy.scale.multiply(new THREE.Vector3(...entry.scale));
+        dummy.updateMatrix();
+        instance.setMatrixAt(index, dummy.matrix);
+        dummy.rotation.set(0, 0, 0);
+      });
+      instance.instanceMatrix.needsUpdate = true;
+      instance.castShadow = high;
+      instance.receiveShadow = true;
+      root.add(instance);
     }
-  }
-  makeBox(root, 0, 3.9, -12.2, 22.5, 1.0, 1.2, steel);
-  makeBox(root, 0, 3.9, 12.2, 22.5, 1.0, 1.2, steel);
-  details += 2;
+  };
 
-  // Distinct control console placement for material handling lines vs. static process machines.
+  // Four anchor shoes, anti-vibration feet and perimeter protection.
+  for (const x of [-11.8, 11.8]) for (const z of [-11.8, 11.8]) {
+    addBoxInstance(dark, [x, 2.0, z], [3.3, 3.5, 3.3]);
+    addCylinderInstance(steel, [x, 3.85, z], 0.72, 0.75);
+  }
+  addBoxInstance(steel, [0, 3.9, -12.2], [22.5, 1.0, 1.2]);
+  addBoxInstance(steel, [0, 3.9, 12.2], [22.5, 1.0, 1.2]);
+
   const logistics = family === "logistics";
   const panelX = logistics ? 13.2 : 0;
   const panelZ = logistics ? -4.5 : 14.6;
-  const panel = new THREE.Group();
-  panel.position.set(panelX, 17.0, panelZ);
-  root.add(panel);
-  makeBox(panel, 0, 0, 0, logistics ? 2.0 : 15.8, 9.8, 1.1, dark);
-  makeBox(panel, 0, 0.4, 0.67, logistics ? 1.45 : 13.4, 6.4, 0.16, steel);
-  makeBox(panel, 0, 0.42, 0.78, logistics ? 1.18 : 12.3, 5.45, 0.08, helpers.factoryBlueMaterial || accent);
-  details += 3;
+  addBoxInstance(dark, [panelX, 17.0, panelZ], [logistics ? 2.0 : 15.8, 9.8, 1.1]);
+  addBoxInstance(steel, [panelX, 17.4, panelZ + 0.67], [logistics ? 1.45 : 13.4, 6.4, 0.16]);
+  addBoxInstance(helpers.factoryBlueMaterial || accent, [panelX, 17.42, panelZ + 0.78], [logistics ? 1.18 : 12.3, 5.45, 0.08]);
   for (let i = 0; i < (high ? 5 : 3); i++) {
-    const x = (i - (high ? 2 : 1)) * (logistics ? 0.25 : 2.25);
-    if (helpers.makeSphere) helpers.makeSphere(panel, x, -3.3, 0.9, logistics ? 0.16 : 0.34, i % 2 ? cyan : accent);
-    details++;
-  }
-  for (const side of [-1, 1]) {
-    if (helpers.pipe) helpers.pipe(side * 9.3, 7.0, -12.0, side * 9.3, 23.5, -12.0, 0.72, accent);
-    makeBox(root, side * 12.7, 18.0, -2.0, 1.4, 12.0, 10.0, steel);
-    for (let vent = 0; vent < (high ? 7 : 4); vent++) {
-      makeBox(root, side * 13.48, 14.2 + vent * (high ? 1.12 : 1.8), -1.4, 0.18, 0.34, 7.6, dark);
-      details++;
-    }
-    details += 2;
+    const x = panelX + (i - (high ? 2 : 1)) * (logistics ? 0.25 : 2.25);
+    addSphereInstance(i % 2 ? cyan : accent, [x, 13.7, panelZ + 0.9], logistics ? 0.16 : 0.34);
   }
 
-  // Visible safety stripes, inspection bolts, cable glands and status lenses.
-  for (let stripe = 0; stripe < (high ? 6 : 3); stripe++) {
-    const x = -10.0 + stripe * (20 / ((high ? 6 : 3) - 1));
-    makeBox(root, x, 5.15, 12.84, 1.15, 0.26, 0.16, stripe % 2 ? dark : safety);
-    details++;
-  }
-  for (const x of [-10.5, -5.25, 0, 5.25, 10.5]) {
-    if (helpers.makeSphere) helpers.makeSphere(root, x, 7.0, 12.7, 0.28, steel);
-    details++;
-  }
+  // Side armor rails, cooling louvers and small tactile fasteners.
   for (const side of [-1, 1]) {
-    if (helpers.makeCyl) helpers.makeCyl(root, side * 10.5, 26.0, 10.7, 1.0, 2.8, accent, 12);
-    if (helpers.makeSphere) helpers.makeSphere(root, side * 10.5, 28.2, 10.7, 0.75, cyan);
-    details += 2;
+    addBoxInstance(steel, [side * 12.7, 18.0, -2.0], [1.4, 12.0, 10.0]);
+    for (let vent = 0; vent < (high ? 7 : 4); vent++) {
+      addBoxInstance(dark, [side * 13.48, 14.2 + vent * (high ? 1.12 : 1.8), -1.4], [0.18, 0.34, 7.6]);
+    }
+    for (const z of [-10, 0, 10]) addSphereInstance(steel, [side * 12.9, 24.0, z], 0.28);
+  }
+
+  // Yellow/graphite hazard band, inspection bolts and stacked optical status lenses.
+  for (let stripe = 0; stripe < (high ? 6 : 3); stripe++) {
+    const x = -10 + stripe * (20 / ((high ? 6 : 3) - 1));
+    addBoxInstance(stripe % 2 ? dark : safety, [x, 5.15, 12.84], [1.15, 0.26, 0.16]);
+  }
+  for (const x of [-10.5, -5.25, 0, 5.25, 10.5]) addSphereInstance(steel, [x, 7.0, 12.7], 0.28);
+  for (const side of [-1, 1]) {
+    addCylinderInstance(accent, [side * 10.5, 26.0, 10.7], 1.0, 2.8);
+    addSphereInstance(cyan, [side * 10.5, 28.2, 10.7], 0.75);
   }
 
   if (family === "pressure") {
-    // Pressure manifold and hydraulic return loops distinguish high-load conversion equipment.
     for (const x of [-6.5, 6.5]) {
       if (helpers.pipe) helpers.pipe(x, 8, -14, x, 28, -14, 1.1, steel);
-      if (helpers.makeCyl) helpers.makeCyl(root, x, 29.0, -14, 1.6, 2.2, safety, 16);
+      addCylinderInstance(safety, [x, 29.0, -14], 1.6, 2.2);
     }
-    for (let i = 0; i < (high ? 5 : 3); i++) {
-      const x = -6 + i * 3;
-      makeBox(root, x, 31.0, 0, 1.0, 1.2, 1.0, accent);
-    }
-    details += 8;
+    for (let i = 0; i < (high ? 5 : 3); i++) addBoxInstance(accent, [-6 + i * 3, 31.0, 0], [1.0, 1.2, 1.0]);
   } else if (family === "logistics") {
-    // Guard rails and roller end caps frame every moving transport or sorting machine.
     for (const x of [-11.5, 11.5]) {
-      makeBox(root, x, 10.5, 0, 1.0, 5.0, 22.0, safety);
-      for (let z = -8; z <= 8; z += 4) {
-        if (helpers.makeCyl) helpers.makeCyl(root, x * 0.88, 8.0, z, 0.9, 1.0, dark, 12);
-        details++;
-      }
+      addBoxInstance(safety, [x, 10.5, 0], [1.0, 5.0, 22.0]);
+      for (let z = -8; z <= 8; z += 4) addCylinderInstance(dark, [x * 0.88, 8.0, z], 0.9, 1.0, [Math.PI / 2, 0, 0]);
     }
-    makeBox(root, 0, 6.3, -11.6, 16.0, 1.0, 1.2, accent);
-    details += 3;
+    addBoxInstance(accent, [0, 6.3, -11.6], [16.0, 1.0, 1.2]);
   } else if (family === "power") {
-    // Cooling stack, isolated bus bars and insulated cable runs.
     for (const x of [-7.0, 7.0]) {
-      makeBox(root, x, 29.5, 0, 3.0, 1.1, 18.0, safety);
+      addBoxInstance(safety, [x, 29.5, 0], [3.0, 1.1, 18.0]);
       if (helpers.pipe) helpers.pipe(x, 7, -12, x, 34, -12, 1.0, accent);
-      for (let i = 0; i < (high ? 4 : 2); i++) makeBox(root, x, 20 + i * 2.1, 10.5, 3.0, 0.45, 0.5, steel);
+      for (let i = 0; i < (high ? 4 : 2); i++) addBoxInstance(steel, [x, 20 + i * 2.1, 10.5], [3.0, 0.45, 0.5]);
     }
-    details += 7;
   } else if (family === "bio") {
-    // The bio-processing cover has a transparent sample chamber and harvest fittings.
-    if (helpers.makeCyl) {
-      helpers.makeCyl(root, 0, 28, -2, 5.2, 2.0, helpers.factoryGlassMaterial || accent, high ? 28 : 12);
-      helpers.makeCyl(root, 0, 29.2, -2, 2.1, 0.8, safety, high ? 24 : 10);
-    }
-    for (const x of [-8.5, 8.5]) makeBox(root, x, 22, 11.5, 1.3, 9.0, 1.3, accent);
-    details += 4;
+    addCylinderInstance(helpers.factoryGlassMaterial || accent, [0, 28, -2], 5.2, 2.0);
+    addCylinderInstance(safety, [0, 29.2, -2], 2.1, 0.8);
+    for (const x of [-8.5, 8.5]) addBoxInstance(accent, [x, 22, 11.5], [1.3, 9.0, 1.3]);
   } else {
-    // Neutral precision treatment for the remaining specialist equipment.
-    for (let i = 0; i < (high ? 6 : 3); i++) makeBox(root, -7.5 + i * (high ? 3 : 5), 30, -11.5, 1.8, 2.2, 1.8, accent);
-    details += high ? 6 : 3;
+    for (let i = 0; i < (high ? 6 : 3); i++) addBoxInstance(accent, [-7.5 + i * (high ? 3 : 5), 30, -11.5], [1.8, 2.2, 1.8]);
   }
 
+  flushInstances(boxes, () => new THREE.BoxGeometry(1, 1, 1));
+  flushInstances(cylinders, () => new THREE.CylinderGeometry(0.5, 0.5, 1, high ? 20 : 10));
+  flushInstances(spheres, () => new THREE.SphereGeometry(1, high ? 16 : 8, high ? 10 : 6));
   if (helpers.lamp) helpers.lamp(panelX, 25.8, panelZ + (logistics ? 1.2 : 0.8), accentColor, high ? 0.28 : 0.12);
-  root.userData.premiumModel = { version: 1, family, detailCount: details, highDetail: high };
-  return { enhanced: true, detailCount: details, family };
+  const detailCount = Array.from(boxes.values()).reduce((n, a) => n + a.length, 0)
+    + Array.from(cylinders.values()).reduce((n, a) => n + a.length, 0)
+    + Array.from(spheres.values()).reduce((n, a) => n + a.length, 0);
+  root.userData.premiumModel = { version: 1, family, detailCount, instancedBatchCount: boxes.size + cylinders.size + spheres.size, highDetail: high };
+  return { enhanced: true, detailCount, family };
 }
+
