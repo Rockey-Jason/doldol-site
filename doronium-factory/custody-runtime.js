@@ -18,7 +18,7 @@ export function ensureCustodyLedger(runtime){
 }
 
 export function canRecordCustodyTransfer(runtime,{
-  itemID,quantity,fromOwner,toOwner
+  itemID,quantity,fromOwner,toOwner,journalKnownValid=false
 }={}){
   if(!runtime||typeof runtime!=="object")return false;
   const ledger=ensureCustodyLedger(runtime);
@@ -27,8 +27,9 @@ export function canRecordCustodyTransfer(runtime,{
   if(!Number.isSafeInteger(ledger.nextEventID)||ledger.nextEventID<1||ledger.nextEventID>=Number.MAX_SAFE_INTEGER)return false;
   if(!Number.isSafeInteger(ledger.totalEventCount)||ledger.totalEventCount<0)return false;
   if(!Array.isArray(ledger.events)||ledger.events.length>CUSTODY_EVENT_LIMIT)return false;
-  // Fail closed when a prior corrupt journal could make the next event ID ambiguous.
-  return validateCustodyLedger(runtime).valid;
+  // Hot simulation loops validate the journal once at their boundary, then
+  // may use this constant-time structural check for each preflighted transfer.
+  return journalKnownValid===true||validateCustodyLedger(runtime).valid;
 }
 
 export function recordCustodyTransfer(runtime,{
