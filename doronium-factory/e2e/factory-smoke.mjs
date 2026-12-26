@@ -662,6 +662,14 @@ try {
   assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
   assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
   assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
+  const sampleEfficiency = await desktop.evaluate(() => window.__doroniumFactoryTest.researchSampleEfficiencyTest());
+  assert.equal(sampleEfficiency.started, true, "Sample Efficiency must allow eligible automation research to start");
+  assert.deepEqual(sampleEfficiency.requirements, { circuit: 19, ironPlate: 24 }, "The eligible ResearchData must apply the capped 5% integer sample reduction");
+  assert.equal(sampleEfficiency.circuitRemaining, 1, "Research must consume the reduced 19 circuit samples, not the original 20");
+  assert.equal(sampleEfficiency.ironPlateRemaining, 1, "Research must consume the reduced 24 plate samples, not the original 25");
+  assert.equal(sampleEfficiency.moneySpent, 7600, "Sample Efficiency must not discount research money cost");
+  assert.equal(sampleEfficiency.custodyValid, true, "Reduced sample consumption must preserve item custody accounting");
+
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
   assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
