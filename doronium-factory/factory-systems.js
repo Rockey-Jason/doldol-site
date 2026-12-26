@@ -201,7 +201,7 @@ export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds
 
 /** Transfers a conveyor payload at most one segment per tick. Occupancy is read
  * before any moves, so update order cannot cause multi-hop movement or cloning. */
-export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem,getBeltSpeed,canTransfer}={}){
+export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem,getBeltSpeed,canTransfer,getOutputDirection}={}){
   if(typeof getBuildingAt!=="function"||typeof isBelt!=="function"||!Array.isArray(directions))throw new TypeError("Conveyor routing callbacks are required");
   const belts=buildings.filter(b=>isBelt(b.type)).sort((a,b)=>String(a.uid).localeCompare(String(b.uid)));
   const occupied=new Set(belts.filter(b=>!!b.item).map(b=>String(b.uid))),reserved=new Set(),moves=[];
@@ -229,7 +229,10 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
   const outputs=[];
   for(const source of buildings){
     if(isBelt(source.type)||!source.output)continue;
-    const index=((Number.isInteger(source.outputDir)?source.outputDir:(Number(source.dir)||0))%directions.length+directions.length)%directions.length,dir=directions[index];
+    const requestedDirection=typeof getOutputDirection==="function"?getOutputDirection(source,source.output):undefined;
+    const configuredDirection=Number.isInteger(source.outputDir)?source.outputDir:(Number(source.dir)||0);
+    const selectedDirection=Number.isInteger(requestedDirection)?requestedDirection:configuredDirection;
+    const index=((selectedDirection%directions.length)+directions.length)%directions.length,dir=directions[index];
     const target=getBuildingAt(source.x+dir.x,source.y+dir.y,Math.max(0,Math.floor(Number(source.floor)||0)));if(!target)continue;
     if(isBelt(target.type)){
       const id=String(target.uid);if(target.item||reserved.has(id))continue;

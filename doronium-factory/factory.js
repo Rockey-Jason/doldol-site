@@ -2465,6 +2465,7 @@ function tickBelts(dt){
   directions:DIRS,
   deltaSeconds:dt,
   getBeltSpeed:b=>Number(b.conveyorSpeed)||Number(buildingDef(b.type)?.conveyorSpeed)||1,
+  getOutputDirection:(source,item)=>source.type==="catalog_distributor"?logisticsDirection(source,item):undefined,
   canTransfer,
   acceptItem
  });
@@ -3811,7 +3812,9 @@ move:(dx,dy)=>movePlayer(dx,dy),
      created,crateID:body.id,renderedCount:rendered.cargoCrateCount,renderedIDs:rendered.cargoCrateIDs,
      picked,rotated,heldValid:held.valid,dropped,droppedState,repicked,thrown,throwSpeed,recovered,
      inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
-     inventoryIronPlate:itemCount("ironPlate"),warehouseIronPlate:warehouseItemCount(S,String(storage.uid),"ironPlate"),warehouseUsed:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(storage.uid)]),quality:quality(S,"ironPlate"),purity:purity(S,"ironPlate"),
+     inventoryIronPlate:itemCount("ironPlate"),warehouseIronPlate:warehouseItemCount(S,String(storage.uid),"ironPlate"),warehouseUsed:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(storage.uid)]),
+     quality:(S.warehouseStorage?.warehouses?.[String(storage.uid)]?.stacks||[]).find(row=>row.itemID==="ironPlate")?.quality??0,
+     purity:(S.warehouseStorage?.warehouses?.[String(storage.uid)]?.stacks||[]).find(row=>row.itemID==="ironPlate")?.purity??0,
      cargoValid:cargoValidation.valid,custodyValid:custodyValidation.valid,ownershipValid:ownershipValidation.valid,
      ownershipDomains:ownershipValidation.domainCounts,physicsBackend:cargoPhysicsStatus().backend,physicsStatus:cargoPhysicsStatus()
     };

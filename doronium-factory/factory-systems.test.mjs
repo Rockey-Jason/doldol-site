@@ -61,6 +61,39 @@ test("machine output routed into an input records the actual output-to-input own
  assert.equal(machine.output,null);
 });
 
+test("distributor retries a different open exit when its selected belt is blocked",()=>{
+ const distributor={
+  uid:"distributor-1",type:"catalog_distributor",x:1,y:1,dir:1,
+  output:{id:"ironPlate",qty:3,meta:{quality:96,purity:94,sourceStackIDs:["IS-DIST-1"]}},
+  distributionCursor:0
+ };
+ const blocked={uid:"blocked-belt",type:"belt",x:2,y:1,dir:1,item:{id:"coal",qty:1,meta:{}},moveTimer:0};
+ const open={uid:"open-belt",type:"belt",x:1,y:2,dir:1,item:null,moveTimer:0};
+ const map=new Map([["1,1",distributor],["2,1",blocked],["1,2",open]]);
+ const directions=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+ const choices=[1,2];
+ let attempts=0;
+ const options={
+  buildings:[distributor,blocked,open],
+  getBuildingAt:(x,y)=>map.get(x+","+y),
+  isBelt:type=>type==="belt",
+  directions,deltaSeconds:.1,acceptItem:()=>false,
+  getOutputDirection:()=>choices[Math.min(attempts++,choices.length-1)]
+ };
+ const first=transferConveyorItems(options);
+ assert.equal(first.outputMoves,0,"A blocked chosen output must keep the crate in the distributor buffer");
+ assert.equal(distributor.output.qty,3);
+ assert.equal(blocked.item.id,"coal","A full output lane must not be overwritten");
+ assert.equal(open.item,null);
+ const second=transferConveyorItems(options);
+ assert.equal(second.outputMoves,1,"The next valid distributor exit must be retried on the following tick");
+ assert.equal(distributor.output,null);
+ assert.equal(open.item.id,"ironPlate");
+ assert.equal(open.item.qty,3);
+ assert.equal(open.item.meta.quality,96);
+ assert.deepEqual(open.item.meta.sourceStackIDs,["IS-DIST-1"]);
+ assert.equal(second.transfers[0].toOwner,"BELT:open-belt");
+});
 test("unknown Doronium save IDs are reported and preserved without guessed remapping",()=>{
  const state={
   inventory:{doronium_crystal:7,doronium_void:2},

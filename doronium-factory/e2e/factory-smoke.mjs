@@ -682,6 +682,7 @@ try {
   assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
   assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
   assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
+  assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The final cargo item must reside in the independent warehouse ownership domain");
 
   const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
   assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
