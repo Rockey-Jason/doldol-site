@@ -3484,6 +3484,29 @@ move:(dx,dy)=>movePlayer(dx,dy),
     S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
    }
   },
+  prepareCargoTouchControlsTest(){
+   gameSessionStarted=true;
+   S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+   S.inventory={};S.meta={};S.buildings=[];
+   S.player={...S.player,x:57,y:80,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+   playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+   const created=createCargoCrate(S.runtime,{id:"ironPlate",qty:2,meta:{quality:96,purity:95,synthetic:false}},{x:57*32,y:12,z:80*32});
+   if(!created.ok)throw new Error("Could not prepare mobile cargo control crate");
+   const picked=pickUpCargoCrate(created.body.id);
+   setViewMode("first");syncCargoActionControls();drawWorld();
+   return {bodyId:created.body.id,picked,visible:!$("cargo-action-controls").hidden,hidden:$("cargo-action-controls").hidden};
+  },
+  repickCargoTouchControlsTest(){
+   const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId)||physics.bodies[0];
+   if(!body)return {picked:false};
+   body.x=playerMotion.x*32;body.y=12;body.z=playerMotion.z*32;body.vx=body.vy=body.vz=0;
+   const picked=pickUpCargoCrate(body.id);syncCargoActionControls();
+   return {picked,visible:!$("cargo-action-controls").hidden,bodyId:body.id};
+  },
+  cargoTouchControlsState(){
+   const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId);
+   return {visible:!$("cargo-action-controls")?.hidden,carriedBodyId:physics.carriedBodyId,angleY:body?.angleY??null,velocity:body?{x:body.vx,y:body.vy,z:body.vz}:null};
+  },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
    const b={uid:"test-reactor",type:"reactor",x:1,y:1,dir:1,progress:0,input:{},inputMeta:{},output:null,activeMeta:null,temp:25,pressure:0,status:"IDLE"};
