@@ -126,3 +126,8 @@ Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **
 - 웹사이트 설치 버튼이 사용할 최신 APK는 `main` 브랜치에 서명 키가 설정된 상태로 Android 빌드가 성공하면 `android-v[versionName]` GitHub Release의 `doldolsite-android.apk`로 게시됩니다.
 
 정식 APK 배포 시 빌드 워크플로는 `DOLDOL_KEYSTORE_PASSWORD` 하나로 저장소의 암호문을 복원하고 서명합니다. 원본 JKS는 저장소나 Actions Artifact에 올리지 않습니다.
+
+
+## Google Play 정식 배포 준비
+
+정식 Google Play 등록 및 설치 버튼 전환 절차는 [`GOOGLE_PLAY_RELEASE.md`](./GOOGLE_PLAY_RELEASE.md)를 확인합니다. Android 설치 버튼은 기존 앱이 있으면 앱의 위젯 설정을 열고, 앱이 없으면 등록이 활성화된 경우에만 Google Play로 연결합니다. 실제 스토어 등록 전에는 APK 자동 다운로드를 하지 않고 준비 안내 페이지를 표시합니다. 빌드 workflow는 서명된 `doldolsite-android.aab`를 GitHub Release에도 게시합니다.
