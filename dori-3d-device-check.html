@@ -240,19 +240,9 @@
     async function init() {
       state.startedAt = performance.now();
       try {
-        await import("./assets/js/dori-3d-sprite-renderer.js");
-        const ready = await window.Dori3D.ready;
-        state.initialized = !!ready;
-        if (!ready || !window.Dori3D.available) {
-          state.glbError = "WebGL renderer is unavailable; existing fallback artwork is retained.";
-          setStatus("이 브라우저에서 WebGL을 사용할 수 없습니다. 대체 렌더링 상태를 기록합니다.", "bad");
-          runButton.disabled = false;
-          showReport(buildReport());
-          return;
-        }
-        state.webgl = true;
-        state.mounted = await window.Dori3D.mount(stage, "dori");
-        if (!state.mounted) throw new Error("3D preview could not mount into the diagnostic stage.");
+        // Verify the real asset URL before checking WebGL. Firefox and other
+        // privacy/automation contexts may disable WebGL while still being able
+        // to fetch and validate the exact GLB served to the device.
         const assetResponse = await fetch(new URL("./assets/models/dori-plush-premium.glb", location.href), { cache: "force-cache" });
         if (!assetResponse.ok) throw new Error("Dori GLB HTTP " + assetResponse.status);
         const assetBytes = await assetResponse.arrayBuffer();
@@ -262,6 +252,20 @@
         }
         state.glbBytes = assetBytes.byteLength;
         state.glbHttpOk = true;
+
+        await import("./assets/js/dori-3d-sprite-renderer.js");
+        const ready = await window.Dori3D.ready;
+        state.initialized = !!ready;
+        if (!ready || !window.Dori3D.available) {
+          state.glbError = "WebGL renderer is unavailable; existing fallback artwork is retained.";
+          setStatus("이 브라우저에서 WebGL을 사용할 수 없습니다. GLB 파일 주소는 정상이며 대체 렌더링 상태를 기록합니다.", "bad");
+          runButton.disabled = false;
+          showReport(buildReport());
+          return;
+        }
+        state.webgl = true;
+        state.mounted = await window.Dori3D.mount(stage, "dori");
+        if (!state.mounted) throw new Error("3D preview could not mount into the diagnostic stage.");
         setStatus("3D 렌더러가 준비되었습니다. Blender GLB를 불러오는 중입니다.", "good");
         runButton.disabled = false;
         const timeout = new Promise(resolve => setTimeout(() => resolve(false), 16000));
