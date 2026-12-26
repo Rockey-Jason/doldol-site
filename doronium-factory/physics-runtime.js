@@ -75,7 +75,8 @@ export function createCargoCrate(runtime, payload, position = {}, options = {}) 
     mass: clamp(finite(options.mass, 8), 0.5, 200),
     restitution: clamp(finite(options.restitution, 0.08), 0, 0.65),
     friction: clamp(finite(options.friction, 0.72), 0.05, 1),
-    angleY: finite(options.angleY), angularVelocityY: 0,
+    angleY: finite(options.angleY), rotationQuat: { x: 0, y: Math.sin(finite(options.angleY) * .5), z: 0, w: Math.cos(finite(options.angleY) * .5) },
+    angularVelocityX: 0, angularVelocityY: 0, angularVelocityZ: 0, carryYawOffset: 0,
     sleepTime: 0, sleeping: false, carried: false, createdStep: state.stepIndex,
     owner: "GROUND_DROP"
   };
