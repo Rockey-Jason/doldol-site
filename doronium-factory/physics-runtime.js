@@ -18,6 +18,11 @@ export function ensureCargoPhysicsState(runtime) {
   if (!runtime || typeof runtime !== "object") throw new TypeError("Runtime state is required");
   if (!runtime.physics || typeof runtime.physics !== "object") runtime.physics = createCargoPhysicsState();
   const state = runtime.physics;
+  const declaredSchemaVersion = state.schemaVersion;
+  if (declaredSchemaVersion !== undefined && declaredSchemaVersion !== null &&
+      Number.isFinite(Number(declaredSchemaVersion)) && Number(declaredSchemaVersion) > 1) {
+    throw new Error("CARGO_PHYSICS_SCHEMA_NEWER_THAN_RUNTIME");
+  }
   state.schemaVersion = 1;
   if (!Array.isArray(state.bodies)) state.bodies = [];
   state.bodies = state.bodies.filter(body => body && typeof body === "object" && typeof body.id === "string");
