@@ -20,43 +20,51 @@ export function ensureWarehouseStorageState(state) {
   const root = state.warehouseStorage;
   root.schemaVersion = WAREHOUSE_STORAGE_SCHEMA_VERSION;
   root.nextStackId = Math.max(1, Math.floor(finite(root.nextStackId, 1)));
-  if (!root.warehouses || typeof root.warehouses !== "object" || Array.isArray(root.warehouses)) {
-    const previousEntries = Object.entries(root).filter(([key]) => !["schemaVersion","nextStackId","warehouses"].includes(key));
-    const migrated = {};
-    for (const [warehouseID, previous] of previousEntries) {
-      if (!previous || typeof previous !== "object" || Array.isArray(previous)) continue;
-      const sourceStacks = Array.isArray(previous.stacks)
-        ? previous.stacks
-        : Object.entries(previous.items || previous)
-          .filter(([key, value]) => !["warehouseID","buildingType","capacity","createdTick","items"].includes(key) && value && typeof value === "object")
-          .map(([itemID, value]) => ({ itemID, ...value }));
-      const stacks = [];
-      for (const previousStack of sourceStacks) {
-        const itemID = String(previousStack?.itemID || "");
-        const amount = quantity(previousStack?.quantity);
-        if (!itemID || amount <= 0) continue;
-        const stackID = String(previousStack.stackID || ("WH-" + warehouseID + "-" + root.nextStackId++));
-        stacks.push({
-          stackID,itemID,quantity:amount,
-          quality:Math.max(0,Math.min(100,finite(previousStack.quality,90))),
-          purity:Math.max(0,Math.min(100,finite(previousStack.purity,90))),
-          synthetic:!!previousStack.synthetic,
-          packaging:previousStack.packaging && typeof previousStack.packaging === "object" ? clone(previousStack.packaging) : null,
-          sourceStackIDs:Array.isArray(previousStack.sourceStackIDs)?[...previousStack.sourceStackIDs]:[],
-          createdTick:Math.max(0,Math.floor(finite(previousStack.createdTick,state.tick))),
-          lastMovedTick:Math.max(0,Math.floor(finite(previousStack.lastMovedTick,state.tick)))
-        });
-      }
-      migrated[warehouseID] = {
-        warehouseID,
-        buildingType:String(previous.buildingType||"storage"),
-        capacity:Math.max(1,Math.floor(finite(previous.capacity,defaultCapacity(previous.buildingType)))),
-        stacks,
-        createdTick:Math.max(0,Math.floor(finite(previous.createdTick,state.tick)))
-      };
+  const previousWarehouses = root.warehouses && typeof root.warehouses === "object" && !Array.isArray(root.warehouses)
+    ? Object.entries(root.warehouses)
+    : Object.entries(root).filter(([key]) => !["schemaVersion","nextStackId","warehouses"].includes(key));
+  const normalizedWarehouses = {};
+  for (const [warehouseID, previous] of previousWarehouses) {
+    if (!previous || typeof previous !== "object" || Array.isArray(previous)) continue;
+    if (Array.isArray(previous.stacks)) {
+      normalizedWarehouses[warehouseID] = previous;
+      normalizedWarehouses[warehouseID].warehouseID = warehouseID;
+      normalizedWarehouses[warehouseID].buildingType = String(previous.buildingType || "storage");
+      normalizedWarehouses[warehouseID].capacity = Math.max(1, Math.floor(finite(previous.capacity, defaultCapacity(previous.buildingType))));
+      continue;
     }
-    root.warehouses = migrated;
+    // Migrate early experimental maps, including both object-valued stack
+    // records and simple itemID -> quantity maps, without dropping stock.
+    const sourceMap = previous.items && typeof previous.items === "object" ? previous.items : previous;
+    const sourceEntries = Object.entries(sourceMap).filter(([key]) =>
+      !["warehouseID","buildingType","capacity","createdTick","items"].includes(key)
+    );
+    const stacks = [];
+    for (const [itemID, value] of sourceEntries) {
+      const record = value && typeof value === "object" ? value : { quantity: value };
+      const amount = quantity(record.quantity ?? record.qty);
+      if (!itemID || amount <= 0) continue;
+      const stackID = String(record.stackID || ("WH-" + warehouseID + "-" + root.nextStackId++));
+      stacks.push({
+        stackID,itemID,quantity:amount,
+        quality:Math.max(0,Math.min(100,finite(record.quality,90))),
+        purity:Math.max(0,Math.min(100,finite(record.purity,90))),
+        synthetic:!!record.synthetic,
+        packaging:record.packaging && typeof record.packaging === "object" ? clone(record.packaging) : null,
+        sourceStackIDs:Array.isArray(record.sourceStackIDs)?[...record.sourceStackIDs]:[],
+        createdTick:Math.max(0,Math.floor(finite(record.createdTick,previous.createdTick??state.tick))),
+        lastMovedTick:Math.max(0,Math.floor(finite(record.lastMovedTick,previous.createdTick??state.tick)))
+      });
+    }
+    normalizedWarehouses[warehouseID] = {
+      warehouseID,
+      buildingType:String(previous.buildingType||"storage"),
+      capacity:Math.max(1,Math.floor(finite(previous.capacity,defaultCapacity(previous.buildingType)))),
+      stacks,
+      createdTick:Math.max(0,Math.floor(finite(previous.createdTick,state.tick)))
+    };
   }
+  root.warehouses = normalizedWarehouses;
   return root;
 }
 
