@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload,
+  withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity,
+  listWarehouseStacks, validateWarehouseStorage, WAREHOUSE_CAPACITY_BY_TYPE
+} from "./warehouse-runtime.js";
+
+function state() {
+  return { tick: 7, warehouseStorage: createWarehouseStorageState() };
+}
+
+test("storage and warehouse receive distinct deterministic capacities", () => {
+  const game = state();
+  const small = depositWarehousePayload(game, "storage-1", { id: "ironPlate", qty: 1 }, { buildingType: "storage" });
+  const large = depositWarehousePayload(game, "warehouse-1", { id: "ironPlate", qty: 1 }, { buildingType: "warehouse" });
+  assert.equal(small.capacity, WAREHOUSE_CAPACITY_BY_TYPE.storage);
+  assert.equal(large.capacity, WAREHOUSE_CAPACITY_BY_TYPE.warehouse);
+  assert.equal(validateWarehouseStorage(game).valid, true);
+});
+
+test("deposit preserves quality, purity, synthetic, package and source lineage", () => {
+  const game = state();
+  const result = depositWarehousePayload(game, "wh-a", {
+    id: "doronium_blue", qty: 3, stackID: "IS-17",
+    meta: { quality: 96, purity: 94, synthetic: true, packaging: { stage: 2 }, sourceStackIDs: ["IS-4"] }
+  }, { buildingType: "warehouse" });
+  assert.equal(result.ok, true);
+  const stack = listWarehouseStacks(game, "wh-a")[0];
+  assert.equal(stack.quality, 96);
+  assert.equal(stack.purity, 94);
+  assert.equal(stack.synthetic, true);
+  assert.deepEqual(stack.packaging, { stage: 2 });
+  assert.deepEqual(stack.sourceStackIDs.sort(), ["IS-17", "IS-4"]);
+});
+
+test("capacity rejection is atomic and leaves previous stock unchanged", () => {
+  const game = state();
+  const first = depositWarehousePayload(game, "small", { id: "ironPlate", qty: 4 }, { capacity: 5 });
+  const rejected = depositWarehousePayload(game, "small", { id: "ironPlate", qty: 2 }, { capacity: 5 });
+  assert.equal(first.ok, true);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.reason, "WAREHOUSE_FULL");
+  assert.equal(warehouseItemCount(game, "small", "ironPlate"), 4);
+  assert.equal(warehouseUsedCapacity(game.warehouseStorage.warehouses.small), 4);
+});
+
+test("withdraw rejects insufficient requests without partial mutation", () => {
+  const game = state();
+  depositWarehousePayload(game, "wh-a", { id: "coal", qty: 5, meta: { quality: 88, purity: 91 } });
+  const rejected = withdrawWarehouseItems(game, "wh-a", "coal", 6);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.reason, "INSUFFICIENT_STOCK");
+  assert.equal(warehouseItemCount(game, "wh-a", "coal"), 5);
+});
+
+test("withdraw is FIFO, metadata preserving and supports partial stacks", () => {
+  const game = state();
+  depositWarehousePayload(game, "wh-a", { id: "ironPlate", qty: 4, meta: { quality: 95, purity: 96 } });
+  depositWarehousePayload(game, "wh-a", { id: "ironPlate", qty: 3, meta: { quality: 72, purity: 80, synthetic: true } });
+  const result = withdrawWarehouseItems(game, "wh-a", "ironPlate", 5);
+  assert.equal(result.ok, true);
+  assert.equal(result.withdrawn, 5);
+  assert.equal(result.stacks.length, 2);
+  assert.deepEqual(result.stacks.map(row => row.quantity), [4, 1]);
+  assert.deepEqual(result.stacks.map(row => row.quality), [95, 72]);
+  assert.deepEqual(result.stacks.map(row => row.synthetic), [false, true]);
+  assert.equal(warehouseItemCount(game, "wh-a", "ironPlate"), 2);
+  assert.equal(validateWarehouseStorage(game).valid, true);
+});
+
+test("warehouse ledger survives structured clone and maintains independent sites", () => {
+  const game = state();
+  depositWarehousePayload(game, "wh-a", { id: "coal", qty: 12 });
+  depositWarehousePayload(game, "wh-b", { id: "coal", qty: 8 });
+  const restored = structuredClone(game);
+  assert.deepEqual(warehouseTotals(restored), { coal: 20 });
+  assert.equal(warehouseItemCount(restored, "wh-a", "coal"), 12);
+  assert.equal(warehouseItemCount(restored, "wh-b", "coal"), 8);
+  assert.equal(validateWarehouseStorage(restored).valid, true);
+});
+
+test("legacy saves gain an empty warehouse ledger without mutating other data", () => {
+  const legacy = { tick: 1, inventory: { wood: 15 }, buildings: [] };
+  const before = structuredClone(legacy);
+  const root = ensureWarehouseStorageState(legacy);
+  assert.deepEqual(root.warehouses, {});
+  assert.equal(validateWarehouseStorage(legacy).valid, true);
+  assert.deepEqual({ tick: legacy.tick, inventory: legacy.inventory, buildings: legacy.buildings }, before);
+});
