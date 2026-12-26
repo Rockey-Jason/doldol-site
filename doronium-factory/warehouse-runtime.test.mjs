@@ -69,6 +69,38 @@ test("withdraw is FIFO, metadata preserving and supports partial stacks", () => 
   assert.equal(validateWarehouseStorage(game).valid, true);
 });
 
+test("filtered withdrawal moves only stacks meeting quality and provenance rules", () => {
+  const game = state();
+  depositWarehousePayload(game, "fusion-stock", { id: "doronium_blue", qty: 40, meta: { quality: 96, purity: 95, synthetic: false } });
+  depositWarehousePayload(game, "fusion-stock", { id: "doronium_blue", qty: 20, meta: { quality: 88, purity: 99, synthetic: false } });
+  depositWarehousePayload(game, "fusion-stock", { id: "doronium_blue", qty: 15, meta: { quality: 99, purity: 99, synthetic: true } });
+  const result = withdrawWarehouseItems(game, "fusion-stock", "doronium_blue", 35, {
+    allowStack: stack => stack.quality >= 90 && stack.purity >= 90 && !stack.synthetic
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.withdrawn, 35);
+  assert.ok(result.stacks.every(stack => stack.quality >= 90 && stack.purity >= 90 && !stack.synthetic));
+  assert.equal(warehouseItemCount(game, "fusion-stock", "doronium_blue"), 40);
+  const remaining = listWarehouseStacks(game, "fusion-stock");
+  assert.equal(remaining.find(stack => stack.quality === 88).quantity, 20);
+  assert.equal(remaining.find(stack => stack.synthetic).quantity, 15);
+  assert.equal(remaining.find(stack => stack.quality === 96).quantity, 5);
+  assert.equal(validateWarehouseStorage(game).valid, true);
+});
+
+test("filtered withdrawal fails atomically when enough total stock exists but eligible stock does not", () => {
+  const game = state();
+  depositWarehousePayload(game, "fusion-stock", { id: "doronium_blue", qty: 30, meta: { quality: 95, purity: 95, synthetic: false } });
+  depositWarehousePayload(game, "fusion-stock", { id: "doronium_blue", qty: 40, meta: { quality: 80, purity: 95, synthetic: false } });
+  const before = structuredClone(game.warehouseStorage.warehouses["fusion-stock"].stacks);
+  const result = withdrawWarehouseItems(game, "fusion-stock", "doronium_blue", 50, {
+    allowStack: stack => stack.quality >= 90 && stack.purity >= 90 && !stack.synthetic
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "INSUFFICIENT_STOCK");
+  assert.deepEqual(game.warehouseStorage.warehouses["fusion-stock"].stacks, before);
+});
+
 test("warehouse ledger survives structured clone and maintains independent sites", () => {
   const game = state();
   depositWarehousePayload(game, "wh-a", { id: "coal", qty: 12 });
