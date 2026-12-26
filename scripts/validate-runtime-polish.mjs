@@ -226,6 +226,7 @@ assert.ok(factoryIndex.includes('src="./factory.js?v=121"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&
+  !factory.includes('factoryMusic.stop();') &&
   !factory.includes('id="setting-music"') &&
   !factoryIndex.includes('id="music-toggle"'),
   "The factory soundtrack must start automatically without a user-facing on/off control.");
