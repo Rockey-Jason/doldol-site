@@ -1582,7 +1582,7 @@ function updateCarriedCargoAnchor(){
  body.sleeping=false;body.sleepTime=0;
  return true;
 }
-async async function createCargoFromBuildingOutput(building){
+async function createCargoFromBuildingOutput(building){
  if(!building?.output)return false;
  if(world3d.backend!=="webgl"){toast("실제 3D 화물 운반은 WebGL 3D 모드에서 사용할 수 있습니다.","warn");return false}
  toast("실물 화물 물리 엔진을 준비하고 있습니다…");
