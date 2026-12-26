@@ -3831,23 +3831,29 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
    try{
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;S.buildings=[];
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+    // A fixed factory collider is enough to exercise the same Rapier environment
+    // builder used by real machine footprints without rendering a test-only mesh.
+    S.buildings=[{uid:"E2E-RAPIER-WALL",type:"e2e-collision-wall",x:82,y:72,floor:0}];
     const lowerCreated=createCargoCrate(S.runtime,{id:"ironPlate",qty:1,meta:{quality:98,purity:97,synthetic:false}},{x:81*32,y:11,z:67*32},{mass:8,halfX:11,halfY:11,halfZ:11,restitution:.02});
     const upperCreated=createCargoCrate(S.runtime,{id:"ironPlate",qty:1,meta:{quality:96,purity:95,synthetic:false}},{x:81*32,y:48,z:67*32},{mass:8,halfX:11,halfY:11,halfZ:11,restitution:.02});
-    if(!lowerCreated.ok||!upperCreated.ok)throw new Error("Could not create the Rapier stacking fixtures");
+    const wallCrate=createCargoCrate(S.runtime,{id:"ironPlate",qty:1,meta:{quality:94,purity:93,synthetic:false}},{x:80*32,y:20,z:72*32},{mass:8,halfX:11,halfY:11,halfZ:11,restitution:.02,vx:30});
+    if(!lowerCreated.ok||!upperCreated.ok||!wallCrate.ok)throw new Error("Could not create the Rapier contact fixtures");
     const engine=await ensureRapierCargoEngine();
     if(!engine)return {ready:false,backend:cargoPhysicsStatus().backend,error:cargoPhysicsStatus().error||"Rapier initialization failed"};
     engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
     const environment=cargoPhysicsEnvironment();
     for(let index=0;index<240;index++)engine.advance(S.runtime,1/60,environment);
-    const bodies=S.runtime.physics.bodies,lower=bodies.find(row=>row.id===lowerCreated.body.id),upper=bodies.find(row=>row.id===upperCreated.body.id);
-    const separation=upper&&lower?upper.y-lower.y:0;
+    const bodies=S.runtime.physics.bodies,lower=bodies.find(row=>row.id===lowerCreated.body.id),upper=bodies.find(row=>row.id===upperCreated.body.id),wallBody=bodies.find(row=>row.id===wallCrate.body.id);
+    const separation=upper&&lower?upper.y-lower.y:0,wallCentreX=82*32;
     const valid=validateCargoPhysicsState(S.runtime);
     return {
      ready:true,backend:engine.backend,version:engine.version,lowerY:lower?.y??null,upperY:upper?.y??null,separation,
      lowerVelocityY:lower?.vy??null,upperVelocityY:upper?.vy??null,
      stacked:!!lower&&!!upper&&lower.y>=10.4&&separation>=20&&separation<=24.5,
      settled:!!lower&&!!upper&&Math.abs(lower.vy)<1&&Math.abs(upper.vy)<1,
+     wallCrateX:wallBody?.x??null,wallCentreX,
+     wallBlocked:!!wallBody&&wallBody.x<wallCentreX-17,
      valid:valid.valid,errors:valid.errors
     };
    }finally{
