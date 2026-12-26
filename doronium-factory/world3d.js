@@ -894,7 +894,7 @@ export function createWorld3D(canvas, getState) {
         }else if(node.type==="wildDori"){
           // Preserve the established tan-and-white Pembroke corgi identity while
           // replacing the low-poly placeholder with a plush, articulated 3D model.
-          const doriModel=createPremiumDoriModel(THREE,g,{scale:.42});
+          const doriModel=createPremiumDoriModel(THREE,g,{scale:.22});
           g.userData.wildDori={tail:doriModel.tail,legs:doriModel.legs,head:doriModel.head,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
         }else if(node.type==="relaySite"||node.type==="coreSite"){
           makeCyl(g,0,2,0,9,4,mats.dark,8);makeCyl(g,0,12,0,2,18,mats.trim,8);makeSphere(g,0,24,0,node.type==="coreSite"?5:3,mats.crystal);
