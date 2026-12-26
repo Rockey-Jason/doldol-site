@@ -3899,7 +3899,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const loadEvent=S.runtime.custodyLedger.events.at(-1),beforeRejected=loadedStack?.quantity||0;
     S.runtime.custodyLedger.nextEventID=Number.MAX_SAFE_INTEGER;
     const rejected=withdrawMineElevatorToInventory(2,"ironPlate",2),afterRejected=S.mineElevatorBuffers?.["2"]?.ironPlate?.quantity||0;
-    S.runtime.custodyLedger.nextEventID=Math.max(1,...S.runtime.custodyLedger.events.map(event=>Number(/^MOVE-(\\d+)$/.exec(event.eventID)?.[1]||0)))+1;
+    S.runtime.custodyLedger.nextEventID=Math.max(1,...S.runtime.custodyLedger.events.map(event=>Number(String(event.eventID||"").slice(5))||0))+1;
     const unloaded=withdrawMineElevatorToInventory(2,"ironPlate",2),unloadEvent=S.runtime.custodyLedger.events.at(-1);
     const remaining=S.mineElevatorBuffers?.["2"]?.ironPlate?.quantity||0,inventoryStack=S.runtime.itemStacks.find(row=>row.itemID==="ironPlate");
     return {loaded:!!loaded,loadQuantity:loaded?.quantity||0,loadEvent:structuredClone(loadEvent),loadedStack:structuredClone(loadedStack),rejected:!!rejected,beforeRejected,afterRejected,unloaded:!!unloaded,unloadQuantity:unloaded?.quantity||0,unloadEvent:structuredClone(unloadEvent),remaining,inventory:itemCount("ironPlate"),quality:inventoryStack?.quality,purity:inventoryStack?.purity,cargoAudit:reconcileWorldOwnership(S),custodyAudit:validateCustodyLedger(S.runtime)};

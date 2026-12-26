@@ -54,6 +54,22 @@ test("snapshots every declared item ownership domain with item totals", () => {
   assert.equal(validateOwnershipSnapshot(snap).valid,true);
 });
 
+test("mine elevator storage records package and source lineage metadata",()=>{
+  const snapshot=snapshotOwnershipByDomain({
+    runtime:{},buildings:[],
+    mineElevatorBuffers:{
+      "2":{
+        ironPlate:{quantity:3,quality:97,purity:96,synthetic:false,packaging:{stage:2},sourceStackIDs:["IS-MINE-1"]}
+      }
+    }
+  });
+  const row=snapshot.domains.ELEVATOR_BUFFER[0];
+  assert.equal(row.ownerID,"MINE_ELEVATOR:2");
+  assert.equal(row.packageStage,2);
+  assert.deepEqual(row.sourceStackIDs,["IS-MINE-1"]);
+  assert.equal(validateOwnershipSnapshot(snapshot).valid,true);
+});
+
 test("empty state produces complete empty domain arrays", () => {
   const snap=snapshotOwnershipByDomain({runtime:{},buildings:[],nodes:{}});
   assert.equal(validateOwnershipSnapshot(snap).valid,true);

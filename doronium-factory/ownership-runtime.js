@@ -106,7 +106,8 @@ export function snapshotOwnershipByDomain(state) {
         add(domains, "ELEVATOR_BUFFER", {
           ownerID: "ELEVATOR:" + uid, refID: uid + ":" + itemID,
           itemID, quantity: finiteQty(stored?.quantity), quality: stored?.quality,
-          purity: stored?.purity, synthetic: stored?.synthetic
+          purity: stored?.purity, synthetic: stored?.synthetic,
+          packageStage: stored?.packaging?.stage, sourceStackIDs: stored?.sourceStackIDs
         });
       }
     }
