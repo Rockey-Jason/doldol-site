@@ -164,14 +164,17 @@ export function depositWarehousePayload(state, warehouseID, payload, options = {
   return { ok: true, accepted: qty, used: used + qty, capacity: warehouse.capacity, stacks: created };
 }
 
-export function withdrawWarehouseItems(state, warehouseID, itemID, requestedQuantity) {
+export function withdrawWarehouseItems(state, warehouseID, itemID, requestedQuantity, options = {}) {
   const id = String(warehouseID || ""), targetItemID = String(itemID || "");
   const requested = quantity(requestedQuantity);
   if (!id || !targetItemID || requested <= 0) return { ok: false, reason: "INVALID_REQUEST", withdrawn: 0, stacks: [] };
   const root = ensureWarehouseStorageState(state);
   const warehouse = root.warehouses[id];
   if (!warehouse) return { ok: false, reason: "WAREHOUSE_NOT_FOUND", withdrawn: 0, stacks: [] };
-  const available = warehouseItemCount(state, id, targetItemID);
+  const allowStack = typeof options?.allowStack === "function" ? options.allowStack : () => true;
+  const available = (Array.isArray(warehouse.stacks) ? warehouse.stacks : [])
+    .filter(stack => stack.itemID === targetItemID && allowStack(stack))
+    .reduce((sum, stack) => sum + quantity(stack.quantity), 0);
   if (available < requested) return { ok: false, reason: "INSUFFICIENT_STOCK", withdrawn: 0, available, requested, stacks: [] };
 
   let remaining = requested;
@@ -179,7 +182,7 @@ export function withdrawWarehouseItems(state, warehouseID, itemID, requestedQuan
   // Build the entire withdrawal plan before mutating stock. A damaged ledger
   // fails closed; no partial quantity movement is committed.
   for (const stack of warehouse.stacks) {
-    if (stack.itemID !== targetItemID || remaining <= 0) continue;
+    if (stack.itemID !== targetItemID || !allowStack(stack) || remaining <= 0) continue;
     const take = Math.min(quantity(stack.quantity), remaining);
     if (take > 0) { plan.push({ stack, take }); remaining -= take; }
   }
