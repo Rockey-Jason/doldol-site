@@ -122,7 +122,17 @@ export function snapshotOwnershipByDomain(state) {
     }
   }
 
-  for (const [warehouseID, warehouse] of entries(state.warehouseStorage)) {\n    for (const [itemID, stored] of entries(warehouse?.items || warehouse)) {\n      add(domains, "WAREHOUSE_STORAGE", {\n        ownerID: "WAREHOUSE:" + warehouseID, refID: String(warehouseID) + ":" + itemID,\n        itemID, quantity: finiteQty(stored?.quantity ?? stored), quality: stored?.quality,\n        purity: stored?.purity, synthetic: stored?.synthetic\n      });\n    }\n  }\n\n  for (const shipment of Array.isArray(state.deliveryLedger) ? state.deliveryLedger : []) {
+  for (const [warehouseID, warehouse] of entries(state.warehouseStorage)) {
+    for (const [itemID, stored] of entries(warehouse?.items || warehouse)) {
+      add(domains, "WAREHOUSE_STORAGE", {
+        ownerID: "WAREHOUSE:" + warehouseID, refID: String(warehouseID) + ":" + itemID,
+        itemID, quantity: finiteQty(stored?.quantity ?? stored), quality: stored?.quality,
+        purity: stored?.purity, synthetic: stored?.synthetic
+      });
+    }
+  }
+
+  for (const shipment of Array.isArray(state.deliveryLedger) ? state.deliveryLedger : []) {
     if (!shipment || shipment.status !== "IN_TRANSIT") continue;
     for (const [itemID, quantityValue] of entries(shipment.cargo)) {
       add(domains, "IN_TRANSIT", {
