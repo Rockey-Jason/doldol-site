@@ -1104,6 +1104,34 @@ try {
   });
   assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
     "Touch movement control must move the engineer from the current spawn position");
+  const sinkCustody = await desktop.evaluate(() => window.__doroniumFactoryTest.logisticsSettlementCustodyTest());
+  assert.equal(sinkCustody.sold,true,"Market settlement must commit custody before crediting money");
+  assert.equal(sinkCustody.shipped,true,"Shipping settlement must commit custody before crediting money");
+  assert.equal(sinkCustody.saleDelta,sinkCustody.expectedSale,"Market sale value must be credited exactly once");
+  assert.equal(sinkCustody.shippingDelta,sinkCustody.expectedShipping,"Shipping value must be credited exactly once");
+  assert.equal(sinkCustody.saleEvent.toOwner,"MARKET_SETTLEMENT:E2E-MARKET");
+  assert.equal(sinkCustody.saleEvent.reason,"MARKET_SETTLEMENT");
+  assert.equal(sinkCustody.shippingEvent.toOwner,"SHIPPING_CENTER:E2E-SHIPPING");
+  assert.equal(sinkCustody.shippingEvent.reason,"SHIPPING_CENTER_ACCEPT");
+  assert.equal(sinkCustody.blocked,false,"A corrupt custody journal must fail closed before settling a market sale");
+  assert.equal(sinkCustody.failClosed,true,"A blocked sink transfer must not credit money");
+  assert.equal(sinkCustody.audit.valid,false,"The deliberate corruption fixture must be visible to the audit");
+  const elevatorCustody = await desktop.evaluate(() => window.__doroniumFactoryTest.mineElevatorCustodyTest());
+  assert.equal(elevatorCustody.loaded,true,"Inventory material must enter a mine elevator buffer");
+  assert.equal(elevatorCustody.loadEvent.toOwner,"MINE_ELEVATOR:2");
+  assert.ok(elevatorCustody.loadedStack.sourceStackIDs.includes("IS-MINE-ORIGIN"));
+  assert.equal(elevatorCustody.loadedStack.packaging.stage,2);
+  assert.equal(elevatorCustody.rejected,false,"A corrupt custody journal must refuse elevator withdrawal");
+  assert.equal(elevatorCustody.afterRejected,elevatorCustody.beforeRejected,"Failed elevator withdrawal must preserve buffered stock");
+  assert.equal(elevatorCustody.unloaded,true);
+  assert.equal(elevatorCustody.unloadEvent.fromOwner,"MINE_ELEVATOR:2");
+  assert.equal(elevatorCustody.unloadEvent.toOwner,"INVENTORY");
+  assert.equal(elevatorCustody.remaining,1);
+  assert.equal(elevatorCustody.quality,97);
+  assert.equal(elevatorCustody.purity,96);
+  assert.equal(elevatorCustody.cargoAudit.valid,true);
+  assert.equal(elevatorCustody.custodyAudit.valid,true);
+
   const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
   assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
   assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", "Mobile cargo must initialize the Rapier rigid-body backend");

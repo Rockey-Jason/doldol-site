@@ -11,7 +11,7 @@ test("snapshots every declared item ownership domain with item totals", () => {
       {uid:"m2",type:"smelter",output:{id:"ironPlate",qty:1,meta:{quality:91,purity:92}}},
       {uid:"b1",type:"belt",item:{id:"wire",qty:4,meta:{quality:89,purity:90}}},
       {uid:"merge",type:"catalog_merger",mergeQueue:[{payload:{id:"circuit",qty:2,meta:{quality:96,purity:95}}}]},
-      {uid:"lift",type:"catalog_item_elevator",liftBuffer:{ironPlate:{quantity:5,quality:90,purity:90}}}
+      {uid:"lift",type:"catalog_item_elevator",liftBuffer:{ironPlate:{quantity:5,quality:90,purity:90,packaging:{stage:2},sourceStackIDs:["IS-LIFT-2"]}}}
     ],
     deliveryLedger:[{claimId:"S-1",status:"IN_TRANSIT",cargo:{coal:12}}],
     warehouseStorage:{
@@ -40,6 +40,9 @@ test("snapshots every declared item ownership domain with item totals", () => {
   assert.equal(snap.domains.MACHINE_OUTPUT.length,1);
   assert.equal(snap.domains.CONVEYOR.length,1);
   assert.equal(snap.domains.ELEVATOR_BUFFER.length,1);
+  const liftEntry=snap.domains.ELEVATOR_BUFFER.find(row=>row.refID==="lift:ironPlate");
+  assert.equal(liftEntry.packageStage,2);
+  assert.deepEqual(liftEntry.sourceStackIDs,["IS-LIFT-2"]);
   assert.equal(snap.domains.WAREHOUSE_STORAGE.length,1);
   assert.equal(snap.domains.WAREHOUSE_STORAGE[0].quality,97);
   assert.equal(snap.domains.WAREHOUSE_STORAGE[0].purity,96);

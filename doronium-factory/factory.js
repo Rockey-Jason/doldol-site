@@ -2236,31 +2236,53 @@ function elevatorBufferSummary(level){
  return Object.entries(buffer).filter(([,stack])=>Number(stack?.quantity)>0).map(([id,stack])=>({id,quantity:Number(stack.quantity)||0,quality:Number(stack.quality)||90,purity:Number(stack.purity)||90,synthetic:!!stack.synthetic}));
 }
 function storeInMineElevator(level,id,quantity,meta={}){
- const buffer=ensureMineElevatorBuffer(level),existing=buffer[id]||{quantity:0,quality:90,purity:90,synthetic:false};
- const oldQuantity=Math.max(0,Number(existing.quantity)||0),incoming=Math.max(0,Number(quantity)||0),total=oldQuantity+incoming;
- if(total<=0)return false;
- buffer[id]={quantity:total,quality:(oldQuantity*existing.quality+incoming*(Number(meta.quality)||90))/total,purity:(oldQuantity*existing.purity+incoming*(Number(meta.purity)||90))/total,synthetic:!!existing.synthetic||!!meta.synthetic};
+ const itemID=String(id||""),incoming=Math.floor(Number(quantity));
+ if(!itemID||!Number.isSafeInteger(incoming)||incoming<=0)return false;
+ const buffer=ensureMineElevatorBuffer(level),existing=buffer[itemID]||{quantity:0,quality:90,purity:90,synthetic:false,packaging:null,sourceStackIDs:[]};
+ const oldQuantity=Math.max(0,Number(existing.quantity)||0),total=oldQuantity+incoming;
+ if(!Number.isSafeInteger(total)||total<=0)return false;
+ const oldQuality=Number.isFinite(Number(existing.quality))?Number(existing.quality):90;
+ const oldPurity=Number.isFinite(Number(existing.purity))?Number(existing.purity):90;
+ const incomingQuality=Number.isFinite(Number(meta.quality))?Number(meta.quality):90;
+ const incomingPurity=Number.isFinite(Number(meta.purity))?Number(meta.purity):90;
+ const oldPackaging=existing.packaging&&typeof existing.packaging==="object"?existing.packaging:null;
+ const incomingPackaging=meta.packaging&&typeof meta.packaging==="object"?meta.packaging:null;
+ const packaging=oldQuantity<=0?incomingPackaging:JSON.stringify(oldPackaging)===JSON.stringify(incomingPackaging)?oldPackaging:null;
+ const sourceStackIDs=[...new Set([...(Array.isArray(existing.sourceStackIDs)?existing.sourceStackIDs:[]),...(Array.isArray(meta.sourceStackIDs)?meta.sourceStackIDs:[])].filter(id=>typeof id==="string"&&id.length<=96))].slice(0,64);
+ buffer[itemID]={quantity:total,quality:(oldQuantity*oldQuality+incoming*incomingQuality)/total,purity:(oldQuantity*oldPurity+incoming*incomingPurity)/total,synthetic:!!existing.synthetic||!!meta.synthetic,packaging:packaging?structuredClone(packaging):null,sourceStackIDs};
  markDirty();return true;
+}
+function loadItemsIntoMineElevator(level,id,quantity){
+ const amount=Math.floor(Number(quantity)),itemID=String(id||"");
+ if(!itemID||!Number.isSafeInteger(amount)||amount<=0||availableItemCount(S,itemID)<amount)return false;
+ const before=structuredClone(S),meta=takeItemDetailed(itemID,amount,"MINE_ELEVATOR:"+String(level));
+ if(!meta)return false;
+ if(!storeInMineElevator(level,itemID,amount,meta)){S=before;markDirty();return false}
+ return {quantity:amount,meta};
+}
+function withdrawMineElevatorToInventory(level,id,quantity){
+ const itemID=String(id||""),buffer=ensureMineElevatorBuffer(level),stack=buffer[itemID];
+ const amount=Math.min(Math.floor(Number(quantity)||0),Math.max(0,Number(stack?.quantity)||0));
+ if(!itemID||!Number.isSafeInteger(amount)||amount<=0||!stack)return false;
+ const meta={quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic,packaging:stack.packaging?structuredClone(stack.packaging):null,sourceStackIDs:Array.isArray(stack.sourceStackIDs)?[...stack.sourceStackIDs]:[]};
+ if(!addItem(itemID,amount,meta,false,"MINE_ELEVATOR:"+String(level)))return false;
+ stack.quantity-=amount;if(stack.quantity<=0)delete buffer[itemID];
+ markDirty();return {quantity:amount,meta};
 }
 function transferElevatorBuffer(building,action){
  const level=clamp(Number($("machine-lift-level")?.value||building.liftLevel||1),1,MINE_LEVELS);
  const id=$("machine-lift-item")?.value||"";
  const qty=Math.max(1,Math.floor(Number($("machine-lift-quantity")?.value)||1));
- const buffer=ensureMineElevatorBuffer(level);
  if(action==="load"){
-  if(!id||availableItemCount(S,id)<qty){toast("창고에 이 아이템의 사용 가능한 수량이 부족합니다.","warn");return}
-  const meta=takeItemDetailed(id,qty,"mine-elevator:"+level);
-  if(!meta){toast("아이템 이동 예약에 실패했습니다.","warn");return}
-  storeInMineElevator(level,id,qty,meta);
+  const result=loadItemsIntoMineElevator(level,id,qty);
+  if(!result){toast("재료가 부족하거나 소유권 검증에 실패해 광산 물류 적재를 취소했습니다.","warn");return}
   log("아이템 엘리베이터 · 광산 "+level+"층으로 "+(RESOURCE[id]?.name||id)+" × "+qty+" 이송");
   toast("광산 "+level+"층 물류 버퍼에 "+(RESOURCE[id]?.name||id)+" "+qty+"개 적재");
  }else{
-  const stack=buffer[id],have=Math.max(0,Number(stack?.quantity)||0),amount=Math.min(qty,have);
-  if(!amount){toast("선택한 광산 층에 가져올 아이템이 없습니다.","warn");return}
-  addItem(id,amount,{quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic},false);
-  stack.quantity-=amount;if(stack.quantity<=0)delete buffer[id];
-  log("아이템 엘리베이터 · 광산 "+level+"층에서 "+(RESOURCE[id]?.name||id)+" × "+amount+" 회수");
-  toast("광산 "+level+"층에서 "+(RESOURCE[id]?.name||id)+" "+amount+"개 회수");
+  const result=withdrawMineElevatorToInventory(level,id,qty);
+  if(!result){toast("재료가 없거나 소유권 검증에 실패해 광산 물류 회수를 취소했습니다.","warn");return}
+  log("아이템 엘리베이터 · 광산 "+level+"층에서 "+(RESOURCE[id]?.name||id)+" × "+result.quantity+" 회수");
+  toast("광산 "+level+"층에서 "+(RESOURCE[id]?.name||id)+" "+result.quantity+"개 회수");
  }
  building.liftLevel=level;markDirty();renderMachineDetails();renderInventory();
 }
@@ -2288,14 +2310,15 @@ function acceptFactoryLogisticsItem(target,item,source=null){
   log("창고 입고 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(stored.used)+"/"+fmt(stored.capacity));
   markDirty();return true;
  }
- if(type==="market"){
-  const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.8);
-  S.money+=earned;S.stats.sold+=copy.qty;log("산업 거래소 자동 거래 · "+fmt(earned)+" D");return true;
- }
- if(type==="catalog_shipping_center"){
-  const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.95);
-  S.money+=earned;S.stats.sold+=copy.qty;target.shipped=(target.shipped||0)+copy.qty;target.lastShipment=copy.id;
-  target.status="SHIPPED";log("출하 센터 정산 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(earned)+" D");return true;
+ if(type==="market"||type==="catalog_shipping_center"){
+  const route=resolveFactoryLogisticsOwnership(target,copy,source);
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:copy.id,quantity:copy.qty,fromOwner:route.fromOwner,toOwner:route.toOwner}))return false;
+  if(!recordCustody(copy.id,copy.qty,route.fromOwner,route.toOwner,route.reason,copy.meta,copy.meta?.sourceStackIDs||[]))return false;
+  const rate=type==="market"?.8:.95,earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*rate);
+  S.money+=earned;S.stats.sold+=copy.qty;
+  if(type==="market")log("산업 거래소 자동 거래 · "+fmt(earned)+" D");
+  else{target.shipped=(target.shipped||0)+copy.qty;target.lastShipment=copy.id;target.status="SHIPPED";log("출하 센터 정산 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(earned)+" D")}
+  return true;
  }
  if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
   if(target.output)return false;
@@ -2419,8 +2442,8 @@ function resolveFactoryLogisticsOwnership(target,item,source){
  let toOwner="MACHINE_INPUT:"+uid,custodyRecorded=false,reason="CONVEYOR_TRANSFER";
  if(type==="storage"||type==="warehouse"){toOwner="WAREHOUSE:"+uid;custodyRecorded=true;reason="WAREHOUSE_DEPOSIT"}
  else if(type==="catalog_merger"){toOwner="MERGER_QUEUE:"+uid;reason="MERGER_ENQUEUE"}
- else if(type==="market"){toOwner="MARKET_SETTLEMENT:"+uid;reason="MARKET_SETTLEMENT"}
- else if(type==="catalog_shipping_center"){toOwner="SHIPPING_CENTER:"+uid;reason="SHIPPING_CENTER_ACCEPT"}
+ else if(type==="market"){toOwner="MARKET_SETTLEMENT:"+uid;custodyRecorded=true;reason="MARKET_SETTLEMENT"}
+ else if(type==="catalog_shipping_center"){toOwner="SHIPPING_CENTER:"+uid;custodyRecorded=true;reason="SHIPPING_CENTER_ACCEPT"}
  else if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
   const threshold=type==="catalog_auto_quality_checker"?92:80;
   const passes=Number(item?.meta?.quality??90)>=threshold&&Number(item?.meta?.purity??90)>=threshold;
@@ -3848,6 +3871,39 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const body=(bodyID&&physics.bodies.find(row=>row.id===bodyID))||
     physics.bodies.find(row=>row.id===physics.carriedBodyId)||physics.bodies[0]||null;
    return {visible:!$("cargo-action-controls")?.hidden,carriedBodyId:physics.carriedBodyId,bodyID:body?.id||null,carried:!!body?.carried,angleY:body?.angleY??null,velocity:body?{x:body.vx,y:body.vy,z:body.vz}:null};
+  },
+  logisticsSettlementCustodyTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureCustodyLedger(S.runtime);
+    const market={uid:"E2E-MARKET",type:"market",x:40,y:40},shipping={uid:"E2E-SHIPPING",type:"catalog_shipping_center",x:41,y:40,status:"IDLE"};
+    S.buildings=[market,shipping];S.money=100;
+    const saleItem={id:"ironPlate",qty:2,meta:{quality:95,purity:94,synthetic:false,sourceStackIDs:["IS-MARKET-1"]}};
+    const beforeSale=S.money,sold=acceptFactoryLogisticsItem(market,saleItem,{uid:"E2E-SALE-BELT",type:"belt"});
+    const saleEvent=S.runtime.custodyLedger.events.at(-1),expectedSale=Math.floor(saleItem.qty*(RESOURCE.ironPlate?.price||0)*.8);
+    const beforeShip=S.money,shipmentItem={id:"ironPlate",qty:3,meta:{quality:96,purity:95,synthetic:false,sourceStackIDs:["IS-SHIPPING-1"]}};
+    const shipped=acceptFactoryLogisticsItem(shipping,shipmentItem,{uid:"E2E-SHIP-BELT",type:"belt"});
+    const shippingEvent=S.runtime.custodyLedger.events.at(-1),expectedShipping=Math.floor(shipmentItem.qty*(RESOURCE.ironPlate?.price||0)*.95);
+    const moneyBeforeBlocked=S.money;S.runtime.custodyLedger.nextEventID=Number.MAX_SAFE_INTEGER;
+    const blocked=acceptFactoryLogisticsItem(market,saleItem,{uid:"E2E-BLOCKED-SALE-BELT",type:"belt"});
+    return {sold,shipped,blocked,saleDelta:S.money-beforeSale,expectedSale,shippingDelta:S.money-beforeShip,expectedShipping,moneyBeforeBlocked,finalMoney:S.money,saleEvent:structuredClone(saleEvent),shippingEvent:structuredClone(shippingEvent),shippedUnits:shipping.shipped,failClosed:blocked===false&&S.money===moneyBeforeBlocked,audit:validateCustodyLedger(S.runtime)};
+   }finally{S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
+  },
+  mineElevatorCustodyTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureCustodyLedger(S.runtime);
+    const building={uid:"E2E-MINE-LIFT",type:"catalog_item_elevator",liftLevel:2};S.buildings=[building];
+    addItem("ironPlate",5,{quality:97,purity:96,synthetic:false,packaging:{stage:2},sourceStackIDs:["IS-MINE-ORIGIN"]},false);
+    const loaded=loadItemsIntoMineElevator(2,"ironPlate",3),loadedStack=S.mineElevatorBuffers?.["2"]?.ironPlate;
+    const loadEvent=S.runtime.custodyLedger.events.at(-1),beforeRejected=loadedStack?.quantity||0;
+    S.runtime.custodyLedger.nextEventID=Number.MAX_SAFE_INTEGER;
+    const rejected=withdrawMineElevatorToInventory(2,"ironPlate",2),afterRejected=S.mineElevatorBuffers?.["2"]?.ironPlate?.quantity||0;
+    S.runtime.custodyLedger.nextEventID=Math.max(1,...S.runtime.custodyLedger.events.map(event=>Number(/^MOVE-(\\d+)$/.exec(event.eventID)?.[1]||0)))+1;
+    const unloaded=withdrawMineElevatorToInventory(2,"ironPlate",2),unloadEvent=S.runtime.custodyLedger.events.at(-1);
+    const remaining=S.mineElevatorBuffers?.["2"]?.ironPlate?.quantity||0,inventoryStack=S.runtime.itemStacks.find(row=>row.itemID==="ironPlate");
+    return {loaded:!!loaded,loadQuantity:loaded?.quantity||0,loadEvent:structuredClone(loadEvent),loadedStack:structuredClone(loadedStack),rejected:!!rejected,beforeRejected,afterRejected,unloaded:!!unloaded,unloadQuantity:unloaded?.quantity||0,unloadEvent:structuredClone(unloadEvent),remaining,inventory:itemCount("ironPlate"),quality:inventoryStack?.quality,purity:inventoryStack?.purity,cargoAudit:reconcileWorldOwnership(S),custodyAudit:validateCustodyLedger(S.runtime)};
+   }finally{S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   warehouseStorageFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
