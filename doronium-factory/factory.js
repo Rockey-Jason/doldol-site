@@ -3601,8 +3601,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
    return {status:b.status,ironOreBefore:before,ironOreAfter:itemCount("ironOre")};
   },
   ledger(){
-   const total=id=>S.inventory[id]||0;
-   const result={ironOre:total("ironOre"),coal:total("coal"),ironPlate:total("ironPlate")};
+   const total=id=>S.inventory[id]||0,stored=warehouseTotals(S);
+   const result={ironOre:total("ironOre")+(stored.ironOre||0),coal:total("coal")+(stored.coal||0),ironPlate:total("ironPlate")+(stored.ironPlate||0)};
    for(const b of S.buildings){
     result.ironOre+=(b.input?.ironOre||0)+(b.output?.id==="ironOre"?b.output.qty:0)+(b.item?.id==="ironOre"?b.item.qty:0);
     result.coal+=(b.input?.coal||0)+(b.output?.id==="coal"?b.output.qty:0)+(b.item?.id==="coal"?b.item.qty:0);
