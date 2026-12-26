@@ -74,6 +74,8 @@ test("background music is always enabled and legacy off preferences are ignored"
     assert.equal(controller.getState().volume,0.37,"The existing music volume preference must be preserved");
     assert.equal("enabled" in controller.getState(),false,"Playback must not expose an off state");
     assert.equal(controller.setEnabled,undefined,"The player must not expose a music on/off API");
+    assert.equal(controller.setVolume(0),0.05,"The always-on soundtrack must keep an audible minimum volume");
+    assert.deepEqual(JSON.parse(persisted),{volume:0.05},"The 5% minimum must be persisted without an enabled flag");
     assert.equal(controller.setVolume(0.22),0.22,"The music volume must remain adjustable");
     assert.deepEqual(JSON.parse(persisted),{volume:0.22},"Only the volume may be persisted; a legacy disabled flag must not return");
     controller.destroy();
