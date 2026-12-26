@@ -39,6 +39,7 @@ export function ensureCargoPhysicsState(runtime) {
     body.friction = clamp(finite(body.friction, 0.72), 0.05, 1);
     body.sleepTime = Math.max(0, finite(body.sleepTime));
     body.sleeping = !!body.sleeping;
+    body.grounded = !!body.grounded;
     body.carried = !!body.carried;
     body.payload = body.payload && typeof body.payload === "object" ? body.payload : {
       id: body.itemID, qty: body.quantity, meta: { quality: 90, purity: 90, synthetic: false }
@@ -137,14 +138,16 @@ export function rotateCargoCrate(runtime, bodyId, radians = Math.PI / 2) {
 
 function applyGround(body, floorY) {
   const bottom = body.y - body.halfY;
-  if (bottom >= floorY) return;
+  if (bottom > floorY + 0.001) { body.grounded = false; return; }
   body.y = floorY + body.halfY;
-  if (body.vy < 0) body.vy = -body.vy * body.restitution;
-  if (Math.abs(body.vy) < 0.9) body.vy = 0;
+  if (body.vy < 0) {
+    body.vy = -body.vy * body.restitution;
+    if (body.vy < 0.75) body.vy = 0;
+  }
+  body.grounded = body.vy === 0;
   const damping = Math.max(0, 1 - body.friction * 5.5 * CARGO_PHYSICS_STEP);
   body.vx *= damping;
   body.vz *= damping;
-  if (Math.abs(body.vy) < 0.45) body.vy = 0;
 }
 
 function applyBounds(body, bounds) {
@@ -200,11 +203,18 @@ function resolveDynamicPair(a, b) {
   const oy = a.halfY + b.halfY - Math.abs(dy);
   const oz = a.halfZ + b.halfZ - Math.abs(dz);
   if (ox <= 0 || oy <= 0 || oz <= 0) return false;
+  const fixedA = !!a.grounded, fixedB = !!b.grounded;
   let axis = "x", penetration = ox, sign = dx >= 0 ? 1 : -1;
-  if (oy < penetration) { axis = "y"; penetration = oy; sign = dy >= 0 ? 1 : -1; }
-  if (oz < penetration) { axis = "z"; penetration = oz; sign = dz >= 0 ? 1 : -1; }
-  const invA = 1 / a.mass, invB = 1 / b.mass, total = invA + invB;
-  const correction = Math.max(0, penetration - 0.002) * 0.82 / total;
+  if (fixedA !== fixedB) {
+    axis = "y"; penetration = oy; sign = dy >= 0 ? 1 : -1;
+  } else {
+    if (oy <= penetration) { axis = "y"; penetration = oy; sign = dy >= 0 ? 1 : -1; }
+    if (oz < penetration && oz < oy) { axis = "z"; penetration = oz; sign = dz >= 0 ? 1 : -1; }
+  }
+  const invA = fixedA ? 0 : 1 / a.mass, invB = fixedB ? 0 : 1 / b.mass;
+  const total = invA + invB;
+  if (total <= 0) return false;
+  const correction = Math.max(0, penetration - 0.001) * 0.92 / total;
   a[axis] += sign * correction * invA;
   b[axis] -= sign * correction * invB;
   const key = "v" + axis, relative = (a[key] - b[key]) * sign;
@@ -220,8 +230,8 @@ function resolveDynamicPair(a, b) {
   const frictionImpulse = clamp(-diff / total, -friction * penetration * 0.15, friction * penetration * 0.15);
   a["v" + tangent] += frictionImpulse * invA;
   b["v" + tangent] -= frictionImpulse * invB;
-  a.sleeping = b.sleeping = false;
-  a.sleepTime = b.sleepTime = 0;
+  if (!fixedA) { a.sleeping = false; a.sleepTime = 0; }
+  if (!fixedB) { b.sleeping = false; b.sleepTime = 0; }
   return true;
 }
 
@@ -254,7 +264,7 @@ function fixedStep(state, options) {
     for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) resolveDynamicPair(bodies[i], bodies[j]);
   }
   for (const body of bodies) {
-    const quiet = Math.abs(body.vx) < 0.045 && Math.abs(body.vy) < 0.045 && Math.abs(body.vz) < 0.045 && Math.abs(body.angularVelocityY) < 0.01;
+    const quiet = body.grounded && Math.abs(body.vx) < 0.045 && Math.abs(body.vy) < 0.045 && Math.abs(body.vz) < 0.045 && Math.abs(body.angularVelocityY) < 0.01;
     if (quiet) {
       body.vx = body.vy = body.vz = body.angularVelocityY = 0;
       body.sleepTime += CARGO_PHYSICS_STEP;
