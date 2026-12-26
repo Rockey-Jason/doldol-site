@@ -566,7 +566,7 @@ export function createWorld3D(canvas, getState) {
     if(!b.item)return;
     const count=Math.min(8,Math.max(1,Math.ceil(Number(b.item.qty)||1)));
     for(let i=0;i<count;i++){
-      const itemModel=createPremiumResourceItemModel(THREE,b.item.id,{highEndDevice});
+      const itemModel=createPremiumResourceItemModel(THREE,b.item.id,{highEndDevice,compact:true});
       itemModel.userData.itemIndex=i;
       itemModel.position.y=8.6;
       anim.itemGroup.add(itemModel);
