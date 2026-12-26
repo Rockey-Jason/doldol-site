@@ -53,7 +53,7 @@ test("player and world renderers consume the premium models without changing sim
 test("Doronium variants receive separate crystal silhouettes and PBR material treatment", async () => {
   const source = await readSource("./premium-asset-models.js");
   const ids = [
-    "doronium_normal", "doronium_blue", "doronium_red", "doronium_iron",
+    "doronium_normal", "doronium_yellow", "doronium_blue", "doronium_red", "doronium_iron",
     "doronium_orange", "doronium_slightly_rusted", "doronium_rusted",
     "doronium_translucent", "doronium_thermal_crystal", "doronium_cold_crystal",
     "doronium_black", "doronium_special_edition", "doronium_limited_edition",
