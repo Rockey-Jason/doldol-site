@@ -1492,7 +1492,11 @@ function createCargoFromBuildingOutput(building){
  if(world3d.backend!=="webgl"){toast("실제 3D 화물 운반은 WebGL 3D 모드에서 사용할 수 있습니다.","warn");return false}
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
- const created=createCargoCrate(S.runtime,payload,{x:Number(building.x)*32,y:30,z:Number(building.y)*32},{mass:8,halfX:11,halfY:11,halfZ:11});
+ const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
+ let dx=playerX-buildingX,dz=playerZ-buildingZ,length=Math.hypot(dx,dz);
+ if(length<1){dx=-Math.sin(playerMotion.yaw);dz=-Math.cos(playerMotion.yaw);length=1}
+ const spawnX=buildingX+dx/length*28,spawnZ=buildingZ+dz/length*28;
+ const created=createCargoCrate(S.runtime,payload,{x:spawnX,y:12,z:spawnZ},{mass:8,halfX:11,halfY:11,halfZ:11});
  if(!created.ok){
   toast(created.reason==="BODY_LIMIT"?"동시에 운반할 수 있는 화물 상자 수는 48개입니다. 기존 상자를 창고로 옮기세요.":"출력물을 화물 상자로 전환하지 못했습니다.","warn");
   return false;
@@ -1538,6 +1542,7 @@ function insertCarriedCargoIntoBuilding(building){
  const body=physics.bodies.find(row=>row.id===id);
  if(!body||!building)return false;
  const payload={id:body.itemID,qty:body.quantity,meta:{...(body.payload?.meta||{})},stackID:body.payload?.stackID||null};
+ if(Math.hypot(Number(building.x)*32-playerMotion.x*32,Number(building.y)*32-playerMotion.z*32)>140){toast("화물 상자를 시설 가까이 가져가세요.","warn");return false}
  const sourceOwner="CARRIED_CRATE:"+body.id;
  const accepted=acceptFactoryLogisticsItem(building,payload,{uid:body.id,type:"carriedCargo",ownerID:sourceOwner});
  if(!accepted){toast("이 시설은 현재 화물 상자의 품목이나 수량을 받을 수 없습니다.","warn");return false}
@@ -2471,6 +2476,9 @@ function wireControls(){
   if(k==="4"){selectTool("pickaxe");return}
   if(k==="f"){toggleFullscreen();return}
   if(k==="e"&&adventureMode()){adventureKeys.add("e");performAdventureAction();return}
+  if(k==="z"&&adventureMode()&&ensureCargoPhysicsState(S.runtime).carriedBodyId){e.preventDefault();releaseCarriedCargo(0);return}
+  if(k==="q"&&adventureMode()&&ensureCargoPhysicsState(S.runtime).carriedBodyId){e.preventDefault();releaseCarriedCargo(1100);return}
+  if(k==="r"&&adventureMode()&&ensureCargoPhysicsState(S.runtime).carriedBodyId){e.preventDefault();rotateCargoCrate(S.runtime,ensureCargoPhysicsState(S.runtime).carriedBodyId,Math.PI/2);updateCarriedCargoAnchor();markDirty();drawWorld();return}
   if(k==="x"){if(selectedBuilding){const b=S.buildings.find(x=>x.uid===selectedBuilding);if(b){b.dir=(b.dir+1)%4;renderMachineDetails();drawWorld();markDirty()}}else toast("시설을 선택한 뒤 X 키로 방향을 회전하세요.");return}
   if(k==="b"||k==="o"||k==="i"||k==="c"||k==="t"||k==="j"){setTabFromKey(k);return}
   if(isJumpKey&&adventureMode())adventureKeys.add(" ");
@@ -2686,6 +2694,11 @@ function animationFrame(time){
  world3d.adaptPerformanceFrame?.(rawFrameMs);
  const frameMs=Math.min(80,rawFrameMs),elapsed=frameMs/1000;
  if(gameSessionStarted)updatePlayerMotion(elapsed);
+ if(gameSessionStarted&&!S.paused&&S.player.layer!=="mine"){
+  updateCarriedCargoAnchor();
+  const cargoAdvance=stepCargoPhysics(S.runtime,elapsed,cargoPhysicsEnvironment());
+  if(cargoAdvance.steps&&S.runtime.physics?.bodies?.some(body=>!body.carried&&!body.sleeping))markDirty();
+ }
  const simulationStart=performance.now();
  if(gameSessionStarted&&!S.paused&&!S.victory){accumulator+=elapsed*S.simSpeed;while(accumulator>=STEP){tick(STEP);accumulator-=STEP}}
  world3d.recordSimulationCost?.(performance.now()-simulationStart);
