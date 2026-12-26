@@ -154,8 +154,10 @@ test("Blender GLB parser reads PBR meshes and finds root nodes from Blender GLB"
   assert.equal(model.name, "Blender GLB regression fixture");
   assert.equal(model.children.length, 1);
   assert.equal(model.children[0].name, "Dori_Root");
-  const body = model.children[0].children[0];
-  assert.equal(body.name, "Dori_Body_Tan");
+  const doriBody = model.children[0].children[0];
+  assert.equal(doriBody.name, "Dori_Body_Tan");
+  const body = doriBody.children[0];
+  assert.equal(body.name, "Dori_Test_Mesh");
   assert.equal(body.geometry.attributes.position.array.length, 9);
   assert.equal(body.geometry.attributes.normal.array.length, 9);
   assert.equal(body.geometry.index.array.length, 3);
