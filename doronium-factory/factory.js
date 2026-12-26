@@ -3941,7 +3941,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   custodyAtomicTransferTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
    try{
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);
     const tamperJournal=()=>{
      S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"wood",quantity:1,fromOwner:"WORLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
      S.runtime.custodyLedger.nextEventID=1;
@@ -3949,17 +3949,17 @@ move:(dx,dy)=>movePlayer(dx,dy),
     tamperJournal();
     const addRejected=addItem("ironOre",2,{quality:95,purity:96,synthetic:false},false,"WORLD");
     const addRejectedCount=itemCount("ironOre"),addRejectedStacks=S.runtime.itemStacks.filter(row=>row.itemID==="ironOre").length;
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);
     const seeded=addItem("ironOre",5,{quality:94,purity:93,synthetic:false},false,"WORLD");
     const countBeforeTake=itemCount("ironOre");
     tamperJournal();
     const takeRejected=takeItemDetailed("ironOre",3,"MACHINE_INPUT:E2E");
     const countAfterTake=itemCount("ironOre"),stacksAfterTake=S.runtime.itemStacks.filter(row=>row.itemID==="ironOre").reduce((sum,row)=>sum+row.quantity,0);
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);
     const machine={uid:"E2E-OUTPUT-LOCK",type:"smelter",x:55,y:80,dir:1,condition:100,status:"OUTPUT_READY",output:{id:"ironPlate",qty:4,meta:{quality:97,purity:96,synthetic:false}}};
     S.buildings=[machine];tamperJournal();
     const collected=collectOutput(machine);
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);S.inventory={};S.meta={};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);ensureWarehouseStorageState(S);
     const supplyStore={uid:"E2E-CUSTODY-STORE",type:"warehouse",x:54,y:80,dir:1,condition:100,status:"IDLE"};
     const supplyMachineBuilding={uid:"E2E-CUSTODY-SMELTER",type:"smelter",x:55,y:80,dir:1,condition:100,status:"IDLE",input:{},inputMeta:{},inputStackIDs:{}};
     S.buildings=[supplyStore,supplyMachineBuilding];
@@ -3974,7 +3974,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const warehouseAfter=warehouseTotals(S),machineInputTotal=Object.values(supplyMachineBuilding.input||{}).reduce((sum,value)=>sum+value,0);
     const inventoryAfter=Object.values(S.inventory||{}).reduce((sum,value)=>sum+value,0);
 
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);
     const recipeMachine={uid:"E2E-RECIPE-ROLLBACK",type:"smelter",x:54,y:80,dir:1,condition:100,status:"IDLE",input:{ironOre:2},inputMeta:{ironOre:{quality:92,purity:93,synthetic:false}},inputStackIDs:{ironOre:["BUFFER-ORE"]}};
     S.buildings=[recipeMachine];
     addItem("coal",1,{quality:91,purity:92,synthetic:false},false,"WORLD");
