@@ -53,6 +53,9 @@ jobs:
       - name: Validate shared premium 3D game assets
         run: node --test assets/js/dori-3d-sprite-renderer.test.mjs
 
+      - name: Validate physical-device diagnostics runner syntax
+        run: node --check scripts/run-dori-3d-device-lab.mjs
+
       - name: Install ROCKEY client dependencies
         working-directory: rockey-client
         run: npm install

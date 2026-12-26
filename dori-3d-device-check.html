@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1830">
+  <meta name="description" content="돌이 3D 모델의 실제 브라우저·기기 호환성과 GPU 렌더링 상태를 확인하는 자체 진단 도구입니다.">
+  <title>돌이 3D 기기 진단실</title>
+  <style>
+    :root{color-scheme:dark;--bg:#081426;--panel:#10213a;--panel2:#132944;--line:#2c4664;--text:#f5f7fb;--muted:#a8b8cb;--gold:#e8ba62;--cyan:#70d8e7;--good:#72d6a1;--bad:#ff9c9c}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 65% -10%,#244262 0%,transparent 46%),linear-gradient(145deg,#071225,#0b1b31 62%,#0a1729);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    .wrap{width:min(1100px,calc(100% - 28px));margin:auto;padding:24px 0 38px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+    .brand{display:flex;align-items:center;gap:11px;min-width:0}
+    .mark{width:40px;height:40px;flex:0 0 auto;border-radius:50%;background:#fff;border:2px solid #111;box-shadow:0 0 0 3px #e8ba62;display:grid;place-items:center;color:#16253a;font-weight:900}
+    h1{font-size:clamp(20px,4vw,29px);letter-spacing:-.04em;margin:0}
+    .subtitle{font-size:12px;color:var(--muted);margin-top:3px}
+    .tag{border:1px solid #8f703b;background:#3c301d55;color:#f2d28f;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:800;white-space:nowrap}
+    .hero{border:1px solid var(--line);border-radius:20px;background:linear-gradient(130deg,#132a46,#10213a);padding:20px;box-shadow:0 18px 48px #0004}
+    .hero h2{margin:0 0 7px;font-size:20px;letter-spacing:-.03em}
+    .hero p{margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+    .layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:14px;margin-top:14px}
+    .card{background:#0e2037;border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+    .card h3{font-size:14px;margin:0 0 12px;letter-spacing:-.01em}
+    .stage{height:clamp(280px,42vw,460px);min-height:280px;position:relative;overflow:hidden;border-radius:14px;border:1px solid #345477;background:radial-gradient(circle at 50% 44%,#294c6b 0,#152e49 44%,#09172a 100%);isolation:isolate}
+    .stage:before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#ffffff08,transparent 45%,#0003);pointer-events:none}
+    .stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+    .stage-note{position:absolute;left:12px;bottom:11px;z-index:2;color:#c6d6e8;background:#081426bd;border:1px solid #45617c;border-radius:9px;padding:7px 9px;font-size:10px;backdrop-filter:blur(8px)}
+    .statusline{display:flex;align-items:center;gap:8px;margin-top:11px;font-size:12px;color:var(--muted);min-height:22px}
+    .dot{width:8px;height:8px;border-radius:50%;background:#8999aa;box-shadow:0 0 0 3px #8999aa20;flex:0 0 auto}
+    .dot.good{background:var(--good);box-shadow:0 0 0 3px #72d6a120}
+    .dot.bad{background:var(--bad);box-shadow:0 0 0 3px #ff9c9c20}
+    .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .metric{padding:12px;border:1px solid #2a435f;border-radius:12px;background:#132943;min-width:0}
+    .metric span{display:block;color:var(--muted);font-size:10px;margin-bottom:6px}
+    .metric strong{font-size:19px;letter-spacing:-.03em;overflow-wrap:anywhere}
+    .metric small{display:block;color:#92a7be;font-size:10px;margin-top:4px;line-height:1.45}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+    button{appearance:none;border:1px solid #4f6681;border-radius:11px;background:#193451;color:white;padding:11px 14px;font-weight:800;font-size:12px;cursor:pointer;min-height:42px}
+    button.primary{background:linear-gradient(120deg,#f4d58f,#d59b43);border-color:#f5d18a;color:#142238}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+    .note{color:var(--muted);font-size:11px;line-height:1.65;margin:10px 0 0}
+    .report{margin-top:14px}
+    pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:310px;overflow:auto;background:#071326;border:1px solid #263c56;border-radius:12px;padding:12px;color:#d3e1f0;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+    .foot{color:#8196ad;font-size:10px;text-align:center;margin:18px 0 0;line-height:1.6}
+    @media(max-width:760px){.wrap{width:min(100% - 18px,600px);padding-top:14px}.layout{grid-template-columns:1fr}.tag{font-size:9px;padding:6px 8px}.hero{padding:16px}.card{padding:13px}.stage{height:360px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">D</div>
+        <div><h1>돌이 3D 기기 진단실</h1><div class="subtitle">DORI 3D DEVICE LAB · 돌이사이트 실기기 점검</div></div>
+      </div>
+      <div class="tag">진단 데이터는 기기에만 저장</div>
+    </header>
+    <section class="hero">
+      <h2>실제 기기에서 돌이 3D 모델을 확인하세요</h2>
+      <p>현재 브라우저의 WebGL 지원, GPU 정보(브라우저가 공개하는 경우), Blender GLB 모델 로딩, 화면 배치와 프레임 처리 상태를 측정합니다. 이 페이지는 결과를 서버로 전송하지 않습니다. 진단 후 JSON 보고서를 저장해 개발자에게 전달할 수 있습니다.</p>
+    </section>
+    <div class="layout">
+      <section class="card">
+        <h3>Blender GLB 실시간 미리보기</h3>
+        <div class="stage" id="dori-stage" aria-label="돌이 3D 모델 미리보기">
+          <div class="stage-note" id="stage-note">3D 렌더러 초기화 중</div>
+        </div>
+        <div class="statusline"><span class="dot" id="status-dot"></span><span id="status-text" role="status" aria-live="polite">기기 정보를 확인하고 있습니다.</span></div>
+        <div class="actions">
+          <button class="primary" id="run-test" disabled>기기 성능 측정 시작</button>
+          <button id="copy-report" disabled>보고서 복사</button>
+          <button id="download-report" disabled>JSON 저장</button>
+        </div>
+        <p class="note">성능 측정은 약 5초 동안 화면 갱신 주기를 관찰합니다. 측정 중에는 이 탭을 전면에 두고 다른 앱으로 전환하지 마세요.</p>
+      </section>
+      <section class="card">
+        <h3>실시간 기기 상태</h3>
+        <div class="metrics">
+          <div class="metric"><span>WebGL</span><strong id="m-webgl">확인 중</strong><small id="m-webgl-sub">그래픽 API 지원 상태</small></div>
+          <div class="metric"><span>Blender GLB</span><strong id="m-glb">대기 중</strong><small id="m-glb-sub">돌이 모델 파일 로딩</small></div>
+          <div class="metric"><span>FPS</span><strong id="m-fps">—</strong><small id="m-fps-sub">측정 전</small></div>
+          <div class="metric"><span>화면 배치</span><strong id="m-layout">확인 중</strong><small id="m-layout-sub">가로 넘침과 캔버스 크기</small></div>
+          <div class="metric"><span>논리 CPU 코어</span><strong id="m-cpu">—</strong><small>navigator.hardwareConcurrency</small></div>
+          <div class="metric"><span>화면 배율</span><strong id="m-dpr">—</strong><small>devicePixelRatio</small></div>
+        </div>
+        <div class="report">
+          <h3>진단 보고서</h3>
+          <pre id="report-output">아직 측정을 실행하지 않았습니다.</pre>
+        </div>
+      </section>
+    </div>
+    <p class="foot">기기 식별 정보는 브라우저가 공개하는 범위에 따라 숨겨질 수 있습니다. GPU 이름이 보이지 않아도 실제 기기에서 실행한 결과로 기록할 수 있습니다. 이 페이지의 자동 브라우저 테스트 결과와 실물 기기 테스트 결과는 별도로 취급합니다.</p>
+  </main>
+  <script type="module">
+    const state = {
+      initialized: false,
+      webgl: false,
+      mounted: false,
+      glbLoaded: false,
+      glbBytes: null,
+      glbError: null,
+      glbLoadMs: null,
+      benchmarkComplete: false,
+      benchmark: null,
+      errors: []
+    };
+    const stage = document.getElementById("dori-stage");
+    const statusText = document.getElementById("status-text");
+    const statusDot = document.getElementById("status-dot");
+    const note = document.getElementById("stage-note");
+    const runButton = document.getElementById("run-test");
+    const copyButton = document.getElementById("copy-report");
+    const downloadButton = document.getElementById("download-report");
+    let modelReadyResolve = null;
+    const modelReadyPromise = new Promise(resolve => { modelReadyResolve = resolve; });
+
+    function setStatus(message, tone) {
+      statusText.textContent = message;
+      statusDot.className = "dot" + (tone ? " " + tone : "");
+      note.textContent = message;
+    }
+    function setMetric(id, value, sub) {
+      const node = document.getElementById(id);
+      if (node) node.textContent = value;
+      const detail = document.getElementById(id + "-sub");
+      if (detail && sub) detail.textContent = sub;
+    }
+    function identifyGpu() {
+      const canvas = stage.querySelector("canvas");
+      if (!canvas) return { supported: false, vendor: null, renderer: null, unmasked: false };
+      let gl = null;
+      try { gl = canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl"); } catch (_) {}
+      if (!gl) return { supported: false, vendor: null, renderer: null, unmasked: false };
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      return {
+        supported: true,
+        vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+        renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        unmasked: !!ext,
+        version: gl.getParameter(gl.VERSION),
+        shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION)
+      };
+    }
+    function measureLayout() {
+      const rect = stage.getBoundingClientRect();
+      const canvas = stage.querySelector("canvas");
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        documentWidth: document.documentElement.scrollWidth,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        stageWidth: Math.round(rect.width),
+        stageHeight: Math.round(rect.height),
+        canvasWidth: canvas ? canvas.width : 0,
+        canvasHeight: canvas ? canvas.height : 0,
+        devicePixelRatio: window.devicePixelRatio || 1
+      };
+    }
+    function buildReport() {
+      const gpu = identifyGpu();
+      const layout = measureLayout();
+      const ua = navigator.userAgent || "";
+      return {
+        schema: "dori-3d-device-report-v1",
+        capturedAt: new Date().toISOString(),
+        executionMode: new URLSearchParams(location.search).has("ci")
+          ? "automated-browser-simulation" : "physical-device-manual",
+        browser: {
+          userAgent: ua,
+          vendor: navigator.vendor || null,
+          platform: navigator.platform || null,
+          language: navigator.language || null,
+          online: navigator.onLine
+        },
+        device: {
+          screenWidth: screen.width,
+          screenHeight: screen.height,
+          colorDepth: screen.colorDepth,
+          hardwareConcurrency: navigator.hardwareConcurrency || null,
+          deviceMemoryGB: navigator.deviceMemory || null,
+          maxTouchPoints: navigator.maxTouchPoints || 0,
+          prefersReducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches
+        },
+        gpu,
+        webgl: { supported: gpu.supported, context: gpu.version || null },
+        assets: {
+          doriGlbLoaded: state.glbLoaded,
+          doriGlbBytes: state.glbBytes,
+          doriGlbHttpOk: !!state.glbHttpOk,
+          doriGlbLoadMs: state.glbLoadMs,
+          doriGlbError: state.glbError
+        },
+        renderer: {
+          moduleReady: state.initialized,
+          mounted: state.mounted,
+          glbModelReady: state.glbLoaded
+        },
+        layout,
+        benchmark: state.benchmark,
+        runtimeErrors: [...state.errors]
+      };
+    }
+    function showReport(report) {
+      document.getElementById("report-output").textContent = JSON.stringify(report, null, 2);
+      setMetric("m-webgl", report.webgl.supported ? "지원" : "미지원",
+        report.gpu.renderer || "GPU 식별 정보가 공개되지 않음");
+      setMetric("m-glb", report.assets.doriGlbLoaded ? "로드 성공" : "대체 모델",
+        report.assets.doriGlbBytes ? Math.round(report.assets.doriGlbBytes / 1024) + " KB" : "GLB 연결 상태 확인 필요");
+      setMetric("m-layout", report.layout.horizontalOverflow ? "넘침 감지" : "정상",
+        report.layout.stageWidth + " × " + report.layout.stageHeight + " CSS px");
+      setMetric("m-cpu", String(report.device.hardwareConcurrency || "미공개"));
+      setMetric("m-dpr", String(report.layout.devicePixelRatio));
+      if (report.benchmark) {
+        setMetric("m-fps", report.benchmark.averageFps.toFixed(1),
+          "저하 프레임 비율 " + report.benchmark.slowFrameRatioPercent.toFixed(1) + "%");
+      }
+      copyButton.disabled = false;
+      downloadButton.disabled = false;
+    }
+
+    window.addEventListener("error", event => {
+      state.errors.push({ type: "window-error", message: event.message || "Unknown window error" });
+    });
+    window.addEventListener("unhandledrejection", event => {
+      state.errors.push({ type: "unhandled-rejection", message: String(event.reason || "Unknown rejection") });
+    });
+    window.addEventListener("dori-3d-model-ready", event => {
+      if (event.detail?.kind !== "dori") return;
+      state.glbLoaded = true;
+      state.glbError = null;
+      state.glbLoadMs = performance.now() - state.startedAt;
+      modelReadyResolve(true);
+      setStatus("돌이 Blender GLB 모델이 정상적으로 로드되었습니다.", "good");
+      showReport(buildReport());
+    });
+
+    async function init() {
+      state.startedAt = performance.now();
+      try {
+        // Verify the real asset URL before checking WebGL. Firefox and other
+        // privacy/automation contexts may disable WebGL while still being able
+        // to fetch and validate the exact GLB served to the device.
+        const assetResponse = await fetch(new URL("./assets/models/dori-plush-premium.glb", location.href), { cache: "force-cache" });
+        if (!assetResponse.ok) throw new Error("Dori GLB HTTP " + assetResponse.status);
+        const assetBytes = await assetResponse.arrayBuffer();
+        const assetView = new DataView(assetBytes);
+        if (assetView.byteLength < 20 || assetView.getUint32(0, true) !== 0x46546c67 || assetView.getUint32(4, true) !== 2) {
+          throw new Error("The Dori model URL did not return a GLB 2.0 file.");
+        }
+        state.glbBytes = assetBytes.byteLength;
+        state.glbHttpOk = true;
+
+        await import("./assets/js/dori-3d-sprite-renderer.js");
+        const ready = await window.Dori3D.ready;
+        state.initialized = !!ready;
+        if (!ready || !window.Dori3D.available) {
+          state.glbError = "WebGL renderer is unavailable; existing fallback artwork is retained.";
+          setStatus("이 브라우저에서 WebGL을 사용할 수 없습니다. GLB 파일 주소는 정상이며 대체 렌더링 상태를 기록합니다.", "bad");
+          runButton.disabled = false;
+          showReport(buildReport());
+          return;
+        }
+        state.webgl = true;
+        state.mounted = await window.Dori3D.mount(stage, "dori");
+        if (!state.mounted) throw new Error("3D preview could not mount into the diagnostic stage.");
+        setStatus("3D 렌더러가 준비되었습니다. Blender GLB를 불러오는 중입니다.", "good");
+        runButton.disabled = false;
+        const timeout = new Promise(resolve => setTimeout(() => resolve(false), 16000));
+        const loaded = await Promise.race([modelReadyPromise, timeout]);
+        if (!loaded) {
+          state.glbError = "The GLB did not report a successful model-ready event within 16 seconds.";
+          setStatus("GLB 로딩이 확인되지 않았습니다. 기존 대체 모델로 계속 점검합니다.", "bad");
+        }
+        showReport(buildReport());
+      } catch (error) {
+        state.glbError = String(error);
+        state.errors.push({ type: "initialization", message: String(error) });
+        setStatus("초기화 오류: " + String(error), "bad");
+        runButton.disabled = false;
+        showReport(buildReport());
+      }
+    }
+
+    async function runBenchmark(durationMs) {
+      runButton.disabled = true;
+      setStatus("화면 갱신 성능을 측정하고 있습니다.", "good");
+      const intervals = [];
+      let first = 0;
+      let previous = 0;
+      let frames = 0;
+      return new Promise(resolve => {
+        function frame(now) {
+          if (!first) first = now;
+          if (previous) intervals.push(now - previous);
+          previous = now;
+          frames++;
+          if (now - first < durationMs) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          const elapsed = Math.max(1, now - first);
+          const averageFps = Math.max(0, (frames - 1) / (elapsed / 1000));
+          const slowFrames = intervals.filter(value => value > 33.4).length;
+          state.benchmark = {
+            durationMs: Math.round(elapsed),
+            frameCount: frames,
+            averageFps,
+            slowFrameCount: slowFrames,
+            slowFrameRatioPercent: intervals.length ? slowFrames / intervals.length * 100 : 0,
+            p95FrameIntervalMs: intervals.length
+              ? [...intervals].sort((a, b) => a - b)[Math.min(intervals.length - 1, Math.floor(intervals.length * 0.95))]
+              : null
+          };
+          state.benchmarkComplete = true;
+          runButton.disabled = false;
+          setStatus("성능 측정이 완료되었습니다.", "good");
+          const report = buildReport();
+          showReport(report);
+          resolve(report);
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    runButton.addEventListener("click", () => {
+      const duration = new URLSearchParams(location.search).has("ci") ? 1600 : 5000;
+      void runBenchmark(duration);
+    });
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(buildReport(), null, 2));
+        copyButton.textContent = "복사 완료";
+      } catch (_) {
+        setStatus("복사를 허용하지 않는 브라우저입니다. 아래 JSON을 직접 선택해 복사하세요.", "bad");
+      }
+    });
+    downloadButton.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(buildReport(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "dori-3d-device-report-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    window.DoriDeviceLab = {
+      state,
+      getReport: buildReport,
+      runBenchmark,
+      init
+    };
+    window.__DORI_DEVICE_LAB_READY = true;
+    await init();
+    if (new URLSearchParams(location.search).has("ci")) {
+      await runBenchmark(1600);
+      window.__DORI_DEVICE_LAB_DONE = true;
+    }
+  </script>
+</body>
+</html>
