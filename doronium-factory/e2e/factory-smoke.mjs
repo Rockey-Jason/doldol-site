@@ -694,6 +694,13 @@ try {
   assert.equal(custodyAtomic.output.collected, true, "Output collection must fail closed when inventory ownership cannot be recorded");
   assert.equal(custodyAtomic.output.stillBuffered, true, "A failed output collection must preserve the machine output buffer");
   assert.equal(custodyAtomic.output.inventory, 0, "A failed output collection must not duplicate inventory");
+  assert.equal(custodyAtomic.supplyRollback.rejected, true, "Machine supply must reject a corrupt custody journal");
+  assert.equal(custodyAtomic.supplyRollback.warehouseUnchanged, true, "A failed multi-warehouse supply must restore warehouse stock");
+  assert.equal(custodyAtomic.supplyRollback.machineInputTotal, 0, "A failed multi-warehouse supply must not partially fill machine buffers");
+  assert.equal(custodyAtomic.supplyRollback.inventoryTotal, 0, "A failed multi-warehouse supply must not create duplicate inventory");
+  assert.equal(custodyAtomic.recipeRollback.rejected, true, "Recipe consumption must reject a corrupt custody journal before consuming ingredients");
+  assert.equal(custodyAtomic.recipeRollback.inventoryAfter, custodyAtomic.recipeRollback.inventoryBefore, "Failed recipe consumption must preserve inventory ingredients");
+  assert.equal(custodyAtomic.recipeRollback.bufferAfter, custodyAtomic.recipeRollback.bufferBefore, "Failed recipe consumption must preserve machine input buffers");
 
   const warehouseFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.warehouseStorageFlowTest());
   assert.equal(warehouseFlow.firstStage.first, true, "Storage must accept cargo into its own owner domain");
