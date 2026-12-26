@@ -2669,10 +2669,15 @@ if(E2E_MODE){
   },
   setupMovementTest(){
     const start=INDUSTRIAL_START_POSITION;
+    // A real-input fixture must restore the same active-session invariant as a
+    // player entering gameplay from the title screen, not rely on earlier tests.
+    gameSessionStarted=true;
     S=freshState();S.player={...S.player,x:start.x,y:start.z,layer:"surface",mineLevel:1,viewMode:"first",yaw:0,pitch:-.12};S.paused=false;
     for(let y=start.z-6;y<=start.z+6;y++)for(let x=start.x-6;x<=start.x+6;x++)delete S.nodes[x+","+y];
     playerMotion={x:start.x,z:start.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
     selectedBuild=null;selectedBuilding=null;clearAdventureInput();world3d.center(start.x,start.z);setViewMode("first");renderAll();
+    lastFrame=performance.now();
+    scheduleWorldFrame();
     return {x:playerMotion.x,z:playerMotion.z,viewMode:S.player.viewMode,paused:S.paused};
   },
   move3DKeys(keys,seconds=.3){
