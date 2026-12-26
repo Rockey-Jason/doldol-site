@@ -136,6 +136,8 @@ export function rotateCargoCrate(runtime, bodyId, radians = Math.PI / 2) {
   const delta = finite(radians, Math.PI / 2);
   body.angleY = (body.angleY + delta) % (Math.PI * 2);
   body.carryYawOffset = finite(body.carryYawOffset) + delta;
+  const half=body.angleY*.5;
+  body.rotationQuat={x:0,y:Math.sin(half),z:0,w:Math.cos(half)};
   return true;
 }
 
