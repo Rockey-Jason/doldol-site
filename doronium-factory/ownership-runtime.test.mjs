@@ -82,7 +82,7 @@ test("completed and lost delivery shipments are not counted as in transit", () =
     deliveryLedger:[
       {claimId:"A",status:"DELIVERED",cargo:{coal:12}},
       {claimId:"B",status:"LOST",cargo:{wire:2}},
-      {claimId:"C",status:"IN_TRANSIT",cargo:{ironPlate:3}}
+      {claimId:"C",status:"IN_TRANSIT",cargo:{ironPlate:3},cargoMeta:{ironPlate:{quality:98,purity:97,synthetic:false,sourceStackIDs:["IS-44"]}}}
     ]
   });
   assert.equal(snap.domains.IN_TRANSIT.length,1);
