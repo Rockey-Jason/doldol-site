@@ -18,6 +18,12 @@ export function ensureWarehouseStorageState(state) {
   if (!state || typeof state !== "object") throw new TypeError("Game state is required");
   if (!state.warehouseStorage || typeof state.warehouseStorage !== "object" || Array.isArray(state.warehouseStorage)) state.warehouseStorage = createWarehouseStorageState();
   const root = state.warehouseStorage;
+  const declaredSchemaVersion = root.schemaVersion;
+  if (declaredSchemaVersion !== undefined && declaredSchemaVersion !== null &&
+      Number.isFinite(Number(declaredSchemaVersion)) &&
+      Number(declaredSchemaVersion) > WAREHOUSE_STORAGE_SCHEMA_VERSION) {
+    throw new Error("WAREHOUSE_SCHEMA_NEWER_THAN_RUNTIME");
+  }
   root.schemaVersion = WAREHOUSE_STORAGE_SCHEMA_VERSION;
   root.nextStackId = Math.max(1, Math.floor(finite(root.nextStackId, 1)));
   const previousWarehouses = root.warehouses && typeof root.warehouses === "object" && !Array.isArray(root.warehouses)
