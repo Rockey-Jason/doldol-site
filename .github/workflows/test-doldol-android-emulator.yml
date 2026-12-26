@@ -81,6 +81,7 @@ jobs:
           name: doldol-widget-runtime-api${{ matrix.api-level }}
           path: |
             doldol-widget-home-api${{ matrix.api-level }}.png
+            doldol-home-ui-api${{ matrix.api-level }}.xml
             doldol-widget-failure-api${{ matrix.api-level }}.png
             doldol-widget-test-api${{ matrix.api-level }}.txt
             doldol-appwidget-api${{ matrix.api-level }}.txt
