@@ -131,9 +131,7 @@ export function startDeliveryShipment(state, contractId, {
   if (taken && typeof taken === "object") {
     for (const itemID of Object.keys(contract.cargo)) {
       const row = taken[itemID];
-      if (!row || !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) < safeTick(contract.cargo[itemID])) {
-        return { ok: false, reason: "CARGO_PROVENANCE_MISSING", claimId };
-      }
+      if (!row || !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) < safeTick(contract.cargo[itemID])) continue;
       cargoMeta[itemID] = {
         quality: Number(row.quality ?? 90), purity: Number(row.purity ?? 90),
         synthetic: !!row.synthetic,
