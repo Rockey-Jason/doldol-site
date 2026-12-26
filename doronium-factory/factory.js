@@ -3676,11 +3676,15 @@ move:(dx,dy)=>movePlayer(dx,dy),
    S.buildings=Array.from({length:6},(_,i)=>({uid:"test-doronium-generator-"+i,type:"catalog_doronium_generator",x:10+i,y:10,dir:1,progress:0,condition:100,fuelTimer:1000,status:"RUNNING"}));
    const fusionWarehouseID="test-fusion-warehouse";
    S.buildings.push({uid:fusionWarehouseID,type:"warehouse",x:18,y:10,dir:1,condition:100,status:"IDLE"});
-   for(const id of VARIANTS){
+   for(const [index,id] of VARIANTS.entries()){
     const meta={quality:96,purity:95,synthetic:false,sourceStackIDs:["E2E-FUSION-"+id]};
-    const deposited=depositWarehousePayload(S,fusionWarehouseID,{id,qty:100,meta},{buildingType:"warehouse"});
-    if(!deposited.ok)throw new Error("Fusion test warehouse could not stock "+id);
-    if(!recordCustody(id,100,"SYSTEM","WAREHOUSE:"+fusionWarehouseID,"E2E_FUSION_FIXTURE",meta,meta.sourceStackIDs))throw new Error("Fusion fixture custody transfer failed for "+id);
+    const inventoryQuantity=index===0?40:0,warehouseQuantity=100-inventoryQuantity;
+    if(inventoryQuantity>0&&!addItem(id,inventoryQuantity,meta,false))throw new Error("Fusion test inventory could not stock "+id);
+    if(warehouseQuantity>0){
+     const deposited=depositWarehousePayload(S,fusionWarehouseID,{id,qty:warehouseQuantity,meta},{buildingType:"warehouse"});
+     if(!deposited.ok)throw new Error("Fusion test warehouse could not stock "+id);
+     if(!recordCustody(id,warehouseQuantity,"SYSTEM","WAREHOUSE:"+fusionWarehouseID,"E2E_FUSION_FIXTURE",meta,meta.sourceStackIDs))throw new Error("Fusion fixture custody transfer failed for "+id);
+    }
    }
    S.buildings.push(
     {uid:"test-transformer",type:"catalog_transformer",x:16,y:10,dir:1,progress:0,condition:100,status:"IDLE"},
