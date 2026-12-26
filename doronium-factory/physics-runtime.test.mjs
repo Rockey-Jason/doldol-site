@@ -135,3 +135,11 @@ test("legacy and malformed physics snapshots normalize safely", () => {
   assert.equal(validateCargoPhysicsState(state).valid,true);
   assert.deepEqual(snapshotCargoPhysics(state).bodies.length,1);
 });
+
+
+test("future cargo physics schema is rejected without modifying the save", () => {
+  const state = { physics: { schemaVersion: 2, nextBodyId: 40, unknown: { preserve: true }, bodies: [] } };
+  const before = structuredClone(state);
+  assert.throws(() => ensureCargoPhysicsState(state), /CARGO_PHYSICS_SCHEMA_NEWER_THAN_RUNTIME/);
+  assert.deepEqual(state, before);
+});
