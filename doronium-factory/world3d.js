@@ -4,6 +4,7 @@ import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGover
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=1";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
+import { createPremiumEngineerModel, createPremiumDoriModel, createPremiumMeatTreeModel, createPremiumResourceItemModel, enhancePremiumMachineModel } from "./premium-asset-models.js?v=1";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
 catch (error) { console.warn("Three.js CDN unavailable; using the compatibility renderer.", error); }
@@ -565,18 +566,10 @@ export function createWorld3D(canvas, getState) {
     if(!b.item)return;
     const count=Math.min(8,Math.max(1,Math.ceil(Number(b.item.qty)||1)));
     for(let i=0;i<count;i++){
-      const id=b.item.id;let mesh;
-      if(crystalSpecs[id])mesh=makeCrystal(anim.itemGroup,id,0,0,0,2.0);
-      else if(id==="wire"){mesh=new THREE.Mesh(new THREE.TorusGeometry(1.45,.42,7,20),mat(itemColors[id]||0xc89d57,.6,.24));anim.itemGroup.add(mesh);mesh.rotation.x=Math.PI/2;}
-      else if(id==="wood"){mesh=new THREE.Mesh(new THREE.CylinderGeometry(.72,.86,2.8,8),mat(itemColors[id],.12,.82));anim.itemGroup.add(mesh);mesh.rotation.z=Math.PI/2;}
-      else if(id==="stone"){mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(1.25,0),mat(itemColors[id],.05,.9));anim.itemGroup.add(mesh);mesh.scale.set(2.4,2.0,2.4);}
-      else if(id==="ironOre"||id==="goldOre"){mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1.15,0),mat(itemColors[id],.42,.38));anim.itemGroup.add(mesh);mesh.scale.set(2.35,2.0,2.35);}
-      else if(id==="copperOre"||id==="quartz"||id==="diamond"){mesh=new THREE.Mesh(id==="diamond"?new THREE.OctahedronGeometry(1.2,0):new THREE.ConeGeometry(1.05,2.2,6,1),mat(itemColors[id],.38,.24));anim.itemGroup.add(mesh);mesh.scale.set(2.1,2.2,2.1);}
-      else if(id==="water"||id==="doriMeat"){mesh=makeSphere(anim.itemGroup,0,0,0,1.7,new THREE.MeshPhysicalMaterial({color:itemColors[id]||0x66b9db,metalness:.05,roughness:.2,transparent:id==="water",opacity:id==="water"?.68:1,transmission:id==="water"?.45:0}));}
-      else if(id==="ironPlate"){mesh=new THREE.Mesh(boxGeo,mat(itemColors[id],.78,.22));anim.itemGroup.add(mesh);mesh.scale.set(3,.55,2.5);}
-      else if(id==="circuit"){mesh=new THREE.Mesh(boxGeo,mat(itemColors[id],.48,.26,0x073a35));anim.itemGroup.add(mesh);mesh.scale.set(2.6,.75,2.2);}
-      else{mesh=new THREE.Mesh(boxGeo,mat(itemColors[id]||0xa8bac4,.46,.3));anim.itemGroup.add(mesh);mesh.scale.set(2.5,2.2,2.5);}
-      mesh.userData.itemIndex=i;mesh.position.y=8.6;mesh.castShadow=true;
+      const itemModel=createPremiumResourceItemModel(THREE,b.item.id,{highEndDevice});
+      itemModel.userData.itemIndex=i;
+      itemModel.position.y=8.6;
+      anim.itemGroup.add(itemModel);
     }
   }
   function syncOutputVisual(g,anim,b){
@@ -585,9 +578,11 @@ export function createWorld3D(canvas, getState) {
     if(anim.outputMesh){g.remove(anim.outputMesh);disposeObject(anim.outputMesh);anim.outputMesh=null;}
     anim.outputSignature=signature;
     if(b.output){
-      if(crystalSpecs[b.output.id])anim.outputMesh=makeCrystal(g,b.output.id,11,24,10,2.6);
-      else anim.outputMesh=makeSphere(g,11,24,10,2.4,mat(itemColors[b.output.id]||0xf0c46a,.3,.28));
+      anim.outputMesh=createPremiumResourceItemModel(THREE,b.output.id,{highEndDevice});
+      anim.outputMesh.position.set(11,24,10);
+      anim.outputMesh.scale.setScalar(.78);
       anim.outputMesh.userData.baseScale=anim.outputMesh.scale.clone();
+      g.add(anim.outputMesh);
     }
   }
   function cameraUpdate(){camera=mapCamera;const span=2350/zoom;mapCamera.left=-span*width/height/2;mapCamera.right=span*width/height/2;mapCamera.top=span/2;mapCamera.bottom=-span/2;mapCamera.updateProjectionMatrix();const distance=2600,horizontal=Math.cos(pitch)*distance;mapCamera.position.set(target.x+Math.sin(yaw)*horizontal,Math.sin(pitch)*distance,target.z+Math.cos(yaw)*horizontal);mapCamera.lookAt(target.x,0,target.z);}
@@ -840,36 +835,7 @@ export function createWorld3D(canvas, getState) {
         nodeInstance(nodeBatches.woodCrownMid,worldX+1.2,y+42,worldZ-.8,11.8,12.5,11.8);
         nodeInstance(nodeBatches.woodCrownTop,worldX-.6,y+53,worldZ+.7,8.2,10,8.2);
       }else if(node.type==="meatTree"){
-        nodeInstance(nodeBatches.meatTreeTrunk,worldX,y+12,worldZ,1,1,1);
-        nodeInstance(nodeBatches.meatTreeCrownLower,worldX,y+29,worldZ,14,12.8,14);
-        nodeInstance(nodeBatches.meatTreeCrownMid,worldX+1.3,y+40,worldZ-.6,10.8,10.4,10.8);
-        nodeInstance(nodeBatches.meatTreeCrownTop,worldX-.8,y+49,worldZ+.8,7.2,7.6,7.2);
-        nodeInstance(nodeBatches.meatTreeFruit,worldX,y+55,worldZ,2.8,3.5,2.8,.22);
-        const fruitMat=mat(0xa83e4d,.08,.42,0x521a2a);
-        for(const [fx,fy,fz] of [[-10,25,-7],[8,22,-9],[11,28,4],[-7,31,9],[1,19,11],[0,35,-2]]){makePolySphere(nodeRoot,worldX+fx,y+fy,worldZ+fz,3.1,fruitMat,1,.9,1);makeCyl(nodeRoot,worldX+fx,y+fy+3.1,worldZ+fz,.42,2.2,mat(0x637b45,.02,.88),7);makeSphere(nodeRoot,worldX+fx+1,y+fy+1.2,worldZ+fz+1,.45,mats.gold); }
-
-        // The meat-growing tree is a production asset: a clean collection plinth,
-        // service ring and four low supports visually distinguish it from scenery.
-        const collectionRig=new THREE.Group();
-        collectionRig.position.set(worldX,y,worldZ);
-        nodeRoot.add(collectionRig);
-        makeCyl(collectionRig,0,1.2,0,15.2,2.4,mat(0x1d3543,.62,.42),16);
-        const collectionRing=new THREE.Mesh(new THREE.TorusGeometry(14.1,.48,8,48),mats.gold);
-        collectionRing.rotation.x=Math.PI/2;
-        collectionRing.position.y=2.5;
-        collectionRig.add(collectionRing);
-        const serviceMetal=mat(0x718d94,.62,.38);
-        for(let i=0;i<4;i++){
-          const angle=i*Math.PI/2+Math.PI/4;
-          const sx=Math.cos(angle)*12.2,sz=Math.sin(angle)*12.2;
-          makeCyl(collectionRig,sx,4.6,sz,.55,5.2,serviceMetal,8);
-        }
-        makeBox(collectionRig,0,2.8,14.2,10,1.2,2.2,mats.cyan,false);
-        if(highEndDevice){
-          const harvestLight=new THREE.PointLight(0x74d9b1,.34,48,2);
-          harvestLight.position.set(0,12,0);
-          collectionRig.add(harvestLight);
-        }
+        createPremiumMeatTreeModel(THREE,nodeRoot,worldX,y,worldZ,{highEndDevice});
       }else if(node.type==="water"){
         nodeInstance(nodeBatches.water,worldX,y+1,worldZ,1,1,1);
         for(let i=0;i<3;i++)nodeInstance(nodeBatches.ripples,worldX+(i-1)*7,y+1.8,worldZ+(i%2?4:-4),1,1,1);
@@ -926,49 +892,10 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,0,25,0,17,2,3,rim);
           if(highEndDevice){const glow=new THREE.PointLight(0x557a9c,.25,38,2);glow.position.y=8;g.add(glow);}
         }else if(node.type==="wildDori"){
-          // Small four-legged Pembroke corgi companion: plush rounded body, short legs,
-          // upright ears, cream muzzle/chest/paws and a short animated tail.
-          const tan=mat(0xb98250,.18,.78),golden=mat(0xd6a56f,.12,.84),cream=mat(0xf5efe5,.02,.9),dark=mat(0x332922,.12,.48),nose=mat(0x201817,.12,.38),innerEar=mat(0x8d5144,.05,.86);
-          const softGeo=new THREE.SphereGeometry(1,24,18);
-          const oval=(parent,x,y,z,sx,sy,sz,material)=>{
-            const mesh=new THREE.Mesh(softGeo,material);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
-          };
-          // Low, long body and deep cream chest patch.
-          oval(g,-1,14,0,14.5,8.8,8.8,tan);
-          oval(g,3,11.5,0,9.2,5.6,8.1,cream);
-          oval(g,1,18.3,0,8.8,4.4,7.6,golden);
-          // Distinctive large corgi head and short muzzle.
-          const head=new THREE.Group();head.position.set(9,22,0);g.add(head);
-          oval(head,0,0,0,9.4,8.6,8.6,golden);
-          oval(head,6,-4,0,6.7,4.5,6.4,cream);
-          oval(head,10,-3.4,0,2.8,2.4,3.4,cream);
-          oval(head,11,-2.2,0,1.55,1.2,1.8,nose);
-          // Eyes sit on both visible sides; tiny highlights make the face readable at game distance.
-          for(const side of [-1,1]){
-            oval(head,3,1.8,side*7.35,1.25,1.45,.78,dark);
-            oval(head,3.25,2.3,side*7.92,.43,.48,.18,cream);
-            oval(head,-1.6,7.2,side*5.5,3.8,5.8,2.8,golden);
-            const inner=oval(head,-1.3,7.5,side*5.75,1.85,3.7,1.15,innerEar);
-            inner.material=innerEar;
-          }
-          // Short legs with cream paws, a defining low-to-the-ground corgi silhouette.
-          const legs=[];
-          for(const x of [-8,8])for(const z of [-5.7,5.7]){
-            const leg=new THREE.Group();leg.position.set(x,8.5,z);g.add(leg);
-            oval(leg,0,-2.2,0,2.2,4.3,2.25,tan);
-            oval(leg,1,-5.1,.15,2.8,1.8,2.55,cream);
-            legs.push(leg);
-          }
-          // Short tail and collar, with no exaggerated proportions.
-          const tail=new THREE.Group();tail.position.set(-14,18,0);g.add(tail);
-          oval(tail,-2.2,1.2,0,3.6,2.7,2.6,golden);
-          oval(tail,-4.2,2.6,0,2.3,2.8,2.3,cream);
-          const collar=mat(0x252629,.38,.42);
-          const collarBand=new THREE.Mesh(new THREE.TorusGeometry(6.7,.8,8,28),collar);collarBand.position.set(5,16,0);collarBand.rotation.z=Math.PI/2;g.add(collarBand);
-          const tag=makeSphere(g,8,15.7,0,1.35,mats.gold);
-          const bellHighlight=makeSphere(g,8.7,16.35,1.05,.32,mat(0xffedb5,.45,.22));
-          oval(head,2.3,5.8,0,3.4,1.05,2.6,cream);
-          g.userData.wildDori={tail,legs,head,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
+          // Preserve the established tan-and-white Pembroke corgi identity while
+          // replacing the low-poly placeholder with a plush, articulated 3D model.
+          const doriModel=createPremiumDoriModel(THREE,g,{scale:.42});
+          g.userData.wildDori={tail:doriModel.tail,legs:doriModel.legs,head:doriModel.head,baseX:worldX,baseY:y,baseZ:worldZ,phase:Number(node.roamSeed)||0,hostile:!!node.hostile,stationary:!!node.producerId};
         }else if(node.type==="relaySite"||node.type==="coreSite"){
           makeCyl(g,0,2,0,9,4,mats.dark,8);makeCyl(g,0,12,0,2,18,mats.trim,8);makeSphere(g,0,24,0,node.type==="coreSite"?5:3,mats.crystal);
         }
@@ -1002,20 +929,10 @@ export function createWorld3D(canvas, getState) {
           if(!group){
             group=new THREE.Group();
             group.userData={targetKind:{kind:"meatDrop",dropId:drop.id},dropID:drop.id,baseY:groundY+4.2,phase:(Number(drop.id.split(":").pop())||1)*1.71};
-            const meatMaterial=new THREE.MeshPhysicalMaterial({color:0xb95d69,metalness:.025,roughness:.48,clearcoat:.3,clearcoatRoughness:.35});
-            const meatAccent=new THREE.MeshStandardMaterial({color:0xf2c6ad,metalness:0,roughness:.58});
-            const trimMaterial=new THREE.MeshStandardMaterial({color:0xe8bd79,metalness:.58,roughness:.3,emissive:0x5b3615,emissiveIntensity:.12});
-            const body=new THREE.Mesh(new THREE.SphereGeometry(3.4,20,14),meatMaterial);
-            body.scale.set(1.32,.78,.9);body.position.set(0,0,0);body.castShadow=true;body.receiveShadow=true;group.add(body);
-            const lobeA=new THREE.Mesh(new THREE.SphereGeometry(2.25,16,12),meatMaterial);
-            lobeA.scale.set(1.05,.84,.9);lobeA.position.set(-2.35,-.35,1.25);group.add(lobeA);
-            const lobeB=new THREE.Mesh(new THREE.SphereGeometry(2.1,16,12),meatMaterial);
-            lobeB.scale.set(1,.88,.92);lobeB.position.set(2.25,-.48,-1.05);group.add(lobeB);
-            const fat=new THREE.Mesh(new THREE.SphereGeometry(1.25,14,10),meatAccent);
-            fat.scale.set(1.5,.38,.52);fat.position.set(.2,2.05,1.55);group.add(fat);
-            const ring=new THREE.Mesh(new THREE.TorusGeometry(7.1,.28,8,32),trimMaterial);
-            ring.rotation.x=Math.PI/2;ring.position.y=-3.15;group.add(ring);
-            const pickupCollider=new THREE.Mesh(new THREE.SphereGeometry(7.5,10,8),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false}));
+            const meatModel=createPremiumResourceItemModel(THREE,"doriMeat",{highEndDevice});
+            meatModel.scale.setScalar(1.12);
+            group.add(meatModel);
+            const pickupCollider=new THREE.Mesh(new THREE.SphereGeometry(7.5,16,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false}));
             pickupCollider.position.y=.3;group.add(pickupCollider);
             if(highEndDevice){
               const glow=new THREE.PointLight(0xe5a4a0,.22,34,2);glow.position.set(0,5,0);group.add(glow);
@@ -1785,6 +1702,10 @@ export function createWorld3D(canvas, getState) {
       ring(13,.45,7,mats.cyan);
       lamp(0,31,0,0x55d7e8,.42);
     }
+    enhancePremiumMachineModel(THREE,b,g,anim,{
+      makeBox,makeCyl,makeSphere,pipe,ring,lamp,mat,mats,highEndDevice,
+      factoryFrameMaterial,factoryGraphiteMaterial,factoryGlassMaterial,factoryBlueMaterial,factorySafetyMaterial
+    });
     if(!isConveyor&&b.type!=="fluidPipe"&&b.type!=="fluidValve"){
       // Physical status tower mirrors the authoritative simulation state.
       const tower=new THREE.Group();tower.name="machine-status-beacon";tower.position.set(12.6,0,12.6);g.add(tower);
@@ -1811,13 +1732,8 @@ export function createWorld3D(canvas, getState) {
   }
   function addPlayer(state){
     const g=new THREE.Group();g.position.set(state.player.x*32,(state.player.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,state.player.x,state.player.y)+Math.max(0,Math.floor(Number(state.player.floor)||0))*38)+1,state.player.y*32);markerRoot.add(g);playerModel=g;
-    makeCyl(g,0,9,0,4,13,mat(0x315d76,.15,.72),12);
-    makeSphere(g,0,19,0,4.5,mat(0xe0b98b,.05,.82));
-    makeBox(g,0,23,0,8,2.2,7,mats.gold);
-    const legs=[],arms=[];
-    for(const x of [-2.6,2.6])legs.push(makeBox(g,x,4.2,0,2.7,8,3.2,mats.dark));
-    for(const x of [-5.5,5.5]){const a=makeBox(g,x,12,0,2.6,8,3,mats.trim);a.rotation.z=x<0?-.2:.2;arms.push(a);}
-    g.userData={legs,arms};
+    const model=createPremiumEngineerModel(THREE,g);
+    g.userData={legs:model.legs,arms:model.arms,head:model.head};
   }
   let trackedNodes=null,trackedMineDeposits=null,trackedFlattened=null,trackedFoundation=null,stateIdentityRevision=0,lastVisibilityRevision=null;
   let trackedBuildings=null,trackedSceneRevision=-1,cachedMachineLayoutSignature="";
