@@ -15,7 +15,7 @@ import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONI
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
-import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
+import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership } from "./ownership-runtime.js?v=1";
@@ -674,52 +674,69 @@ function recordCustody(itemID,quantity,fromOwner,toOwner,reason,meta={},sourceSt
  return recordCustodyTransfer(S.runtime,{itemID,quantity,fromOwner,toOwner,reason,tick:S.tick,quality:meta?.quality,purity:meta?.purity,synthetic:!!meta?.synthetic,sourceStackIDs});
 }
 function addItem(id,qty,meta={},record=true,custodyFrom=null){
- if((!RESOURCE[id]&&!CATALOG_ITEMS[id])||qty<=0)return;
- ensureItemStacks(S);addItemStack(S,id,qty,meta);syncLegacyInventory(S);
- recordCustody(id,qty,custodyFrom||(record?"WORLD":"SYSTEM"),"INVENTORY",record?"RESOURCE_ACQUISITION":(custodyFrom?"OWNER_TRANSFER":"SYSTEM_CREDIT"),meta,meta?.sourceStackIDs||meta?.lineageStackIDs||[]);
- if(record)S.stats.produced[id]=(S.stats.produced[id]||0)+qty;
- markDirty();
+ const quantity=Math.floor(Number(qty));
+ if((!RESOURCE[id]&&!CATALOG_ITEMS[id])||!Number.isSafeInteger(quantity)||quantity<=0)return false;
+ const fromOwner=String(custodyFrom||(record?"WORLD":"SYSTEM")),toOwner="INVENTORY";
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner,toOwner}))return false;
+ const runtimeBefore=structuredClone(S.runtime);
+ ensureItemStacks(S);addItemStack(S,id,quantity,meta);syncLegacyInventory(S);
+ const event=recordCustody(id,quantity,fromOwner,toOwner,record?"RESOURCE_ACQUISITION":(custodyFrom?"OWNER_TRANSFER":"SYSTEM_CREDIT"),meta,meta?.sourceStackIDs||meta?.lineageStackIDs||[]);
+ if(!event){S.runtime=runtimeBefore;syncLegacyInventory(S);return false}
+ if(record)S.stats.produced[id]=(S.stats.produced[id]||0)+quantity;
+ markDirty();return true;
 }
 function takeItemDetailed(id,qty,ownerID="direct-consume"){
- if(availableItemCount(S,id)<qty)return null;
- const reservation=reserveItemStacks(S,id,qty,ownerID);if(!reservation)return null;
+ const requested=Math.floor(Number(qty)),destination=String(ownerID);
+ if(!Number.isSafeInteger(requested)||requested<=0||availableItemCount(S,id)<requested)return null;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity:requested,fromOwner:"INVENTORY",toOwner:destination}))return null;
+ const runtimeBefore=structuredClone(S.runtime);
+ const reservation=reserveItemStacks(S,id,requested,destination);if(!reservation)return null;
  const removed=commitItemReservations(S,[reservation]);
- if(!removed){releaseItemReservation(S,reservation);return null}
+ if(!removed){S.runtime=runtimeBefore;return null}
  const quantity=removed.reduce((sum,stack)=>sum+stack.quantity,0);
- if(quantity!==qty)return null;
+ if(quantity!==requested){S.runtime=runtimeBefore;syncLegacyInventory(S);return null}
  const quality=removed.reduce((sum,stack)=>sum+stack.quality*stack.quantity,0)/quantity;
  const purity=removed.reduce((sum,stack)=>sum+stack.purity*stack.quantity,0)/quantity;
  const synthetic=removed.some(stack=>stack.synthetic);
  const sourceStackIDs=removed.flatMap(stack=>[stack.runtimeID,...(Array.isArray(stack.sourceStackIDs)?stack.sourceStackIDs:[])]);
- syncLegacyInventory(S);
- recordCustody(id,quantity,"INVENTORY",String(ownerID),"INVENTORY_TRANSFER_OR_CONSUMPTION",{quality,purity,synthetic},sourceStackIDs);
- markDirty();
+ const event=recordCustody(id,quantity,"INVENTORY",destination,"INVENTORY_TRANSFER_OR_CONSUMPTION",{quality,purity,synthetic},sourceStackIDs);
+ if(!event){S.runtime=runtimeBefore;syncLegacyInventory(S);return null}
+ syncLegacyInventory(S);markDirty();
  return {quantity,quality,purity,synthetic,sourceStackIDs};
 }
 function takeItem(id,qty){return !!takeItemDetailed(id,qty)}
 function hasItems(items){return Object.entries(items||{}).every(([id,n])=>availableItemCount(S,id)>=n)}
 function takeItems(items,ownerID="MULTI_ITEM_CONSUMPTION",custodyOwnerForItem=null,returnDetails=false){
- const requirements=Object.fromEntries(Object.entries(items||{}).filter(([,quantity])=>Number(quantity)>0));
+ const requirements=Object.fromEntries(Object.entries(items||{}).map(([id,qty])=>[id,Math.floor(Number(qty))]).filter(([,qty])=>Number.isSafeInteger(qty)&&qty>0));
  if(!Object.keys(requirements).length)return returnDetails?{}:true;
  if(!hasItems(requirements))return false;
+ const runtimeBefore=structuredClone(S.runtime);
  const reservations=reserveItemBatch(S,requirements,String(ownerID));if(!reservations)return false;
  const removed=commitItemReservations(S,reservations);
- if(!removed){for(const id of reservations)releaseItemReservation(S,id);return false}
+ if(!removed){S.runtime=runtimeBefore;return false}
  const grouped=new Map();
  for(const stack of removed){
   const row=grouped.get(stack.itemID)||{quantity:0,quality:0,purity:0,synthetic:false,stackIDs:[]};
   row.quantity+=stack.quantity;row.quality+=stack.quality*stack.quantity;row.purity+=stack.purity*stack.quantity;
   row.synthetic=row.synthetic||stack.synthetic;row.stackIDs.push(stack.runtimeID,...(Array.isArray(stack.sourceStackIDs)?stack.sourceStackIDs:[]));grouped.set(stack.itemID,row);
  }
- const details={};
+ const details={},pending=[];
  for(const [id,row] of grouped){
   const meta={quality:row.quality/row.quantity,purity:row.purity/row.quantity,synthetic:row.synthetic};
   const destination=typeof custodyOwnerForItem==="function"?String(custodyOwnerForItem(id,row)||ownerID):String(ownerID);
-  recordCustody(id,row.quantity,"INVENTORY",destination,"BULK_INVENTORY_TRANSFER",meta,row.stackIDs);
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity:row.quantity,fromOwner:"INVENTORY",toOwner:destination})){
+   S.runtime=runtimeBefore;syncLegacyInventory(S);return false;
+  }
+  pending.push({id,row,meta,destination});
   details[id]={quantity:row.quantity,...meta,sourceStackIDs:[...new Set(row.stackIDs)]};
  }
+ for(const entry of pending){
+  const event=recordCustody(entry.id,entry.row.quantity,"INVENTORY",entry.destination,"BULK_INVENTORY_TRANSFER",entry.meta,entry.row.stackIDs);
+  if(!event){S.runtime=runtimeBefore;syncLegacyInventory(S);return false}
+ }
  syncLegacyInventory(S);markDirty();return returnDetails?details:true;
-}function buildingMoneyCost(b){const discounted=["storage","warehouse"].includes(b.id)&&S.skills?.unlockedSkillIDs?.includes("BUFFER_ENGINEER");return discounted?Math.max(0,Math.floor(b.cost*.95)):b.cost}
+}
+function buildingMoneyCost(b){const discounted=["storage","warehouse"].includes(b.id)&&S.skills?.unlockedSkillIDs?.includes("BUFFER_ENGINEER");return discounted?Math.max(0,Math.floor(b.cost*.95)):b.cost}
 function canAfford(b){const hasMachineItem=!!b.catalogItemId&&availableItemCount(S,b.catalogItemId)>=1;const hasBuildMaterials=Object.keys(b.materials||{}).length>0&&hasItems(b.materials);return S.money>=buildingMoneyCost(b)&&(b.catalogItemId?hasMachineItem||hasBuildMaterials:hasItems(b.materials))}
 function unlockOk(b){return !b.unlock||S.research.includes(b.unlock)}
 function buildingDef(id){return BUILDINGS.find(b=>b.id===id)}
@@ -1819,7 +1836,12 @@ function harvestNode(x,y,node){
  const message=drops.map(([id,qty])=>RESOURCE[id].name+" +"+qty).join(" · ");
  log(message+" 채집");toast(message);playTone(420,.07,"triangle");questCheck();renderAll();drawWorld();
 }
-function collectOutput(b){if(!b.output){toast("회수할 출력물이 없습니다.","warn");return}addItem(b.output.id,b.output.qty,b.output.meta,false,"BUILDING_OUTPUT:"+String(b.uid||b.type));toast(RESOURCE[b.output.id].name+" "+fmt(b.output.qty)+"개 회수");log("출력 회수 · "+RESOURCE[b.output.id].name);clearCompletionBuffer(b);b.status="IDLE";markDirty();questCheck();renderAll()}
+function collectOutput(b){
+ if(!b.output){toast("회수할 출력물이 없습니다.","warn");return false}
+ const itemID=b.output.id,quantity=b.output.qty,name=RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID;
+ if(!addItem(itemID,quantity,b.output.meta,false,"BUILDING_OUTPUT:"+String(b.uid||b.type))){toast("소유권 기록 또는 인벤토리 추가에 실패했습니다. 출력 버퍼를 보존했습니다.","warn");return false}
+ clearCompletionBuffer(b);b.status="IDLE";toast(name+" "+fmt(quantity)+"개 회수");log("출력 회수 · "+name);markDirty();questCheck();renderAll();return true;
+}
 function supplyMachine(b){
  const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}
  const sourced=supplyWarehouseItemsForMachine(b,r.inputs);
@@ -2140,10 +2162,15 @@ function acceptFactoryLogisticsItem(target,item,source=null){
 
  if(type==="storage"||type==="warehouse"){
   const warehouseID=String(target.uid||type);
+  const fromOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:":"BUILDING_OUTPUT:")+String(source?.uid||source?.type||"UNKNOWN"));
+  const toOwner="WAREHOUSE:"+warehouseID;
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:copy.id,quantity:copy.qty,fromOwner,toOwner})){target.status="STORAGE_ERROR";target.lastStorageError="CUSTODY_PREFLIGHT_FAILED";return false}
+  const warehouseBefore=structuredClone(S.warehouseStorage);
   const stored=depositWarehousePayload(S,warehouseID,copy,{buildingType:type,capacity:target.storageCapacity});
   if(!stored.ok){target.status=stored.reason==="WAREHOUSE_FULL"?"STORAGE_FULL":"STORAGE_ERROR";target.lastStorageError=stored.reason;markDirty();return false}
-  const fromOwner=source?.ownerID||((source&&isBeltType(source.type))?"BELT:":"BUILDING_OUTPUT:")+String(source?.uid||source?.type||"UNKNOWN");
-  recordCustody(copy.id,copy.qty,fromOwner,"WAREHOUSE:"+warehouseID,"WAREHOUSE_DEPOSIT",copy.meta,copy.meta?.sourceStackIDs||[]);
+  if(!recordCustody(copy.id,copy.qty,fromOwner,toOwner,"WAREHOUSE_DEPOSIT",copy.meta,copy.meta?.sourceStackIDs||[])){
+   S.warehouseStorage=warehouseBefore;target.status="STORAGE_ERROR";target.lastStorageError="CUSTODY_COMMIT_FAILED";markDirty();return false;
+  }
   target.status="STORED";target.storedUnits=stored.used;target.lastStoredItem=copy.id;
   log("창고 입고 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(stored.used)+"/"+fmt(stored.capacity));
   markDirty();return true;
