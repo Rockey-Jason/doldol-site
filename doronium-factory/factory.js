@@ -3161,6 +3161,7 @@ if(E2E_MODE){
   snapshot:()=>structuredClone(S),
   musicStatus:()=>factoryMusic.getState(),
   backend:world3d.backend,
+  warehouseTotals:()=>warehouseTotals(S),
   cargoAudit:()=>validateCargoPhysicsState(S.runtime),
   rapierStatus:()=>cargoPhysicsStatus(),
   ownershipAudit:()=>reconcileWorldOwnership(S),
@@ -3625,7 +3626,12 @@ move:(dx,dy)=>movePlayer(dx,dy),
   },
   ledger(){
    const total=id=>S.inventory[id]||0;
-   const result={ironOre:total("ironOre"),coal:total("coal"),ironPlate:total("ironPlate")};
+   const warehouse=warehouseTotals(S);
+   const result={
+    ironOre:total("ironOre")+(warehouse.ironOre||0),
+    coal:total("coal")+(warehouse.coal||0),
+    ironPlate:total("ironPlate")+(warehouse.ironPlate||0)
+   };
    for(const b of S.buildings){
     result.ironOre+=(b.input?.ironOre||0)+(b.output?.id==="ironOre"?b.output.qty:0)+(b.item?.id==="ironOre"?b.item.qty:0);
     result.coal+=(b.input?.coal||0)+(b.output?.id==="coal"?b.output.qty:0)+(b.item?.id==="coal"?b.item.qty:0);
