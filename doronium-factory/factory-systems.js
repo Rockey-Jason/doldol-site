@@ -247,12 +247,17 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     move.source.output=null;move.source.completionBuffer=null;move.source.status="IDLE";move.source.outputDir=null;
     completedOutputs.push(move);
   }
-  const custodyTransfer=(item,fromOwner,toOwner,reason,acceptance=null)=>({
-    itemID:String(item?.id||""),quantity:Number(item?.qty)||0,fromOwner:String(acceptance?.fromOwner||fromOwner),
-    toOwner:String(acceptance?.toOwner||toOwner),reason,
-    sourceStackIDs:Array.isArray(item?.meta?.sourceStackIDs)?item.meta.sourceStackIDs:[],
-    ...(acceptance?.custodyRecorded===true?{custodyRecorded:true}:{})
-  });
+  const custodyTransfer=(item,fromOwner,toOwner,reason,acceptance=null)=>{
+    const meta=item?.meta&&typeof item.meta==="object"?{...item.meta}:{};
+    if(Array.isArray(meta.sourceStackIDs))meta.sourceStackIDs=[...meta.sourceStackIDs];
+    return {
+      itemID:String(item?.id||""),quantity:Number(item?.qty)||0,
+      fromOwner:String(acceptance?.fromOwner||fromOwner),
+      toOwner:String(acceptance?.toOwner||toOwner),reason,meta,
+      sourceStackIDs:Array.isArray(meta.sourceStackIDs)?meta.sourceStackIDs:[],
+      ...(acceptance?.custodyRecorded===true?{custodyRecorded:true}:{})
+    };
+  };
   const transfers=[
     ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"MACHINE_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER",move.acceptance)),
     ...completedOutputs.map(move=>custodyTransfer(move.item,"MACHINE_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"MACHINE_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER",move.acceptance))
