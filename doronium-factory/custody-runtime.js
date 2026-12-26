@@ -10,6 +10,11 @@ export function ensureCustodyLedger(runtime){
   if(!runtime || typeof runtime !== "object") throw new TypeError("Runtime state is required");
   if(!runtime.custodyLedger || typeof runtime.custodyLedger !== "object") runtime.custodyLedger=createCustodyLedger();
   const ledger=runtime.custodyLedger;
+  const declaredSchemaVersion=ledger.schemaVersion;
+  if(declaredSchemaVersion!==undefined&&declaredSchemaVersion!==null&&
+     Number.isFinite(Number(declaredSchemaVersion))&&Number(declaredSchemaVersion)>1){
+    throw new Error("CUSTODY_SCHEMA_NEWER_THAN_RUNTIME");
+  }
   ledger.schemaVersion=1;
   if(!Array.isArray(ledger.events)) ledger.events=[];
   ledger.nextEventID=Math.max(1,Math.floor(Number(ledger.nextEventID)||1));
