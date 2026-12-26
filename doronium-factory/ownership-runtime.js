@@ -122,7 +122,7 @@ export function snapshotOwnershipByDomain(state) {
     }
   }
 
-  for (const shipment of Array.isArray(state.deliveryLedger) ? state.deliveryLedger : []) {
+  for (const [warehouseID, warehouse] of entries(state.warehouseStorage)) {\n    for (const [itemID, stored] of entries(warehouse?.items || warehouse)) {\n      add(domains, "WAREHOUSE_STORAGE", {\n        ownerID: "WAREHOUSE:" + warehouseID, refID: String(warehouseID) + ":" + itemID,\n        itemID, quantity: finiteQty(stored?.quantity ?? stored), quality: stored?.quality,\n        purity: stored?.purity, synthetic: stored?.synthetic\n      });\n    }\n  }\n\n  for (const shipment of Array.isArray(state.deliveryLedger) ? state.deliveryLedger : []) {
     if (!shipment || shipment.status !== "IN_TRANSIT") continue;
     for (const [itemID, quantityValue] of entries(shipment.cargo)) {
       add(domains, "IN_TRANSIT", {
@@ -162,7 +162,7 @@ export function validateOwnershipSnapshot(snapshot) {
       entryCount++;
       if (row.domain !== domain || !row.ownerID || !row.itemID || !row.refID) errors.push("invalid-ownership-entry:" + domain);
       if (!Number.isSafeInteger(row.quantity) || row.quantity <= 0) errors.push("invalid-ownership-quantity:" + domain + ":" + row.refID);
-      const identity = domain + "|" + row.ownerID + "|" + row.refID;
+      const identity = domain + "|" + row.ownerID + "|" + row.refID + "|" + row.itemID;
       if (refs.has(identity)) errors.push("duplicate-ownership-ref:" + identity);
       refs.add(identity);
       if (row.quality !== null && (!Number.isFinite(row.quality) || row.quality < 0 || row.quality > 100)) errors.push("invalid-ownership-quality:" + identity);
