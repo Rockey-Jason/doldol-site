@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload,
   withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity,
-  listWarehouseStacks, validateWarehouseStorage, WAREHOUSE_CAPACITY_BY_TYPE
+  listWarehouseStacks, validateWarehouseStorage, WAREHOUSE_CAPACITY_BY_TYPE, WAREHOUSE_STORAGE_SCHEMA_VERSION
 } from "./warehouse-runtime.js";
 
 function state() {
