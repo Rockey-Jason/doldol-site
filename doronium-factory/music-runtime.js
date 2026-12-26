@@ -356,7 +356,10 @@ export function createFactoryMusicController(options={}) {
     if(!ensureAudio())return false;
     resumeContext().then(ready=>{
       if(!ready||!state.started||!state.enabled)return;
-      if(!decks.length)spawnDeck(state.tier,0,context.currentTime+0.08,FACTORY_MUSIC_CROSSFADE_SECONDS);
+      if(timer!==null){clearInterval(timer);timer=null}
+      for(const deck of [...decks]){try{deck.bus.disconnect()}catch{}}
+      decks=[];
+      spawnDeck(state.tier,0,context.currentTime+0.08,FACTORY_MUSIC_CROSSFADE_SECONDS);
       ensureTicker();notify();
     });
     return true;
@@ -381,7 +384,9 @@ export function createFactoryMusicController(options={}) {
     if(!state.enabled){
       if(master&&context)applyMaster(0,0.45);
       for(const deck of [...decks]){try{deck.bus.disconnect()}catch{}}
-      decks=[];notify();return false;
+      decks=[];
+      if(timer!==null){clearInterval(timer);timer=null}
+      notify();return false;
     }
     if(state.started)start(state.tier);else notify();
     return true;
