@@ -88,7 +88,7 @@ def validate(path: Path):
                 raise ValueError(f"Dori model is missing named part: {required}")
         material_by_name = {item.get("name", ""): item for item in materials}
         for name, expected in (
-            ("Dori | warm caramel plush", (0.58, 0.33, 0.17)),
+            ("Dori | warm caramel plush", (0.40, 0.19, 0.08)),
             ("Dori | warm ivory plush", (0.94, 0.90, 0.82)),
             ("Dori | ivory paws", (0.97, 0.94, 0.88)),
         ):
