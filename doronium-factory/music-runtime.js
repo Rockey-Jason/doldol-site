@@ -205,15 +205,15 @@ export function createFactoryMusicController(options={}) {
   const loadPrefs=()=>{
     try {
       const value=JSON.parse(globalThis.localStorage?.getItem(storageKey)||"null");
-      return {enabled:value?.enabled!==false,volume:Math.max(0,Math.min(1,Number(value?.volume??0.62)))};
-    } catch { return {enabled:true,volume:0.62}; }
+      return {volume:Math.max(0.05,Math.min(1,Number(value?.volume??0.62)))};
+    } catch { return {volume:0.62}; }
   };
   const prefs=loadPrefs();
-  const state={enabled:prefs.enabled,volume:prefs.volume,tier:0,trackIndex:0,started:false,supported:true,contextState:"uninitialized"};
+  const state={volume:prefs.volume,tier:0,trackIndex:0,started:false,supported:true,contextState:"uninitialized"};
   let context=null,master=null,compressor=null,reverb=null,reverbReturn=null,delay=null,delayReturn=null,noiseBuffer=null,timer=null;
   let decks=[];
   const onStateChange=typeof options.onStateChange==="function"?options.onStateChange:()=>{};
-  const persist=()=>{try{globalThis.localStorage?.setItem(storageKey,JSON.stringify({enabled:state.enabled,volume:state.volume}))}catch{}};
+  const persist=()=>{try{globalThis.localStorage?.setItem(storageKey,JSON.stringify({volume:state.volume}))}catch{}};
   const notify=()=>{state.contextState=context?.state||"uninitialized";onStateChange({...state});};
   const ramp=(param,value,when,duration=0.25)=>{
     try{
@@ -266,7 +266,7 @@ export function createFactoryMusicController(options={}) {
     const delaySend=context.createGain();delaySend.gain.value=0.10;bus.connect(delaySend);delaySend.connect(delay);
     return bus;
   }
-  function applyMaster(target=state.enabled?state.volume:0,duration=0.4) {
+  function applyMaster(target=state.volume,duration=0.4) {
     if(!master||!context)return;
     ramp(master.gain,target,context.currentTime,duration);
   }
@@ -362,10 +362,9 @@ export function createFactoryMusicController(options={}) {
   function start(tier=state.tier) {
     state.started=true;
     state.tier=Math.max(0,Math.min(7,Math.floor(Number(tier)||0)));
-    if(!state.enabled){notify();return false}
     if(!ensureAudio())return false;
     resumeContext().then(ready=>{
-      if(!ready||!state.started||!state.enabled)return;
+      if(!ready||!state.started)return;
       if(timer!==null){clearInterval(timer);timer=null}
       for(const deck of [...decks]){try{deck.bus.disconnect()}catch{}}
       decks=[];
@@ -378,9 +377,9 @@ export function createFactoryMusicController(options={}) {
     const next=Math.max(0,Math.min(7,Math.floor(Number(tier)||0)));
     if(next===state.tier)return false;
     state.tier=next;
-    if(state.started&&state.enabled&&ensureAudio()){
+    if(state.started&&ensureAudio()){
       resumeContext().then(ready=>{
-        if(!ready||!state.started||!state.enabled)return;
+        if(!ready||!state.started)return;
         const now=context.currentTime+0.06;
         for(const deck of [...decks])fadeDeck(deck,now,FACTORY_MUSIC_CROSSFADE_SECONDS,0);
         spawnDeck(next,0,now,FACTORY_MUSIC_CROSSFADE_SECONDS);
@@ -389,21 +388,9 @@ export function createFactoryMusicController(options={}) {
     }else notify();
     return true;
   }
-  function setEnabled(enabled) {
-    state.enabled=!!enabled;persist();
-    if(!state.enabled){
-      if(master&&context)applyMaster(0,0.45);
-      for(const deck of [...decks]){try{deck.bus.disconnect()}catch{}}
-      decks=[];
-      if(timer!==null){clearInterval(timer);timer=null}
-      notify();return false;
-    }
-    if(state.started)start(state.tier);else notify();
-    return true;
-  }
   function setVolume(volume) {
     state.volume=Math.max(0,Math.min(1,Number(volume)||0));persist();
-    if(context&&master)applyMaster(state.enabled?state.volume:0,0.18);
+    if(context&&master)applyMaster(state.volume,0.18);
     notify();return state.volume;
   }
   function stop() {
@@ -420,13 +407,13 @@ export function createFactoryMusicController(options={}) {
   }
   if(typeof document!=="undefined"){
     document.addEventListener("visibilitychange",()=>{
-      if(!context||!state.started||!state.enabled)return;
+      if(!context||!state.started)return;
       if(document.hidden&&context.state==="running")context.suspend().catch(()=>{});
       else if(!document.hidden&&context.state!=="running")context.resume().catch(()=>{});
     });
   }
   return Object.freeze({
-    start,stop,setTier,setEnabled,setVolume,destroy,
+    start,stop,setTier,setVolume,destroy,
     getState:()=>({...state,activeDecks:decks.length}),
     getTrack:(tier=state.tier,index=state.trackIndex)=>buildFactoryMusicTrack(tier,index)
   });
