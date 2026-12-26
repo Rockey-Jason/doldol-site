@@ -50,6 +50,9 @@ jobs:
       - name: Validate shared profile frames and hidden-tab lifecycles
         run: node scripts/validate-runtime-polish.mjs
 
+      - name: Validate shared premium 3D game assets
+        run: node --test assets/js/dori-3d-sprite-renderer.test.mjs
+
       - name: Install ROCKEY client dependencies
         working-directory: rockey-client
         run: npm install
