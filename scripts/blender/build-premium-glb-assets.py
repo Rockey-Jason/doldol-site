@@ -709,9 +709,20 @@ def make_preview(coll, root, path):
     preview = collection("Dori_Studio_Preview")
     world = bpy.data.worlds.new("Dori_Preview_World")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.18, 0.22, 0.28, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.035, 0.055, 0.085, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.22
     scene.world = world
+
+    floor_mat = make_material(
+        "Preview | midnight slate studio floor",
+        (0.025, 0.040, 0.065),
+        metallic=0.12, roughness=0.84
+    )
+    bpy.ops.mesh.primitive_plane_add(size=0.72, location=(0, 0, -0.004))
+    floor = move_to_collection(bpy.context.object, preview)
+    floor.name = "Preview_Ground_Plane"
+    assign(floor, floor_mat)
+
     cam_data = bpy.data.cameras.new("Dori_Preview_Camera")
     cam = bpy.data.objects.new("Dori_Preview_Camera", cam_data)
     preview.objects.link(cam)
@@ -723,9 +734,9 @@ def make_preview(coll, root, path):
     cam.data.ortho_scale = 0.275
     scene.camera = cam
     for name, loc, energy, size, color in [
-        ("Key", (-0.32, -0.38, 0.45), 65, 0.34, (1.0, 0.82, 0.66)),
-        ("Fill", (0.32, -0.25, 0.24), 34, 0.30, (0.62, 0.82, 1.0)),
-        ("Rim", (0.08, 0.25, 0.35), 75, 0.24, (0.32, 0.80, 1.0))
+        ("Key", (-0.32, -0.38, 0.45), 28, 0.38, (1.0, 0.84, 0.70)),
+        ("Fill", (0.32, -0.25, 0.24), 10, 0.34, (0.66, 0.82, 1.0)),
+        ("Rim", (0.08, 0.25, 0.35), 20, 0.28, (0.42, 0.78, 1.0))
     ]:
         ld = bpy.data.lights.new(name, "AREA")
         ld.energy = energy
@@ -736,6 +747,7 @@ def make_preview(coll, root, path):
         preview.objects.link(lo)
         lo.location = loc
         lo.rotation_euler = (Vector((0, 0, 0.09)) - lo.location).to_track_quat("-Z", "Y").to_euler()
+
     # CPU Cycles produces a deterministic headless review preview without
     # requiring a GPU/EGL context on the GitHub runner.
     scene.render.engine = "CYCLES"
@@ -745,9 +757,10 @@ def make_preview(coll, root, path):
     scene.render.resolution_x = 960
     scene.render.resolution_y = 960
     scene.render.resolution_percentage = 100
+    scene.view_settings.exposure = -0.45
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
-    scene.render.film_transparent = True
+    scene.render.film_transparent = False
     scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
