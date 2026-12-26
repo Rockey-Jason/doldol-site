@@ -189,6 +189,7 @@
         assets: {
           doriGlbLoaded: state.glbLoaded,
           doriGlbBytes: state.glbBytes,
+          doriGlbHttpOk: !!state.glbHttpOk,
           doriGlbLoadMs: state.glbLoadMs,
           doriGlbError: state.glbError
         },
@@ -252,6 +253,15 @@
         state.webgl = true;
         state.mounted = await window.Dori3D.mount(stage, "dori");
         if (!state.mounted) throw new Error("3D preview could not mount into the diagnostic stage.");
+        const assetResponse = await fetch(new URL("./assets/models/dori-plush-premium.glb", location.href), { cache: "force-cache" });
+        if (!assetResponse.ok) throw new Error("Dori GLB HTTP " + assetResponse.status);
+        const assetBytes = await assetResponse.arrayBuffer();
+        const assetView = new DataView(assetBytes);
+        if (assetView.byteLength < 20 || assetView.getUint32(0, true) !== 0x46546c67 || assetView.getUint32(4, true) !== 2) {
+          throw new Error("The Dori model URL did not return a GLB 2.0 file.");
+        }
+        state.glbBytes = assetBytes.byteLength;
+        state.glbHttpOk = true;
         setStatus("3D 렌더러가 준비되었습니다. Blender GLB를 불러오는 중입니다.", "good");
         runButton.disabled = false;
         const timeout = new Promise(resolve => setTimeout(() => resolve(false), 16000));
