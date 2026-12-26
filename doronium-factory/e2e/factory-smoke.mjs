@@ -1046,6 +1046,28 @@ try {
   });
   assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
     "Touch movement control must move the engineer from the current spawn position");
+  const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
+  assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
+  assert.equal(cargoTouchSetup.visible, true, "Contextual cargo actions must appear when a crate is carried on a phone");
+  assert.equal(await mobile.locator("#cargo-drop-button").isVisible(), true, "Mobile drop control must be visible while carrying");
+  assert.equal(await mobile.locator("#cargo-throw-button").isVisible(), true, "Mobile throw control must be visible while carrying");
+  assert.equal(await mobile.locator("#cargo-rotate-button").isVisible(), true, "Mobile rotate control must be visible while carrying");
+  await mobile.locator("#cargo-rotate-button").click();
+  const mobileRotatedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.ok(Math.abs(mobileRotatedCargo.angleY - Math.PI / 2) < 1e-8, "Mobile rotate control must rotate the carried crate by 90 degrees");
+  await mobile.locator("#cargo-throw-button").click();
+  const mobileThrownCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.equal(mobileThrownCargo.visible, false, "Cargo controls must hide after throwing the crate");
+  assert.equal(mobileThrownCargo.carriedBodyId, null, "Throwing on mobile must release the carried slot");
+  assert.ok(Math.hypot(mobileThrownCargo.velocity?.x || 0, mobileThrownCargo.velocity?.y || 0, mobileThrownCargo.velocity?.z || 0) > 0,
+    "Mobile throw must apply a physical impulse");
+  const cargoRepick = await mobile.evaluate(() => window.__doroniumFactoryTest.repickCargoTouchControlsTest());
+  assert.equal(cargoRepick.picked, true, "The test must be able to pick the thrown crate back up");
+  assert.equal(cargoRepick.visible, true, "Contextual mobile controls must return after repicking");
+  await mobile.locator("#cargo-drop-button").click();
+  const mobileDroppedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.equal(mobileDroppedCargo.visible, false, "Cargo controls must hide after dropping the crate");
+  assert.equal(mobileDroppedCargo.carriedBodyId, null, "Mobile drop must release the carried slot");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");
