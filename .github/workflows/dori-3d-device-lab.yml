@@ -1,0 +1,58 @@
+name: Dori 3D Cross-Browser Device Lab
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "assets/models/**"
+      - "assets/js/dori-3d-sprite-renderer.js"
+      - "dori-3d-device-check.html"
+      - "scripts/run-dori-3d-device-lab.mjs"
+      - ".github/workflows/dori-3d-device-lab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dori-3d-device-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright@1.56.1
+
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Check GLB models are present
+        run: |
+          test -s assets/models/dori-plush-premium.glb
+          test -s assets/models/engineer-premium.glb
+          test -s assets/models/meat-tree-premium.glb
+          test -s assets/models/dori-meat-premium.glb
+          node -e "console.log('GLB models found:', require('node:fs').readdirSync('assets/models').filter(x=>x.endsWith('.glb')).length)"
+
+      - name: Run desktop and mobile viewport browser matrix
+        run: node scripts/run-dori-3d-device-lab.mjs
+
+      - name: Upload screenshots and device lab JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dori-3d-cross-browser-device-lab
+          path: artifacts/device-lab/
+          if-no-files-found: warn
+          retention-days: 30
