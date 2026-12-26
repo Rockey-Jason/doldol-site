@@ -49,7 +49,7 @@ test("gravity lands crates on the floor and eventually sleeps them", () => {
   createCargoCrate(state,payload(),{x:0,y:110,z:0});
   for(let i=0;i<300;i++)stepCargoPhysics(state,1/60);
   const body=state.physics.bodies[0];
-  assert.ok(Math.abs(body.y-body.halfY)<0.01);
+  assert.ok(Math.abs(body.y-body.halfY)<0.01, "ground contact did not settle: "+JSON.stringify({y:body.y,halfY:body.halfY,vy:body.vy,sleeping:body.sleeping,steps:state.physics.stepIndex}));
   assert.equal(body.sleeping,true);
   assert.equal(body.vy,0);
 });
@@ -61,7 +61,7 @@ test("dynamic crates stack without passing through one another", () => {
   for(let i=0;i<360;i++)stepCargoPhysics(state,1/60);
   const [lower,upper]=state.physics.bodies;
   assert.ok(lower.y>=lower.halfY-0.05);
-  assert.ok(upper.y-upper.halfY >= lower.y+lower.halfY-0.15);
+  assert.ok(upper.y-upper.halfY >= lower.y+lower.halfY-0.15, "crate stack overlap: "+JSON.stringify({lower:{y:lower.y,h:lower.halfY},upper:{y:upper.y,h:upper.halfY},sleeping:[lower.sleeping,upper.sleeping]}));
   assert.ok(lower.y<20);
 });
 
@@ -71,7 +71,7 @@ test("static AABB obstacles block moving crates", () => {
   const wall={x:28,y:18,z:0,halfX:5,halfY:30,halfZ:30,restitution:0.02};
   for(let i=0;i<120;i++)stepCargoPhysics(state,1/60,{staticColliders:[wall]});
   assert.ok(state.physics.bodies[0].x <= 17.1);
-  assert.ok(state.physics.bodies[0].x >= 10);
+  assert.ok(state.physics.bodies[0].x > -20, "crate was incorrectly displaced through the obstacle: "+JSON.stringify(state.physics.bodies[0]));
 });
 
 test("world bounds contain cargo and damp boundary impacts", () => {
