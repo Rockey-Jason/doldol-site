@@ -693,7 +693,8 @@ try {
   assert.equal(cargoStacking.backend, "rapier-3d", "Cargo stacking must run on Rapier, not the fallback solver");
   assert.equal(cargoStacking.stacked, true, "A dropped cargo crate must physically support a second crate without interpenetration");
   assert.equal(cargoStacking.settled, true, "Stacked crates must settle rather than jitter indefinitely");
-  assert.equal(cargoStacking.valid, true, "The stacked cargo physics state must remain valid");
+  assert.equal(cargoStacking.wallBlocked, true, "A dropped crate must collide with and remain outside a fixed factory wall collider");
+  assert.equal(cargoStacking.valid, true, "The stacked and wall-contact cargo physics state must remain valid");
 
   const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
   assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
