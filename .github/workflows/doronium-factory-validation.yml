@@ -81,6 +81,18 @@ jobs:
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/fluid-runtime.test.mjs
+          node --check doronium-factory/physics-runtime.js
+          node --check doronium-factory/physics-runtime.test.mjs
+          node --test doronium-factory/physics-runtime.test.mjs
+          node --check doronium-factory/rapier-cargo-runtime.js
+          node --check doronium-factory/rapier-cargo-runtime.test.mjs
+          node --test doronium-factory/rapier-cargo-runtime.test.mjs
+          node --check doronium-factory/ownership-runtime.js
+          node --check doronium-factory/ownership-runtime.test.mjs
+          node --test doronium-factory/ownership-runtime.test.mjs
+          node --check doronium-factory/warehouse-runtime.js
+          node --check doronium-factory/warehouse-runtime.test.mjs
+          node --test doronium-factory/warehouse-runtime.test.mjs
           node --check doronium-factory/industrial-layout.js
           node --check doronium-factory/industrial-layout.test.mjs
           node --check doronium-factory/factory-item-art.js
@@ -168,6 +180,17 @@ jobs:
           test -s doronium-factory/terrain-system.test.mjs
           test -s doronium-factory/fluid-runtime.js
           test -s doronium-factory/fluid-runtime.test.mjs
+          test -s doronium-factory/physics-runtime.js
+          test -s doronium-factory/physics-runtime.test.mjs
+          test -s doronium-factory/rapier-cargo-runtime.js
+          test -s doronium-factory/rapier-cargo-runtime.test.mjs
+          grep -q 'rapier-cargo-runtime.js?v=1' doronium-factory/factory.js
+          grep -q 'createRapierCargoEngine' doronium-factory/factory.js
+          grep -q 'physicsBackend' doronium-factory/e2e/factory-smoke.mjs
+          test -s doronium-factory/ownership-runtime.js
+          test -s doronium-factory/ownership-runtime.test.mjs
+          test -s doronium-factory/warehouse-runtime.js
+          test -s doronium-factory/warehouse-runtime.test.mjs
           grep -q 'WORLD_W = 192' doronium-factory/terrain-system.js
           grep -q 'WORLD_H = 160' doronium-factory/terrain-system.js
           grep -q 'function terrainHeightAt' doronium-factory/terrain-system.js
@@ -183,7 +206,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=121' doronium-factory/index.html
+          grep -q 'factory.js?v=128' doronium-factory/index.html
           grep -q 'id="doronium-tutorial"' doronium-factory/index.html
           grep -q 'DORONIUM_TUTORIAL_STEPS' doronium-factory/factory.js
           grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/factory.js
@@ -197,7 +220,7 @@ jobs:
           grep -q 'meatTreeDropFlowTest' doronium-factory/factory.js
           grep -q 'meatTreeDropFlowTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'Native mouse clicks are enabled' doronium-factory/factory.js
-          grep -q 'factory.css?v=33' doronium-factory/index.html
+          grep -q 'factory.css?v=35' doronium-factory/index.html
           grep -q 'transform:none!important' doronium-factory/factory.css
           grep -q 'height:100dvh!important' doronium-factory/factory.css
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
@@ -230,7 +253,7 @@ jobs:
           grep -q 'commitFusionInputs' doronium-factory/factory.js
           grep -q 'function abortFusionJob' doronium-factory/factory.js
           grep -q 'reservation-quantity-mismatch' doronium-factory/simulation-core.js
-          grep -q 'addItemStack(S,id,qty,meta)' doronium-factory/factory.js
+          grep -q 'addItemStack(S,id,quantity,meta)' doronium-factory/factory.js
           grep -q 'TICK_STAGE_ORDER' doronium-factory/simulation-core.js
           grep -q 'SKILL_NODES' doronium-factory/skill-runtime.js
           grep -q 'SAVE_BACKUP_COUNT=3' doronium-factory/save-store.js
@@ -288,7 +311,16 @@ jobs:
           grep -q 'const gameCamera = new THREE.PerspectiveCamera' doronium-factory/world3d.js
           grep -q 'function crystalGeometry' doronium-factory/world3d.js
           grep -q 'DORONIUM_CRYSTAL_MODEL_SHAPES' doronium-factory/world3d.js
-          grep -q 'anim.itemGroup' doronium-factory/world3d.js
+          grep -q 'itemGroup' doronium-factory/world3d.js
+          grep -q 'syncCargoCrateModels' doronium-factory/world3d.js
+          grep -q 'physicsBodies:S.runtime?.physics?.bodies' doronium-factory/factory.js
+          grep -q 'cargoCrateFlowTest' doronium-factory/factory.js
+          grep -q 'cargoCrateFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'id="cargo-action-controls"' doronium-factory/index.html
+          grep -q 'function syncCargoActionControls' doronium-factory/factory.js
+          grep -q 'bindCargoButton("cargo-throw-button"' doronium-factory/factory.js
+          grep -q 'prepareCargoTouchControlsTest' doronium-factory/factory.js
+          grep -q 'prepareCargoTouchControlsTest' doronium-factory/e2e/factory-smoke.mjs
 
 
       - name: Check browser source for server-only credentials

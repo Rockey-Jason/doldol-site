@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createCustodyLedger,ensureCustodyLedger,recordCustodyTransfer,validateCustodyLedger,CUSTODY_EVENT_LIMIT} from "./custody-runtime.js";
+import {createCustodyLedger,ensureCustodyLedger,canRecordCustodyTransfer,recordCustodyTransfer,validateCustodyLedger,CUSTODY_EVENT_LIMIT} from "./custody-runtime.js";
 
 test("custody transfers preserve item identity, owner movement and source lineage",()=>{
  const runtime={custodyLedger:createCustodyLedger()};
@@ -51,4 +51,13 @@ test("audit detects tampered ownership and event sequence counters",()=>{
  assert.equal(audit.valid,false);
  assert.ok(audit.errors.some(x=>x.startsWith("invalid-event-owners:")));
  assert.ok(audit.errors.includes("custody-event-counter-not-advanced"));
+});
+test("custody transfer preflight rejects invalid or corrupt journal state without adding events",()=>{
+ const runtime={custodyLedger:createCustodyLedger()};
+ assert.equal(canRecordCustodyTransfer(runtime,{itemID:"ironOre",quantity:2,fromOwner:"INVENTORY",toOwner:"WAREHOUSE:W1"}),true);
+ assert.equal(canRecordCustodyTransfer(runtime,{itemID:"ironOre",quantity:0,fromOwner:"INVENTORY",toOwner:"WAREHOUSE:W1"}),false);
+ assert.equal(canRecordCustodyTransfer(runtime,{itemID:"ironOre",quantity:2,fromOwner:"INVENTORY",toOwner:"INVENTORY"}),false);
+ runtime.custodyLedger.events.push({eventID:"MOVE-9",itemID:"stone",quantity:1,fromOwner:"WORLD",toOwner:"INVENTORY",tick:0,sourceStackIDs:[]});
+ assert.equal(canRecordCustodyTransfer(runtime,{itemID:"ironOre",quantity:2,fromOwner:"INVENTORY",toOwner:"WAREHOUSE:W1"}),false);
+ assert.equal(runtime.custodyLedger.events.length,1);
 });

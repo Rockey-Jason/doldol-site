@@ -89,6 +89,6 @@ test("machine embellishments batch repeated detail meshes for production-scale d
 test("factory UI invalidates the world module cache after switching to the premium model library", async () => {
   const factory = await readSource("./factory.js");
   const world = await readSource("./world3d.js");
-  assert.ok(factory.includes('from "./world3d.js?v=45"'));
+  assert.ok(factory.includes('from "./world3d.js?v=46"'));
   assert.ok(world.includes('from "./premium-asset-models.js?v=2"'));
 });

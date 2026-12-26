@@ -197,13 +197,13 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=33"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=35"'),
   "The updated factory stylesheet must use a fresh cache version.");
 assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes("transform:none!important"),
   "Mobile factory layout must use the native device viewport without rotating the app shell.");
 assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
   "Mobile portrait layout must not rotate the viewport-sized app shell.");
-assert.ok(factory.includes('machine-presentation.js?v=1') &&
+assert.ok(factory.includes('machine-presentation.js?v=2') &&
   factory.includes("resolveMachinePresentation"),
   "The machine inspector must use the shared, presentation-only machine status policy.");
 assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
@@ -211,7 +211,7 @@ assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
-assert.ok(factory.includes('world3d.js?v=45') &&
+assert.ok(factory.includes('world3d.js?v=46') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");
@@ -222,7 +222,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=121"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=128"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&

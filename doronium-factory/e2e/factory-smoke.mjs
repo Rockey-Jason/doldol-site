@@ -512,7 +512,7 @@ try {
   for (const reason of ["RESOURCE_ACQUISITION","INVENTORY_TRANSFER_OR_CONSUMPTION","RECIPE_CONSUMPTION","PRODUCTION_OUTPUT","SYSTEM_CREDIT"]) {
     assert.ok(custody.events.some(event => event.reason === reason), "Custody journal must include " + reason);
   }
-  assert.ok(custody.events.some(event => event.fromOwner.startsWith("BUILDING_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
+  assert.ok(custody.events.some(event => event.fromOwner.startsWith("MACHINE_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
   await openPanel(desktop, "research");
   assert.equal(await desktop.locator("[data-skill]").count(), 20, "All twenty specialization nodes must be visible");
   await desktop.locator('[data-skill="FIELD_SURVEYOR"]').click();
@@ -579,7 +579,11 @@ try {
   await desktop.keyboard.down("w");
   assert.ok((await desktop.evaluate(() => window.__doroniumFactoryTest.heldKeys())).includes("w"),
     "A real browser W keydown must enter the movement input state");
-  await desktop.waitForTimeout(350);
+  await desktop.waitForFunction(
+    startZ => window.__doroniumFactoryTest.motion().z < startZ - 0.001,
+    beforeKeyboardMove.z,
+    { timeout: 4000, polling: 50 }
+  );
   await desktop.keyboard.up("w");
   const afterKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   assert.ok(afterKeyboardMove.z < beforeKeyboardMove.z,
@@ -658,6 +662,59 @@ try {
   assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
   assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
   assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
+  const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
+  assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
+  assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
+  assert.equal(cargoFlow.picked, true, "The player must be able to pick up the physical crate");
+  assert.equal(cargoFlow.rotated, true, "A carried crate must support quarter-turn rotation");
+  assert.equal(cargoFlow.dropped, true, "The carried crate must support a stable drop action");
+  assert.equal(cargoFlow.thrown, true, "The carried crate must support an impulse-driven throw");
+  assert.ok(cargoFlow.throwSpeed > 0, "Throwing a crate must apply a real velocity impulse");
+  assert.equal(cargoFlow.inserted, true, "The carried crate must insert into an adjacent warehouse");
+  assert.equal(cargoFlow.physicsBackend, "rapier-3d", "Desktop production, pickup and delivery must use the real Rapier 3D backend");
+  assert.equal(cargoFlow.remainingBodies, 0, "Transferred cargo must no longer exist as a world crate");
+  assert.equal(cargoFlow.carriedBodyId, null, "A successful warehouse transfer must clear the carried slot");
+  assert.equal(cargoFlow.inventoryIronPlate, 0, "A warehouse deposit must not silently return cargo to player inventory");
+  assert.equal(cargoFlow.warehouseIronPlate, 3, "A warehouse deposit must enter the independent warehouse stock ledger");
+  assert.ok(cargoFlow.warehouseUsed > 0, "A warehouse deposit must consume persistent warehouse capacity");
+  assert.equal(cargoFlow.quality, 96, "The physical transport loop must preserve item quality");
+  assert.equal(cargoFlow.purity, 95, "The physical transport loop must preserve item purity");
+  assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
+  assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
+  assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
+  assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The final cargo item must reside in the independent warehouse ownership domain");
+
+  const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
+  assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
+  assert.equal(custodyAtomic.add.count, 0, "A rejected inventory credit must not add aggregate quantity");
+  assert.equal(custodyAtomic.add.stacks, 0, "A rejected inventory credit must not create physical ItemStacks");
+  assert.equal(custodyAtomic.take.seeded, true, "The valid seed inventory transfer must succeed");
+  assert.equal(custodyAtomic.take.rejected, true, "Inventory consumption must reject a corrupt custody journal before reservation commit");
+  assert.equal(custodyAtomic.take.countAfter, custodyAtomic.take.countBefore, "A rejected inventory debit must preserve the original quantity");
+  assert.equal(custodyAtomic.take.stackTotal, custodyAtomic.take.countBefore, "A rejected inventory debit must preserve physical stack quantity");
+  assert.equal(custodyAtomic.output.collected, true, "Output collection must fail closed when inventory ownership cannot be recorded");
+  assert.equal(custodyAtomic.output.stillBuffered, true, "A failed output collection must preserve the machine output buffer");
+  assert.equal(custodyAtomic.output.inventory, 0, "A failed output collection must not duplicate inventory");
+  assert.equal(custodyAtomic.supplyRollback.rejected, true, "Machine supply must reject a corrupt custody journal");
+  assert.equal(custodyAtomic.supplyRollback.warehouseUnchanged, true, "A failed multi-warehouse supply must restore warehouse stock");
+  assert.equal(custodyAtomic.supplyRollback.machineInputTotal, 0, "A failed multi-warehouse supply must not partially fill machine buffers");
+  assert.equal(custodyAtomic.supplyRollback.inventoryTotal, 0, "A failed multi-warehouse supply must not create duplicate inventory");
+  assert.equal(custodyAtomic.recipeRollback.rejected, true, "Recipe consumption must reject a corrupt custody journal before consuming ingredients");
+  assert.equal(custodyAtomic.recipeRollback.inventoryAfter, custodyAtomic.recipeRollback.inventoryBefore, "Failed recipe consumption must preserve inventory ingredients");
+  assert.equal(custodyAtomic.recipeRollback.bufferAfter, custodyAtomic.recipeRollback.bufferBefore, "Failed recipe consumption must preserve machine input buffers");
+
+  const warehouseFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.warehouseStorageFlowTest());
+  assert.equal(warehouseFlow.firstStage.first, true, "Storage must accept cargo into its own owner domain");
+  assert.equal(warehouseFlow.firstStage.rejectedReason, "WAREHOUSE_FULL", "Storage must reject deposits beyond its capacity without partial writes");
+  assert.equal(warehouseFlow.firstStage.panelVisible, true, "The selected storage building must display its own stock panel");
+  assert.equal(warehouseFlow.firstStage.rowVisible, true, "Stored stock must expose a working withdrawal action");
+  assert.equal(warehouseFlow.firstStage.manuallyWithdrawn, true, "The stock panel must withdraw stored items to inventory");
+  assert.equal(warehouseFlow.firstStage.metadataPreserved, true, "Manual warehouse withdrawal must preserve stack metadata and lineage");
+  assert.equal(warehouseFlow.supply.supplied, true, "Machine supply must draw required ingredients from warehouse storage");
+  assert.ok(Object.values(warehouseFlow.supply.warehouseAfter).every(value => value === 0), "Machine input transfer must debit the warehouse stock");
+  assert.ok(Object.values(warehouseFlow.supply.inventory).every(value => value === 0), "Warehouse-fed machine inputs must not remain duplicated in player inventory");
+  assert.equal(warehouseFlow.supply.ownershipValid, true, "Warehouse-to-machine transfers must reconcile across owner domains");
+  assert.equal(warehouseFlow.supply.custodyValid, true, "Warehouse-to-machine transfers must be recorded in the custody journal");
 
   await openPanel(desktop, "build");
 
@@ -824,6 +881,17 @@ try {
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
+  const restoredCargo = restoredSave.runtime?.physics?.bodies?.find(body => body.id === saveProbe.cargoID);
+  assert.ok(restoredCargo, "Physical cargo crate identity must survive a full page reload");
+  assert.equal(restoredCargo.itemID, "ironPlate", "Cargo item identity must survive a full page reload");
+  assert.equal(restoredCargo.quantity, 2, "Cargo quantity must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.quality, 97, "Cargo quality metadata must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.purity, 96, "Cargo purity metadata must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.synthetic, false, "Cargo provenance must survive a full page reload");
+  const cargoSaveAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.cargoAudit());
+  assert.equal(cargoSaveAudit.valid, true, "Restored physical cargo must pass the physics runtime validator");
+  const ownershipSaveAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.ownershipAudit());
+  assert.equal(ownershipSaveAudit.valid, true, "The post-reload ownership snapshot must reconcile");
   const slotRoundTrip = await savePage.evaluate(async () => {
     const api = window.__doroniumFactoryTest;
     const select = document.querySelector("#save-slot-select");
@@ -860,6 +928,16 @@ try {
   assert.equal(dispatched.inventory.coal, deliveryBefore.inventory.coal - 12, "Dispatch must reserve and consume the contract cargo");
   assert.equal(dispatched.inventory.wood, deliveryBefore.inventory.wood - 2, "Dispatch must consume the crate packaging material");
   assert.equal(dispatched.money, deliveryBefore.money, "Contract payment must wait until delivery");
+  const deliveryClaimID = dispatched.deliveryLedger[0].claimId;
+  const dispatchEvents = dispatched.runtime.custodyLedger.events;
+  assert.ok(dispatchEvents.some(event => event.itemID === "coal" && event.fromOwner === "INVENTORY" && event.toOwner === "SHIPMENT:" + deliveryClaimID),
+    "Cargo must move from inventory into the shipment ownership domain");
+  assert.ok(dispatchEvents.some(event => event.itemID === "wood" && event.fromOwner === "INVENTORY" && event.toOwner === "DELIVERY_PACKAGING:" + deliveryClaimID),
+    "Packaging materials must be accounted separately from delivered cargo");
+  const transitAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.ownershipAudit());
+  assert.equal(transitAudit.valid, true, "Dispatch must leave a valid cross-domain ownership snapshot");
+  assert.equal(transitAudit.snapshot.domains.IN_TRANSIT.reduce((sum,row)=>sum+row.quantity,0), 12,
+    "Only actual shipment cargo belongs in the in-transit ownership domain");
   assert.ok(await savePage.evaluate(() => window.__doroniumFactoryTest.saveNowForTest()), "The in-transit shipment must save immediately");
   await savePage.reload({ waitUntil: "domcontentloaded" });
   await savePage.waitForFunction(() => !!window.__doroniumFactoryTest, { timeout: 45000 });
@@ -870,6 +948,8 @@ try {
   await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(140));
   const delivered = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(delivered.deliveryLedger[0]?.status, "DELIVERED", "The shipment must resolve when its saved arrival tick is reached");
+  assert.ok(delivered.runtime.custodyLedger.events.some(event => event.itemID === "coal" && event.fromOwner === "SHIPMENT:" + deliveryClaimID && event.toOwner === "DELIVERY_DELIVERED"),
+    "Delivery completion must close the shipment ownership transfer into a settlement sink");
   assert.equal(delivered.money, deliveryBefore.money + 160, "The contract reward must arrive with the cargo");
   assert.equal(delivered.stats.delivered, 12, "Delivery progress must update the saved production record");
   const duplicateDelivery = await savePage.evaluate(() => window.__doroniumFactoryTest.startDeliveryContractForTest("coal-relay"));
@@ -1024,6 +1104,29 @@ try {
   });
   assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
     "Touch movement control must move the engineer from the current spawn position");
+  const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
+  assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
+  assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", "Mobile cargo must initialize the Rapier rigid-body backend");
+  assert.equal(cargoTouchSetup.visible, true, "Contextual cargo actions must appear when a crate is carried on a phone");
+  assert.equal(await mobile.locator("#cargo-drop-button").isVisible(), true, "Mobile drop control must be visible while carrying");
+  assert.equal(await mobile.locator("#cargo-throw-button").isVisible(), true, "Mobile throw control must be visible while carrying");
+  assert.equal(await mobile.locator("#cargo-rotate-button").isVisible(), true, "Mobile rotate control must be visible while carrying");
+  await mobile.locator("#cargo-rotate-button").click();
+  const mobileRotatedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.ok(Math.abs(mobileRotatedCargo.angleY - Math.PI / 2) < 1e-8, "Mobile rotate control must rotate the carried crate by 90 degrees");
+  await mobile.locator("#cargo-throw-button").click();
+  const mobileThrownCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.equal(mobileThrownCargo.visible, false, "Cargo controls must hide after throwing the crate");
+  assert.equal(mobileThrownCargo.carriedBodyId, null, "Throwing on mobile must release the carried slot");
+  assert.ok(Math.hypot(mobileThrownCargo.velocity?.x || 0, mobileThrownCargo.velocity?.y || 0, mobileThrownCargo.velocity?.z || 0) > 0,
+    "Mobile throw must apply a physical impulse");
+  const cargoRepick = await mobile.evaluate(() => window.__doroniumFactoryTest.repickCargoTouchControlsTest());
+  assert.equal(cargoRepick.picked, true, "The test must be able to pick the thrown crate back up");
+  assert.equal(cargoRepick.visible, true, "Contextual mobile controls must return after repicking");
+  await mobile.locator("#cargo-drop-button").click();
+  const mobileDroppedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.equal(mobileDroppedCargo.visible, false, "Cargo controls must hide after dropping the crate");
+  assert.equal(mobileDroppedCargo.carriedBodyId, null, "Mobile drop must release the carried slot");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");

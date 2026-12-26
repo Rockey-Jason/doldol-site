@@ -45,7 +45,7 @@ test("conveyor belt hops expose only committed single-segment custody transfers"
  const map=new Map([["0,0",beltA],["1,0",beltB]]);
  const result=transferConveyorItems({buildings:[beltA,beltB],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:t=>t==="belt",directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.75,acceptItem:()=>false});
  assert.equal(result.beltMoves,1);
- assert.deepEqual(result.transfers,[{itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-a",toOwner:"BELT:belt-b",reason:"CONVEYOR_TRANSFER",sourceStackIDs:["IS-8"]}]);
+ assert.deepEqual(result.transfers,[{itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-a",toOwner:"BELT:belt-b",reason:"CONVEYOR_TRANSFER",meta:{sourceStackIDs:["IS-8"]},sourceStackIDs:["IS-8"]}]);
  assert.equal(beltA.item,null);
  assert.equal(beltB.item.id,"ironPlate");
 });
@@ -56,11 +56,44 @@ test("machine output routed into an input records the actual output-to-input own
  const map=new Map([["0,0",machine],["1,0",receiver]]);
  const result=transferConveyorItems({buildings:[machine,receiver],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:()=>false,directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.1,acceptItem:()=>true});
  assert.equal(result.outputMoves,1);
- assert.equal(result.transfers[0].fromOwner,"BUILDING_OUTPUT:smelter-1");
- assert.equal(result.transfers[0].toOwner,"BUILDING_INPUT:assembler-1");
+ assert.equal(result.transfers[0].fromOwner,"MACHINE_OUTPUT:smelter-1");
+ assert.equal(result.transfers[0].toOwner,"MACHINE_INPUT:assembler-1");
  assert.equal(machine.output,null);
 });
 
+test("distributor retries a different open exit when its selected belt is blocked",()=>{
+ const distributor={
+  uid:"distributor-1",type:"catalog_distributor",x:1,y:1,dir:1,
+  output:{id:"ironPlate",qty:3,meta:{quality:96,purity:94,sourceStackIDs:["IS-DIST-1"]}},
+  distributionCursor:0
+ };
+ const blocked={uid:"blocked-belt",type:"belt",x:2,y:1,dir:1,item:{id:"coal",qty:1,meta:{}},moveTimer:0};
+ const open={uid:"open-belt",type:"belt",x:1,y:2,dir:1,item:null,moveTimer:0};
+ const map=new Map([["1,1",distributor],["2,1",blocked],["1,2",open]]);
+ const directions=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+ const choices=[1,2];
+ let attempts=0;
+ const options={
+  buildings:[distributor,blocked,open],
+  getBuildingAt:(x,y)=>map.get(x+","+y),
+  isBelt:type=>type==="belt",
+  directions,deltaSeconds:.1,acceptItem:()=>false,
+  getOutputDirection:()=>choices[Math.min(attempts++,choices.length-1)]
+ };
+ const first=transferConveyorItems(options);
+ assert.equal(first.outputMoves,0,"A blocked chosen output must keep the crate in the distributor buffer");
+ assert.equal(distributor.output.qty,3);
+ assert.equal(blocked.item.id,"coal","A full output lane must not be overwritten");
+ assert.equal(open.item,null);
+ const second=transferConveyorItems(options);
+ assert.equal(second.outputMoves,1,"The next valid distributor exit must be retried on the following tick");
+ assert.equal(distributor.output,null);
+ assert.equal(open.item.id,"ironPlate");
+ assert.equal(open.item.qty,3);
+ assert.equal(open.item.meta.quality,96);
+ assert.deepEqual(open.item.meta.sourceStackIDs,["IS-DIST-1"]);
+ assert.equal(second.transfers[0].toOwner,"BELT:open-belt");
+});
 test("unknown Doronium save IDs are reported and preserved without guessed remapping",()=>{
  const state={
   inventory:{doronium_crystal:7,doronium_void:2},
@@ -84,4 +117,38 @@ test("fast conveyor speed multipliers are applied by the actual transfer loop",(
  };
  assert.equal(run(normal).moves,0,"Standard belt must respect the baseline transfer interval");
  assert.equal(run(fast).moves,1,"A 3× belt must move within one faster simulation interval");
+});
+
+test("conveyor receiver may declare an explicit owner and mark an already-recorded transfer",()=>{
+ const belt={uid:"belt-storage-source",type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:2,meta:{sourceStackIDs:["IS-20"]}},moveTimer:0};
+ const storage={uid:"warehouse-9",type:"warehouse",x:1,y:0};
+ const map=new Map([["0,0",belt],["1,0",storage]]);
+ const result=transferConveyorItems({
+  buildings:[belt,storage],getBuildingAt:(x,y)=>map.get(x+","+y),
+  isBelt:type=>type==="belt",
+  directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],
+  deltaSeconds:.75,
+  acceptItem:()=>({toOwner:"WAREHOUSE:warehouse-9",custodyRecorded:true})
+ });
+ assert.equal(result.beltMoves,1);
+ assert.deepEqual(result.transfers,[{
+  itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-storage-source",
+  toOwner:"WAREHOUSE:warehouse-9",reason:"CONVEYOR_TRANSFER",
+  meta:{sourceStackIDs:["IS-20"]},sourceStackIDs:["IS-20"],custodyRecorded:true
+ }]);
+ assert.equal(belt.item,null);
+});
+
+test("conveyor ownership transfer preserves full quality, purity, synthetic and packaging metadata",()=>{
+ const belt={uid:"belt-quality",type:"belt",x:0,y:0,dir:1,item:{id:"pack1_doronium_normal",qty:2,meta:{quality:97,purity:96,synthetic:false,packaging:{stage:1,barcode:"DF-001"},sourceStackIDs:["IS-31"]}},moveTimer:0};
+ const receiver={uid:"storage-quality",type:"storage",x:1,y:0};
+ const map=new Map([["0,0",belt],["1,0",receiver]]);
+ const result=transferConveyorItems({
+  buildings:[belt,receiver],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:type=>type==="belt",
+  directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.75,
+  acceptItem:()=>({toOwner:"WAREHOUSE:storage-quality",custodyRecorded:true})
+ });
+ assert.equal(result.transfers.length,1);
+ assert.deepEqual(result.transfers[0].meta,{quality:97,purity:96,synthetic:false,packaging:{stage:1,barcode:"DF-001"},sourceStackIDs:["IS-31"]});
+ assert.equal(result.transfers[0].toOwner,"WAREHOUSE:storage-quality");
 });
