@@ -512,7 +512,7 @@ try {
   for (const reason of ["RESOURCE_ACQUISITION","INVENTORY_TRANSFER_OR_CONSUMPTION","RECIPE_CONSUMPTION","PRODUCTION_OUTPUT","SYSTEM_CREDIT"]) {
     assert.ok(custody.events.some(event => event.reason === reason), "Custody journal must include " + reason);
   }
-  assert.ok(custody.events.some(event => event.fromOwner.startsWith("BUILDING_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
+  assert.ok(custody.events.some(event => event.fromOwner.startsWith("MACHINE_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
   await openPanel(desktop, "research");
   assert.equal(await desktop.locator("[data-skill]").count(), 20, "All twenty specialization nodes must be visible");
   await desktop.locator('[data-skill="FIELD_SURVEYOR"]').click();
