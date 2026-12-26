@@ -1871,16 +1871,26 @@ function collectOutput(b){
  clearCompletionBuffer(b);b.status="IDLE";toast(name+" "+fmt(quantity)+"개 회수");log("출력 회수 · "+name);markDirty();questCheck();renderAll();return true;
 }
 function supplyMachine(b){
- const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}
+ const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return false}
+ const transaction=captureItemTransaction(b);
  const sourced=supplyWarehouseItemsForMachine(b,r.inputs);
- if(!sourced.ok){const detail=sourced.shortages.map(row=>(RESOURCE[row.itemID]?.name||row.itemID)+" "+fmt(row.quantity)+"개").join(" · ");toast("창고와 인벤토리에 필요한 원료가 부족합니다. "+detail,"warn");return}
+ if(!sourced.ok){
+  restoreItemTransaction(transaction,b);
+  const detail=(sourced.shortages||[]).map(row=>(RESOURCE[row.itemID]?.name||row.itemID)+" "+fmt(row.quantity)+"개").join(" · ");
+  toast("창고와 인벤토리에 필요한 원료가 부족하거나 이동 검증에 실패했습니다. "+detail,"warn");return false;
+ }
  let moved=0;
  for(const[id,n]of Object.entries(r.inputs)){
   const need=Math.max(0,n-(b.input?.[id]||0)),amount=Math.min(need,availableItemCount(S,id));
-  if(amount>0){const meta=takeItemDetailed(id,amount,"BUILDING_INPUT:"+String(b.uid||b.type));if(!meta)continue;addInput(b,id,amount,meta);moved+=amount}
+  if(amount>0){
+   const meta=takeItemDetailed(id,amount,"BUILDING_INPUT:"+String(b.uid||b.type));
+   if(!meta){restoreItemTransaction(transaction,b);toast("원료 소유권 기록에 실패해 투입 작업을 모두 되돌렸습니다.","warn");return false}
+   addInput(b,id,amount,meta);moved+=amount;
+  }
  }
- if(moved){toast("창고·인벤토리에서 원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");
- renderMachineDetails();renderInventory();
+ if(moved){toast("창고·인벤토리에서 원료 "+moved+"개 투입 완료");markDirty()}
+ else{restoreItemTransaction(transaction,b);toast("투입 가능한 미예약 원료가 없습니다.","warn")}
+ renderMachineDetails();renderInventory();return moved>0;
 }
 function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}if(["storage","warehouse"].includes(b.type)&&warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(b.uid||b.type)])>0){toast("창고에 보관 중인 자재가 있습니다. 먼저 재고를 모두 출고한 뒤 해체하세요.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(["storage","warehouse"].includes(b.type)&&S.warehouseStorage?.warehouses)delete S.warehouseStorage.warehouses[String(b.uid||b.type)];if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
 function chooseVariant(b){const choices=VARIANTS.filter(id=>id!=="doronium_normal");const body='<p>이 변환 연구로에서 제조할 결정 계열을 선택하세요. 레시피마다 원료와 처리 시간이 다릅니다.</p><select id="variant-select" class="modal-select">'+choices.map(id=>'<option value="'+id+'" '+(b.variant===id?"selected":"")+'>'+RESOURCE[id].name+'</option>').join("")+'</select>';showModal("결정 변환 레시피",body,[{label:"취소",cls:"secondary"},{label:"설정",cls:"primary",action:()=>{b.variant=$("variant-select").value;markDirty();renderMachineDetails();closeModal();toast("레시피 변경 완료")}}])}
