@@ -17,6 +17,20 @@ export function ensureCustodyLedger(runtime){
   return ledger;
 }
 
+export function canRecordCustodyTransfer(runtime,{
+  itemID,quantity,fromOwner,toOwner
+}={}){
+  if(!runtime||typeof runtime!=="object")return false;
+  const ledger=ensureCustodyLedger(runtime);
+  const qty=Number(quantity),id=String(itemID||""),from=String(fromOwner||""),to=String(toOwner||"");
+  if(!id||!Number.isSafeInteger(qty)||qty<=0||!from||!to||from===to)return false;
+  if(!Number.isSafeInteger(ledger.nextEventID)||ledger.nextEventID<1||ledger.nextEventID>=Number.MAX_SAFE_INTEGER)return false;
+  if(!Number.isSafeInteger(ledger.totalEventCount)||ledger.totalEventCount<0)return false;
+  if(!Array.isArray(ledger.events)||ledger.events.length>CUSTODY_EVENT_LIMIT)return false;
+  // Fail closed when a prior corrupt journal could make the next event ID ambiguous.
+  return validateCustodyLedger(runtime).valid;
+}
+
 export function recordCustodyTransfer(runtime,{
   itemID,quantity,fromOwner,toOwner,reason="TRANSFER",tick=0,
   sourceStackIDs=[],quality=null,purity=null,synthetic=false
