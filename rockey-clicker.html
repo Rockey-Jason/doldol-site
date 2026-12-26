@@ -381,7 +381,7 @@ body{width:100%;max-width:100%;overflow-x:clip}
 <section class="panel click-panel" id="clickPanel">
 <canvas id="particleCanvas" class="particle-canvas" aria-hidden="true"></canvas>
 <div class="balance-label">ROCKEY COINS</div><div class="balance" id="balance">0</div><div class="rate" id="rate">초당 +0 코인</div>
-<button class="coin-button" id="coinButton" type="button" aria-label="로키 코인 클릭하여 획득"><span class="coin-face"><span class="coin-letter">R</span></span></button>
+<button class="coin-button" id="coinButton" type="button" aria-label="로키 코인 클릭하여 획득"><span class="coin-face" data-dori-3d-model="coin" aria-hidden="true"><span class="coin-letter">R</span></span></button>
 <div class="coin-caption">TAP TO EARN</div><div class="click-hint" id="clickHint">클릭할 때마다 +1 코인</div>
 <div class="skin-passive" id="equippedBuff"><span class="skin-passive-icon">✦</span><div><strong>클래식 골드 · 착용 패시브</strong><small>모든 수익 +5%</small></div><em>ACTIVE</em></div>
 <div class="combo-box"><div class="combo-line"><span id="comboLabel">클릭 콤보를 시작해 보세요</span><strong id="comboValue">x1.00</strong></div><div class="combo-track"><i id="comboBar"></i></div></div>
@@ -413,6 +413,7 @@ body{width:100%;max-width:100%;overflow-x:clip}
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal-backdrop" id="modalBackdrop"><div class="modal"><h2 id="modalTitle">오프라인 생산</h2><p id="modalText"></p><button id="modalClose">확인</button></div></div>
+<script type="module" src="./assets/js/dori-3d-sprite-renderer.js?v=1"></script>
 <script type="module">
 let createClient=null;
 try{({createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"));}catch(importError){console.warn("Supabase SDK unavailable; continuing with local saves.",importError);}
