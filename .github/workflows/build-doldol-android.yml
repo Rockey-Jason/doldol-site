@@ -179,16 +179,19 @@ jobs:
           VERSION_NAME=$(sed -nE "s/^[[:space:]]*versionName '([^']+)'.*/\\1/p" android/app/build.gradle | head -n 1)
           test -n "$VERSION_NAME"
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          AAB_PATH="android/app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK_PATH"
+          test -s "$AAB_PATH"
           cp "$APK_PATH" doldolsite-android.apk
+          cp "$AAB_PATH" doldolsite-android.aab
           TAG="android-v$VERSION_NAME"
           TITLE="돌이사이트 Android $VERSION_NAME"
-          NOTES="돌이사이트 공식 Android 앱입니다. 웹사이트의 앱 설치하기 버튼에서 설치할 수 있으며, 처음 실행하면 로키 캘린더와 돌이신문 위젯 추가를 요청합니다."
+          NOTES="돌이사이트 공식 Android 앱입니다. doldolsite-android.aab는 Google Play Console 업로드용 App Bundle이며, doldolsite-android.apk는 직접 배포 테스트용입니다. 처음 실행하면 로키 캘린더와 돌이신문 위젯 추가를 요청합니다."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" doldolsite-android.apk --clobber
+            gh release upload "$TAG" doldolsite-android.apk doldolsite-android.aab --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" doldolsite-android.apk --title "$TITLE" --notes "$NOTES" --latest
+            gh release create "$TAG" doldolsite-android.apk doldolsite-android.aab --title "$TITLE" --notes "$NOTES" --latest
           fi
 
       - name: Clean signing key
