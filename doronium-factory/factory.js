@@ -3908,7 +3908,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   warehouseStorageFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding;
    try{
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);S.inventory={};S.meta={};S.buildings=[];
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);ensureWarehouseStorageState(S);S.buildings=[];
     const storage={uid:"E2E-WAREHOUSE-UI",type:"storage",x:57,y:80,dir:1,condition:100,status:"IDLE",storageCapacity:5,input:{}};
     S.buildings=[storage];markSceneDirty();
     const first=acceptFactoryLogisticsItem(storage,{id:"ironPlate",qty:3,meta:{quality:96,purity:95,synthetic:false,sourceStackIDs:["E2E-ORIGIN-STACK"]}},{uid:"E2E-FEED-BELT",type:"belt"});
@@ -3921,7 +3921,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const inventoryStacks=S.runtime.itemStacks.filter(stack=>stack.itemID==="ironPlate");
     const metadataPreserved=inventoryStacks.length===1&&inventoryStacks[0].quality===96&&inventoryStacks[0].purity===95&&inventoryStacks[0].synthetic===false&&inventoryStacks[0].sourceStackIDs.includes("E2E-ORIGIN-STACK");
     const firstStage={first,rejectedReason:storage.lastStorageError||null,used:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[storage.uid]),panelVisible,rowVisible,manuallyWithdrawn,metadataPreserved};
-    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);S.inventory={};S.meta={};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);ensureWarehouseStorageState(S);
     const store={uid:"E2E-WAREHOUSE-SUPPLY",type:"warehouse",x:56,y:80,dir:1,condition:100,status:"IDLE"};
     const smelter={uid:"E2E-WAREHOUSE-SMELTER",type:"smelter",x:57,y:80,dir:1,condition:100,status:"IDLE",input:{},inputMeta:{},output:null,progress:0};
     S.buildings=[store,smelter];const recipe=recipeFor(smelter);
