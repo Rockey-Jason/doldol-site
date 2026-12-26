@@ -3517,9 +3517,11 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const picked=pickUpCargoCrate(body.id);syncCargoActionControls();
    return {picked,visible:!$("cargo-action-controls").hidden,bodyId:body.id};
   },
-  cargoTouchControlsState(){
-   const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId);
-   return {visible:!$("cargo-action-controls")?.hidden,carriedBodyId:physics.carriedBodyId,angleY:body?.angleY??null,velocity:body?{x:body.vx,y:body.vy,z:body.vz}:null};
+  cargoTouchControlsState(bodyID=null){
+   const physics=ensureCargoPhysicsState(S.runtime);
+   const body=(bodyID&&physics.bodies.find(row=>row.id===bodyID))||
+    physics.bodies.find(row=>row.id===physics.carriedBodyId)||physics.bodies[0]||null;
+   return {visible:!$("cargo-action-controls")?.hidden,carriedBodyId:physics.carriedBodyId,bodyID:body?.id||null,carried:!!body?.carried,angleY:body?.angleY??null,velocity:body?{x:body.vx,y:body.vy,z:body.vz}:null};
   },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
