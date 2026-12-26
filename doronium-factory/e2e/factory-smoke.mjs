@@ -893,6 +893,16 @@ try {
   assert.equal(dispatched.inventory.coal, deliveryBefore.inventory.coal - 12, "Dispatch must reserve and consume the contract cargo");
   assert.equal(dispatched.inventory.wood, deliveryBefore.inventory.wood - 2, "Dispatch must consume the crate packaging material");
   assert.equal(dispatched.money, deliveryBefore.money, "Contract payment must wait until delivery");
+  const deliveryClaimID = dispatched.deliveryLedger[0].claimId;
+  const dispatchEvents = dispatched.runtime.custodyLedger.events;
+  assert.ok(dispatchEvents.some(event => event.itemID === "coal" && event.fromOwner === "INVENTORY" && event.toOwner === "SHIPMENT:" + deliveryClaimID),
+    "Cargo must move from inventory into the shipment ownership domain");
+  assert.ok(dispatchEvents.some(event => event.itemID === "wood" && event.fromOwner === "INVENTORY" && event.toOwner === "DELIVERY_PACKAGING:" + deliveryClaimID),
+    "Packaging materials must be accounted separately from delivered cargo");
+  const transitAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.ownershipAudit());
+  assert.equal(transitAudit.valid, true, "Dispatch must leave a valid cross-domain ownership snapshot");
+  assert.equal(transitAudit.snapshot.domains.IN_TRANSIT.reduce((sum,row)=>sum+row.quantity,0), 12,
+    "Only actual shipment cargo belongs in the in-transit ownership domain");
   assert.ok(await savePage.evaluate(() => window.__doroniumFactoryTest.saveNowForTest()), "The in-transit shipment must save immediately");
   await savePage.reload({ waitUntil: "domcontentloaded" });
   await savePage.waitForFunction(() => !!window.__doroniumFactoryTest, { timeout: 45000 });
@@ -903,6 +913,8 @@ try {
   await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(140));
   const delivered = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(delivered.deliveryLedger[0]?.status, "DELIVERED", "The shipment must resolve when its saved arrival tick is reached");
+  assert.ok(delivered.runtime.custodyLedger.events.some(event => event.itemID === "coal" && event.fromOwner === "SHIPMENT:" + deliveryClaimID && event.toOwner === "DELIVERY_DELIVERED"),
+    "Delivery completion must close the shipment ownership transfer into a settlement sink");
   assert.equal(delivered.money, deliveryBefore.money + 160, "The contract reward must arrive with the cargo");
   assert.equal(delivered.stats.delivered, 12, "Delivery progress must update the saved production record");
   const duplicateDelivery = await savePage.evaluate(() => window.__doroniumFactoryTest.startDeliveryContractForTest("coal-relay"));
