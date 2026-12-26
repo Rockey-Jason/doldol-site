@@ -34,7 +34,7 @@ export function ensureCargoPhysicsState(runtime) {
     body.halfX = clamp(finite(body.halfX, 11), 2, 32);
     body.halfY = clamp(finite(body.halfY, 11), 2, 32);
     body.halfZ = clamp(finite(body.halfZ, 11), 2, 32);
-    for (const axis of ["x", "y", "z", "vx", "vy", "vz", "angleY", "angularVelocityY"]) body[axis] = finite(body[axis]);
+    for (const axis of ["x", "y", "z", "vx", "vy", "vz", "angleY", "carryYawOffset", "angularVelocityY"]) body[axis] = finite(body[axis]);
     body.restitution = clamp(finite(body.restitution, 0.08), 0, 0.65);
     body.friction = clamp(finite(body.friction, 0.72), 0.05, 1);
     body.sleepTime = Math.max(0, finite(body.sleepTime));
@@ -132,7 +132,9 @@ export function rotateCargoCrate(runtime, bodyId, radians = Math.PI / 2) {
   const state = ensureCargoPhysicsState(runtime);
   const body = state.bodies.find(row => row.id === bodyId);
   if (!body || !body.carried) return false;
-  body.angleY = (body.angleY + finite(radians, Math.PI / 2)) % (Math.PI * 2);
+  const delta = finite(radians, Math.PI / 2);
+  body.angleY = (body.angleY + delta) % (Math.PI * 2);
+  body.carryYawOffset = finite(body.carryYawOffset) + delta;
   return true;
 }
 
