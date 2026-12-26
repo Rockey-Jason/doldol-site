@@ -994,7 +994,8 @@ export function createWorld3D(canvas, getState) {
         group=createCargoCrateModel(body);cargoRoot.add(group);cargoGroupsById.set(body.id,group);
       }
       group.position.set(Number(body.x)||0,Number(body.y)||0,Number(body.z)||0);
-      group.rotation.set(0,Number(body.angleY)||0,0);
+      if(body.rotationQuat&&Number.isFinite(Number(body.rotationQuat.w)))group.quaternion.set(Number(body.rotationQuat.x)||0,Number(body.rotationQuat.y)||0,Number(body.rotationQuat.z)||0,Number(body.rotationQuat.w)||1);
+      else group.rotation.set(0,Number(body.angleY)||0,0);
       group.visible=true;
     }
     for(const [id,group] of cargoGroupsById){
