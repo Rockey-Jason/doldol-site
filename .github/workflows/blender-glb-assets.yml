@@ -31,14 +31,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Ensure Blender headless rendering runtime
-        run: |
-          # GitHub's Ubuntu runner already contains the X11/GL runtime;
-          # only install EGL if the runner image does not include it.
-          if ! ldconfig -p | grep -q 'libEGL.so.1'; then
-            sudo apt-get install -y --no-install-recommends libegl1
-          fi
-
       - name: Download verified Blender 5.2.5 LTS
         shell: bash
         run: |
