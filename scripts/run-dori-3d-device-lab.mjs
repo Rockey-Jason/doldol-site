@@ -113,8 +113,9 @@ try {
         assert.ok(report.layout.stageWidth > 0 && report.layout.stageHeight > 0, "preview stage must have a measurable size");
         assert.ok(report.benchmark && report.benchmark.durationMs >= 1000, "benchmark must complete");
         assert.ok(report.benchmark.averageFps > 1, "requestAnimationFrame benchmark must produce frames");
-        if (browserConfig.name === "chromium" && report.webgl.supported) {
-          assert.equal(report.assets.doriGlbLoaded, true, "Chromium WebGL must load the Blender GLB model");
+        if (report.webgl.supported) {
+          assert.equal(report.assets.doriGlbLoaded, true,
+            browserConfig.name + " WebGL must load the Blender GLB model when a context is available");
         }
         if (pageErrors.length) {
           throw new Error("Unhandled browser page errors: " + pageErrors.join(" | "));
