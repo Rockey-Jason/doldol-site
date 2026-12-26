@@ -86,6 +86,21 @@ def validate(path: Path):
         ):
             if required not in names:
                 raise ValueError(f"Dori model is missing named part: {required}")
+        material_by_name = {item.get("name", ""): item for item in materials}
+        for name, expected in (
+            ("Dori | warm caramel plush", (0.58, 0.33, 0.17)),
+            ("Dori | warm ivory plush", (0.94, 0.90, 0.82)),
+            ("Dori | ivory paws", (0.97, 0.94, 0.88)),
+        ):
+            material = material_by_name.get(name)
+            if not material:
+                raise ValueError(f"Dori model is missing canonical PBR material: {name}")
+            rgba = material.get("pbrMetallicRoughness", {}).get("baseColorFactor", [])
+            if len(rgba) < 3 or any(abs(float(rgba[i]) - expected[i]) > 0.025 for i in range(3)):
+                raise ValueError(f"Dori PBR material color drifted: {name} -> {rgba}")
+        body_node = next(node for node in nodes if node.get("name") == "Dori_Body_Tan")
+        if "mesh" not in body_node:
+            raise ValueError("Dori's tan body node must reference an exported mesh")
     if path.name == "dori-meat-premium.glb" and "Dori_Meat_Heart" not in names:
         raise ValueError("Dori meat model is missing its named central pod")
     if path.name.startswith("chess-"):
