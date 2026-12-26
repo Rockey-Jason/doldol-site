@@ -16,11 +16,47 @@ export function createWarehouseStorageState() {
 
 export function ensureWarehouseStorageState(state) {
   if (!state || typeof state !== "object") throw new TypeError("Game state is required");
-  if (!state.warehouseStorage || typeof state.warehouseStorage !== "object") state.warehouseStorage = createWarehouseStorageState();
+  if (!state.warehouseStorage || typeof state.warehouseStorage !== "object" || Array.isArray(state.warehouseStorage)) state.warehouseStorage = createWarehouseStorageState();
   const root = state.warehouseStorage;
   root.schemaVersion = WAREHOUSE_STORAGE_SCHEMA_VERSION;
   root.nextStackId = Math.max(1, Math.floor(finite(root.nextStackId, 1)));
-  if (!root.warehouses || typeof root.warehouses !== "object" || Array.isArray(root.warehouses)) root.warehouses = {};
+  if (!root.warehouses || typeof root.warehouses !== "object" || Array.isArray(root.warehouses)) {
+    const previousEntries = Object.entries(root).filter(([key]) => !["schemaVersion","nextStackId","warehouses"].includes(key));
+    const migrated = {};
+    for (const [warehouseID, previous] of previousEntries) {
+      if (!previous || typeof previous !== "object" || Array.isArray(previous)) continue;
+      const sourceStacks = Array.isArray(previous.stacks)
+        ? previous.stacks
+        : Object.entries(previous.items || previous)
+          .filter(([key, value]) => !["warehouseID","buildingType","capacity","createdTick","items"].includes(key) && value && typeof value === "object")
+          .map(([itemID, value]) => ({ itemID, ...value }));
+      const stacks = [];
+      for (const previousStack of sourceStacks) {
+        const itemID = String(previousStack?.itemID || "");
+        const amount = quantity(previousStack?.quantity);
+        if (!itemID || amount <= 0) continue;
+        const stackID = String(previousStack.stackID || ("WH-" + warehouseID + "-" + root.nextStackId++));
+        stacks.push({
+          stackID,itemID,quantity:amount,
+          quality:Math.max(0,Math.min(100,finite(previousStack.quality,90))),
+          purity:Math.max(0,Math.min(100,finite(previousStack.purity,90))),
+          synthetic:!!previousStack.synthetic,
+          packaging:previousStack.packaging && typeof previousStack.packaging === "object" ? clone(previousStack.packaging) : null,
+          sourceStackIDs:Array.isArray(previousStack.sourceStackIDs)?[...previousStack.sourceStackIDs]:[],
+          createdTick:Math.max(0,Math.floor(finite(previousStack.createdTick,state.tick))),
+          lastMovedTick:Math.max(0,Math.floor(finite(previousStack.lastMovedTick,state.tick)))
+        });
+      }
+      migrated[warehouseID] = {
+        warehouseID,
+        buildingType:String(previous.buildingType||"storage"),
+        capacity:Math.max(1,Math.floor(finite(previous.capacity,defaultCapacity(previous.buildingType)))),
+        stacks,
+        createdTick:Math.max(0,Math.floor(finite(previous.createdTick,state.tick)))
+      };
+    }
+    root.warehouses = migrated;
+  }
   return root;
 }
 
@@ -59,7 +95,7 @@ export function warehouseUsedCapacity(warehouse) {
 export function warehouseItemCount(state, warehouseID, itemID) {
   const root = ensureWarehouseStorageState(state);
   const warehouse = root.warehouses[String(warehouseID || "")];
-  return (warehouse?.stacks || []).filter(stack => stack.itemID === String(itemID || ""))
+  return (Array.isArray(warehouse?.stacks) ? warehouse.stacks : []).filter(stack => stack.itemID === String(itemID || ""))
     .reduce((sum, stack) => sum + quantity(stack.quantity), 0);
 }
 
@@ -69,7 +105,7 @@ export function warehouseTotals(state, warehouseID = null) {
     ? Object.entries(root.warehouses)
     : [[String(warehouseID), root.warehouses[String(warehouseID)]]];
   const totals = {};
-  for (const [, warehouse] of selected) for (const stack of warehouse?.stacks || []) {
+  for (const [, warehouse] of selected) for (const stack of Array.isArray(warehouse?.stacks) ? warehouse.stacks : []) {
     if (!stack?.itemID) continue;
     totals[stack.itemID] = (totals[stack.itemID] || 0) + quantity(stack.quantity);
   }
@@ -131,23 +167,18 @@ export function withdrawWarehouseItems(state, warehouseID, itemID, requestedQuan
   if (available < requested) return { ok: false, reason: "INSUFFICIENT_STOCK", withdrawn: 0, available, requested, stacks: [] };
 
   let remaining = requested;
-  const removed = [];
-  const nextStacks = [];
+  const plan = [];
+  // Build the entire withdrawal plan before mutating stock. A damaged ledger
+  // fails closed; no partial quantity movement is committed.
   for (const stack of warehouse.stacks) {
-    if (stack.itemID !== targetItemID || remaining <= 0) {
-      nextStacks.push(stack);
-      continue;
-    }
+    if (stack.itemID !== targetItemID || remaining <= 0) continue;
     const take = Math.min(quantity(stack.quantity), remaining);
-    if (take > 0) {
-      removed.push({ ...clone(stack), quantity: take });
-      stack.quantity -= take;
-      remaining -= take;
-      if (stack.quantity > 0) nextStacks.push(stack);
-    } else nextStacks.push(stack);
+    if (take > 0) { plan.push({ stack, take }); remaining -= take; }
   }
   if (remaining !== 0) return { ok: false, reason: "WAREHOUSE_LEDGER_INCONSISTENT", withdrawn: 0, stacks: [] };
-  warehouse.stacks = nextStacks;
+  const removed = plan.map(({stack,take}) => ({ ...clone(stack), quantity: take }));
+  for (const {stack,take} of plan) stack.quantity -= take;
+  warehouse.stacks = warehouse.stacks.filter(stack => quantity(stack.quantity) > 0);
   for (const stack of removed) stack.withdrawnTick = Math.max(0, Math.floor(finite(state.tick)));
   return { ok: true, withdrawn: requested, stacks: removed, remaining: warehouseItemCount(state, id, targetItemID) };
 }
@@ -156,7 +187,7 @@ export function listWarehouseStacks(state, warehouseID) {
   const root = ensureWarehouseStorageState(state);
   const warehouse = root.warehouses[String(warehouseID || "")];
   if (!warehouse) return [];
-  return warehouse.stacks.map(stack => clone(stack)).sort((a, b) =>
+  return (Array.isArray(warehouse.stacks) ? warehouse.stacks : []).map(stack => clone(stack)).sort((a, b) =>
     a.itemID.localeCompare(b.itemID) || a.stackID.localeCompare(b.stackID)
   );
 }
