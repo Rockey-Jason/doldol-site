@@ -88,3 +88,62 @@ test("legacy saves gain an empty warehouse ledger without mutating other data", 
   assert.equal(validateWarehouseStorage(legacy).valid, true);
   assert.deepEqual({ tick: legacy.tick, inventory: legacy.inventory, buildings: legacy.buildings }, before);
 });
+
+test("migrates legacy per-warehouse item maps without losing metadata or quantities", () => {
+  const legacy = {
+    tick: 12,
+    inventory: { wood: 9 },
+    warehouseStorage: {
+      "legacy-storage": {
+        buildingType: "warehouse",
+        capacity: 250,
+        items: {
+          ironPlate: { quantity: 7, quality: 93, purity: 95, synthetic: true },
+          coal: 4
+        }
+      }
+    }
+  };
+  const migrated = ensureWarehouseStorageState(legacy);
+  assert.equal(warehouseItemCount(legacy, "legacy-storage", "ironPlate"), 7);
+  assert.equal(warehouseItemCount(legacy, "legacy-storage", "coal"), 4);
+  assert.equal(listWarehouseStacks(legacy, "legacy-storage").find(row => row.itemID === "ironPlate").quality, 93);
+  assert.equal(listWarehouseStacks(legacy, "legacy-storage").find(row => row.itemID === "ironPlate").synthetic, true);
+  assert.equal(migrated.warehouses["legacy-storage"].capacity, 250);
+  const nextID = migrated.nextStackId;
+  ensureWarehouseStorageState(legacy);
+  assert.equal(legacy.warehouseStorage.nextStackId, nextID, "Migration must be idempotent");
+  assert.equal(validateWarehouseStorage(legacy).valid, true);
+  assert.deepEqual(legacy.inventory, { wood: 9 });
+});
+
+test("migrates legacy top-level warehouse records that store item counts directly", () => {
+  const legacy = {
+    warehouseStorage: {
+      "storage-legacy-2": {
+        ironOre: 11,
+        quartz: 5,
+        buildingType: "storage",
+        capacity: 100
+      }
+    }
+  };
+  ensureWarehouseStorageState(legacy);
+  assert.equal(warehouseItemCount(legacy, "storage-legacy-2", "ironOre"), 11);
+  assert.equal(warehouseItemCount(legacy, "storage-legacy-2", "quartz"), 5);
+  assert.equal(validateWarehouseStorage(legacy).valid, true);
+});
+
+test("inconsistent withdrawal refuses partial movement", () => {
+  const game = state();
+  depositWarehousePayload(game, "wh-corrupt", { id: "ironPlate", qty: 3 });
+  game.warehouseStorage.warehouses["wh-corrupt"].stacks.push({
+    stackID: "WH-wh-corrupt-invalid", itemID: "ironPlate", quantity: 2.5,
+    quality: 80, purity: 80, synthetic: false
+  });
+  const before = structuredClone(game.warehouseStorage.warehouses["wh-corrupt"].stacks);
+  const result = withdrawWarehouseItems(game, "wh-corrupt", "ironPlate", 4);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "INSUFFICIENT_STOCK");
+  assert.deepEqual(game.warehouseStorage.warehouses["wh-corrupt"].stacks, before);
+});
