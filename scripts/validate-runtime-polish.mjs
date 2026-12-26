@@ -222,8 +222,14 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=120"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=121"'),
   "The updated factory controller must use the current cache version.");
+assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
+  !factory.includes('factoryMusic.setEnabled') &&
+  !factory.includes('factoryMusic.stop();') &&
+  !factory.includes('id="setting-music"') &&
+  !factoryIndex.includes('id="music-toggle"'),
+  "The factory soundtrack must start automatically without a user-facing on/off control.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
   factory.includes('orientation.lock("landscape")') &&
   factory.includes('requestMobileLandscapeMode();'),

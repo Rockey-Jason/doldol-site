@@ -7,7 +7,8 @@ import {
   FACTORY_MUSIC_THEMES,
   buildAllFactoryMusicTracks,
   buildFactoryMusicTrack,
-  resolveFactoryMusicTier
+  resolveFactoryMusicTier,
+  createFactoryMusicController
 } from "./music-runtime.js";
 
 test("the eight research tiers resolve from the canonical research IDs",()=>{
@@ -56,4 +57,30 @@ test("track changes are designed to overlap for a smooth handoff",()=>{
   assert.ok(FACTORY_MUSIC_CROSSFADE_SECONDS>=5);
   assert.ok(FACTORY_MUSIC_CROSSFADE_SECONDS<FACTORY_MUSIC_TRACK_SECONDS/4);
   assert.ok(FACTORY_MUSIC_THEMES.every(theme=>theme.bpm%2===0));
+});
+
+test("background music is always enabled and legacy off preferences are ignored",()=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  let persisted="";
+  try{
+    Object.defineProperty(globalThis,"localStorage",{configurable:true,writable:true,value:{
+      getItem(key){
+        assert.equal(key,"doronium_factory_music_preferences_v1");
+        return JSON.stringify({enabled:false,volume:0.37});
+      },
+      setItem(key,value){persisted=value;}
+    }});
+    const controller=createFactoryMusicController();
+    assert.equal(controller.getState().volume,0.37,"The existing music volume preference must be preserved");
+    assert.equal("enabled" in controller.getState(),false,"Playback must not expose an off state");
+    assert.equal(controller.setEnabled,undefined,"The player must not expose a music on/off API");
+    assert.equal(controller.setVolume(0),0.05,"The always-on soundtrack must keep an audible minimum volume");
+    assert.deepEqual(JSON.parse(persisted),{volume:0.05},"The 5% minimum must be persisted without an enabled flag");
+    assert.equal(controller.setVolume(0.22),0.22,"The music volume must remain adjustable");
+    assert.deepEqual(JSON.parse(persisted),{volume:0.22},"Only the volume may be persisted; a legacy disabled flag must not return");
+    controller.destroy();
+  }finally{
+    if(previous)Object.defineProperty(globalThis,"localStorage",previous);
+    else delete globalThis.localStorage;
+  }
 });

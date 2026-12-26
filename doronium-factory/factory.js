@@ -19,7 +19,7 @@ import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } fro
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
-import { createFactoryMusicController, resolveFactoryMusicTier, FACTORY_MUSIC_THEMES, FACTORY_MUSIC_TRACKS_PER_TIER, FACTORY_MUSIC_TRACK_SECONDS, FACTORY_MUSIC_CROSSFADE_SECONDS } from "./music-runtime.js?v=1";
+import { createFactoryMusicController, resolveFactoryMusicTier, FACTORY_MUSIC_THEMES, FACTORY_MUSIC_TRACKS_PER_TIER, FACTORY_MUSIC_TRACK_SECONDS, FACTORY_MUSIC_CROSSFADE_SECONDS } from "./music-runtime.js?v=2";
 let createClient = null;
 
 /* DORONIUM FACTORY — INFINITE INDUSTRY
@@ -68,24 +68,14 @@ const nonNegativeFluid=value=>Math.max(0,Number.isFinite(Number(value))?Number(v
 const fmt = (n)=>Math.floor(Number(n)||0).toLocaleString("ko-KR");
 const short = (n)=>{n=Number(n)||0;return n>=1e9?(n/1e9).toFixed(1)+"B":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":fmt(n)};
 const nowISO=()=>new Date().toISOString();
-function syncFactoryMusicControls(state){
- const button=$("music-toggle");
- if(button&&state){
-  const theme=FACTORY_MUSIC_THEMES[state.tier];
-  const title=theme?.titles?.[state.trackIndex]||"도로늄 공장 오리지널 음악";
-  button.style.color=state.enabled?"var(--cyan)":"var(--muted)";
-  button.classList.toggle("active",state.enabled);
-  button.setAttribute("aria-pressed",state.enabled?"true":"false");
-  button.setAttribute("aria-label","배경 음악 "+(state.enabled?"끄기":"켜기")+" · TIER "+state.tier+" · "+title);
-  button.title="배경 음악 "+(state.enabled?"켜짐":"꺼짐")+" · TIER "+state.tier+" · "+title;
- }
+function syncFactoryMusicVolume(state){
  const slider=$("setting-music-volume");
  const value=$("setting-music-volume-value");
  if(slider&&state)slider.value=String(Math.round(state.volume*100));
  if(value&&state)value.textContent=Math.round(state.volume*100)+"%";
 }
-const factoryMusic=createFactoryMusicController({onStateChange:syncFactoryMusicControls});
-syncFactoryMusicControls(factoryMusic.getState());
+const factoryMusic=createFactoryMusicController({onStateChange:syncFactoryMusicVolume});
+syncFactoryMusicVolume(factoryMusic.getState());
 const checksumText=(value)=>{let h=0x811c9dc5;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,0x01000193)}return (h>>>0).toString(16).padStart(8,"0")};
 const DIRS=[{x:0,y:-1,name:"북"},{x:1,y:0,name:"동"},{x:0,y:1,name:"남"},{x:-1,y:0,name:"서"}];
 const RESOURCE={
@@ -359,7 +349,6 @@ function updateMainMenu(){
 function showMainMenu(options={}){
  if(gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;
  gameSessionStarted=false;
- factoryMusic.stop();
  try{screen.orientation?.unlock?.()}catch{}
  syncMobileLandscapeGate();
  clearAdventureInput();
@@ -2169,8 +2158,8 @@ function updatePerformanceSettingsUI(){
 function settingsModal(){
  const musicState=factoryMusic.getState();
  const body='<div class="setting-row"><div><strong>효과음</strong><small>건설·채집·연구 알림 소리</small></div><button class="toggle '+(S.settings.sound?"on":"")+'" id="setting-sound"><i></i></button></div>'+
- '<div class="setting-row"><div><strong>공장 배경 음악</strong><small>기술 단계별 오리지널 5곡 · 약 2분 · 자동 크로스페이드</small></div><button class="toggle '+(musicState.enabled?"on":"")+'" id="setting-music"><i></i></button></div>'+
- '<div class="setting-row"><div><strong>음악 음량</strong><small>배경 음악 전용 음량</small></div><input id="setting-music-volume" type="range" min="0" max="100" step="1" value="'+Math.round(musicState.volume*100)+'" aria-label="배경 음악 음량"><strong id="setting-music-volume-value">'+Math.round(musicState.volume*100)+'%</strong></div>'+
+ '<div class="setting-row"><div><strong>배경 음악</strong><small>게임 플레이 중 항상 자동 재생 · 연구 단계별 5곡 순환</small></div><strong>자동 재생</strong></div>'+
+ '<div class="setting-row"><div><strong>음악 음량</strong><small>배경 음악 전용 음량 · 최소 5%</small></div><input id="setting-music-volume" type="range" min="5" max="100" step="1" value="'+Math.round(musicState.volume*100)+'" aria-label="배경 음악 음량"><strong id="setting-music-volume-value">'+Math.round(musicState.volume*100)+'%</strong></div>'+
  '<div class="setting-row"><div><strong>모션 감소</strong><small>UI 전환과 장식 애니메이션을 줄입니다.</small></div><button class="toggle '+(S.settings.reducedMotion?"on":"")+'" id="setting-motion"><i></i></button></div>'+
  '<section class="performance-monitor" id="performance-monitor"><header><div><strong>기기 자동 분석 · 그래픽 자동 조절</strong><small>실시간 프레임 지연에 따라 해상도·그림자·렌더 속도·장식 효과를 조절합니다.</small></div><span class="performance-auto-badge">AUTO</span></header>'+
  '<div class="performance-metrics"><div><small>기기</small><b id="performance-device">분석 중</b></div><div><small>장치 사양</small><b id="performance-hardware">분석 중</b></div><div><small>현재 FPS</small><b id="performance-fps">측정 중</b></div><div><small>목표 FPS</small><b id="performance-target-fps">60 FPS</b></div><div><small>그래픽 품질</small><b id="performance-tier">자동</b></div><div><small>렌더 배율</small><b id="performance-render-scale">—</b></div><div><small>프레임 지연 P95</small><b id="performance-frame-latency">측정 중</b></div><div><small>시뮬레이션 비용</small><b id="performance-simulation-cost">—</b></div><div><small>Draw calls</small><b id="performance-draw-calls">—</b></div></div>'+
@@ -2180,7 +2169,6 @@ function settingsModal(){
  showModal("게임 설정",body,[{label:"닫기",cls:"primary"}]);
  applyMotionPreference();updatePerformanceSettingsUI();
  $("setting-sound").onclick=()=>{S.settings.sound=!S.settings.sound;settingsModal();markDirty()};
- $("setting-music").onclick=()=>{factoryMusic.setEnabled(!factoryMusic.getState().enabled);settingsModal()};
  $("setting-music-volume").oninput=event=>factoryMusic.setVolume(Number(event.currentTarget.value)/100);
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
@@ -2281,7 +2269,7 @@ function wireControls(){
  $("overview-toggle").onclick=()=>toggleControlPanel("factory");$("clear-selection").onclick=()=>{selectedBuilding=null;renderMachineDetails();drawWorld()};
  $("pause-sim").onclick=()=>{S.paused=!S.paused;renderHud();markDirty();toast(S.paused?"시뮬레이션 일시정지":"시뮬레이션 재개")};
  $("speed-sim").onclick=()=>{S.simSpeed=S.simSpeed===1?2:S.simSpeed===2?3:1;renderHud();markDirty()};
- $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("music-toggle")?.addEventListener("click",()=>{factoryMusic.setEnabled(!factoryMusic.getState().enabled);syncFactoryMusicControls(factoryMusic.getState())});$("settings-open").onclick=settingsModal;$("game-settings-open").onclick=settingsModal;
+ $("save-now").onclick=()=>saveGame(true);$("save-slot-select")?.addEventListener("change",event=>activateSaveSlot(event.currentTarget.value));$("sound-toggle").onclick=()=>{S.settings.sound=!S.settings.sound;$("sound-toggle").style.color=S.settings.sound?"var(--cyan)":"var(--muted)";markDirty();toast(S.settings.sound?"효과음 켜짐":"효과음 꺼짐")};$("settings-open").onclick=settingsModal;$("game-settings-open").onclick=settingsModal;
  $("help-toggle").onclick=()=>$("world-help").classList.toggle("hidden");$("map-toggle").onclick=()=>showModal("돌돌행성 지도","<p>현재 탐험 구역은 Factory Valley입니다. 숲·수원지·광맥·돌이 고기 숲을 탐험하고, 지도 위에 생산 시설을 직접 배치하세요.</p><p>지도 좌표는 타일당 32m입니다. 이동은 WASD 또는 빈 타일 클릭, 화면 이동은 드래그, 확대는 휠 또는 +/− 버튼입니다.</p>",[{label:"확인",cls:"primary"}]);
  const card=canvas;
  let pointer=null,mapPointer=null;const activePointers=new Map();
@@ -2662,6 +2650,7 @@ if(E2E_MODE){
   },
   sorterRuleMatches:(payload,rule)=>matchesSorterRule(payload,rule,RESOURCE[payload?.id]),
   snapshot:()=>structuredClone(S),
+  musicStatus:()=>factoryMusic.getState(),
   backend:world3d.backend,
   motion:()=>({x:playerMotion.x,z:playerMotion.z,y:playerMotion.y,velocityY:playerMotion.velocityY,grounded:playerMotion.grounded,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
   heldKeys:()=>[...adventureKeys],

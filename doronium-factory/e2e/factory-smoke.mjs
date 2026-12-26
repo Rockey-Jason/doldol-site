@@ -134,15 +134,16 @@ try {
     "The live settings panel must expose rendered FPS after starting the game");
   assert.ok(await menuPage.locator("#performance-hardware").textContent(),
     "The live settings panel must expose detected device hardware");
+  assert.equal(await menuPage.locator("#music-toggle").count(),0,
+    "The game toolbar must not expose a background-music on/off button");
+  assert.equal(await menuPage.locator("#setting-music").count(),0,
+    "Game settings must not expose a background-music on/off toggle");
+  assert.equal(await menuPage.locator("#setting-music-volume").isVisible(),true,
+    "The music volume slider must remain available without a mute control");
+  assert.equal(await menuPage.locator("#setting-music-volume").getAttribute("min"),"5",
+    "The always-on soundtrack must retain an audible minimum volume");
   await menuPage.locator("#modal-x").focus();
   await menuPage.locator("#modal-x").press("Enter");
-  const musicButton=menuPage.locator("#music-toggle");
-  assert.equal(await musicButton.isVisible(),true,"The factory must expose a dedicated background-music control");
-  const musicBefore=await musicButton.getAttribute("aria-pressed");
-  await musicButton.click();
-  assert.equal(await musicButton.getAttribute("aria-pressed"),musicBefore==="true"?"false":"true","The background-music control must toggle independently");
-  await musicButton.click();
-  assert.equal(await musicButton.getAttribute("aria-pressed"),musicBefore,"The background-music control must restore its prior state");
   await menuContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
