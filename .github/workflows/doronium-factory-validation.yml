@@ -298,7 +298,11 @@ jobs:
           grep -q 'const gameCamera = new THREE.PerspectiveCamera' doronium-factory/world3d.js
           grep -q 'function crystalGeometry' doronium-factory/world3d.js
           grep -q 'DORONIUM_CRYSTAL_MODEL_SHAPES' doronium-factory/world3d.js
-          grep -q 'anim.itemGroup' doronium-factory/world3d.js
+          grep -q 'itemGroup' doronium-factory/world3d.js
+          grep -q 'syncCargoCrateModels' doronium-factory/world3d.js
+          grep -q 'physicsBodies:S.runtime?.physics?.bodies' doronium-factory/factory.js
+          grep -q 'cargoCrateFlowTest' doronium-factory/factory.js
+          grep -q 'cargoCrateFlowTest' doronium-factory/e2e/factory-smoke.mjs
 
 
       - name: Check browser source for server-only credentials
