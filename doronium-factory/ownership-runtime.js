@@ -122,8 +122,26 @@ export function snapshotOwnershipByDomain(state) {
     }
   }
 
-  for (const [warehouseID, warehouse] of entries(state.warehouseStorage)) {
+  const warehouseRoot = state.warehouseStorage && typeof state.warehouseStorage === "object" ? state.warehouseStorage : {};
+  const warehouseRecords = warehouseRoot.warehouses && typeof warehouseRoot.warehouses === "object"
+    ? entries(warehouseRoot.warehouses)
+    : entries(warehouseRoot);
+  for (const [warehouseID, warehouse] of warehouseRecords) {
+    if (Array.isArray(warehouse?.stacks)) {
+      for (const stack of warehouse.stacks) {
+        add(domains, "WAREHOUSE_STORAGE", {
+          ownerID: "WAREHOUSE:" + warehouseID,
+          refID: String(stack?.stackID || warehouseID + ":" + stack?.itemID),
+          itemID: stack?.itemID, quantity: finiteQty(stack?.quantity),
+          quality: stack?.quality, purity: stack?.purity, synthetic: stack?.synthetic,
+          packageStage: stack?.packaging?.stage, sourceStackIDs: stack?.sourceStackIDs
+        });
+      }
+      continue;
+    }
+    // Read-only compatibility for early experimental warehouse map saves.
     for (const [itemID, stored] of entries(warehouse?.items || warehouse)) {
+      if (["warehouseID", "buildingType", "capacity", "createdTick"].includes(itemID)) continue;
       add(domains, "WAREHOUSE_STORAGE", {
         ownerID: "WAREHOUSE:" + warehouseID, refID: String(warehouseID) + ":" + itemID,
         itemID, quantity: finiteQty(stored?.quantity ?? stored), quality: stored?.quality,
