@@ -3,7 +3,7 @@
  * The compat build embeds WASM so the no-bundler browser game can initialize it.
  */
 export const RAPIER_VERSION = "0.21.0";
-export const RAPIER_COMPAT_URL = "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/+esm";
+export const RAPIER_COMPAT_URL = "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs";
 export const RAPIER_CARGO_STEP = 1 / 60;
 export const RAPIER_MAX_SUBSTEPS = 8;
 
