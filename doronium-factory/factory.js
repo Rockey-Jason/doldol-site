@@ -1357,7 +1357,7 @@ function consumeRecipe(b,r){
   if(buffered>0)bufferNeed[id]=buffered;
   if(remaining>0)inventoryNeed[id]=remaining;
  }
- const machineID=String(b.uid||b.type),buildingInputOwner="BUILDING_INPUT:"+machineID,processOwner="MACHINE_PROCESS:"+machineID;
+ const machineID=String(b.uid||b.type),buildingInputOwner="MACHINE_INPUT:"+machineID,processOwner="MACHINE_PROCESS:"+machineID;
  for(const[id,quantity]of Object.entries(bufferNeed)){
   if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner:buildingInputOwner,toOwner:processOwner}))return null;
  }
@@ -1411,7 +1411,7 @@ function consumeRecipe(b,r){
  return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic,sourceStackIDs:[...new Set(sourceStackIDs)]};
 }
 function createOutput(b,id,qty,meta){
- const machineID=String(b.uid||b.type),fromOwner="MACHINE_PROCESS:"+machineID,toOwner="BUILDING_OUTPUT:"+machineID;
+ const machineID=String(b.uid||b.type),fromOwner="MACHINE_PROCESS:"+machineID,toOwner="MACHINE_OUTPUT:"+machineID;
  const quantity=Math.floor(Number(qty));
  if(!Number.isSafeInteger(quantity)||quantity<=0||(!RESOURCE[id]&&!CATALOG_ITEMS[id]))return false;
  if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner,toOwner}))return false;
@@ -1686,7 +1686,7 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  if(!building.output||JSON.stringify(building.output)!==outputSnapshot){toast("출력 버퍼가 변경되어 화물 전환을 취소했습니다.","warn");return false}
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
- const fromOwner="BUILDING_OUTPUT:"+uid;
+ const fromOwner="MACHINE_OUTPUT:"+uid;
  if(!canRecordCustodyTransfer(S.runtime,{itemID:payload.id,quantity:payload.qty,fromOwner,toOwner:"GROUND_DROP"}))return false;
  const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
  let dx=playerX-buildingX,dz=playerZ-buildingZ,length=Math.hypot(dx,dz);
@@ -1919,7 +1919,7 @@ function harvestNode(x,y,node){
 function collectOutput(b){
  if(!b.output){toast("회수할 출력물이 없습니다.","warn");return false}
  const itemID=b.output.id,quantity=b.output.qty,name=RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID;
- if(!addItem(itemID,quantity,b.output.meta,false,"BUILDING_OUTPUT:"+String(b.uid||b.type))){toast("소유권 기록 또는 인벤토리 추가에 실패했습니다. 출력 버퍼를 보존했습니다.","warn");return false}
+ if(!addItem(itemID,quantity,b.output.meta,false,"MACHINE_OUTPUT:"+String(b.uid||b.type))){toast("소유권 기록 또는 인벤토리 추가에 실패했습니다. 출력 버퍼를 보존했습니다.","warn");return false}
  clearCompletionBuffer(b);b.status="IDLE";toast(name+" "+fmt(quantity)+"개 회수");log("출력 회수 · "+name);markDirty();questCheck();renderAll();return true;
 }
 function supplyMachine(b){
@@ -1935,7 +1935,7 @@ function supplyMachine(b){
  for(const[id,n]of Object.entries(r.inputs)){
   const need=Math.max(0,n-(b.input?.[id]||0)),amount=Math.min(need,availableItemCount(S,id));
   if(amount>0){
-   const meta=takeItemDetailed(id,amount,"BUILDING_INPUT:"+String(b.uid||b.type));
+   const meta=takeItemDetailed(id,amount,"MACHINE_INPUT:"+String(b.uid||b.type));
    if(!meta){restoreItemTransaction(transaction,b);toast("원료 소유권 기록에 실패해 투입 작업을 모두 되돌렸습니다.","warn");return false}
    addInput(b,id,amount,meta);moved+=amount;
   }
@@ -2244,7 +2244,7 @@ function transferElevatorBuffer(building,action){
 function acceptFactoryLogisticsItem(target,item,source=null){
  const type=target.type,copy={id:item.id,qty:item.qty,meta:{...(item.meta||{})},stackID:item.stackID||null};
  if(type==="catalog_merger"){
-  const sourceOwner=source?(isBeltType(source.type)?"BELT:":"BUILDING_OUTPUT:")+String(source.uid||source.type):"UNKNOWN";
+  const sourceOwner=source?(isBeltType(source.type)?"BELT:":"MACHINE_OUTPUT:")+String(source.uid||source.type):"UNKNOWN";
   const queued=enqueueMergerPayload(sanitizeMergerQueue(target.mergeQueue,MERGER_QUEUE_CAPACITY),copy,sourceOwner,MERGER_QUEUE_CAPACITY);
   if(!queued.accepted){target.status="PAUSED_INPUT";return false}
   target.mergeQueue=queued.queue;target.status="MERGING";return true;
@@ -2252,7 +2252,7 @@ function acceptFactoryLogisticsItem(target,item,source=null){
 
  if(type==="storage"||type==="warehouse"){
   const warehouseID=String(target.uid||type);
-  const fromOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:":"BUILDING_OUTPUT:")+String(source?.uid||source?.type||"UNKNOWN"));
+  const fromOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:":"MACHINE_OUTPUT:")+String(source?.uid||source?.type||"UNKNOWN"));
   const toOwner="WAREHOUSE:"+warehouseID;
   if(!canRecordCustodyTransfer(S.runtime,{itemID:copy.id,quantity:copy.qty,fromOwner,toOwner})){target.status="STORAGE_ERROR";target.lastStorageError="CUSTODY_PREFLIGHT_FAILED";return false}
   const warehouseBefore=structuredClone(S.warehouseStorage);
@@ -2282,7 +2282,7 @@ function acceptFactoryLogisticsItem(target,item,source=null){
    target.output=copy;target.outputDir=target.dir??1;target.status="QUALITY_PASS";target.passed=(target.passed||0)+copy.qty;
    log("품질 검사 통과 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity));
   }else{
-   const sourceOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"BUILDING_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
+   const sourceOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"MACHINE_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
    if(!addItem(copy.id,copy.qty,copy.meta,false,sourceOwner))return false;
    target.rejected=(target.rejected||0)+copy.qty;target.status="QUALITY_REJECTED";
    log("품질 검사 반려 · 창고 반환 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity),"warn");
@@ -2295,7 +2295,7 @@ function acceptFactoryLogisticsItem(target,item,source=null){
   if(type==="catalog_water_elevator"&&!fluidItems.has(copy.id))return false;
   const level=clamp(Number(target.liftLevel)||1,1,MINE_LEVELS);
   if((target.liftDirection||"down")==="up"){
-   const sourceOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"BUILDING_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
+   const sourceOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"MACHINE_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
    if(!addItem(copy.id,copy.qty,copy.meta,false,sourceOwner))return false;
    target.liftedUp=(target.liftedUp||0)+copy.qty;
    log("수직 엘리베이터 · 창고 방향 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
@@ -2378,7 +2378,7 @@ function tickMergerBuffers(){
   const next=dequeueMergerPayload(building.mergeQueue);
   if(!next.entry)continue;
   const item=next.entry.payload,uid=String(building.uid||building.type);
-  const fromOwner="MERGER_QUEUE:"+uid,toOwner="BUILDING_OUTPUT:"+uid;
+  const fromOwner="MERGER_QUEUE:"+uid,toOwner="MACHINE_OUTPUT:"+uid;
   if(!canRecordCustodyTransfer(S.runtime,{itemID:item.id,quantity:item.qty,fromOwner,toOwner}))continue;
   const output={...item,meta:{...(item.meta||{})},stackID:item.stackID||("MERGE-"+uid+"-"+String(S.tick))};
   const event=recordCustody(item.id,item.qty,fromOwner,toOwner,"MERGER_RELEASE",item.meta||{},item.meta?.sourceStackIDs||[]);
@@ -2392,8 +2392,8 @@ function tickMergerBuffers(){
 }
 function resolveFactoryLogisticsOwnership(target,item,source){
  const type=String(target?.type||""),uid=String(target?.uid||type);
- const fromOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"BUILDING_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
- let toOwner="BUILDING_INPUT:"+uid,custodyRecorded=false,reason="CONVEYOR_TRANSFER";
+ const fromOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"MACHINE_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
+ let toOwner="MACHINE_INPUT:"+uid,custodyRecorded=false,reason="CONVEYOR_TRANSFER";
  if(type==="storage"||type==="warehouse"){toOwner="WAREHOUSE:"+uid;custodyRecorded=true;reason="WAREHOUSE_DEPOSIT"}
  else if(type==="catalog_merger"){toOwner="MERGER_QUEUE:"+uid;reason="MERGER_ENQUEUE"}
  else if(type==="market"){toOwner="MARKET_SETTLEMENT:"+uid;reason="MARKET_SETTLEMENT"}
@@ -2401,13 +2401,13 @@ function resolveFactoryLogisticsOwnership(target,item,source){
  else if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
   const threshold=type==="catalog_auto_quality_checker"?92:80;
   const passes=Number(item?.meta?.quality??90)>=threshold&&Number(item?.meta?.purity??90)>=threshold;
-  if(passes){toOwner="BUILDING_OUTPUT:"+uid;reason="QUALITY_PASS"}
+  if(passes){toOwner="MACHINE_OUTPUT:"+uid;reason="QUALITY_PASS"}
   else{toOwner="INVENTORY";custodyRecorded=true;reason="QUALITY_REJECT"}
  }else if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(type)){
   if((target.liftDirection||"down")==="up"){toOwner="INVENTORY";custodyRecorded=true;reason="ELEVATOR_TO_INVENTORY"}
   else{toOwner="MINE_ELEVATOR:"+String(clamp(Number(target.liftLevel)||1,1,MINE_LEVELS));reason="ELEVATOR_TO_MINE_BUFFER"}
  }else if(["catalog_sorter","catalog_distributor","catalog_magnetic_inserter"].includes(type)){
-  toOwner="BUILDING_OUTPUT:"+uid;reason="LOGISTICS_ROUTING_BUFFER"
+  toOwner="MACHINE_OUTPUT:"+uid;reason="LOGISTICS_ROUTING_BUFFER"
  }
  return {fromOwner,toOwner,custodyRecorded,reason};
 }
@@ -3869,7 +3869,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const seeded=addItem("ironOre",5,{quality:94,purity:93,synthetic:false},false,"WORLD");
     const countBeforeTake=itemCount("ironOre");
     tamperJournal();
-    const takeRejected=takeItemDetailed("ironOre",3,"BUILDING_INPUT:E2E");
+    const takeRejected=takeItemDetailed("ironOre",3,"MACHINE_INPUT:E2E");
     const countAfterTake=itemCount("ironOre"),stacksAfterTake=S.runtime.itemStacks.filter(row=>row.itemID==="ironOre").reduce((sum,row)=>sum+row.quantity,0);
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
     const machine={uid:"E2E-OUTPUT-LOCK",type:"smelter",x:55,y:80,dir:1,condition:100,status:"OUTPUT_READY",output:{id:"ironPlate",qty:4,meta:{quality:97,purity:96,synthetic:false}}};
