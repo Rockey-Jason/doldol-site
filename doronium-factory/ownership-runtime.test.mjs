@@ -55,7 +55,7 @@ test("empty state produces complete empty domain arrays", () => {
   const snap=snapshotOwnershipByDomain({runtime:{},buildings:[],nodes:{}});
   assert.equal(validateOwnershipSnapshot(snap).valid,true);
   assert.equal(snap.entryCount,0);
-  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(10).fill(0));
+  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(11).fill(0));
 });
 
 test("reconciliation reports domain counts and tracked quantity without mutating state", () => {
