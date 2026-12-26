@@ -3859,14 +3859,19 @@ move:(dx,dy)=>movePlayer(dx,dy),
     playerMotion.x=57;playerMotion.z=80;S.player.x=57;S.player.y=80;
     updateCarriedCargoAnchor();
     const inserted=insertCarriedCargoIntoBuilding(storage);
+    const warehouseBeforeWithdrawal=warehouseItemCount(S,String(storage.uid),"ironPlate");
+    const withdrawn=withdrawWarehouseToInventory(String(storage.uid),"ironPlate",2,true);
     const after=ensureCargoPhysicsState(S.runtime);
     const cargoValidation=validateCargoPhysicsState(S.runtime);
     const custodyValidation=validateCustodyLedger(S.runtime);
     const ownershipValidation=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    const transferEvents=S.runtime.custodyLedger.events;
+    const warehouseWithdrawalRecorded=transferEvents.some(event=>event.itemID==="ironPlate"&&event.quantity===2&&event.fromOwner==="WAREHOUSE:"+String(storage.uid)&&event.toOwner==="INVENTORY"&&event.reason==="WAREHOUSE_WITHDRAWAL");
     return {
      created,crateID:body.id,renderedCount:rendered.cargoCrateCount,renderedIDs:rendered.cargoCrateIDs,
      picked,rotated,heldValid:held.valid,dropped,droppedState,repicked,thrown,throwSpeed,recovered,
-     inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
+     inserted,warehouseBeforeWithdrawal,withdrawn:!!withdrawn,warehouseWithdrawalRecorded,
+     remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
      inventoryIronPlate:itemCount("ironPlate"),warehouseIronPlate:warehouseItemCount(S,String(storage.uid),"ironPlate"),warehouseUsed:warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(storage.uid)]),
      quality:(S.warehouseStorage?.warehouses?.[String(storage.uid)]?.stacks||[]).find(row=>row.itemID==="ironPlate")?.quality??0,
      purity:(S.warehouseStorage?.warehouses?.[String(storage.uid)]?.stacks||[]).find(row=>row.itemID==="ironPlate")?.purity??0,
