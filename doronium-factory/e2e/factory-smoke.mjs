@@ -1117,7 +1117,7 @@ try {
     "Touch movement control must move the engineer from the current spawn position");
   const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
   assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
-  assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", "Mobile cargo must initialize the Rapier rigid-body backend");
+  assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", `Mobile cargo must initialize the Rapier rigid-body backend; loader error: ${cargoTouchSetup.physicsStatus?.error || "none"}`);
   assert.equal(cargoTouchSetup.visible, true, "Contextual cargo actions must appear when a crate is carried on a phone");
   assert.equal(await mobile.locator("#cargo-drop-button").isVisible(), true, "Mobile drop control must be visible while carrying");
   assert.equal(await mobile.locator("#cargo-throw-button").isVisible(), true, "Mobile throw control must be visible while carrying");
