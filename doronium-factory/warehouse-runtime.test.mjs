@@ -179,3 +179,27 @@ test("inconsistent withdrawal refuses partial movement", () => {
   assert.equal(result.reason, "INSUFFICIENT_STOCK");
   assert.deepEqual(game.warehouseStorage.warehouses["wh-corrupt"].stacks, before);
 });
+
+
+test("future warehouse schema is rejected without downgrading or mutating saved data", () => {
+  const future = {
+    tick: 42,
+    warehouseStorage: {
+      schemaVersion: WAREHOUSE_STORAGE_SCHEMA_VERSION + 1,
+      nextStackId: 9,
+      futureField: { opaque: [1, 2, 3] },
+      warehouses: {
+        "future-warehouse": {
+          warehouseID: "future-warehouse",
+          buildingType: "warehouse",
+          capacity: 90000,
+          stacks: [{ stackID: "FUTURE-1", itemID: "ironPlate", quantity: 7, quality: 99, purity: 98, synthetic: false }],
+          futureStackField: "preserve-me"
+        }
+      }
+    }
+  };
+  const before = structuredClone(future);
+  assert.throws(() => ensureWarehouseStorageState(future), /WAREHOUSE_SCHEMA_NEWER_THAN_RUNTIME/);
+  assert.deepEqual(future, before);
+});
