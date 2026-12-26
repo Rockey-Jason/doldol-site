@@ -132,7 +132,7 @@ function buildModel(kind, parent) {
   parent.add(root);
   let rig = null;
   if (kind === "dori") {
-    rig = createPremiumDoriModel(THREE, root, { scale: 0.42 });
+    rig = createPremiumDoriModel(THREE, root, { scale: 0.48 });
   } else if (kind === "engineer") {
     rig = createPremiumEngineerModel(THREE, root, { highEndDevice: true });
     root.scale.setScalar(0.68);
@@ -215,8 +215,8 @@ function updateModel(kind, time, options = {}) {
     if (rig?.tail) rig.tail.rotation.z = Math.sin(t * 2.4) * 0.17;
     rig?.ears?.forEach((ear, index) => { ear.rotation.z = Math.sin(t * 2.1 + index) * 0.045; });
     if (rig?.head) rig.head.rotation.z = Math.sin(t * 1.3) * 0.035;
-    camera.left = -15.8; camera.right = 15.8; camera.top = 15.8; camera.bottom = -15.8;
-    camera.position.set(24, 17, 48); camera.lookAt(0, 9.5, 0);
+    camera.left = -11; camera.right = 11; camera.top = 11; camera.bottom = -11;
+    camera.position.set(24, 29, 48); camera.lookAt(0, 18, 0);
   } else if (kind === "engineer") {
     root.rotation.y = Math.sin(t * 0.5) * 0.14;
     camera.left = -23; camera.right = 23; camera.top = 23; camera.bottom = -23;
