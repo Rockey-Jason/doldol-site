@@ -85,9 +85,9 @@ assert.ok(fs.existsSync("offline.html"),
 
 new vm.Script(installScript, { filename: "js/pwa-install.js" });
 new vm.Script(serviceWorker, { filename: "sw.js" });
-assert.equal(serviceWorker.split("<\\/script>").length - 1, 0,
+assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
   "Injected script tags must not contain a doubled backslash before the closing slash.");
-assert.equal(serviceWorker.split("<\/script>").length - 1, 3,
+assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
 console.log("PWA QA passed: manifest, native-app deep link, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
