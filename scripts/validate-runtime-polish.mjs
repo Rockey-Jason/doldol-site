@@ -203,7 +203,7 @@ assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes(
   "Mobile factory layout must use the native device viewport without rotating the app shell.");
 assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
   "Mobile portrait layout must not rotate the viewport-sized app shell.");
-assert.ok(factory.includes('machine-presentation.js?v=1') &&
+assert.ok(factory.includes('machine-presentation.js?v=2') &&
   factory.includes("resolveMachinePresentation"),
   "The machine inspector must use the shared, presentation-only machine status policy.");
 assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
