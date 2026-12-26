@@ -1686,6 +1686,8 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  if(!building.output||JSON.stringify(building.output)!==outputSnapshot){toast("출력 버퍼가 변경되어 화물 전환을 취소했습니다.","warn");return false}
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
+ const fromOwner="BUILDING_OUTPUT:"+uid;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:payload.id,quantity:payload.qty,fromOwner,toOwner:"GROUND_DROP"}))return false;
  const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
  let dx=playerX-buildingX,dz=playerZ-buildingZ,length=Math.hypot(dx,dz);
  if(length<1){dx=-Math.sin(playerMotion.yaw);dz=-Math.cos(playerMotion.yaw);length=1}
@@ -1696,7 +1698,9 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
   toast(created.reason==="BODY_LIMIT"?"동시에 운반할 수 있는 화물 상자 수는 48개입니다. 기존 상자를 창고로 옮기세요.":"출력물을 화물 상자로 전환하지 못했습니다.","warn");
   return false;
  }
- recordCustody(payload.id,payload.qty,"BUILDING_OUTPUT:"+uid,"GROUND_DROP","OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs||[]);
+ if(!recordCustody(payload.id,payload.qty,fromOwner,"CRATE:"+created.id,"OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs||[])){
+  removeCargoCrate(S.runtime,created.id);if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
+ }
  clearCompletionBuffer(building);building.status="IDLE";
  log("실물 화물 상자 생성 · "+(RESOURCE[payload.id]?.name||payload.id)+" × "+fmt(payload.qty));
  toast("화물 상자를 바닥에 내렸습니다. 가까이 조준하고 E 키로 들어 올리세요.");
@@ -1722,9 +1726,14 @@ function pickUpCargoCrate(bodyId){
  const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===bodyId);
  if(!body)return false;
  if(physics.carriedBodyId){toast("이미 화물 상자를 들고 있습니다. Z 키로 내려놓거나 Q 키로 던지세요.","warn");return false}
+ const fromOwner="CRATE:"+body.id,toOwner="CARRIED:"+body.id;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner,toOwner}))return false;
+ const runtimeBefore=structuredClone(S.runtime);
  if(!setCargoCarried(S.runtime,bodyId,true))return false;
  body.carryYawOffset=(Number(body.angleY)||0)-(Number(playerMotion.yaw)||0);
- recordCustody(body.itemID,body.quantity,"GROUND_DROP","CARRIED","CRATE_PICKUP",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
+ if(!recordCustody(body.itemID,body.quantity,fromOwner,toOwner,"CRATE_PICKUP",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
+  S.runtime=runtimeBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
+ }
  updateCarriedCargoAnchor();syncCargoActionControls();markDirty();drawWorld();
  toast((RESOURCE[body.itemID]?.name||body.itemID)+" "+fmt(body.quantity)+"개 상자 운반 중 · Z 내려놓기 / Q 던지기 / R 회전");
  return true;
@@ -1734,20 +1743,25 @@ function releaseCarriedCargo(throwForce=0){
  if(!id)return false;
  const body=physics.bodies.find(row=>row.id===id);
  if(!body){physics.carriedBodyId=null;return false}
+ const fromOwner="CARRIED:"+body.id,toOwner="CRATE:"+body.id;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner,toOwner}))return false;
+ const runtimeBefore=structuredClone(S.runtime);
  updateCarriedCargoAnchor();
  const forwardX=-Math.sin(playerMotion.yaw),forwardZ=-Math.cos(playerMotion.yaw);
- setCargoCarried(S.runtime,id,false);
+ if(!setCargoCarried(S.runtime,id,false))return false;
  body.carryYawOffset=0;
  body.owner="GROUND_DROP";
  if(throwForce>0){
   applyCargoImpulse(S.runtime,id,{x:forwardX*throwForce,y:Math.min(420,throwForce*.28),z:forwardZ*throwForce,angularY:throwForce*.12});
-  toast("화물 상자를 던졌습니다.");
  }else{
   body.vx=body.vy=body.vz=body.angularVelocityY=0;
-  toast("화물 상자를 바닥에 내려놓았습니다.");
  }
- recordCustody(body.itemID,body.quantity,"CARRIED","GROUND_DROP",throwForce>0?"CRATE_THROW":"CRATE_SET_DOWN",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
- syncCargoActionControls();markDirty();drawWorld();return true;
+ if(!recordCustody(body.itemID,body.quantity,fromOwner,toOwner,throwForce>0?"CRATE_THROW":"CRATE_SET_DOWN",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
+  S.runtime=runtimeBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
+ }
+ syncCargoActionControls();markDirty();drawWorld();
+ toast(throwForce>0?"화물 상자를 던졌습니다.":"화물 상자를 바닥에 내려놓았습니다.");
+ return true;
 }
 function insertCarriedCargoIntoBuilding(building){
  const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
@@ -1755,24 +1769,22 @@ function insertCarriedCargoIntoBuilding(building){
  if(!body||!building)return false;
  const payload={id:body.itemID,qty:body.quantity,meta:{...(body.payload?.meta||{})},stackID:body.payload?.stackID||null};
  if(Math.hypot(Number(building.x)*32-playerMotion.x*32,Number(building.y)*32-playerMotion.z*32)>140){toast("화물 상자를 시설 가까이 가져가세요.","warn");return false}
- const sourceOwner="CARRIED_CRATE:"+body.id;
+ const sourceOwner="CARRIED:"+body.id;
+ const route=resolveFactoryLogisticsOwnership(building,payload,{uid:body.id,type:"carriedCargo",ownerID:sourceOwner});
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:route.fromOwner,toOwner:route.toOwner}))return false;
+ // Cargo insertion is an infrequent player action. Snapshot the full game state
+ // so failed destination writes or custody commits cannot consume the carried box.
+ const stateBefore=structuredClone(S),bodyID=body.id;
  const accepted=acceptFactoryLogisticsItem(building,payload,{uid:body.id,type:"carriedCargo",ownerID:sourceOwner});
  if(!accepted){toast("이 시설은 현재 화물 상자의 품목이나 수량을 받을 수 없습니다.","warn");return false}
- const type=building.type,uid=String(building.uid||type);
- const ownerAlreadyRecorded=["storage","warehouse"].includes(type)||
-  (["catalog_quality_checker","catalog_auto_quality_checker"].includes(type)&&building.status==="QUALITY_REJECTED")||
-  (["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(type)&&(building.liftDirection||"down")==="up");
- if(!ownerAlreadyRecorded){
-  const destination=type==="catalog_merger"?"MERGER_QUEUE:"+uid:
-   ["catalog_sorter","catalog_distributor","catalog_magnetic_inserter"].includes(type)?"BUILDING_OUTPUT:"+uid:
-   ["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(type)?"ELEVATOR_BUFFER:"+uid:
-   ["catalog_quality_checker","catalog_auto_quality_checker"].includes(type)?"BUILDING_OUTPUT:"+uid:
-   ["catalog_shipping_center","market"].includes(type)?"SOLD:"+uid:"BUILDING_INPUT:"+uid;
-  recordCustody(body.itemID,body.quantity,sourceOwner,destination,"CARRIED_CRATE_INSERT",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
+ if(!route.custodyRecorded&&!recordCustody(body.itemID,body.quantity,route.fromOwner,route.toOwner,"CARRIED_CRATE_INSERT",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
+  S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());renderAll();drawWorld();toast("화물 소유권 기록에 실패해 투입을 되돌렸습니다.","warn");return false;
  }
- removeCargoCrate(S.runtime,body.id);
+ if(!removeCargoCrate(S.runtime,bodyID)){
+  S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());renderAll();drawWorld();toast("화물 상자 회수에 실패해 시설 투입을 되돌렸습니다.","warn");return false;
+ }
  syncCargoActionControls();markDirty();renderAll();drawWorld();
- toast((RESOURCE[payload.id]?.name||payload.id)+" 상자 "+fmt(payload.qty)+"개 투입 완료");
+ toast((RESOURCE[payload.id]?.name||CATALOG_ITEMS[payload.id]?.name||payload.id)+" 상자 "+fmt(payload.qty)+"개 투입 완료");
  return true;
 }
 function performAdventureAction(){
