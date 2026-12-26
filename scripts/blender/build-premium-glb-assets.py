@@ -734,9 +734,9 @@ def make_preview(coll, root, path):
     cam.data.ortho_scale = 0.275
     scene.camera = cam
     for name, loc, energy, size, color in [
-        ("Key", (-0.32, -0.38, 0.45), 28, 0.38, (1.0, 0.84, 0.70)),
-        ("Fill", (0.32, -0.25, 0.24), 10, 0.34, (0.66, 0.82, 1.0)),
-        ("Rim", (0.08, 0.25, 0.35), 20, 0.28, (0.42, 0.78, 1.0))
+        ("Key", (-0.32, -0.38, 0.45), 8, 0.38, (1.0, 0.84, 0.70)),
+        ("Fill", (0.32, -0.25, 0.24), 3, 0.34, (0.66, 0.82, 1.0)),
+        ("Rim", (0.08, 0.25, 0.35), 5, 0.28, (0.42, 0.78, 1.0))
     ]:
         ld = bpy.data.lights.new(name, "AREA")
         ld.energy = energy
@@ -757,7 +757,8 @@ def make_preview(coll, root, path):
     scene.render.resolution_x = 960
     scene.render.resolution_y = 960
     scene.render.resolution_percentage = 100
-    scene.view_settings.exposure = -0.45
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.exposure = -0.15
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
