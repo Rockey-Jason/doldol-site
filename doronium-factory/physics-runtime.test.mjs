@@ -114,6 +114,7 @@ test("impulse and yaw rotation act only on dropped and carried cargo respectivel
   assert.equal(setCargoCarried(state,created.body.id,true),true);
   assert.equal(rotateCargoCrate(state,created.body.id,Math.PI/2),true);
   assert.ok(Math.abs(state.physics.bodies[0].angleY-Math.PI/2)<1e-9);
+  assert.ok(Math.abs(state.physics.bodies[0].carryYawOffset-Math.PI/2)<1e-9, "carried rotation must persist as an offset from the player yaw");
   assert.equal(applyCargoImpulse(state,created.body.id,{x:99}),false);
 });
 
