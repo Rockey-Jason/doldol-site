@@ -303,6 +303,11 @@ jobs:
           grep -q 'physicsBodies:S.runtime?.physics?.bodies' doronium-factory/factory.js
           grep -q 'cargoCrateFlowTest' doronium-factory/factory.js
           grep -q 'cargoCrateFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'id="cargo-action-controls"' doronium-factory/index.html
+          grep -q 'function syncCargoActionControls' doronium-factory/factory.js
+          grep -q 'bindCargoButton("cargo-throw-button"' doronium-factory/factory.js
+          grep -q 'prepareCargoTouchControlsTest' doronium-factory/factory.js
+          grep -q 'prepareCargoTouchControlsTest' doronium-factory/e2e/factory-smoke.mjs
 
 
       - name: Check browser source for server-only credentials
