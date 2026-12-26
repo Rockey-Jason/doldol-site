@@ -3420,6 +3420,17 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const rotated=rotateCargoCrate(S.runtime,body.id,Math.PI/2);
     updateCarriedCargoAnchor();
     const held=validateCargoPhysicsState(S.runtime);
+    const dropped=releaseCarriedCargo(0);
+    const droppedBody=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===body.id);
+    const droppedState=!!droppedBody&&!droppedBody.carried&&!ensureCargoPhysicsState(S.runtime).carriedBodyId;
+    const repicked=pickUpCargoCrate(body.id);
+    const thrown=releaseCarriedCargo(1100);
+    const thrownBody=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===body.id);
+    const throwSpeed=thrownBody?Math.hypot(thrownBody.vx,thrownBody.vy,thrownBody.vz):0;
+    stepCargoPhysics(S.runtime,.1,cargoPhysicsEnvironment());
+    const recovered=pickUpCargoCrate(body.id);
+    playerMotion.x=57;playerMotion.z=80;S.player.x=57;S.player.y=80;
+    updateCarriedCargoAnchor();
     const inserted=insertCarriedCargoIntoBuilding(storage);
     const after=ensureCargoPhysicsState(S.runtime);
     const cargoValidation=validateCargoPhysicsState(S.runtime);
@@ -3427,7 +3438,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const ownershipValidation=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
     return {
      created,crateID:body.id,renderedCount:rendered.cargoCrateCount,renderedIDs:rendered.cargoCrateIDs,
-     picked,rotated,heldValid:held.valid,inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
+     picked,rotated,heldValid:held.valid,dropped,droppedState,repicked,thrown,throwSpeed,recovered,
+     inserted,remainingBodies:after.bodies.length,carriedBodyId:after.carriedBodyId,
      inventoryIronPlate:itemCount("ironPlate"),quality:quality(S,"ironPlate"),purity:purity(S,"ironPlate"),
      cargoValid:cargoValidation.valid,custodyValid:custodyValidation.valid,ownershipValid:ownershipValidation.valid,
      ownershipDomains:ownershipValidation.domainCounts
