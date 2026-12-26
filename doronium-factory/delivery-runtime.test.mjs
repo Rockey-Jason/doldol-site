@@ -124,4 +124,23 @@ const transactionFailed = startDeliveryShipment(transactionState, "coal-relay", 
 assert.equal(transactionFailed.reason, "TRANSACTION_FAILED");
 assert.equal(transactionState.deliveryLedger.length, 0);
 assert.equal(transactionState.money, 30, "a failed stack transaction cannot charge insurance");
-console.log("PASS: Factory delivery routes, risk, insurance, transit and idempotent settlement");
+
+const provenanceState = { seed: 18, money: 0, stats: {}, deliveryClaims: [], deliveryLedger: [] };
+const provenanceStock = inventoryHarness({ coal: 12, wood: 2 });
+const provenanceDispatch = startDeliveryShipment(provenanceState, "coal-relay", {
+  ...provenanceStock,
+  takeItems: () => ({
+    coal: { quantity: 12, quality: 97, purity: 96, synthetic: false, sourceStackIDs: ["IS-101"] },
+    wood: { quantity: 2, quality: 90, purity: 92, synthetic: false, sourceStackIDs: ["IS-102"] }
+  }),
+  routeId: "safe", tick: 5
+});
+assert.equal(provenanceDispatch.ok, true, "provenance-carrying dispatch can create a shipment");
+assert.deepEqual(provenanceDispatch.shipment.cargoMeta.coal, {
+  quality: 97, purity: 96, synthetic: false, sourceStackIDs: ["IS-101"]
+}, "actual cargo quality, purity and lineage must remain attached to the shipment");
+assert.equal(provenanceDispatch.shipment.cargoMeta.wood, undefined, "packaging material is not part of delivered cargo provenance");
+const provenanceArrival = advanceDeliveryShipments(provenanceState, provenanceDispatch.shipment.arrivalTick);
+assert.deepEqual(provenanceArrival[0].cargoMeta.coal.sourceStackIDs, ["IS-101"], "settlement result must retain cargo lineage");
+
+console.log("PASS: Factory delivery routes, risk, insurance, transit, provenance and idempotent settlement");
