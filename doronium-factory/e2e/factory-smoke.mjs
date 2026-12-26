@@ -662,6 +662,24 @@ try {
   assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
   assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
   assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
+  const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
+  assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
+  assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
+  assert.equal(cargoFlow.picked, true, "The player must be able to pick up the physical crate");
+  assert.equal(cargoFlow.rotated, true, "A carried crate must support quarter-turn rotation");
+  assert.equal(cargoFlow.dropped, true, "The carried crate must support a stable drop action");
+  assert.equal(cargoFlow.thrown, true, "The carried crate must support an impulse-driven throw");
+  assert.ok(cargoFlow.throwSpeed > 0, "Throwing a crate must apply a real velocity impulse");
+  assert.equal(cargoFlow.inserted, true, "The carried crate must insert into an adjacent warehouse");
+  assert.equal(cargoFlow.remainingBodies, 0, "Transferred cargo must no longer exist as a world crate");
+  assert.equal(cargoFlow.carriedBodyId, null, "A successful warehouse transfer must clear the carried slot");
+  assert.equal(cargoFlow.inventoryIronPlate, 3, "The warehouse transfer must preserve the physical item quantity");
+  assert.equal(cargoFlow.quality, 96, "The physical transport loop must preserve item quality");
+  assert.equal(cargoFlow.purity, 95, "The physical transport loop must preserve item purity");
+  assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
+  assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
+  assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
+
 
   await openPanel(desktop, "build");
 
