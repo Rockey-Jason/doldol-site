@@ -783,6 +783,8 @@ try {
   const fusionSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.prepareFusionTest());
   assert.ok(fusionSetup.power.gen >= 5000 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have at least 5 MW generation");
   assert.equal(fusionSetup.readiness.passed, true, "The Fusion test rig must pass the transformer, battery, sensor and cooling interlocks: " + fusionSetup.readiness.failures.join(" / "));
+  assert.ok(Object.values(fusionSetup.warehouseStock).every(value => value === 100), "All fifteen eligible Doronium variants must begin in the independent warehouse ledger");
+  assert.ok(Object.values(fusionSetup.stock).every(value => value === 0), "The fusion fixture must not pre-load the player inventory");
   await openPanel(desktop, "factory");
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
@@ -790,7 +792,11 @@ try {
   assert.equal(fusionReserved.job.inputCustody, "reserved", "Starting Fusion must reserve inputs instead of immediately consuming them");
   assert.equal(fusionReserved.activeReservations, 15, "Every one of the 15 variant inputs must receive one reservation");
   assert.equal(fusionReserved.valid, true, "Fusion reservations must preserve runtime invariants");
-  assert.ok(Object.values(fusionReserved.stock).every(value => value === 100), "Reserved inputs must remain visible in warehouse totals");
+  assert.ok(Object.values(fusionReserved.stock).every(value => value === 100), "Warehouse-sourced inputs must move into reserved inventory stacks");
+  assert.ok(Object.values(fusionReserved.warehouseStock).every(value => value === 0), "Only the required 100 units per variant may be withdrawn from warehouse stock");
+  assert.equal(fusionReserved.warehouseValid, true, "Fusion input sourcing must preserve warehouse ledger invariants");
+  assert.equal(fusionReserved.custodyValid, true, "Every fusion warehouse withdrawal must be represented in the custody journal");
+  assert.equal(fusionReserved.ownershipValid, true, "The combined ownership snapshot must reconcile after input reservation");
   assert.ok(Object.values(fusionReserved.available).every(value => value === 0), "Reserved inputs must not be spendable elsewhere");
   assert.equal(await desktop.evaluate(() => window.__doroniumFactoryTest.attemptSpendFusionInput()), false, "Other transactions must not spend a reserved Fusion input");
 
@@ -799,7 +805,8 @@ try {
   assert.equal(fusionCancelled.job, null, "The player must be able to cancel an active Fusion job");
   assert.equal(fusionCancelled.activeReservations, 0, "Manual cancellation must release all 15 input reservations");
   assert.equal(fusionCancelled.valid, true, "Manually cancelled Fusion state must remain valid");
-  assert.ok(Object.values(fusionCancelled.available).every(value => value === 100), "Manual cancellation must return all 1,500 inputs");
+  assert.ok(Object.values(fusionCancelled.available).every(value => value === 100), "Manual cancellation must release all 1,500 inputs back to available inventory");
+  assert.ok(Object.values(fusionCancelled.warehouseStock).every(value => value === 0), "Cancelled inputs remain in inventory and must not be duplicated back into storage");
 
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
