@@ -659,6 +659,17 @@ def make_chess_piece(kind, side, out_dir):
     return coll
 
 
+def ensure_gltf_exporter():
+    if hasattr(bpy.ops.export_scene, "gltf"):
+        return
+    try:
+        bpy.ops.preferences.addon_enable(module="io_scene_gltf2")
+    except Exception as exc:
+        raise RuntimeError("The bundled Blender glTF exporter could not be enabled: " + str(exc))
+    if not hasattr(bpy.ops.export_scene, "gltf"):
+        raise RuntimeError("Blender's glTF 2.0 exporter is unavailable")
+
+
 def export_collection(coll, root, filepath):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in coll.objects:
@@ -669,12 +680,7 @@ def export_collection(coll, root, filepath):
         filepath=str(filepath),
         export_format="GLB",
         use_selection=True,
-        export_apply=True,
-        export_yup=True,
-        export_materials="EXPORT",
-        export_normals=True,
-        export_texcoords=True,
-        export_colors=True
+        export_apply=True
     )
     bpy.ops.object.select_all(action="DESELECT")
     if not filepath.exists() or filepath.stat().st_size < 4096:
@@ -731,6 +737,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     preview_dir.mkdir(parents=True, exist_ok=True)
     clear_scene()
+    ensure_gltf_exporter()
     bpy.context.scene.unit_settings.system = "METRIC"
     bpy.context.scene.unit_settings.scale_length = 1.0
 
