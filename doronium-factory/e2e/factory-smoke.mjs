@@ -846,6 +846,17 @@ try {
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
+  const restoredCargo = restoredSave.runtime?.physics?.bodies?.find(body => body.id === saveProbe.cargoID);
+  assert.ok(restoredCargo, "Physical cargo crate identity must survive a full page reload");
+  assert.equal(restoredCargo.itemID, "ironPlate", "Cargo item identity must survive a full page reload");
+  assert.equal(restoredCargo.quantity, 2, "Cargo quantity must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.quality, 97, "Cargo quality metadata must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.purity, 96, "Cargo purity metadata must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.synthetic, false, "Cargo provenance must survive a full page reload");
+  const cargoSaveAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.cargoAudit());
+  assert.equal(cargoSaveAudit.valid, true, "Restored physical cargo must pass the physics runtime validator");
+  const ownershipSaveAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.ownershipAudit());
+  assert.equal(ownershipSaveAudit.valid, true, "The post-reload ownership snapshot must reconcile");
   const slotRoundTrip = await savePage.evaluate(async () => {
     const api = window.__doroniumFactoryTest;
     const select = document.querySelector("#save-slot-select");
