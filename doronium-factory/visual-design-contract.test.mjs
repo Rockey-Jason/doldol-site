@@ -6,7 +6,7 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=34/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
@@ -16,7 +16,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=34/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
@@ -44,7 +44,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
-  assert.match(html, /factory\.css\?v=34/);
+  assert.match(html, /factory\.css\?v=35/);
   assert.match(html, /factory\.js\?v=124/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
