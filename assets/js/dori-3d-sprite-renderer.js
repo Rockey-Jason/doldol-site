@@ -335,7 +335,7 @@ function unmount() {
 }
 
 const api = Object.freeze({
-  ready: ensureInitialized(),
+  ready: typeof window !== "undefined" && typeof document !== "undefined" ? ensureInitialized() : Promise.resolve(false),
   drawTo2D,
   mount,
   unmount,
