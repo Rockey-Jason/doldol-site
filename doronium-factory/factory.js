@@ -1582,11 +1582,23 @@ function updateCarriedCargoAnchor(){
  body.sleeping=false;body.sleepTime=0;
  return true;
 }
+const cargoOutputCreationInFlight=new WeakMap();
 async function createCargoFromBuildingOutput(building){
- if(!building?.output)return false;
+ if(!building||typeof building!=="object"||!building.output)return false;
+ const pending=cargoOutputCreationInFlight.get(building);
+ if(pending)return pending;
+ const outputSnapshot=JSON.stringify(building.output);
+ const operation=createCargoFromBuildingOutputInternal(building,outputSnapshot);
+ cargoOutputCreationInFlight.set(building,operation);
+ try{return await operation}
+ finally{if(cargoOutputCreationInFlight.get(building)===operation)cargoOutputCreationInFlight.delete(building)}
+}
+async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
+ if(!building?.output||JSON.stringify(building.output)!==outputSnapshot)return false;
  if(world3d.backend!=="webgl"){toast("실제 3D 화물 운반은 WebGL 3D 모드에서 사용할 수 있습니다.","warn");return false}
  toast("실물 화물 물리 엔진을 준비하고 있습니다…");
  await ensureRapierCargoEngine();
+ if(!building.output||JSON.stringify(building.output)!==outputSnapshot){toast("출력 버퍼가 변경되어 화물 전환을 취소했습니다.","warn");return false}
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
  const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
