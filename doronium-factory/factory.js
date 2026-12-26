@@ -633,16 +633,43 @@ function ensureBuildingIndex(){
 function playTone(freq=520,duration=.08,kind="sine"){if(!S.settings.sound)return;try{soundCtx??=new AudioContext();const osc=soundCtx.createOscillator(),gain=soundCtx.createGain();osc.type=kind;osc.frequency.value=freq;gain.gain.setValueAtTime(.035,soundCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,soundCtx.currentTime+duration);osc.connect(gain);gain.connect(soundCtx.destination);osc.start();osc.stop(soundCtx.currentTime+duration)}catch{}}
 function setCloud(state,label){const el=$("cloud-state");el.className="cloud-state "+state;el.querySelector("span").textContent=label}
 function itemCount(id){return Math.max(0,Number(S.inventory[id]||0))}
+function captureItemTransaction(building=null){
+ return {
+  runtime:structuredClone(S.runtime),
+  warehouseStorage:structuredClone(S.warehouseStorage||createWarehouseStorageState()),
+  inventory:structuredClone(S.inventory||{}),
+  meta:structuredClone(S.meta||{}),
+  building:building?{
+   input:structuredClone(building.input||{}),
+   inputMeta:structuredClone(building.inputMeta||{}),
+   inputStackIDs:structuredClone(building.inputStackIDs||{})
+  }:null
+ };
+}
+function restoreItemTransaction(snapshot,building=null){
+ S.runtime=snapshot.runtime;
+ S.warehouseStorage=snapshot.warehouseStorage;
+ S.inventory=snapshot.inventory;
+ S.meta=snapshot.meta;
+ if(building&&snapshot.building){
+  building.input=snapshot.building.input;
+  building.inputMeta=snapshot.building.inputMeta;
+  building.inputStackIDs=snapshot.building.inputStackIDs;
+ }
+ markDirty();
+}
 function withdrawWarehouseToInventory(warehouseID,itemID,qty,quiet=false){
+ const before=captureItemTransaction();
  const result=withdrawWarehouseItems(S,warehouseID,itemID,qty);
  if(!result.ok){if(!quiet)toast(result.reason==="INSUFFICIENT_STOCK"?"창고 재고가 부족합니다.":"창고 출고에 실패했습니다.","warn");return false}
  for(const stack of result.stacks){
-  addItem(stack.itemID,stack.quantity,{
+  const added=addItem(stack.itemID,stack.quantity,{
    quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic,
    packaging:stack.packaging||null,sourceStackIDs:stack.sourceStackIDs||[]
   },false,"WAREHOUSE:"+String(warehouseID));
+  if(!added){restoreItemTransaction(before);if(!quiet)toast("창고 출고 이력을 확정하지 못해 재고 이동을 취소했습니다.","warn");return false}
  }
- if(!quiet)toast((RESOURCE[itemID]?.name||itemID)+" "+fmt(result.withdrawn)+"개를 창고에서 회수했습니다.");
+ if(!quiet)toast((RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID)+" "+fmt(result.withdrawn)+"개를 창고에서 회수했습니다.");
  markDirty();return result;
 }
 function supplyWarehouseItemsForMachine(building,requirements){
@@ -654,6 +681,7 @@ function supplyWarehouseItemsForMachine(building,requirements){
  const allWarehouseTotals=warehouseTotals(S);
  const shortages=Object.entries(deficits).filter(([id,qty])=>(allWarehouseTotals[id]||0)<qty);
  if(shortages.length)return {ok:false,shortages};
+ const before=captureItemTransaction();
  for(const [id,needed] of Object.entries(deficits)){
   let remaining=needed;
   for(const warehouse of S.buildings.filter(row=>row&&["storage","warehouse"].includes(row.type))){
@@ -663,10 +691,10 @@ function supplyWarehouseItemsForMachine(building,requirements){
    const amount=Math.min(remaining,available);
    if(amount<=0)continue;
    const moved=withdrawWarehouseToInventory(warehouseID,id,amount,true);
-   if(!moved)return {ok:false,shortages:[{itemID:id,quantity:remaining}]};
+   if(!moved){restoreItemTransaction(before);return {ok:false,shortages:[{itemID:id,quantity:remaining}],reason:"WAREHOUSE_TRANSFER_FAILED"}}
    remaining-=amount;
   }
-  if(remaining>0)return {ok:false,shortages:[{itemID:id,quantity:remaining}]};
+  if(remaining>0){restoreItemTransaction(before);return {ok:false,shortages:[{itemID:id,quantity:remaining}],reason:"WAREHOUSE_STOCK_CHANGED"}}
  }
  return {ok:true,items:Object.keys(deficits)};
 }
