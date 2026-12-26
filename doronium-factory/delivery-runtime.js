@@ -124,8 +124,22 @@ export function startDeliveryShipment(state, contractId, {
   if (typeof hasItems !== "function" || !hasItems(contract.requirements)) {
     return { ok: false, reason: "INSUFFICIENT_ITEMS", claimId };
   }
-  if (typeof takeItems !== "function" || !takeItems(contract.requirements, claimId)) {
-    return { ok: false, reason: "TRANSACTION_FAILED", claimId };
+  if (typeof takeItems !== "function") return { ok: false, reason: "TRANSACTION_FAILED", claimId };
+  const taken = takeItems(contract.requirements, claimId);
+  if (!taken) return { ok: false, reason: "TRANSACTION_FAILED", claimId };
+  const cargoMeta = {};
+  if (taken && typeof taken === "object") {
+    for (const itemID of Object.keys(contract.cargo)) {
+      const row = taken[itemID];
+      if (!row || !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) < safeTick(contract.cargo[itemID])) {
+        return { ok: false, reason: "CARGO_PROVENANCE_MISSING", claimId };
+      }
+      cargoMeta[itemID] = {
+        quality: Number(row.quality ?? 90), purity: Number(row.purity ?? 90),
+        synthetic: !!row.synthetic,
+        sourceStackIDs: Array.isArray(row.sourceStackIDs) ? [...new Set(row.sourceStackIDs.filter(id => typeof id === "string"))] : []
+      };
+    }
   }
 
   const departTick = safeTick(tick);
@@ -143,6 +157,7 @@ export function startDeliveryShipment(state, contractId, {
     arrivalTick: departTick + Math.max(1, Math.ceil(contract.transitTicks * route.transitMultiplier)),
     requirements: { ...contract.requirements },
     cargo: { ...contract.cargo },
+    cargoMeta,
     reward: contract.reward
   };
 
