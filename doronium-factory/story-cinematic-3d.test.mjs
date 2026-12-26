@@ -33,7 +33,7 @@ test("story runtime is connected without changing save state or the prologue's a
   assert.ok(runtime.includes("createDoroniumStoryCinematic"));
   assert.ok(runtime.includes("storyCinematic3D.setScene(storySceneIndex)"));
   assert.ok(runtime.includes("storyCinematic3D.setVisible(true)"));
-  assert.ok(runtime.includes("storyCinematic3D.setVisible(false)"));
+  assert.ok(runtime.includes("storyCinematic3D?.setVisible(false)"));
   assert.ok(page.includes('id="story-scene-art"'));
   assert.ok(page.includes("실시간 3D 시네마틱"));
   assert.ok(runtime.includes("THE FIRST DORONIUM"));
