@@ -18,7 +18,7 @@ import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, adva
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership } from "./ownership-runtime.js?v=1";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=2";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
@@ -664,18 +664,28 @@ function restoreItemTransaction(snapshot,building=null){
  markDirty();
 }
 function withdrawWarehouseToInventory(warehouseID,itemID,qty,quiet=false,allowStack=null){
- const before=captureItemTransaction();
- const result=withdrawWarehouseItems(S,warehouseID,itemID,qty,allowStack?{allowStack}:{});
- if(!result.ok){if(!quiet)toast(result.reason==="INSUFFICIENT_STOCK"?"창고 재고가 부족합니다.":"창고 출고에 실패했습니다.","warn");return false}
- for(const stack of result.stacks){
-  const added=addItem(stack.itemID,stack.quantity,{
-   quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic,
-   packaging:stack.packaging||null,sourceStackIDs:stack.sourceStackIDs||[]
-  },false,"WAREHOUSE:"+String(warehouseID));
-  if(!added){restoreItemTransaction(before);if(!quiet)toast("창고 출고 이력을 확정하지 못해 재고 이동을 취소했습니다.","warn");return false}
+ const sourceOwner="WAREHOUSE:"+String(warehouseID);
+ const moved=transferOwnershipAtomically({
+  runtime:S.runtime,itemID,quantity:qty,fromOwner:sourceOwner,toOwner:"INVENTORY",
+  reason:"WAREHOUSE_WITHDRAWAL",tick:S.tick,
+  snapshot:()=>captureItemTransaction(),
+  restore:before=>restoreItemTransaction(before),
+  withdraw:()=>withdrawWarehouseItems(S,warehouseID,itemID,qty,allowStack?{allowStack}:{}),
+  deposit:stack=>{
+   addItemStack(S,stack.itemID,stack.quantity,{
+    quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic,
+    packaging:stack.packaging||null,sourceStackIDs:stack.sourceStackIDs||[]
+   });
+   syncLegacyInventory(S);
+   return true;
+  }
+ });
+ if(!moved.ok){
+  if(!quiet)toast(moved.reason==="INSUFFICIENT_STOCK"?"창고 재고가 부족합니다.": "창고 출고를 원자적으로 완료하지 못해 이동을 취소했습니다.","warn");
+  return false;
  }
- if(!quiet)toast((RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID)+" "+fmt(result.withdrawn)+"개를 창고에서 회수했습니다.");
- markDirty();return result;
+ if(!quiet)toast((RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID)+" "+fmt(moved.transferred)+"개를 창고에서 회수했습니다.");
+ markDirty();return {ok:true,withdrawn:moved.transferred,stacks:moved.stacks,transfer:moved};
 }
 function supplyWarehouseItemsForMachine(building,requirements){
  const deficits={};
