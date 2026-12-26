@@ -1492,7 +1492,7 @@ function updateCarriedCargoAnchor(){
  body.x=playerMotion.x*32+forwardX*39;
  body.y=floor+Math.max(0,Math.floor(Number(S.player.floor)||0))*38+42+(Number(playerMotion.y)||0);
  body.z=playerMotion.z*32+forwardZ*39;
- body.angleY=Number(playerMotion.yaw)||0;
+ body.angleY=(Number(playerMotion.yaw)||0)+(Number(body.carryYawOffset)||0);
  body.vx=body.vy=body.vz=body.angularVelocityY=0;
  body.sleeping=false;body.sleepTime=0;
  return true;
@@ -1538,6 +1538,7 @@ function pickUpCargoCrate(bodyId){
  if(!body)return false;
  if(physics.carriedBodyId){toast("이미 화물 상자를 들고 있습니다. Z 키로 내려놓거나 Q 키로 던지세요.","warn");return false}
  if(!setCargoCarried(S.runtime,bodyId,true))return false;
+ body.carryYawOffset=(Number(body.angleY)||0)-(Number(playerMotion.yaw)||0);
  recordCustody(body.itemID,body.quantity,"GROUND_DROP","CARRIED","CRATE_PICKUP",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[]);
  updateCarriedCargoAnchor();syncCargoActionControls();markDirty();drawWorld();
  toast((RESOURCE[body.itemID]?.name||body.itemID)+" "+fmt(body.quantity)+"개 상자 운반 중 · Z 내려놓기 / Q 던지기 / R 회전");
@@ -1551,6 +1552,7 @@ function releaseCarriedCargo(throwForce=0){
  updateCarriedCargoAnchor();
  const forwardX=-Math.sin(playerMotion.yaw),forwardZ=-Math.cos(playerMotion.yaw);
  setCargoCarried(S.runtime,id,false);
+ body.carryYawOffset=0;
  body.owner="GROUND_DROP";
  if(throwForce>0){
   applyCargoImpulse(S.runtime,id,{x:forwardX*throwForce,y:Math.min(420,throwForce*.28),z:forwardZ*throwForce,angularY:throwForce*.12});
