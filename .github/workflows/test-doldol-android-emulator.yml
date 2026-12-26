@@ -27,7 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [33, 35]
+        include:
+          - api-level: 33
+            target: google_apis
+          - api-level: 35
+            target: google_apis_playstore
     steps:
       - name: Check out the tested source
         uses: actions/checkout@v4
@@ -56,9 +60,11 @@ jobs:
 
       - name: Install and test on Android Emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          ANDROID_API_LEVEL: ${{ matrix.api-level }}
         with:
           api-level: ${{ matrix.api-level }}
-          target: google_apis
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_5
           ram-size: 2048M
@@ -75,7 +81,10 @@ jobs:
           name: doldol-widget-runtime-api${{ matrix.api-level }}
           path: |
             doldol-widget-home-api${{ matrix.api-level }}.png
+            doldol-widget-failure-api${{ matrix.api-level }}.png
             doldol-widget-test-api${{ matrix.api-level }}.txt
             doldol-appwidget-api${{ matrix.api-level }}.txt
             doldol-logcat-api${{ matrix.api-level }}.txt
+            doldol-package-api${{ matrix.api-level }}.txt
+            doldol-activity-api${{ matrix.api-level }}.txt
           if-no-files-found: ignore
