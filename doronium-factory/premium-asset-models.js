@@ -17,11 +17,6 @@ function physical(THREE, color, metalness = 0.04, roughness = 0.34, extra = {}) 
   return new THREE.MeshPhysicalMaterial({ color, metalness, roughness, clearcoat: 0.3, clearcoatRoughness: 0.28, ...extra });
 }
 
-function mesh(parent, geometry, mat, position = [0, 0, 0], scale = [1, 1, 1], castShadow = true) {
-  const object = new (parent.constructor === Object ? Object : parent.constructor); // replaced below for groups by the supplied geometry factory
-  return object;
-}
-
 function addMesh(THREE, parent, geometry, mat, position = [0, 0, 0], scale = [1, 1, 1], castShadow = true) {
   const object = new THREE.Mesh(geometry, mat);
   object.position.set(position[0], position[1], position[2]);
@@ -347,8 +342,40 @@ const ITEM_COLORS = Object.freeze({
   wood: 0x986e49, stone: 0x88979d, ironOre: 0x9aa8b2, copperOre: 0xd28a5c,
   coal: 0x30373d, water: 0x53b6d2, quartz: 0x8ed9e5, goldOre: 0xe2bd62,
   diamond: 0xa4efff, ironPlate: 0xb8c6cb, wire: 0xd6a74e, circuit: 0x4ebca6,
-  doriMeat: 0xc45e68, doriFur: 0xd2a06d, enchantedDoriMeat: 0xe8a4a3
+  doriMeat: 0xc45e68, doriFur: 0xd2a06d, enchantedDoriMeat: 0xe8a4a3,
+  doronium_normal: 0x54c9e5, doronium_ultra: 0xa18eff, doronium_blue: 0x288ff0,
+  doronium_red: 0xf05a65, doronium_iron: 0x9aa9b7, doronium_orange: 0xffa344,
+  doronium_slightly_rusted: 0xb77a48, doronium_rusted: 0x81523d,
+  doronium_translucent: 0xc7f7ff, doronium_thermal_crystal: 0xff5937,
+  doronium_cold_crystal: 0x8feaff, doronium_black: 0x343044,
+  doronium_special_edition: 0xf4d66d, doronium_limited_edition: 0x55e1c3,
+  doronium_clear: 0xb7edf4, doronium_prismatic: 0x9b8dff, doronium_void: 0x382c60,
+  doronium_resonant: 0x6fdbc9, doronium_crystal: 0x7ed7ed
 });
+
+function createDoroniumGeometry(THREE, id) {
+  switch (id) {
+    case "doronium_blue": return new THREE.CylinderGeometry(1.25, 1.25, 3.8, 6, 3, false);
+    case "doronium_red": return new THREE.TetrahedronGeometry(2.4, 1);
+    case "doronium_iron": return new THREE.DodecahedronGeometry(2.15, 1);
+    case "doronium_orange": return new THREE.CylinderGeometry(0.8, 1.45, 3.9, 5, 2, false);
+    case "doronium_slightly_rusted": return new THREE.BoxGeometry(3.15, 3.15, 3.15, 2, 2, 2);
+    case "doronium_rusted": return new THREE.CylinderGeometry(0.9, 1.15, 3.3, 4, 2, false);
+    case "doronium_translucent":
+    case "doronium_clear": return new THREE.CylinderGeometry(0.3, 1.65, 3.9, 3, 3, false);
+    case "doronium_thermal_crystal": return new THREE.IcosahedronGeometry(2.15, 1);
+    case "doronium_cold_crystal": return new THREE.ConeGeometry(1.55, 4.3, 6, 3, false);
+    case "doronium_black":
+    case "doronium_void": return new THREE.DodecahedronGeometry(2.15, 2);
+    case "doronium_special_edition": return new THREE.TorusGeometry(1.55, 0.68, 16, 9);
+    case "doronium_limited_edition": return new THREE.TorusKnotGeometry(1.25, 0.48, 64, 12, 2, 3);
+    case "doronium_prismatic": return new THREE.OctahedronGeometry(2.25, 2);
+    case "doronium_resonant": return new THREE.TorusKnotGeometry(1.3, 0.38, 56, 10, 3, 5);
+    case "doronium_crystal": return new THREE.IcosahedronGeometry(2.15, 2);
+    case "doronium_ultra": return new THREE.OctahedronGeometry(2.3, 2);
+    default: return new THREE.OctahedronGeometry(2.15, 1);
+  }
+}
 
 export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
   const id = String(itemID || "unknown");
@@ -362,7 +389,8 @@ export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
   const light = physical(THREE, 0xeaf7f6, 0.05, 0.18, { transparent: true, opacity: 0.8 });
 
   if (id.startsWith("doronium_") || id === "infinity") {
-    const crystal = new THREE.Mesh(id === "infinity" ? new THREE.TorusKnotGeometry(1.65, 0.46, 64, 12, 2, 3) : new THREE.IcosahedronGeometry(2.0, 2), physical(THREE, color, 0.24, 0.12, { transmission: 0.18, emissive: color, emissiveIntensity: 0.26, clearcoat: 1 }));
+    const glassCrystal = id === "doronium_translucent" || id === "doronium_clear" || id === "doronium_cold_crystal";
+    const crystal = new THREE.Mesh(id === "infinity" ? new THREE.TorusKnotGeometry(1.65, 0.46, 64, 12, 2, 3) : createDoroniumGeometry(THREE, id), physical(THREE, color, 0.24, glassCrystal ? 0.075 : 0.15, { transmission: glassCrystal ? 0.78 : 0.18, transparent: glassCrystal, opacity: glassCrystal ? 0.82 : 1, emissive: color, emissiveIntensity: 0.26, clearcoat: 1 }));
     crystal.scale.set(1.0, 1.45, 0.95);
     crystal.castShadow = true;
     root.add(crystal);
@@ -386,6 +414,38 @@ export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
       leaf.rotation.z = (i - 1) * 0.3;
     }
     if (id === "enchantedDoriMeat") addRing(THREE, root, gold, [0, 0, 0], 3.1, 0.15, 32, [0.2, 0.2, 0]);
+  } else if (id === "doriFur") {
+    // Soft fiber spool with layered strands rather than a generic inventory cube.
+    addCylinder(THREE, root, dark, [0, 0, 0], 1.15, 1.15, 2.7, 24);
+    addRing(THREE, root, gold, [0, 1.45, 0], 1.42, 0.2, 32, [0, 0, 0]);
+    addRing(THREE, root, gold, [0, -1.45, 0], 1.42, 0.2, 32, [0, 0, 0]);
+    for (let i = 0; i < 8; i++) {
+      const strand = addRing(THREE, root, accent, [0, -0.9 + i * 0.25, 0], 1.3 + Math.sin(i) * 0.06, 0.16, 32, [Math.PI / 2, i * 0.12, 0]);
+      strand.rotation.z = i * 0.15;
+    }
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI * 2 / 10;
+      addSphere(THREE, root, accent, [Math.cos(angle) * 1.26, Math.sin(angle * 2) * 0.55, Math.sin(angle) * 1.26], [0.42, 0.6, 0.42], 16, 10);
+    }
+  } else if (id.startsWith("pack")) {
+    const stage = Math.max(1, Math.min(3, Number(id.match(/^pack([1-3])/)?.[1]) || 1));
+    const crate = material(THREE, stage === 1 ? 0x8b6a43 : stage === 2 ? 0x496f84 : 0xc5a45c, 0.28, 0.58);
+    addBox(THREE, root, crate, [0, 0, 0], [4.0, 3.5, 3.6]);
+    for (const x of [-1.8, 1.8]) addBox(THREE, root, gold, [x, 0, 1.88], [0.24, 3.6, 0.14]);
+    for (const y of [-1.35, 0, 1.35]) addBox(THREE, root, steel, [0, y, 1.94], [3.4, 0.16, 0.12]);
+    addBox(THREE, root, accent, [0, 0, 2.08], [1.15 + stage * 0.18, 1.15 + stage * 0.18, 0.18]);
+    addRing(THREE, root, gold, [0, 0, 0], 2.65, 0.12 + stage * 0.03, 32);
+    for (let i = 0; i < 4 + stage; i++) addBox(THREE, root, dark, [-1.4 + i * 0.55, 1.65, -1.75], [0.18, 0.28, 0.18]);
+  } else if (id.startsWith("machine_") || id.startsWith("catalog_")) {
+    const caseMat = material(THREE, color, 0.68, 0.34);
+    addBox(THREE, root, dark, [0, -0.2, 0], [3.8, 2.9, 3.2]);
+    addBox(THREE, root, caseMat, [0, 1.4, 0], [3.25, 0.5, 2.9]);
+    addRing(THREE, root, gold, [0, 0, 1.65], 0.82, 0.16, 28);
+    addCylinder(THREE, root, steel, [0, 0, 0], 0.58, 0.58, 2.5, 20);
+    for (const x of [-1.45, 1.45]) {
+      addCylinder(THREE, root, accent, [x, -0.1, 1.75], 0.25, 0.25, 1.0, 12);
+      addSphere(THREE, root, gold, [x, 0.75, 1.75], [0.32, 0.32, 0.32], 14, 10);
+    }
   } else if (id === "wire") {
     addRing(THREE, root, gold, [0, 0, 0], 1.75, 0.36, 40);
     addRing(THREE, root, accent, [0, 0.25, 0], 1.36, 0.28, 40);
