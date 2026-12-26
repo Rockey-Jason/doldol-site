@@ -783,8 +783,10 @@ try {
   const fusionSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.prepareFusionTest());
   assert.ok(fusionSetup.power.gen >= 5000 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have at least 5 MW generation");
   assert.equal(fusionSetup.readiness.passed, true, "The Fusion test rig must pass the transformer, battery, sensor and cooling interlocks: " + fusionSetup.readiness.failures.join(" / "));
-  assert.ok(Object.values(fusionSetup.warehouseStock).every(value => value === 100), "All fifteen eligible Doronium variants must begin in the independent warehouse ledger");
-  assert.ok(Object.values(fusionSetup.stock).every(value => value === 0), "The fusion fixture must not pre-load the player inventory");
+  assert.equal(fusionSetup.stock.doronium_normal, 40, "A partial first variant must be sourced from player inventory");
+  assert.equal(fusionSetup.warehouseStock.doronium_normal, 60, "The remaining first-variant quantity must be sourced from warehouse stock");
+  assert.ok(Object.entries(fusionSetup.warehouseStock).filter(([id]) => id !== "doronium_normal").every(([,value]) => value === 100), "The other fourteen eligible Doronium variants must begin in independent warehouse stock");
+  assert.ok(Object.entries(fusionSetup.stock).filter(([id]) => id !== "doronium_normal").every(([,value]) => value === 0), "Only the first variant may be pre-loaded in player inventory");
   await openPanel(desktop, "factory");
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
