@@ -126,7 +126,22 @@ export function reserveFusionInputs(state, itemIDs) {
   }
 
   const requirements = Object.fromEntries(itemIDs.map(id => [id, FUSION_INPUT_COUNT]));
-  const reservationIDs = reserveItemBatch(state, requirements, FUSION_RESERVATION_OWNER);
+  const runtime = ensureItemStacks(state);
+  const originalOrder = [...runtime.itemStacks];
+  const manifest = new Set(itemIDs);
+  // Reserve eligible natural stacks first. A low-grade stack earlier in the
+  // inventory must not cause rejection when sufficient eligible stock exists.
+  runtime.itemStacks = [...originalOrder].sort((a, b) => {
+    const eligible = stack => manifest.has(stack?.itemID) && Number(stack?.quality) >= 90
+      && Number(stack?.purity) >= 90 && stack?.synthetic !== true ? 0 : 1;
+    return eligible(a) - eligible(b);
+  });
+  let reservationIDs;
+  try {
+    reservationIDs = reserveItemBatch(state, requirements, FUSION_RESERVATION_OWNER);
+  } finally {
+    runtime.itemStacks = originalOrder;
+  }
   if (!reservationIDs || reservationIDs.length !== FUSION_VARIANT_COUNT) {
     return { ok: false, reason: "INSUFFICIENT_OR_RESERVED_INPUTS", reservationIDs: [] };
   }
