@@ -140,6 +140,7 @@ function applyGround(body, floorY) {
   if (bottom >= floorY) return;
   body.y = floorY + body.halfY;
   if (body.vy < 0) body.vy = -body.vy * body.restitution;
+  if (Math.abs(body.vy) < 0.9) body.vy = 0;
   const damping = Math.max(0, 1 - body.friction * 5.5 * CARGO_PHYSICS_STEP);
   body.vx *= damping;
   body.vz *= damping;
@@ -164,8 +165,8 @@ function resolveAabb(body, collider, iterations = 1) {
   const overlapZ = body.halfZ + Math.max(0, finite(collider.halfZ)) - Math.abs(dz);
   if (overlapX <= 0 || overlapY <= 0 || overlapZ <= 0) return false;
   let axis = "x", penetration = overlapX, sign = dx >= 0 ? 1 : -1;
-  if (overlapY < penetration) { axis = "y"; penetration = overlapY; sign = dy >= 0 ? 1 : -1; }
-  if (overlapZ < penetration) { axis = "z"; penetration = overlapZ; sign = dz >= 0 ? 1 : -1; }
+  if (overlapY <= penetration) { axis = "y"; penetration = overlapY; sign = dy >= 0 ? 1 : -1; }
+  if (overlapZ < penetration && overlapZ < overlapY) { axis = "z"; penetration = overlapZ; sign = dz >= 0 ? 1 : -1; }
   body[axis] += sign * Math.max(0, penetration - 0.002) * iterations;
   const velocityKey = "v" + axis, velocity = body[velocityKey];
   if (velocity * sign < 0) body[velocityKey] = -velocity * Math.min(body.restitution, clamp(finite(collider.restitution, 0.08), 0, 0.65));
