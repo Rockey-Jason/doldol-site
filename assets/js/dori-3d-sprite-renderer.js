@@ -191,7 +191,6 @@ function ensureInitialized() {
     const floorGlow = new THREE.PointLight(0x54c9e5, 1.15, 75, 2);
     floorGlow.position.set(0, 3, 20);
     scene.add(floorGlow);
-    for (const kind of DORI_3D_SHARED_MODELS) buildModel(kind, scene);
     window.dispatchEvent(new CustomEvent("dori-3d-ready"));
     return true;
   }).catch(error => {
@@ -249,8 +248,8 @@ function updateModel(kind, time, options = {}) {
 }
 
 function renderKind(kind, time, options = {}) {
-  const root = models.get(kind);
-  if (!renderer || !root) return false;
+  if (!renderer || !scene || !DORI_3D_SHARED_MODELS.includes(kind)) return false;
+  const root = models.get(kind) || buildModel(kind, scene);
   for (const group of models.values()) group.visible = false;
   root.visible = true;
   updateModel(kind, time, options);
@@ -259,7 +258,7 @@ function renderKind(kind, time, options = {}) {
 }
 
 function drawTo2D(ctx, kind, x, y, width, height, options = {}) {
-  if (!ctx || !renderer || !models.has(kind)) return false;
+  if (!ctx || !renderer || !DORI_3D_SHARED_MODELS.includes(kind)) return false;
   const now = performance.now();
   const minimumInterval = options.lowQuality ? 65 : 32;
   if (now - last2DRenderAt >= minimumInterval || last2DRenderAt === 0) {
@@ -283,11 +282,12 @@ function mount(target, kind = "coin") {
   mountedModel = DORI_3D_SHARED_MODELS.includes(kind) ? kind : "coin";
   target.dataset.dori3dMounted = "true";
   target.classList.add("dori-3d-model-mounted");
-  target.style.position = target.style.position || "relative";
+  if (getComputedStyle(target).position === "static") target.style.position = "relative";
   return ensureInitialized().then(ok => {
     if (!ok || mountedTarget !== target) return false;
     if (renderer.domElement.parentElement !== target) target.appendChild(renderer.domElement);
     renderer.domElement.classList.add("dori-3d-model-canvas");
+    renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;";
     renderer.domElement.setAttribute("aria-hidden", "true");
     resizeMounted();
     if (typeof ResizeObserver !== "undefined") {
