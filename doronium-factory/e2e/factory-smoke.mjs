@@ -671,18 +671,22 @@ try {
   assert.equal(cargoFlow.thrown, true, "The carried crate must support an impulse-driven throw");
   assert.ok(cargoFlow.throwSpeed > 0, "Throwing a crate must apply a real velocity impulse");
   assert.equal(cargoFlow.inserted, true, "The carried crate must insert into an adjacent warehouse");
+  assert.equal(cargoFlow.warehouseBeforeWithdrawal, 3, "The physical cargo insertion must credit warehouse stock exactly once");
+  assert.equal(cargoFlow.withdrawn, true, "The warehouse must support an atomic partial withdrawal back to inventory");
+  assert.equal(cargoFlow.warehouseWithdrawalRecorded, true, "The warehouse withdrawal must append a custody event for the exact quantity");
   assert.equal(cargoFlow.physicsBackend, "rapier-3d", "Desktop production, pickup and delivery must use the real Rapier 3D backend");
   assert.equal(cargoFlow.remainingBodies, 0, "Transferred cargo must no longer exist as a world crate");
   assert.equal(cargoFlow.carriedBodyId, null, "A successful warehouse transfer must clear the carried slot");
-  assert.equal(cargoFlow.inventoryIronPlate, 0, "A warehouse deposit must not silently return cargo to player inventory");
-  assert.equal(cargoFlow.warehouseIronPlate, 3, "A warehouse deposit must enter the independent warehouse stock ledger");
+  assert.equal(cargoFlow.inventoryIronPlate, 2, "The atomic warehouse withdrawal must credit exactly two units to inventory");
+  assert.equal(cargoFlow.warehouseIronPlate, 1, "The partial warehouse withdrawal must leave the remaining unit in warehouse stock");
   assert.ok(cargoFlow.warehouseUsed > 0, "A warehouse deposit must consume persistent warehouse capacity");
   assert.equal(cargoFlow.quality, 96, "The physical transport loop must preserve item quality");
   assert.equal(cargoFlow.purity, 95, "The physical transport loop must preserve item purity");
   assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
   assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
   assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
-  assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The final cargo item must reside in the independent warehouse ownership domain");
+  assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The remaining unit must reside in the independent warehouse ownership domain");
+  assert.equal(cargoFlow.ownershipDomains.INVENTORY, 1, "The withdrawn units must reside in the independent inventory ownership domain");
 
   const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
   assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
