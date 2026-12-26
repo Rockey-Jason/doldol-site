@@ -56,8 +56,8 @@ test("machine output routed into an input records the actual output-to-input own
  const map=new Map([["0,0",machine],["1,0",receiver]]);
  const result=transferConveyorItems({buildings:[machine,receiver],getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:()=>false,directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],deltaSeconds:.1,acceptItem:()=>true});
  assert.equal(result.outputMoves,1);
- assert.equal(result.transfers[0].fromOwner,"BUILDING_OUTPUT:smelter-1");
- assert.equal(result.transfers[0].toOwner,"BUILDING_INPUT:assembler-1");
+ assert.equal(result.transfers[0].fromOwner,"MACHINE_OUTPUT:smelter-1");
+ assert.equal(result.transfers[0].toOwner,"MACHINE_INPUT:assembler-1");
  assert.equal(machine.output,null);
 });
 
