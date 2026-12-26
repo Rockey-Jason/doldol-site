@@ -343,18 +343,21 @@ const ITEM_COLORS = Object.freeze({
   coal: 0x30373d, water: 0x53b6d2, quartz: 0x8ed9e5, goldOre: 0xe2bd62,
   diamond: 0xa4efff, ironPlate: 0xb8c6cb, wire: 0xd6a74e, circuit: 0x4ebca6,
   doriMeat: 0xc45e68, doriFur: 0xd2a06d, enchantedDoriMeat: 0xe8a4a3,
-  doronium_normal: 0x54c9e5, doronium_ultra: 0xa18eff, doronium_blue: 0x288ff0,
+  doronium_normal: 0x54c9e5, doronium_yellow: 0xf3d05d, doronium_ultra: 0xa18eff, doronium_blue: 0x288ff0,
   doronium_red: 0xf05a65, doronium_iron: 0x9aa9b7, doronium_orange: 0xffa344,
   doronium_slightly_rusted: 0xb77a48, doronium_rusted: 0x81523d,
   doronium_translucent: 0xc7f7ff, doronium_thermal_crystal: 0xff5937,
   doronium_cold_crystal: 0x8feaff, doronium_black: 0x343044,
   doronium_special_edition: 0xf4d66d, doronium_limited_edition: 0x55e1c3,
   doronium_clear: 0xb7edf4, doronium_prismatic: 0x9b8dff, doronium_void: 0x382c60,
+  doronium_thermal: 0xff6e45, doronium_cold: 0x83dfff, doronium_special: 0xf7d36d, doronium_limited: 0x56dfc0,
   doronium_resonant: 0x6fdbc9, doronium_crystal: 0x7ed7ed
 });
 
 function createDoroniumGeometry(THREE, id) {
   switch (id) {
+    case "doronium_normal": return new THREE.OctahedronGeometry(2.15, 1);
+    case "doronium_yellow": return new THREE.ConeGeometry(1.55, 4.4, 6, 3, false);
     case "doronium_blue": return new THREE.CylinderGeometry(1.25, 1.25, 3.8, 6, 3, false);
     case "doronium_red": return new THREE.TetrahedronGeometry(2.4, 1);
     case "doronium_iron": return new THREE.DodecahedronGeometry(2.15, 1);
@@ -363,12 +366,16 @@ function createDoroniumGeometry(THREE, id) {
     case "doronium_rusted": return new THREE.CylinderGeometry(0.9, 1.15, 3.3, 4, 2, false);
     case "doronium_translucent":
     case "doronium_clear": return new THREE.CylinderGeometry(0.3, 1.65, 3.9, 3, 3, false);
-    case "doronium_thermal_crystal": return new THREE.IcosahedronGeometry(2.15, 1);
-    case "doronium_cold_crystal": return new THREE.ConeGeometry(1.55, 4.3, 6, 3, false);
+    case "doronium_thermal_crystal":
+    case "doronium_thermal": return new THREE.IcosahedronGeometry(2.15, 1);
+    case "doronium_cold_crystal":
+    case "doronium_cold": return new THREE.ConeGeometry(1.55, 4.3, 6, 3, false);
     case "doronium_black":
     case "doronium_void": return new THREE.DodecahedronGeometry(2.15, 2);
-    case "doronium_special_edition": return new THREE.TorusGeometry(1.55, 0.68, 16, 9);
-    case "doronium_limited_edition": return new THREE.TorusKnotGeometry(1.25, 0.48, 64, 12, 2, 3);
+    case "doronium_special_edition":
+    case "doronium_special": return new THREE.TorusGeometry(1.55, 0.68, 16, 9);
+    case "doronium_limited_edition":
+    case "doronium_limited": return new THREE.TorusKnotGeometry(1.25, 0.48, 64, 12, 2, 3);
     case "doronium_prismatic": return new THREE.OctahedronGeometry(2.25, 2);
     case "doronium_resonant": return new THREE.TorusKnotGeometry(1.3, 0.38, 56, 10, 3, 5);
     case "doronium_crystal": return new THREE.IcosahedronGeometry(2.15, 2);
