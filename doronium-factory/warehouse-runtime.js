@@ -1,0 +1,199 @@
+/* DORONIUM FACTORY — authoritative per-building warehouse storage.
+ * Warehouse stacks are a distinct item owner; deposits never silently return
+ * cargo to the player's inventory. All quantity mutations are preflighted.
+ */
+export const WAREHOUSE_STORAGE_SCHEMA_VERSION = 1;
+export const WAREHOUSE_ITEM_STACK_LIMIT = 5000;
+export const WAREHOUSE_CAPACITY_BY_TYPE = Object.freeze({ storage: 5000, warehouse: 50000 });
+
+const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+const quantity = value => Number.isSafeInteger(Number(value)) ? Math.max(0, Number(value)) : 0;
+const clone = value => typeof structuredClone === "function" ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+
+export function createWarehouseStorageState() {
+  return { schemaVersion: WAREHOUSE_STORAGE_SCHEMA_VERSION, nextStackId: 1, warehouses: {} };
+}
+
+export function ensureWarehouseStorageState(state) {
+  if (!state || typeof state !== "object") throw new TypeError("Game state is required");
+  if (!state.warehouseStorage || typeof state.warehouseStorage !== "object") state.warehouseStorage = createWarehouseStorageState();
+  const root = state.warehouseStorage;
+  root.schemaVersion = WAREHOUSE_STORAGE_SCHEMA_VERSION;
+  root.nextStackId = Math.max(1, Math.floor(finite(root.nextStackId, 1)));
+  if (!root.warehouses || typeof root.warehouses !== "object" || Array.isArray(root.warehouses)) root.warehouses = {};
+  return root;
+}
+
+function defaultCapacity(buildingType) {
+  return WAREHOUSE_CAPACITY_BY_TYPE[buildingType] || WAREHOUSE_CAPACITY_BY_TYPE.storage;
+}
+
+export function ensureWarehouse(state, warehouseID, buildingType = "storage", capacity = null) {
+  const id = String(warehouseID || "");
+  if (!id) throw new TypeError("Warehouse ID is required");
+  const root = ensureWarehouseStorageState(state);
+  const resolvedCapacity = Math.max(1, Math.floor(finite(capacity, defaultCapacity(buildingType))));
+  let warehouse = root.warehouses[id];
+  if (!warehouse || typeof warehouse !== "object") {
+    warehouse = root.warehouses[id] = {
+      warehouseID: id,
+      buildingType: String(buildingType || "storage"),
+      capacity: resolvedCapacity,
+      stacks: [],
+      createdTick: Math.max(0, Math.floor(finite(state.tick)))
+    };
+  }
+  warehouse.warehouseID = id;
+  warehouse.buildingType = String(buildingType || warehouse.buildingType || "storage");
+  warehouse.capacity = Math.max(1, Math.floor(finite(warehouse.capacity, resolvedCapacity)));
+  if (capacity !== null && capacity !== undefined) warehouse.capacity = resolvedCapacity;
+  if (!Array.isArray(warehouse.stacks)) warehouse.stacks = [];
+  return warehouse;
+}
+
+export function warehouseUsedCapacity(warehouse) {
+  return (Array.isArray(warehouse?.stacks) ? warehouse.stacks : [])
+    .reduce((sum, stack) => sum + quantity(stack?.quantity), 0);
+}
+
+export function warehouseItemCount(state, warehouseID, itemID) {
+  const root = ensureWarehouseStorageState(state);
+  const warehouse = root.warehouses[String(warehouseID || "")];
+  return (warehouse?.stacks || []).filter(stack => stack.itemID === String(itemID || ""))
+    .reduce((sum, stack) => sum + quantity(stack.quantity), 0);
+}
+
+export function warehouseTotals(state, warehouseID = null) {
+  const root = ensureWarehouseStorageState(state);
+  const selected = warehouseID === null
+    ? Object.entries(root.warehouses)
+    : [[String(warehouseID), root.warehouses[String(warehouseID)]]];
+  const totals = {};
+  for (const [, warehouse] of selected) for (const stack of warehouse?.stacks || []) {
+    if (!stack?.itemID) continue;
+    totals[stack.itemID] = (totals[stack.itemID] || 0) + quantity(stack.quantity);
+  }
+  return totals;
+}
+
+function normalizedMeta(meta = {}) {
+  return {
+    quality: Math.max(0, Math.min(100, finite(meta.quality, 90))),
+    purity: Math.max(0, Math.min(100, finite(meta.purity, 90))),
+    synthetic: !!meta.synthetic,
+    packaging: meta.packaging && typeof meta.packaging === "object" ? clone(meta.packaging) : null,
+    sourceStackIDs: Array.isArray(meta.sourceStackIDs)
+      ? [...new Set(meta.sourceStackIDs.filter(id => typeof id === "string" && id.length > 0))].slice(0, 64)
+      : []
+  };
+}
+
+export function depositWarehousePayload(state, warehouseID, payload, options = {}) {
+  const itemID = String(payload?.id || payload?.itemID || "");
+  const qty = quantity(payload?.qty ?? payload?.quantity);
+  if (!itemID || qty <= 0) return { ok: false, reason: "INVALID_PAYLOAD", accepted: 0 };
+  const warehouse = ensureWarehouse(state, warehouseID, options.buildingType || "storage", options.capacity);
+  const used = warehouseUsedCapacity(warehouse);
+  const remainingCapacity = Math.max(0, warehouse.capacity - used);
+  if (qty > remainingCapacity) return { ok: false, reason: "WAREHOUSE_FULL", accepted: 0, used, capacity: warehouse.capacity, requested: qty };
+
+  const meta = normalizedMeta(payload?.meta || {});
+  const sourceStackID = typeof payload?.stackID === "string" ? payload.stackID : null;
+  if (sourceStackID && !meta.sourceStackIDs.includes(sourceStackID)) meta.sourceStackIDs.push(sourceStackID);
+  const created = [];
+  let remaining = qty;
+  while (remaining > 0) {
+    const take = Math.min(WAREHOUSE_ITEM_STACK_LIMIT, remaining);
+    const stackID = "WH-" + warehouseID + "-" + state.warehouseStorage.nextStackId++;
+    const stack = {
+      stackID, itemID, quantity: take,
+      quality: meta.quality, purity: meta.purity, synthetic: meta.synthetic,
+      packaging: meta.packaging ? clone(meta.packaging) : null,
+      sourceStackIDs: [...meta.sourceStackIDs],
+      createdTick: Math.max(0, Math.floor(finite(state.tick))),
+      lastMovedTick: Math.max(0, Math.floor(finite(state.tick)))
+    };
+    warehouse.stacks.push(stack);
+    created.push(clone(stack));
+    remaining -= take;
+  }
+  return { ok: true, accepted: qty, used: used + qty, capacity: warehouse.capacity, stacks: created };
+}
+
+export function withdrawWarehouseItems(state, warehouseID, itemID, requestedQuantity) {
+  const id = String(warehouseID || ""), targetItemID = String(itemID || "");
+  const requested = quantity(requestedQuantity);
+  if (!id || !targetItemID || requested <= 0) return { ok: false, reason: "INVALID_REQUEST", withdrawn: 0, stacks: [] };
+  const root = ensureWarehouseStorageState(state);
+  const warehouse = root.warehouses[id];
+  if (!warehouse) return { ok: false, reason: "WAREHOUSE_NOT_FOUND", withdrawn: 0, stacks: [] };
+  const available = warehouseItemCount(state, id, targetItemID);
+  if (available < requested) return { ok: false, reason: "INSUFFICIENT_STOCK", withdrawn: 0, available, requested, stacks: [] };
+
+  let remaining = requested;
+  const removed = [];
+  const nextStacks = [];
+  for (const stack of warehouse.stacks) {
+    if (stack.itemID !== targetItemID || remaining <= 0) {
+      nextStacks.push(stack);
+      continue;
+    }
+    const take = Math.min(quantity(stack.quantity), remaining);
+    if (take > 0) {
+      removed.push({ ...clone(stack), quantity: take });
+      stack.quantity -= take;
+      remaining -= take;
+      if (stack.quantity > 0) nextStacks.push(stack);
+    } else nextStacks.push(stack);
+  }
+  if (remaining !== 0) return { ok: false, reason: "WAREHOUSE_LEDGER_INCONSISTENT", withdrawn: 0, stacks: [] };
+  warehouse.stacks = nextStacks;
+  for (const stack of removed) stack.withdrawnTick = Math.max(0, Math.floor(finite(state.tick)));
+  return { ok: true, withdrawn: requested, stacks: removed, remaining: warehouseItemCount(state, id, targetItemID) };
+}
+
+export function listWarehouseStacks(state, warehouseID) {
+  const root = ensureWarehouseStorageState(state);
+  const warehouse = root.warehouses[String(warehouseID || "")];
+  if (!warehouse) return [];
+  return warehouse.stacks.map(stack => clone(stack)).sort((a, b) =>
+    a.itemID.localeCompare(b.itemID) || a.stackID.localeCompare(b.stackID)
+  );
+}
+
+export function validateWarehouseStorage(state) {
+  const root = ensureWarehouseStorageState(state), errors = [], ids = new Set();
+  if (root.schemaVersion !== WAREHOUSE_STORAGE_SCHEMA_VERSION) errors.push("unsupported-warehouse-schema");
+  if (!Number.isSafeInteger(root.nextStackId) || root.nextStackId < 1) errors.push("invalid-warehouse-stack-counter");
+  for (const [warehouseID, warehouse] of Object.entries(root.warehouses)) {
+    if (!warehouse || typeof warehouse !== "object" || warehouse.warehouseID !== warehouseID) {
+      errors.push("invalid-warehouse:" + warehouseID);
+      continue;
+    }
+    if (!Number.isSafeInteger(warehouse.capacity) || warehouse.capacity <= 0) errors.push("invalid-warehouse-capacity:" + warehouseID);
+    if (!Array.isArray(warehouse.stacks)) { errors.push("invalid-warehouse-stacks:" + warehouseID); continue; }
+    let used = 0;
+    for (const stack of warehouse.stacks) {
+      if (!stack?.stackID || ids.has(stack.stackID)) errors.push("duplicate-or-missing-warehouse-stack-id:" + String(stack?.stackID || ""));
+      ids.add(stack?.stackID);
+      if (!stack?.itemID || !Number.isSafeInteger(stack.quantity) || stack.quantity <= 0 || stack.quantity > WAREHOUSE_ITEM_STACK_LIMIT) {
+        errors.push("invalid-warehouse-stack:" + String(stack?.stackID || ""));
+      } else used += stack.quantity;
+      for (const field of ["quality", "purity"]) if (!Number.isFinite(Number(stack?.[field])) || Number(stack[field]) < 0 || Number(stack[field]) > 100) {
+        errors.push("invalid-warehouse-" + field + ":" + String(stack?.stackID || ""));
+      }
+    }
+    if (used > warehouse.capacity) errors.push("warehouse-capacity-exceeded:" + warehouseID);
+  }
+  const maxID = [...ids].reduce((max, id) => {
+    const match = /-(\d+)$/.exec(id);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  if (root.nextStackId <= maxID) errors.push("warehouse-stack-counter-not-advanced");
+  return {
+    valid: errors.length === 0, errors,
+    warehouseCount: Object.keys(root.warehouses).length,
+    stackCount: Object.values(root.warehouses).reduce((sum, row) => sum + (Array.isArray(row?.stacks) ? row.stacks.length : 0), 0),
+    totalQuantity: Object.values(warehouseTotals(state)).reduce((sum, amount) => sum + amount, 0)
+  };
+}
