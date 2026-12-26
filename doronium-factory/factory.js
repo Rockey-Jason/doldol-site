@@ -2362,7 +2362,51 @@ function tickMergerBuffers(){
   markDirty();
  }
 }
+function resolveFactoryLogisticsOwnership(target,item,source){
+ const type=String(target?.type||""),uid=String(target?.uid||type);
+ const fromOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"BUILDING_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
+ let toOwner="BUILDING_INPUT:"+uid,custodyRecorded=false,reason="CONVEYOR_TRANSFER";
+ if(type==="storage"||type==="warehouse"){toOwner="WAREHOUSE:"+uid;custodyRecorded=true;reason="WAREHOUSE_DEPOSIT"}
+ else if(type==="catalog_merger"){toOwner="MERGER_QUEUE:"+uid;reason="MERGER_ENQUEUE"}
+ else if(type==="market"){toOwner="MARKET_SETTLEMENT:"+uid;reason="MARKET_SETTLEMENT"}
+ else if(type==="catalog_shipping_center"){toOwner="SHIPPING_CENTER:"+uid;reason="SHIPPING_CENTER_ACCEPT"}
+ else if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
+  const threshold=type==="catalog_auto_quality_checker"?92:80;
+  const passes=Number(item?.meta?.quality??90)>=threshold&&Number(item?.meta?.purity??90)>=threshold;
+  if(passes){toOwner="BUILDING_OUTPUT:"+uid;reason="QUALITY_PASS"}
+  else{toOwner="INVENTORY";custodyRecorded=true;reason="QUALITY_REJECT"}
+ }else if(["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"].includes(type)){
+  if((target.liftDirection||"down")==="up"){toOwner="INVENTORY";custodyRecorded=true;reason="ELEVATOR_TO_INVENTORY"}
+  else{toOwner="MINE_ELEVATOR:"+String(clamp(Number(target.liftLevel)||1,1,MINE_LEVELS));reason="ELEVATOR_TO_MINE_BUFFER"}
+ }else if(["catalog_sorter","catalog_distributor","catalog_magnetic_inserter"].includes(type)){
+  toOwner="BUILDING_OUTPUT:"+uid;reason="LOGISTICS_ROUTING_BUFFER"
+ }
+ return {fromOwner,toOwner,custodyRecorded,reason};
+}
 function tickBelts(dt){
+ // Audit once at the simulation boundary; every transfer below uses the
+ // constant-time preflight against this verified journal for this tick.
+ const audit=validateCustodyLedger(S.runtime);
+ const ledger=S.runtime?.custodyLedger;
+ if(!audit.valid||!ledger||!Number.isSafeInteger(ledger.nextEventID)||ledger.nextEventID>=Number.MAX_SAFE_INTEGER-Math.max(1,S.buildings.length*2)){
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   console.error("Conveyor transfer halted: custody journal is invalid or exhausted.",audit.errors);
+   if(!E2E_MODE)toast("아이템 이동 기록을 검증하지 못해 컨베이어를 안전 정지했습니다.","warn");
+  }
+  return {beltMoves:0,outputMoves:0,transfers:[],blocked:true};
+ }
+ const canTransfer=({item,fromOwner,toOwner})=>canRecordCustodyTransfer(S.runtime,{
+  itemID:item?.id,quantity:item?.qty,fromOwner,toOwner,journalKnownValid:true
+ });
+ const acceptItem=(target,item,source)=>{
+  const route=resolveFactoryLogisticsOwnership(target,item,source);
+  if(!canRecordCustodyTransfer(S.runtime,{
+   itemID:item?.id,quantity:item?.qty,fromOwner:route.fromOwner,toOwner:route.toOwner,journalKnownValid:true
+  }))return false;
+  const accepted=acceptFactoryLogisticsItem(target,item,source);
+  return accepted?route:false;
+ };
  const moved=transferConveyorItems({
   buildings:S.buildings,
   getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
@@ -2370,10 +2414,20 @@ function tickBelts(dt){
   directions:DIRS,
   deltaSeconds:dt,
   getBeltSpeed:b=>Number(b.conveyorSpeed)||Number(buildingDef(b.type)?.conveyorSpeed)||1,
-  acceptItem:(target,item,source)=>acceptFactoryLogisticsItem(target,item,source)
+  canTransfer,
+  acceptItem
  });
- for(const transfer of moved.transfers||[])recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,{},transfer.sourceStackIDs||[]);
+ for(const transfer of moved.transfers||[]){
+  if(transfer.custodyRecorded)continue;
+  if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,{},transfer.sourceStackIDs||[])){
+   console.error("Committed conveyor transfer is missing a custody event.",transfer);
+   S.runtime.custodyTransferIntegrityError=true;
+   markDirty();
+   return {...moved,integrityError:true};
+  }
+ }
  if(moved.beltMoves||moved.outputMoves)markDirty();
+ return moved;
 }
 
 function tick(dt){
