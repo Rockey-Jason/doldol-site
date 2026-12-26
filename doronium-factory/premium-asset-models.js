@@ -384,11 +384,31 @@ function createDoroniumGeometry(THREE, id) {
   }
 }
 
+function resolveItemColor(id) {
+  if (ITEM_COLORS[id] !== undefined) return ITEM_COLORS[id];
+  const key = String(id).toLowerCase();
+  if (key.startsWith("molten")) return 0xff963f;
+  if (key.includes("wood") || key.includes("bark")) return 0x9b704b;
+  if (key.includes("iron") || key.includes("steel") || key.includes("screw")) return 0xaebdc4;
+  if (key.includes("copper") || key.includes("rubber") || key.includes("bronze")) return 0xc77b4c;
+  if (key.includes("gold") || key.includes("yellow")) return 0xe7bf5a;
+  if (key.includes("nickel") || key.includes("aluminum") || key.includes("silver")) return 0xbfcbd1;
+  if (key.includes("lead") || key.includes("coal") || key.includes("carbon")) return 0x4b565d;
+  if (key.includes("chromium") || key.includes("magnet")) return 0x7e9cad;
+  if (key.includes("titanium")) return 0x929eac;
+  if (key.includes("diamond") || key.includes("quartz") || key.includes("glass") || key.includes("bottle") || key.includes("water")) return 0x8dd5e2;
+  if (key.includes("plant") || key.includes("fiber") || key.includes("nylon") || key.includes("cord") || key.includes("fur")) return 0xc69a63;
+  if (key.includes("oil") || key.includes("lava")) return 0x394754;
+  const hash = Array.from(key).reduce((value, character) => Math.imul(value ^ character.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  const swatches = [0x7bbdc7, 0xc0a06a, 0x8e9ab1, 0x719e87, 0xc27c75, 0x9b8bbd, 0x9caeb0];
+  return swatches[hash % swatches.length];
+}
+
 export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
   const id = String(itemID || "unknown");
   const root = new THREE.Group();
   root.name = "premium-item-" + id;
-  const color = ITEM_COLORS[id] || (id.startsWith("doronium_") ? 0x54c9e5 : 0xa8bdc4);
+  const color = resolveItemColor(id);
   const dark = material(THREE, 0x263741, 0.48, 0.42);
   const steel = material(THREE, 0xb9c6cb, 0.82, 0.24);
   const gold = material(THREE, 0xdcb45d, 0.72, 0.24);
@@ -405,7 +425,7 @@ export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
     } else if (id === "wire") {
       addRing(THREE, root, accent, [0, 0, 0], 1.45, 0.3, 20);
       addCylinder(THREE, root, dark, [0, 0, 0], 0.72, 0.72, 0.9, 12);
-    } else if (id === "wood") {
+    } else if (id === "wood" || /Wood$/.test(id)) {
       addCylinder(THREE, root, accent, [0, 0, 0], 0.85, 0.95, 3.8, 8, [0, 0, Math.PI / 2]);
     } else if (id === "water") {
       addSphere(THREE, root, light, [0, 0, 0], [1.65, 1.8, 1.5], 18, 12);
@@ -473,16 +493,139 @@ export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
     addBox(THREE, root, accent, [0, 0, 2.08], [1.15 + stage * 0.18, 1.15 + stage * 0.18, 0.18]);
     addRing(THREE, root, gold, [0, 0, 0], 2.65, 0.12 + stage * 0.03, 32);
     for (let i = 0; i < 4 + stage; i++) addBox(THREE, root, dark, [-1.4 + i * 0.55, 1.65, -1.75], [0.18, 0.28, 0.18]);
-  } else if (id.startsWith("machine_") || id.startsWith("catalog_")) {
-    const caseMat = material(THREE, color, 0.68, 0.34);
-    addBox(THREE, root, dark, [0, -0.2, 0], [3.8, 2.9, 3.2]);
-    addBox(THREE, root, caseMat, [0, 1.4, 0], [3.25, 0.5, 2.9]);
-    addRing(THREE, root, gold, [0, 0, 1.65], 0.82, 0.16, 28);
-    addCylinder(THREE, root, steel, [0, 0, 0], 0.58, 0.58, 2.5, 20);
-    for (const x of [-1.45, 1.45]) {
-      addCylinder(THREE, root, accent, [x, -0.1, 1.75], 0.25, 0.25, 1.0, 12);
-      addSphere(THREE, root, gold, [x, 0.75, 1.75], [0.32, 0.32, 0.32], 14, 10);
+  } else if (id.toLowerCase().includes("fence")) {
+    const fenceMetal = id.toLowerCase().includes("wood") ? material(THREE, color, 0.02, 0.9) : steel;
+    const fenceGlow = id.toLowerCase().includes("doronium") ? accent : gold;
+    addBox(THREE, root, fenceMetal, [0, -1.0, 0], [4.4, 0.65, 0.8]);
+    addBox(THREE, root, fenceMetal, [0, 1.0, 0], [4.4, 0.65, 0.8]);
+    for (let i = 0; i < 5; i++) {
+      const x = -1.75 + i * 0.875;
+      addBox(THREE, root, fenceMetal, [x, 0, 0], [0.55, 3.3, 0.8]);
+      if (i % 2 === 0) addSphere(THREE, root, fenceGlow, [x, 1.85, 0], [0.38, 0.42, 0.38], 12, 8);
     }
+  } else if (id.toLowerCase().includes("molten")) {
+    const crucible = material(THREE, 0x36464e, 0.72, 0.28);
+    addCylinder(THREE, root, crucible, [0, -0.45, 0], 2.15, 1.55, 1.55, 12);
+    addRing(THREE, root, steel, [0, 0.35, 0], 1.92, 0.24, 24);
+    addSphere(THREE, root, physical(THREE, color, 0.16, 0.14, { emissive: color, emissiveIntensity: 0.62 }), [0, 0.55, 0], [1.7, 0.4, 1.7], 24, 14);
+    addRing(THREE, root, gold, [0, -1.15, 0], 1.5, 0.14, 24);
+  } else if (/Ore$/.test(id) || ["stone","sandstone","granite","marble","obsidian","dirt","sand","clay","magnetite","coal","quartz","diamond","heatCrystal","coldCrystal"].includes(id)) {
+    const stoneMat = material(THREE, color, id === "obsidian" ? 0.45 : 0.08, id === "obsidian" ? 0.22 : 0.92);
+    const ore = new THREE.Mesh(new THREE.DodecahedronGeometry(id === "diamond" ? 1.5 : 1.8, 1), stoneMat);
+    ore.scale.set(1.2, 0.96, 1.12); ore.castShadow = true; root.add(ore);
+    const vein = id.includes("diamond") || id.includes("quartz") || id.includes("Crystal") ? accent : steel;
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5;
+      addMesh(THREE, root, id.includes("diamond") || id.includes("quartz") ? new THREE.OctahedronGeometry(0.55, 1) : new THREE.IcosahedronGeometry(0.4, 0), vein, [Math.cos(a) * 1.28, 0.45 + (i % 2) * 0.55, Math.sin(a) * 1.28], [0.58, 1.0, 0.58]);
+    }
+  } else if (["iron","copper","nickel","lead","chromium","gold","titanium","neodymium","aluminum","steel","stainlessSteel","reinforcedIron","carbon","rubber"].includes(id)) {
+    const ingot = addCylinder(THREE, root, accent, [0, 0, 0], 0.95, 1.15, 4.5, 6, [0, 0, Math.PI / 2]);
+    ingot.scale.set(1.1, 1.0, 1.0);
+    addCylinder(THREE, root, steel, [-2.25, 0, 0], 0.82, 0.82, 0.12, 12, [0, 0, Math.PI / 2]);
+    addCylinder(THREE, root, steel, [2.25, 0, 0], 0.82, 0.82, 0.12, 12, [0, 0, Math.PI / 2]);
+    addBox(THREE, root, gold, [0, 0.95, 0.65], [1.35, 0.14, 0.18]);
+  } else if (/Plate$/.test(id)) {
+    for (let i = 0; i < 4; i++) {
+      const plate = addBox(THREE, root, accent, [0, i * 0.25, 0], [4.5, 0.2, 3.25]);
+      plate.rotation.y = (i % 2 ? 1 : -1) * 0.025;
+    }
+    for (const x of [-1.65, 1.65]) addBox(THREE, root, gold, [x, 1.05, 1.1], [0.24, 0.18, 0.2]);
+  } else if (/Wire$|Cord$|nylon|Fiber|fiber/i.test(id)) {
+    const spoolColor = material(THREE, color, 0.18, 0.56);
+    addCylinder(THREE, root, dark, [0, 0, 0], 1.15, 1.15, 3.0, 20);
+    addRing(THREE, root, steel, [0, 1.55, 0], 1.5, 0.2, 32, [0, 0, 0]);
+    addRing(THREE, root, steel, [0, -1.55, 0], 1.5, 0.2, 32, [0, 0, 0]);
+    for (let i = 0; i < 7; i++) addRing(THREE, root, spoolColor, [0, -1.05 + i * 0.32, 0], 1.33, 0.13, 28, [Math.PI / 2, i * 0.1, 0]);
+  } else if (["gear","steelGear","bearing"].includes(id)) {
+    addRing(THREE, root, accent, [0, 0, 0], 1.65, 0.42, 32);
+    addCylinder(THREE, root, dark, [0, 0, 0], 0.85, 0.85, 1.1, 24);
+    addRing(THREE, root, steel, [0, 0, 0], 0.62, 0.17, 24);
+    const teeth = id === "bearing" ? 8 : 12;
+    for (let i = 0; i < teeth; i++) {
+      const a = i * Math.PI * 2 / teeth;
+      const tooth = addBox(THREE, root, accent, [Math.cos(a) * 1.9, 0, Math.sin(a) * 1.9], [0.68, 0.8, 0.68]);
+      tooth.rotation.y = -a;
+    }
+  } else if (["motor","piston","receiver","transmitter","sensor","led","magnet","neodymiumMagnet"].includes(id)) {
+    if (id === "piston") {
+      addCylinder(THREE, root, dark, [0, -0.2, 0], 1.05, 1.25, 2.0, 16);
+      addCylinder(THREE, root, steel, [0, 1.5, 0], 0.42, 0.42, 2.6, 16);
+      addCylinder(THREE, root, gold, [0, 2.85, 0], 0.8, 0.8, 0.36, 16);
+    } else if (id === "magnet" || id === "neodymiumMagnet") {
+      addCylinder(THREE, root, accent, [-1.1, 0, 0], 0.68, 0.68, 2.9, 16);
+      addCylinder(THREE, root, accent, [1.1, 0, 0], 0.68, 0.68, 2.9, 16);
+      addBox(THREE, root, accent, [0, 1.12, 0], [2.3, 0.82, 1.1]);
+      addBox(THREE, root, steel, [-1.1, 1.75, 0], [1.05, 0.24, 1.2]);
+      addBox(THREE, root, steel, [1.1, 1.75, 0], [1.05, 0.24, 1.2]);
+    } else if (id === "led") {
+      addCylinder(THREE, root, steel, [0, -0.4, 0], 0.7, 0.75, 1.1, 18);
+      addSphere(THREE, root, physical(THREE, color, 0.08, 0.12, { emissive: color, emissiveIntensity: 0.8 }), [0, 0.5, 0], [0.7, 0.75, 0.7], 20, 14);
+      for (const x of [-0.38, 0.38]) addCylinder(THREE, root, gold, [x, -1.25, 0], 0.09, 0.09, 1.6, 8);
+    } else {
+      addCylinder(THREE, root, dark, [0, 0, 0], 1.5, 1.5, 3.3, 24);
+      addCylinder(THREE, root, steel, [0, 1.75, 0], 1.2, 1.2, 0.36, 24);
+      addRing(THREE, root, gold, [0, -1.72, 0], 1.35, 0.18, 24);
+      for (let i = 0; i < 8; i++) addBox(THREE, root, accent, [Math.cos(i * Math.PI / 4) * 1.55, 0, Math.sin(i * Math.PI / 4) * 1.55], [0.35, 1.2, 0.35]);
+    }
+  } else if (/Circuit|circuit|Module/i.test(id) || ["battery","largeBattery","transformer"].includes(id)) {
+    const board = material(THREE, 0x176f62, 0.32, 0.42);
+    addBox(THREE, root, board, [0, 0, 0], [3.8, 0.75, 3.2]);
+    addBox(THREE, root, accent, [0, 0.72, 0], [1.35, 0.72, 1.3]);
+    for (let i = 0; i < 6; i++) {
+      addBox(THREE, root, gold, [-1.55 + i * 0.62, -0.55, 1.7], [0.22, 0.38, 0.42]);
+      addBox(THREE, root, gold, [-1.55 + i * 0.62, -0.55, -1.7], [0.22, 0.38, 0.42]);
+    }
+    if (id.toLowerCase().includes("battery")) {
+      addCylinder(THREE, root, steel, [0, 1.05, 0], 1.0, 1.0, 1.8, 16);
+      addCylinder(THREE, root, gold, [0, 2.05, 0], 0.42, 0.42, 0.28, 12);
+    }
+  } else if (id.toLowerCase().includes("pickaxe")) {
+    const handle = material(THREE, 0x81593c, 0.02, 0.86);
+    addCylinder(THREE, root, handle, [0, 0, 0], 0.32, 0.38, 4.8, 12);
+    addBox(THREE, root, accent, [0, 2.0, 0], [4.1, 0.9, 1.1], [0, 0, 0.12]);
+    addSphere(THREE, root, gold, [-1.8, 2.0, 0], [0.42, 0.55, 0.58], 14, 10);
+  } else if (id.toLowerCase().includes("bucket") || id.toLowerCase().includes("bottle")) {
+    const glassy = id.toLowerCase().includes("bottle") || id === "waterBucket";
+    const shell = physical(THREE, glassy ? color : 0x83949a, glassy ? 0.02 : 0.62, glassy ? 0.16 : 0.34, { transparent: glassy, opacity: glassy ? 0.62 : 1, transmission: glassy ? 0.5 : 0 });
+    addCylinder(THREE, root, shell, [0, -0.15, 0], id.toLowerCase().includes("bottle") ? 0.82 : 1.6, id.toLowerCase().includes("bottle") ? 0.95 : 1.25, 3.0, 20);
+    addRing(THREE, root, steel, [0, 1.35, 0], id.toLowerCase().includes("bottle") ? 0.72 : 1.6, 0.15, 24, [0, 0, 0]);
+    addRing(THREE, root, gold, [0, -1.6, 0], 1.35, 0.13, 24, [0, 0, 0]);
+    if (id.toLowerCase().includes("bottle")) addCylinder(THREE, root, gold, [0, 1.6, 0], 0.35, 0.35, 0.75, 12);
+    else addRing(THREE, root, dark, [0, 2.0, 0], 1.6, 0.12, 24, [0, 0, 0]);
+  } else if (id.startsWith("catalog_") || id.startsWith("machine_")) {
+    const machineBase = material(THREE, color, 0.72, 0.34);
+    addBox(THREE, root, dark, [0, -0.2, 0], [4.0, 3.0, 3.7]);
+    if (id.includes("compressor")) {
+      addCylinder(THREE, root, steel, [0, 1.6, 0], 1.55, 1.55, 3.0, 20);
+      addCylinder(THREE, root, accent, [0, 3.15, 0], 1.0, 1.0, 0.65, 16);
+    } else if (id.includes("furnace")) {
+      addBox(THREE, root, machineBase, [0, 1.25, 0], [3.5, 3.0, 3.25]);
+      addBox(THREE, root, dark, [0, 1.2, 1.7], [1.8, 1.4, 0.18]);
+      addSphere(THREE, root, accent, [0, 1.1, 1.82], [0.72, 0.55, 0.12], 18, 12);
+    } else if (id.includes("conveyor")) {
+      addBox(THREE, root, machineBase, [0, 0.7, 0], [4.2, 0.55, 3.8]);
+      for (const x of [-1.6, 1.6]) addCylinder(THREE, root, steel, [x, 0.25, 0], 0.34, 0.34, 4.1, 12, [Math.PI / 2, 0, 0]);
+    } else if (id.includes("packager")) {
+      addBox(THREE, root, machineBase, [0, 1.0, 0], [3.7, 3.0, 3.4]);
+      for (const x of [-1.3, 1.3]) addCylinder(THREE, root, gold, [x, 2.6, 1.2], 0.22, 0.22, 2.3, 12);
+    } else if (id.includes("elevator")) {
+      for (const x of [-1.5, 1.5]) addBox(THREE, root, steel, [x, 1.5, 0], [0.4, 4.0, 0.42]);
+      addBox(THREE, root, accent, [0, 0.4, 0], [2.5, 0.65, 2.4]);
+    } else if (id.includes("battery") || id.includes("generator") || id.includes("solar") || id.includes("wind")) {
+      addCylinder(THREE, root, machineBase, [0, 1.1, 0], 1.55, 1.8, 2.8, 18);
+      addRing(THREE, root, accent, [0, 2.55, 0], 1.4, 0.2, 24);
+    } else if (id.includes("sorter") || id.includes("merger") || id.includes("distributor")) {
+      addBox(THREE, root, machineBase, [0, 1.1, 0], [3.7, 2.7, 3.5]);
+      for (const x of [-1.5, 1.5]) addBox(THREE, root, gold, [x, 1.0, 1.7], [0.45, 1.1, 0.35]);
+    } else {
+      addBox(THREE, root, machineBase, [0, 1.1, 0], [3.6, 2.7, 3.3]);
+      addRing(THREE, root, gold, [0, 2.5, 1.75], 0.7, 0.15, 24);
+    }
+    addRing(THREE, root, gold, [0, -1.75, 0], 2.3, 0.12, 28);
+  } else if (id === "brick" || id === "concrete" || id === "emptyBottle") {
+    const block = addBox(THREE, root, accent, [0, 0, 0], [3.7, 2.0, 2.9]);
+    block.rotation.y = 0.12;
+    addRing(THREE, root, gold, [0, -1.12, 0], 1.6, 0.08, 20);
   } else if (id === "wire") {
     addRing(THREE, root, gold, [0, 0, 0], 1.75, 0.36, 40);
     addRing(THREE, root, accent, [0, 0.25, 0], 1.36, 0.28, 40);
@@ -517,9 +660,19 @@ export function createPremiumResourceItemModel(THREE, itemID, options = {}) {
       addMesh(THREE, root, id === "diamond" || id === "quartz" ? new THREE.OctahedronGeometry(0.58, 1) : new THREE.IcosahedronGeometry(0.58, 0), vein, [Math.cos(a) * 1.15, 0.6 + (i % 2) * 0.42, Math.sin(a) * 1.15], [0.55, 1.1, 0.55]);
     }
   } else {
-    addBox(THREE, root, dark, [0, 0, 0], [3.5, 2.2, 3.4]);
-    addBox(THREE, root, accent, [0, 1.2, 0], [3.2, 0.3, 3.1]);
-    addRing(THREE, root, gold, [0, 0.3, 0], 1.5, 0.12, 28);
+    // Deterministic one-off silhouette for future/legacy item IDs not yet assigned
+    // a named family: no unknown catalogue entry falls back to the same plain cube.
+    const hash = Array.from(id).reduce((value, character) => Math.imul(value ^ character.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const shapes = [
+      () => new THREE.OctahedronGeometry(1.95, 1),
+      () => new THREE.DodecahedronGeometry(1.75, 1),
+      () => new THREE.TetrahedronGeometry(2.05, 1),
+      () => new THREE.CylinderGeometry(1.05, 1.45, 3.4, 7, 2),
+      () => new THREE.BoxGeometry(3.1, 2.5, 3.0, 2, 2, 2)
+    ];
+    const unique = addMesh(THREE, root, shapes[hash % shapes.length](), accent, [0, 0, 0], [1.0 + (hash % 3) * 0.08, 1.0, 0.92 + (hash % 5) * 0.035]);
+    unique.rotation.set((hash % 7) * 0.08, (hash % 13) * 0.12, (hash % 5) * 0.06);
+    addRing(THREE, root, gold, [0, -0.45, 0], 2.3 + (hash % 4) * 0.12, 0.1, 24);
   }
 
   root.traverse(object => { if (object.isMesh) object.userData.itemModelId = id; });
