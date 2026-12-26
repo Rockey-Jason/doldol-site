@@ -238,7 +238,7 @@ def add_ear(name, coll, mat, center_x, base_z, width, height, y_front=-0.088, th
 def make_dori(out_dir):
     coll = collection("Dori_Pembroke_Plush")
     root = empty_root("Dori_Root_17cm", coll)
-    tan = make_material("Dori | warm caramel plush", (0.58, 0. thirty if False else 0.33, 0.17), roughness=0.9, coat=0.04, subsurface=0.08)
+    tan = make_material("Dori | warm caramel plush", (0.58, 0.33, 0.17), roughness=0.9, coat=0.04, subsurface=0.08)
     # Correct the palette without relying on a texture: soft, natural tan.
     tan.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.58, 0.33, 0.17, 1)
     cream = make_material("Dori | warm ivory plush", (0.94, 0.90, 0.82), roughness=0.92, coat=0.03, subsurface=0.07)
