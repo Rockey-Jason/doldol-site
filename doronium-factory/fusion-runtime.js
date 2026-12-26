@@ -67,7 +67,7 @@ export function inspectFusionInputAvailability(state, itemIDs) {
     .filter(building => building && ["storage","warehouse"].includes(building.type))
     .map(building => String(building.uid || building.type)));
   const allWarehouseRows = Object.entries(state?.warehouseStorage?.warehouses || {});
-  const warehouseRows = activeWarehouseIDs.size
+  const warehouseRows = Array.isArray(state?.buildings)
     ? allWarehouseRows.filter(([warehouseID]) => activeWarehouseIDs.has(warehouseID))
     : allWarehouseRows;
   const rows = itemIDs.map(itemID => {
