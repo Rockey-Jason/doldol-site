@@ -727,6 +727,8 @@ export function enhancePremiumMachineModel(THREE, building, root, anim, helpers 
         dummy.rotation.set(0, 0, 0);
       });
       instance.instanceMatrix.needsUpdate = true;
+      instance.computeBoundingBox();
+      instance.computeBoundingSphere();
       instance.castShadow = high;
       instance.receiveShadow = true;
       root.add(instance);
@@ -801,7 +803,6 @@ export function enhancePremiumMachineModel(THREE, building, root, anim, helpers 
   flushInstances(boxes, () => new THREE.BoxGeometry(1, 1, 1));
   flushInstances(cylinders, () => new THREE.CylinderGeometry(0.5, 0.5, 1, high ? 20 : 10));
   flushInstances(spheres, () => new THREE.SphereGeometry(1, high ? 16 : 8, high ? 10 : 6));
-  if (helpers.lamp) helpers.lamp(panelX, 25.8, panelZ + (logistics ? 1.2 : 0.8), accentColor, high ? 0.28 : 0.12);
   const detailCount = Array.from(boxes.values()).reduce((n, a) => n + a.length, 0)
     + Array.from(cylinders.values()).reduce((n, a) => n + a.length, 0)
     + Array.from(spheres.values()).reduce((n, a) => n + a.length, 0);
