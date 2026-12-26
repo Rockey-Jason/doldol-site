@@ -2808,6 +2808,8 @@ if(E2E_MODE){
   snapshot:()=>structuredClone(S),
   musicStatus:()=>factoryMusic.getState(),
   backend:world3d.backend,
+  cargoAudit:()=>validateCargoPhysicsState(S.runtime),
+  ownershipAudit:()=>reconcileWorldOwnership(S),
   motion:()=>({x:playerMotion.x,z:playerMotion.z,y:playerMotion.y,velocityY:playerMotion.velocityY,grounded:playerMotion.grounded,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
   heldKeys:()=>[...adventureKeys],
   holdKeyForTest:key=>adventureKeys.add(String(key).toLowerCase()),
@@ -2820,8 +2822,10 @@ if(E2E_MODE){
     if(!savedPlot.ok)throw new Error("Could not prepare the persistence test parcel");
     S.industrial=savedPlot.state;S.money=savedPlot.money;
     S.player.x=81;S.player.y=67;playerMotion.x=81;playerMotion.z=67;
+    const cargo=createCargoCrate(S.runtime,{id:"ironPlate",qty:2,meta:{quality:97,purity:96,synthetic:false}},{x:81*32,y:13,z:67*32});
+    if(!cargo.ok)throw new Error("Could not prepare physical cargo persistence fixture");
     const savedAt=saveLocal();
-    return {saved:!!savedAt,money:S.money,x:S.player.x,y:S.player.y,ironOre:itemCount("ironOre"),ownedPlot:isIndustrialPlotOwned(S.industrial,5,5,0)};
+    return {saved:!!savedAt,money:S.money,x:S.player.x,y:S.player.y,ironOre:itemCount("ironOre"),ownedPlot:isIndustrialPlotOwned(S.industrial,5,5,0),cargoID:cargo.body.id,cargoValid:validateCargoPhysicsState(S.runtime).valid};
   },
   setupMovementTest(){
     const start=INDUSTRIAL_START_POSITION;
