@@ -6,13 +6,42 @@
     window.navigator.standalone === true;
   const isAndroidBrowser = () => /android/i.test(navigator.userAgent || "");
   const isNativeAndroidApp = () => (navigator.userAgent || "").indexOf("DoldolAndroidApp/") !== -1;
-  const ANDROID_APK_URL = "https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk";
+  const ANDROID_APP_ID = "com.rockey.doldolsite";
+  const ANDROID_PLAY_STORE_URL =
+    "https://play.google.com/store/apps/details?id=" + ANDROID_APP_ID;
+  const ANDROID_STORE_CONFIG_URL = new URL("android-store-config.json", document.baseURI).href;
+  const ANDROID_PENDING_URL = new URL("android-install.html", document.baseURI).href;
 
-  function openAndroidAppInstaller() {
-    const fallbackUrl = encodeURIComponent(ANDROID_APK_URL);
+  async function getAndroidInstallFallbackUrl() {
+    try {
+      const response = await fetch(ANDROID_STORE_CONFIG_URL, {
+        cache: "no-store",
+        credentials: "same-origin"
+      });
+      if (!response.ok) throw new Error("Android store configuration unavailable");
+      const config = await response.json();
+      const configuredUrl = new URL(config.googlePlayUrl || "", window.location.href);
+      const isOfficialStoreUrl =
+        configuredUrl.origin === "https://play.google.com" &&
+        configuredUrl.pathname === "/store/apps/details" &&
+        configuredUrl.searchParams.get("id") === ANDROID_APP_ID;
+
+      if (config.applicationId === ANDROID_APP_ID &&
+          config.googlePlayEnabled === true &&
+          isOfficialStoreUrl) {
+        return ANDROID_PLAY_STORE_URL;
+      }
+    } catch (error) {
+      // A missing or invalid store configuration must never fall back to an APK download.
+    }
+    return ANDROID_PENDING_URL;
+  }
+
+  function openAndroidAppInstaller(fallbackUrl) {
+    const safeFallback = encodeURIComponent(fallbackUrl);
     const intentUrl = "intent://install-widgets#Intent;scheme=doldolsite;" +
-      "package=com.rockey.doldolsite;" +
-      "S.browser_fallback_url=" + fallbackUrl + ";end";
+      "package=" + ANDROID_APP_ID + ";" +
+      "S.browser_fallback_url=" + safeFallback + ";end";
     window.location.assign(intentUrl);
   }
 
@@ -39,8 +68,6 @@
 
   function init() {
     // The native Android package already provides its own app installation.
-    // Android standalone PWAs also need this button: it opens the native app
-    // or downloads the APK so the user can add real Android home-screen widgets.
     if ((isStandalone() && !isAndroidBrowser()) || isNativeAndroidApp()) return;
     const auth = document.querySelector(".인증영역");
     if (!auth || document.getElementById("doriPwaInstallButton")) return;
@@ -78,11 +105,11 @@
     });
 
     button.addEventListener("click", async () => {
-      // Android needs the native package for AppWidgetProvider widgets.
-      // The package-specific intent opens an existing app; otherwise Chrome
-      // follows browser_fallback_url and downloads the signed release APK.
       if (isAndroidBrowser()) {
-        openAndroidAppInstaller();
+        // Existing installations open the native app. New installations are
+        // sent to Google Play only after the listing is explicitly enabled.
+        const fallbackUrl = await getAndroidInstallFallbackUrl();
+        openAndroidAppInstaller(fallbackUrl);
         return;
       }
 
@@ -100,9 +127,7 @@
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const text = isAppleMobile
         ? "Safari에서 돌이사이트를 연 다음 공유 버튼을 누르고 ‘홈 화면에 추가’를 선택해 주세요."
-        : /android/i.test(ua)
-          ? "Chrome 오른쪽 위 ⋮ 메뉴를 열고 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택해 주세요."
-          : "Chrome 또는 Edge에서 돌이사이트를 연 다음 주소창의 설치 아이콘을 누르거나 브라우저 메뉴에서 ‘앱 설치’를 선택해 주세요.";
+        : "Chrome 또는 Edge에서 돌이사이트를 연 다음 주소창의 설치 아이콘을 누르거나 브라우저 메뉴에서 ‘앱 설치’를 선택해 주세요.";
       guide.querySelector("#doriPwaGuideText").textContent = text;
       guide.setAttribute("aria-hidden", "false");
       guide.querySelector("#doriPwaInstallClose").focus();
