@@ -3827,6 +3827,33 @@ move:(dx,dy)=>movePlayer(dx,dy),
   removeFusionMachineForRecoveryTest(){
    S.buildings=S.buildings.filter(b=>b.type!=="fusion");markSceneDirty();updateFusion(STEP);return {status:window.__doroniumFactoryTest.fusionStatus(),toast:document.querySelector("#toast-stack")?.textContent||""};
   },
+  researchSampleEfficiencyTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+    S.money=10000;S.research=["variant"];
+    S.skills=unlockSkill(createSkillState(),"SAMPLE_EFFICIENCY").state;
+    S.buildings=[{uid:"E2E-RESEARCH-LAB",type:"lab",x:50,y:50,condition:100,dir:0}];
+    const circuitAdded=addItem("circuit",20),plateAdded=addItem("ironPlate",25);
+    if(!circuitAdded||!plateAdded)throw new Error("Could not seed ResearchData sample fixtures");
+    const requirements=calculateResearchSampleRequirements({circuit:20,ironPlate:25},S.skills,{sampleReductionAllowed:true});
+    startResearch("automation");
+    return {
+     started:S.activeResearch==="automation",
+     requirements,
+     circuitRemaining:itemCount("circuit"),
+     ironPlateRemaining:itemCount("ironPlate"),
+     moneySpent:10000-S.money,
+     skillMultiplier:calculateSkillBonuses(S.skills).allowedResearchSampleMultiplier,
+     activeResearch:S.activeResearch,
+     custodyValid:validateCustodyLedger(S.runtime).valid
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);
+    markSceneDirty();renderAll();
+   }
+  },
   async rapierCargoStackingTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
