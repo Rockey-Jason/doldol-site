@@ -2447,7 +2447,7 @@ function tickBelts(dt){
  });
  for(const transfer of moved.transfers||[]){
   if(transfer.custodyRecorded)continue;
-  if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,{},transfer.sourceStackIDs||[])){
+  if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,transfer.meta||{},transfer.sourceStackIDs||[])){
    console.error("Committed conveyor transfer is missing a custody event.",transfer);
    S.runtime.custodyTransferIntegrityError=true;
    markDirty();
