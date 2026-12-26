@@ -671,6 +671,7 @@ try {
   assert.equal(cargoFlow.thrown, true, "The carried crate must support an impulse-driven throw");
   assert.ok(cargoFlow.throwSpeed > 0, "Throwing a crate must apply a real velocity impulse");
   assert.equal(cargoFlow.inserted, true, "The carried crate must insert into an adjacent warehouse");
+  assert.equal(cargoFlow.physicsBackend, "rapier-3d", "Desktop production, pickup and delivery must use the real Rapier 3D backend");
   assert.equal(cargoFlow.remainingBodies, 0, "Transferred cargo must no longer exist as a world crate");
   assert.equal(cargoFlow.carriedBodyId, null, "A successful warehouse transfer must clear the carried slot");
   assert.equal(cargoFlow.inventoryIronPlate, 0, "A warehouse deposit must not silently return cargo to player inventory");
@@ -1085,6 +1086,7 @@ try {
     "Touch movement control must move the engineer from the current spawn position");
   const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
   assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
+  assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", "Mobile cargo must initialize the Rapier rigid-body backend");
   assert.equal(cargoTouchSetup.visible, true, "Contextual cargo actions must appear when a crate is carried on a phone");
   assert.equal(await mobile.locator("#cargo-drop-button").isVisible(), true, "Mobile drop control must be visible while carrying");
   assert.equal(await mobile.locator("#cargo-throw-button").isVisible(), true, "Mobile throw control must be visible while carrying");
