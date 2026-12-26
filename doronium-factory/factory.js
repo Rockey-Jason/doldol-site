@@ -74,6 +74,7 @@ function syncFactoryMusicControls(state){
   const theme=FACTORY_MUSIC_THEMES[state.tier];
   const title=theme?.titles?.[state.trackIndex]||"도로늄 공장 오리지널 음악";
   button.style.color=state.enabled?"var(--cyan)":"var(--muted)";
+  button.classList.toggle("active",state.enabled);
   button.setAttribute("aria-pressed",state.enabled?"true":"false");
   button.setAttribute("aria-label","배경 음악 "+(state.enabled?"끄기":"켜기")+" · TIER "+state.tier+" · "+title);
   button.title="배경 음악 "+(state.enabled?"켜짐":"꺼짐")+" · TIER "+state.tier+" · "+title;
