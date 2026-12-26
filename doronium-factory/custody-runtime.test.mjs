@@ -61,3 +61,15 @@ test("custody transfer preflight rejects invalid or corrupt journal state withou
  assert.equal(canRecordCustodyTransfer(runtime,{itemID:"ironOre",quantity:2,fromOwner:"INVENTORY",toOwner:"WAREHOUSE:W1"}),false);
  assert.equal(runtime.custodyLedger.events.length,1);
 });
+
+
+test("future custody journal schema is rejected without changing event history", () => {
+ const runtime={custodyLedger:{
+  schemaVersion:2,nextEventID:15,totalEventCount:14,
+  events:[{eventID:"MOVE-14",itemID:"ironPlate",quantity:3,fromOwner:"A",toOwner:"B",tick:14,sourceStackIDs:["S-1"]}],
+  futureIndex:{opaque:"preserve"}
+ }};
+ const before=structuredClone(runtime);
+ assert.throws(()=>ensureCustodyLedger(runtime),/CUSTODY_SCHEMA_NEWER_THAN_RUNTIME/);
+ assert.deepEqual(runtime,before);
+});
