@@ -11,8 +11,15 @@ exec > >(tee "$RESULT") 2>&1
 
 fail() {
   echo "FAIL: $*" >&2
-  adb logcat -d -t 1200 > "doldol-logcat-api${API_LEVEL}.txt" || true
+  adb logcat -d -t 1800 > "doldol-logcat-api${API_LEVEL}.txt" || true
   adb shell dumpsys appwidget > "doldol-appwidget-api${API_LEVEL}.txt" || true
+  adb shell dumpsys package "$PACKAGE" > "doldol-package-api${API_LEVEL}.txt" || true
+  adb shell dumpsys activity activities > "doldol-activity-api${API_LEVEL}.txt" || true
+  adb exec-out screencap -p > "doldol-widget-failure-api${API_LEVEL}.png" || true
+  echo "--- Relevant Android logcat ---"
+  grep -Ei "WidgetPin|AndroidRuntime|FATAL EXCEPTION|AppWidget|Launcher|ActivityTaskManager|SecurityException|IllegalStateException" "doldol-logcat-api${API_LEVEL}.txt" | tail -120 || true
+  echo "--- AppWidgetService diagnostics ---"
+  cat "doldol-appwidget-api${API_LEVEL}.txt" || true
   exit 1
 }
 
