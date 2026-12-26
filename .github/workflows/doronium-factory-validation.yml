@@ -253,7 +253,7 @@ jobs:
           grep -q 'commitFusionInputs' doronium-factory/factory.js
           grep -q 'function abortFusionJob' doronium-factory/factory.js
           grep -q 'reservation-quantity-mismatch' doronium-factory/simulation-core.js
-          grep -q 'addItemStack(S,id,qty,meta)' doronium-factory/factory.js
+          grep -q 'addItemStack(S,id,quantity,meta)' doronium-factory/factory.js
           grep -q 'TICK_STAGE_ORDER' doronium-factory/simulation-core.js
           grep -q 'SKILL_NODES' doronium-factory/skill-runtime.js
           grep -q 'SAVE_BACKUP_COUNT=3' doronium-factory/save-store.js
