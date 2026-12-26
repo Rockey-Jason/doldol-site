@@ -1,0 +1,93 @@
+name: Blender GLB Asset Pipeline
+
+on:
+  pull_request:
+    paths:
+      - "scripts/blender/**"
+      - ".github/workflows/blender-glb-assets.yml"
+      - "assets/models/**"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/blender/**"
+      - ".github/workflows/blender-glb-assets.yml"
+      - "assets/models/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blender-glb-assets-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-validate:
+    if: ${{ !contains(github.event.head_commit.message || '', '[blender-assets]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download verified Blender 5.2.5 LTS
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://mirror.blender.org/release/Blender5.2"
+          ARCHIVE="blender-5.2.5-linux-x64.tar.xz"
+          curl -fL -A "Mozilla/5.0 Dori-GLB-CI" --retry 3 --retry-delay 2 "$BASE/$ARCHIVE" -o "$ARCHIVE"
+          curl -fL -A "Mozilla/5.0 Dori-GLB-CI" --retry 3 --retry-delay 2 "$BASE/blender-5.2.5.sha256" -o blender.sha256
+          EXPECTED="$(grep "$ARCHIVE" blender.sha256 | head -n 1 | awk '{print $1}')"
+          test -n "$EXPECTED"
+          printf '%s  %s\n' "$EXPECTED" "$ARCHIVE" | sha256sum --check -
+          tar -xJf "$ARCHIVE"
+          echo "BLENDER_BIN=$PWD/blender-5.2.5-linux-x64/blender" >> "$GITHUB_ENV"
+          "$PWD/blender-5.2.5-linux-x64/blender" --background --version | head -n 3
+
+      - name: Compile Blender authoring scripts
+        run: python3 -m py_compile scripts/blender/*.py
+
+      - name: Build the Dori universe GLB models
+        run: |
+          mkdir -p assets/models .artifacts/previews
+          "$BLENDER_BIN" --background --factory-startup \
+            --python scripts/blender/build-premium-glb-assets.py -- \
+            --output-dir assets/models \
+            --preview-dir .artifacts/previews
+
+      - name: Validate GLB structure, named parts and PBR materials
+        run: |
+          python3 scripts/blender/validate-premium-glb-assets.py assets/models
+          test -s .artifacts/previews/dori-plush-premium.png
+          test -s .artifacts/previews/Dori_Universe_Blender_Source.blend
+          echo "Total model size:"
+          du -sh assets/models
+          ls -lh assets/models
+
+      - name: Upload reviewable GLB, Blender source and preview artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dori-blender-glb-review
+          path: |
+            assets/models/*.glb
+            .artifacts/previews/dori-plush-premium.png
+            .artifacts/previews/Dori_Universe_Blender_Source.blend
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish verified GLB files to main
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/models/*.glb
+          if git diff --cached --quiet; then
+            echo "No generated GLB changes to publish."
+            exit 0
+          fi
+          git commit -m "build: publish Blender GLB models [blender-assets]"
+          git push origin HEAD:main
