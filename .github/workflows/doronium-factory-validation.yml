@@ -81,6 +81,12 @@ jobs:
           node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/fluid-runtime.test.mjs
+          node --check doronium-factory/physics-runtime.js
+          node --check doronium-factory/physics-runtime.test.mjs
+          node --test doronium-factory/physics-runtime.test.mjs
+          node --check doronium-factory/ownership-runtime.js
+          node --check doronium-factory/ownership-runtime.test.mjs
+          node --test doronium-factory/ownership-runtime.test.mjs
           node --check doronium-factory/industrial-layout.js
           node --check doronium-factory/industrial-layout.test.mjs
           node --check doronium-factory/factory-item-art.js
@@ -168,6 +174,10 @@ jobs:
           test -s doronium-factory/terrain-system.test.mjs
           test -s doronium-factory/fluid-runtime.js
           test -s doronium-factory/fluid-runtime.test.mjs
+          test -s doronium-factory/physics-runtime.js
+          test -s doronium-factory/physics-runtime.test.mjs
+          test -s doronium-factory/ownership-runtime.js
+          test -s doronium-factory/ownership-runtime.test.mjs
           grep -q 'WORLD_W = 192' doronium-factory/terrain-system.js
           grep -q 'WORLD_H = 160' doronium-factory/terrain-system.js
           grep -q 'function terrainHeightAt' doronium-factory/terrain-system.js
