@@ -18,6 +18,7 @@ import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, adva
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership } from "./ownership-runtime.js?v=1";
+import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
@@ -516,7 +517,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,doroniumTutorialVersion:1,doroniumTutorialComplete:false,doroniumTutorialEnchantedCollected:false},factoryAutomationPaused:false,mineElevatorBuffers:{},money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,doroniumTutorialVersion:1,doroniumTutorialComplete:false,doroniumTutorialEnchantedCollected:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -631,13 +632,50 @@ function ensureBuildingIndex(){
 function playTone(freq=520,duration=.08,kind="sine"){if(!S.settings.sound)return;try{soundCtx??=new AudioContext();const osc=soundCtx.createOscillator(),gain=soundCtx.createGain();osc.type=kind;osc.frequency.value=freq;gain.gain.setValueAtTime(.035,soundCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,soundCtx.currentTime+duration);osc.connect(gain);gain.connect(soundCtx.destination);osc.start();osc.stop(soundCtx.currentTime+duration)}catch{}}
 function setCloud(state,label){const el=$("cloud-state");el.className="cloud-state "+state;el.querySelector("span").textContent=label}
 function itemCount(id){return Math.max(0,Number(S.inventory[id]||0))}
+function withdrawWarehouseToInventory(warehouseID,itemID,qty,quiet=false){
+ const result=withdrawWarehouseItems(S,warehouseID,itemID,qty);
+ if(!result.ok){if(!quiet)toast(result.reason==="INSUFFICIENT_STOCK"?"창고 재고가 부족합니다.":"창고 출고에 실패했습니다.","warn");return false}
+ for(const stack of result.stacks){
+  addItem(stack.itemID,stack.quantity,{
+   quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic,
+   packaging:stack.packaging||null,sourceStackIDs:stack.sourceStackIDs||[]
+  },false,"WAREHOUSE:"+String(warehouseID));
+ }
+ if(!quiet)toast((RESOURCE[itemID]?.name||itemID)+" "+fmt(result.withdrawn)+"개를 창고에서 회수했습니다.");
+ markDirty();return result;
+}
+function supplyWarehouseItemsForMachine(building,requirements){
+ const deficits={};
+ for(const [id,required] of Object.entries(requirements||{})){
+  const missing=Math.max(0,Math.floor(Number(required)||0)-Math.max(0,Number(building.input?.[id])||0)-availableItemCount(S,id));
+  if(missing>0)deficits[id]=missing;
+ }
+ const allWarehouseTotals=warehouseTotals(S);
+ const shortages=Object.entries(deficits).filter(([id,qty])=>(allWarehouseTotals[id]||0)<qty);
+ if(shortages.length)return {ok:false,shortages};
+ for(const [id,needed] of Object.entries(deficits)){
+  let remaining=needed;
+  for(const warehouse of S.buildings.filter(row=>row&&["storage","warehouse"].includes(row.type))){
+   if(remaining<=0)break;
+   const warehouseID=String(warehouse.uid||warehouse.type);
+   const available=warehouseItemCount(S,warehouseID,id);
+   const amount=Math.min(remaining,available);
+   if(amount<=0)continue;
+   const moved=withdrawWarehouseToInventory(warehouseID,id,amount,true);
+   if(!moved)return {ok:false,shortages:[{itemID:id,quantity:remaining}]};
+   remaining-=amount;
+  }
+  if(remaining>0)return {ok:false,shortages:[{itemID:id,quantity:remaining}]};
+ }
+ return {ok:true,items:Object.keys(deficits)};
+}
 function recordCustody(itemID,quantity,fromOwner,toOwner,reason,meta={},sourceStackIDs=[]){
  return recordCustodyTransfer(S.runtime,{itemID,quantity,fromOwner,toOwner,reason,tick:S.tick,quality:meta?.quality,purity:meta?.purity,synthetic:!!meta?.synthetic,sourceStackIDs});
 }
 function addItem(id,qty,meta={},record=true,custodyFrom=null){
  if(!RESOURCE[id]||qty<=0)return;
  ensureItemStacks(S);addItemStack(S,id,qty,meta);syncLegacyInventory(S);
- recordCustody(id,qty,custodyFrom||(record?"WORLD":"SYSTEM"),"INVENTORY",record?"RESOURCE_ACQUISITION":"SYSTEM_CREDIT",meta,meta?.sourceStackIDs||meta?.lineageStackIDs||[]);
+ recordCustody(id,qty,custodyFrom||(record?"WORLD":"SYSTEM"),"INVENTORY",record?"RESOURCE_ACQUISITION":(custodyFrom?"OWNER_TRANSFER":"SYSTEM_CREDIT"),meta,meta?.sourceStackIDs||meta?.lineageStackIDs||[]);
  if(record)S.stats.produced[id]=(S.stats.produced[id]||0)+qty;
  markDirty();
 }
@@ -1720,8 +1758,19 @@ function harvestNode(x,y,node){
  log(message+" 채집");toast(message);playTone(420,.07,"triangle");questCheck();renderAll();drawWorld();
 }
 function collectOutput(b){if(!b.output){toast("회수할 출력물이 없습니다.","warn");return}addItem(b.output.id,b.output.qty,b.output.meta,false,"BUILDING_OUTPUT:"+String(b.uid||b.type));toast(RESOURCE[b.output.id].name+" "+fmt(b.output.qty)+"개 회수");log("출력 회수 · "+RESOURCE[b.output.id].name);clearCompletionBuffer(b);b.status="IDLE";markDirty();questCheck();renderAll()}
-function supplyMachine(b){const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}let moved=0;for(const[id,n]of Object.entries(r.inputs)){const need=Math.max(0,n-(b.input?.[id]||0));const amount=Math.min(need,availableItemCount(S,id));if(amount>0){const m=takeItemDetailed(id,amount,"BUILDING_INPUT:"+String(b.uid||b.type));if(!m)continue;addInput(b,id,amount,m);moved+=amount}}if(moved){toast("원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");renderMachineDetails();renderInventory()}
-function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
+function supplyMachine(b){
+ const r=recipeFor(b);if(!r){toast("이 시설은 수동 투입을 지원하지 않습니다.");return}
+ const sourced=supplyWarehouseItemsForMachine(b,r.inputs);
+ if(!sourced.ok){const detail=sourced.shortages.map(row=>(RESOURCE[row.itemID]?.name||row.itemID)+" "+fmt(row.quantity)+"개").join(" · ");toast("창고와 인벤토리에 필요한 원료가 부족합니다. "+detail,"warn");return}
+ let moved=0;
+ for(const[id,n]of Object.entries(r.inputs)){
+  const need=Math.max(0,n-(b.input?.[id]||0)),amount=Math.min(need,availableItemCount(S,id));
+  if(amount>0){const meta=takeItemDetailed(id,amount,"BUILDING_INPUT:"+String(b.uid||b.type));if(!meta)continue;addInput(b,id,amount,meta);moved+=amount}
+ }
+ if(moved){toast("창고·인벤토리에서 원료 "+moved+"개 투입 완료");markDirty()}else toast("투입 가능한 미예약 원료가 없습니다.","warn");
+ renderMachineDetails();renderInventory();
+}
+function removeBuilding(b){if(b.type==="fusion"&&(S.fusionJob||b.output)){toast("인피니티 퓨전 진행 중이거나 미회수 출력이 있는 설비는 해체할 수 없습니다.","warn");return false}if(["storage","warehouse"].includes(b.type)&&warehouseUsedCapacity(S.warehouseStorage?.warehouses?.[String(b.uid||b.type)])>0){toast("창고에 보관 중인 자재가 있습니다. 먼저 재고를 모두 출고한 뒤 해체하세요.","warn");return false}markSceneDirty();const d=buildingDef(b.type);const refund=Math.floor(d.cost*.55);S.money+=refund;for(const[id,n]of Object.entries(d.materials||{})){addItem(id,Math.floor(n*.5),{},false)}S.buildings=S.buildings.filter(x=>x.uid!==b.uid);if(["storage","warehouse"].includes(b.type)&&S.warehouseStorage?.warehouses)delete S.warehouseStorage.warehouses[String(b.uid||b.type)];if(d.catalogItemId)addItem(d.catalogItemId,1,{quality:100,purity:100,synthetic:false},false);selectedBuilding=null;log(d.name+" 해체 · "+refund+" D 환급");toast("시설 해체 · "+refund+" D 환급");markDirty();renderAll()}
 function chooseVariant(b){const choices=VARIANTS.filter(id=>id!=="doronium_normal");const body='<p>이 변환 연구로에서 제조할 결정 계열을 선택하세요. 레시피마다 원료와 처리 시간이 다릅니다.</p><select id="variant-select" class="modal-select">'+choices.map(id=>'<option value="'+id+'" '+(b.variant===id?"selected":"")+'>'+RESOURCE[id].name+'</option>').join("")+'</select>';showModal("결정 변환 레시피",body,[{label:"취소",cls:"secondary"},{label:"설정",cls:"primary",action:()=>{b.variant=$("variant-select").value;markDirty();renderMachineDetails();closeModal();toast("레시피 변경 완료")}}])}
 function startResearch(id){const r=RESEARCH.find(x=>x.id===id);if(!r||S.research.includes(id))return;if(!hasBuilding(S,"lab")){toast("먼저 기술 연구소를 건설하세요.","warn");return}if(r.requires&&!r.requires.every(v=>S.research.includes(v))){toast("선행 연구가 완료되지 않았습니다.","warn");return}if(S.activeResearch){toast("다른 연구가 이미 진행 중입니다.","warn");return}const missing=Object.entries(r.need||{}).filter(([item,qty])=>availableItemCount(S,item)<qty).map(([item,qty])=>{const have=availableItemCount(S,item);return (RESOURCE[item]?.name||item)+" "+fmt(qty)+"개 필요 (사용 가능 "+fmt(have)+"개, "+fmt(qty-have)+"개 부족)"});if(S.money<r.cost||missing.length){const details=missing.length?"필요 자원: "+missing.join(" / "):"필요 자원은 충분하지만 연구 자금 "+fmt(r.cost-S.money)+" D가 부족합니다.";toast("연구를 시작할 수 없습니다. "+details,"warn");showModal("연구 자원 부족",'<p>「'+r.name+'」 연구를 시작하려면 다음 조건이 필요합니다.</p><div class="research-requirements">'+researchNeedsHTML(r)+'</div><p>연구 비용 <b>'+fmt(r.cost)+' D</b> · 보유 자금 <b>'+fmt(S.money)+' D</b></p>',[{label:"확인",cls:"primary"}]);return}if(!takeItems(r.need)){toast("연구 원료 차감에 실패했습니다. 연구를 시작하지 않았습니다.","warn");return}S.money-=r.cost;S.activeResearch=id;S.researchProgress=0;log("연구 시작 · "+r.name);toast(r.name+" 연구를 시작합니다.");markDirty();renderResearch();renderHud();updateResearchCountdownDisplays()}
 function tickResearch(dt,power){
@@ -2028,7 +2077,14 @@ function acceptFactoryLogisticsItem(target,item,source=null){
  }
 
  if(type==="storage"||type==="warehouse"){
-  addItem(copy.id,copy.qty,copy.meta,false,source?.ownerID||"LOGISTICS_TRANSFER");log("물류 센터 회수 · "+(RESOURCE[copy.id]?.name||copy.id));return true;
+  const warehouseID=String(target.uid||type);
+  const stored=depositWarehousePayload(S,warehouseID,copy,{buildingType:type,capacity:target.storageCapacity});
+  if(!stored.ok){target.status=stored.reason==="WAREHOUSE_FULL"?"STORAGE_FULL":"STORAGE_ERROR";target.lastStorageError=stored.reason;markDirty();return false}
+  const fromOwner=source?.ownerID||((source&&isBeltType(source.type))?"BELT:":"BUILDING_OUTPUT:")+String(source?.uid||source?.type||"UNKNOWN");
+  recordCustody(copy.id,copy.qty,fromOwner,"WAREHOUSE:"+warehouseID,"WAREHOUSE_DEPOSIT",copy.meta,copy.meta?.sourceStackIDs||[]);
+  target.status="STORED";target.storedUnits=stored.used;target.lastStoredItem=copy.id;
+  log("창고 입고 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(stored.used)+"/"+fmt(stored.capacity));
+  markDirty();return true;
  }
  if(type==="market"){
   const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.8);
@@ -2625,7 +2681,7 @@ function hydrateState(input){markSceneDirty();const incoming=input&&typeof input
  S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
  if(Number(incoming.campaign?.doroniumTutorialVersion||0)<1){const previousQuestIndex=Math.max(0,Math.floor(Number(S.questIndex)||0));if(previousQuestIndex>=3)S.questIndex=Math.min(QUESTS.length,previousQuestIndex+2);if(Number(S.stats.produced.doronium_normal||0)>0||Number(S.inventory.doronium_normal||0)>0){S.campaign.doroniumTutorialVersion=1;S.campaign.doroniumTutorialComplete=true;}}
  if(!incoming.runtime)S.runtime=createRuntimeState();
- ensureItemStacks(S);ensureCustodyLedger(S.runtime);const meatTreeMigration=ensureMeatTreeProductionState(S.nodes,S.seconds);if(meatTreeMigration.changed)markDirty();
+ ensureItemStacks(S);ensureCustodyLedger(S.runtime);ensureWarehouseStorageState(S);const meatTreeMigration=ensureMeatTreeProductionState(S.nodes,S.seconds);if(meatTreeMigration.changed)markDirty();
  const retiredLegacyItemIDs=["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","bread","steak","woodSword","ironSword","steelSword","titaniumSword","obsidianSword","doroniumSword","woodAxe","ironAxe","steelAxe","doroniumAxe","oldAxe","woodShovel","ironShovel","steelShovel","doroniumShovel","bow","woodArrow","ironArrow","doroniumArrow","ironHelmet","titaniumHelmet","doroniumHelmet","ironChestplate","titaniumChestplate","doroniumChestplate","ironLeggings","titaniumLeggings","doroniumLeggings","ironBoots","titaniumBoots","doroniumBoots","woodShield","ironShield","titaniumShield","doroniumShield"];
  for(const [reservationID,reservation] of Object.entries(S.runtime.reservations||{})){
   if(retiredLegacyItemIDs.includes(reservation.itemID))releaseItemReservation(S,reservationID);
@@ -2670,7 +2726,7 @@ function loadLocal(){
  }
 }
 function setSaveMessage(value){$("save-message").textContent=value}
-function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const custody=validateCustodyLedger(S.runtime);if(!custody.valid)throw new Error("저장 전 소유권 원장 검증 실패: "+custody.errors.join(", "));const cargo=validateCargoPhysicsState(S.runtime);if(!cargo.valid)throw new Error("저장 전 화물 물리 상태 검증 실패: "+cargo.errors.join(", "));const ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));if(!ownership.valid)throw new Error("저장 전 아이템 소유권 스냅샷 검증 실패: "+ownership.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
+function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const custody=validateCustodyLedger(S.runtime);if(!custody.valid)throw new Error("저장 전 소유권 원장 검증 실패: "+custody.errors.join(", "));const cargo=validateCargoPhysicsState(S.runtime);if(!cargo.valid)throw new Error("저장 전 화물 물리 상태 검증 실패: "+cargo.errors.join(", "));const warehouse=validateWarehouseStorage(S);if(!warehouse.valid)throw new Error("저장 전 창고 재고 검증 실패: "+warehouse.errors.join(", "));const ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));if(!ownership.valid)throw new Error("저장 전 아이템 소유권 스냅샷 검증 실패: "+ownership.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
 async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);toast("클라우드 저장 데이터를 불러왔습니다.");setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
 async function initCloud(){
  try{
