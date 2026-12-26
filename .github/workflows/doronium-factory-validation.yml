@@ -27,6 +27,9 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          node --check doronium-factory/music-runtime.js
+          node --check doronium-factory/music-runtime.test.mjs
+          node --test doronium-factory/music-runtime.test.mjs
           node --check doronium-factory/machine-presentation.js
           node --check doronium-factory/machine-presentation.test.mjs
           node --check doronium-factory/industrial-machine-models.js
@@ -122,6 +125,8 @@ jobs:
           grep -q 'function continueSavedGame' doronium-factory/factory.js
           test -s doronium-factory/factory.css
           test -s doronium-factory/factory.js
+          test -s doronium-factory/music-runtime.js
+          test -s doronium-factory/music-runtime.test.mjs
           test -s doronium-factory/performance-runtime.js
           test -s doronium-factory/performance-runtime.test.mjs
           test -s doronium-factory/factory-overview-runtime.js
@@ -178,7 +183,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=119' doronium-factory/index.html
+          grep -q 'factory.js?v=120' doronium-factory/index.html
           grep -q 'id="doronium-tutorial"' doronium-factory/index.html
           grep -q 'DORONIUM_TUTORIAL_STEPS' doronium-factory/factory.js
           grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/factory.js
