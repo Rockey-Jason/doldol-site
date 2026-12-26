@@ -222,7 +222,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=123"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=124"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&
