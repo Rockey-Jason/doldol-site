@@ -2270,8 +2270,9 @@ function acceptFactoryLogisticsItem(target,item,source=null){
    target.output=copy;target.outputDir=target.dir??1;target.status="QUALITY_PASS";target.passed=(target.passed||0)+copy.qty;
    log("품질 검사 통과 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity));
   }else{
+   const sourceOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"BUILDING_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
+   if(!addItem(copy.id,copy.qty,copy.meta,false,sourceOwner))return false;
    target.rejected=(target.rejected||0)+copy.qty;target.status="QUALITY_REJECTED";
-   addItem(copy.id,copy.qty,copy.meta,false,source?.ownerID||"QUALITY_REJECT");
    log("품질 검사 반려 · 창고 반환 · "+(RESOURCE[copy.id]?.name||copy.id)+" · 품질 "+Math.round(quality)+" / 순도 "+Math.round(purity),"warn");
   }
   return true;
@@ -2282,11 +2283,12 @@ function acceptFactoryLogisticsItem(target,item,source=null){
   if(type==="catalog_water_elevator"&&!fluidItems.has(copy.id))return false;
   const level=clamp(Number(target.liftLevel)||1,1,MINE_LEVELS);
   if((target.liftDirection||"down")==="up"){
-   addItem(copy.id,copy.qty,copy.meta,false,source?.ownerID||"ELEVATOR_TRANSFER");
+   const sourceOwner=String(source?.ownerID||((source&&isBeltType(source.type))?"BELT:"+String(source.uid||source.type):"BUILDING_OUTPUT:"+String(source?.uid||source?.type||"UNKNOWN")));
+   if(!addItem(copy.id,copy.qty,copy.meta,false,sourceOwner))return false;
    target.liftedUp=(target.liftedUp||0)+copy.qty;
    log("수직 엘리베이터 · 창고 방향 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
   }else{
-   storeInMineElevator(level,copy.id,copy.qty,copy.meta);
+   if(!storeInMineElevator(level,copy.id,copy.qty,copy.meta))return false;
    target.liftedDown=(target.liftedDown||0)+copy.qty;
    log("수직 엘리베이터 · 광산 "+level+"층 "+(RESOURCE[copy.id]?.name||copy.id)+" × "+copy.qty);
   }
