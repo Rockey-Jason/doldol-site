@@ -134,8 +134,6 @@ try {
     "The live settings panel must expose rendered FPS after starting the game");
   assert.ok(await menuPage.locator("#performance-hardware").textContent(),
     "The live settings panel must expose detected device hardware");
-  await menuPage.locator("#modal-x").focus();
-  await menuPage.locator("#modal-x").press("Enter");
   assert.equal(await menuPage.locator("#music-toggle").count(),0,
     "The game toolbar must not expose a background-music on/off button");
   assert.equal(await menuPage.locator("#setting-music").count(),0,
@@ -143,7 +141,10 @@ try {
   assert.equal(await menuPage.locator("#setting-music-volume").isVisible(),true,
     "The music volume slider must remain available without a mute control");
   assert.equal(await menuPage.locator("#setting-music-volume").getAttribute("min"),"5",
-    "The always-on soundtrack must retain an audible minimum volume");  await menuContext.close();
+    "The always-on soundtrack must retain an audible minimum volume");
+  await menuPage.locator("#modal-x").focus();
+  await menuPage.locator("#modal-x").press("Enter");
+  await menuContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   desktop.setDefaultTimeout(120000);
