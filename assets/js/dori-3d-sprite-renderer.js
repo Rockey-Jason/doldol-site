@@ -170,7 +170,6 @@ function ensureInitialized() {
       alpha: true,
       antialias: true,
       powerPreference: "low-power",
-      preserveDrawingBuffer: true,
       stencil: false,
       depth: true
     });
@@ -207,7 +206,9 @@ function updateModel(kind, time, options = {}) {
   const t = Number.isFinite(time) ? time : performance.now() / 1000;
   root.rotation.set(0, 0, 0);
   if (kind === "dori") {
-    root.rotation.y = (options.flipX ? Math.PI : 0) + Math.sin(t * 0.45) * 0.12;
+    const directionYaw = options.direction === "up" ? Math.PI : options.direction === "down" ? 0
+      : options.direction === "left" ? Math.PI / 2 : options.direction === "right" ? -Math.PI / 2 : (options.flipX ? Math.PI : 0);
+    root.rotation.y = directionYaw + Math.sin(t * 0.45) * 0.12;
     root.rotation.z = Math.sin(t * 1.7) * 0.018;
     const rig = rigs.get(kind);
     rig?.legs?.forEach((leg, index) => { leg.rotation.z = Math.sin(t * 8.5 + index * Math.PI) * (options.walk ? 0.2 : 0.035); });
