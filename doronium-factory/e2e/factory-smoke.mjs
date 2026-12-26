@@ -673,13 +673,27 @@ try {
   assert.equal(cargoFlow.inserted, true, "The carried crate must insert into an adjacent warehouse");
   assert.equal(cargoFlow.remainingBodies, 0, "Transferred cargo must no longer exist as a world crate");
   assert.equal(cargoFlow.carriedBodyId, null, "A successful warehouse transfer must clear the carried slot");
-  assert.equal(cargoFlow.inventoryIronPlate, 3, "The warehouse transfer must preserve the physical item quantity");
+  assert.equal(cargoFlow.inventoryIronPlate, 0, "A warehouse deposit must not silently return cargo to player inventory");
+  assert.equal(cargoFlow.warehouseIronPlate, 3, "A warehouse deposit must enter the independent warehouse stock ledger");
+  assert.ok(cargoFlow.warehouseUsed > 0, "A warehouse deposit must consume persistent warehouse capacity");
   assert.equal(cargoFlow.quality, 96, "The physical transport loop must preserve item quality");
   assert.equal(cargoFlow.purity, 95, "The physical transport loop must preserve item purity");
   assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
   assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
   assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
 
+  const warehouseFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.warehouseStorageFlowTest());
+  assert.equal(warehouseFlow.firstStage.first, true, "Storage must accept cargo into its own owner domain");
+  assert.equal(warehouseFlow.firstStage.rejectedReason, "WAREHOUSE_FULL", "Storage must reject deposits beyond its capacity without partial writes");
+  assert.equal(warehouseFlow.firstStage.panelVisible, true, "The selected storage building must display its own stock panel");
+  assert.equal(warehouseFlow.firstStage.rowVisible, true, "Stored stock must expose a working withdrawal action");
+  assert.equal(warehouseFlow.firstStage.manuallyWithdrawn, true, "The stock panel must withdraw stored items to inventory");
+  assert.equal(warehouseFlow.firstStage.metadataPreserved, true, "Manual warehouse withdrawal must preserve stack metadata and lineage");
+  assert.equal(warehouseFlow.supply.supplied, true, "Machine supply must draw required ingredients from warehouse storage");
+  assert.ok(Object.values(warehouseFlow.supply.warehouseAfter).every(value => value === 0), "Machine input transfer must debit the warehouse stock");
+  assert.ok(Object.values(warehouseFlow.supply.inventory).every(value => value === 0), "Warehouse-fed machine inputs must not remain duplicated in player inventory");
+  assert.equal(warehouseFlow.supply.ownershipValid, true, "Warehouse-to-machine transfers must reconcile across owner domains");
+  assert.equal(warehouseFlow.supply.custodyValid, true, "Warehouse-to-machine transfers must be recorded in the custody journal");
 
   await openPanel(desktop, "build");
 
