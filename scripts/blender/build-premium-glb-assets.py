@@ -448,6 +448,23 @@ def make_crystal(out_dir):
     return coll
 
 
+
+def make_dori_meat(out_dir):
+    coll = collection("Dori_Meat_Pod")
+    root = empty_root("Dori_Meat_Root", coll)
+    meat = make_material("Dori Meat | glazed caramel", (0.63, 0.25, 0.14), roughness=0.48, coat=0.32, subsurface=0.08)
+    bone = make_material("Dori Meat | ivory ends", (0.92, 0.85, 0.72), roughness=0.76, subsurface=0.04)
+    highlight = make_material("Dori Meat | glaze detail", (0.88, 0.52, 0.30), roughness=0.36, coat=0.4)
+    add_uv("Dori_Meat_Heart", coll, meat, (0, 0, 0.036), (0.055, 0.041, 0.040), 40, 28)
+    add_uv("Dori_Meat_Bone_Left", coll, bone, (-0.061, 0, 0.052), (0.024, 0.027, 0.023), 28, 20)
+    add_uv("Dori_Meat_Bone_Right", coll, bone, (0.061, 0, 0.052), (0.024, 0.027, 0.023), 28, 20)
+    add_uv("Dori_Meat_Glaze", coll, highlight, (-0.006, -0.038, 0.055), (0.028, 0.004, 0.007), 24, 12)
+    for obj in list(coll.objects):
+        if obj != root:
+            parent_keep_transform(obj, root)
+    export_collection(coll, root, out_dir / "dori-meat-premium.glb")
+    return coll
+
 def make_factory_press(out_dir):
     coll = collection("Doronium_Factory_Press")
     root = empty_root("Factory_Press_Root", coll)
@@ -746,6 +763,7 @@ def main():
     make_engineer(out_dir)
     make_meat_tree(out_dir)
     make_crystal(out_dir)
+    make_dori_meat(out_dir)
     make_factory_press(out_dir)
     make_boat(out_dir)
     make_coin(out_dir)
