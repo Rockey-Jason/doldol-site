@@ -133,7 +133,7 @@ export function buildFactoryMusicTrack(tier=0,trackIndex=0) {
   const add = (bar,beat,voice,midi,duration,gain,pan=0) => {
     const at = (bar * 4 + beat) * beatSeconds;
     if (at >= FACTORY_MUSIC_TRACK_SECONDS) return;
-    events.push({at,voice,midi,duration:duration*beatSeconds,gain,pan});
+    events.push({at,voice:theme.voices[voice]||voice,midi,duration:duration*beatSeconds,gain,pan});
   };
   for (let bar=0;bar<barCount;bar++) {
     const chordDegree = progression[bar % progression.length];
