@@ -65,6 +65,17 @@ test("validator rejects duplicate owner references and malformed quantities", ()
   assert.ok(result.errors.some(error=>error.startsWith("invalid-ownership-quantity:")));
 });
 
+test("validator rejects a cached quantity total that differs from domain entries", () => {
+  const snap=snapshotOwnershipByDomain({
+    runtime:{itemStacks:[{runtimeID:"IS-1",itemID:"ironPlate",quantity:3}]},
+    buildings:[]
+  });
+  snap.quantityByItem.ironPlate=4;
+  const result=validateOwnershipSnapshot(snap);
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.includes("ownership-item-total-mismatch:ironPlate"));
+});
+
 test("completed and lost delivery shipments are not counted as in transit", () => {
   const snap=snapshotOwnershipByDomain({
     runtime:{},buildings:[],
