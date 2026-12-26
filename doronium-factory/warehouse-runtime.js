@@ -32,7 +32,7 @@ export function ensureWarehouse(state, warehouseID, buildingType = "storage", ca
   const id = String(warehouseID || "");
   if (!id) throw new TypeError("Warehouse ID is required");
   const root = ensureWarehouseStorageState(state);
-  const resolvedCapacity = Math.max(1, Math.floor(finite(capacity, defaultCapacity(buildingType))));
+  const resolvedCapacity = Math.max(1, Math.floor(capacity === null || capacity === undefined ? defaultCapacity(buildingType) : finite(capacity, defaultCapacity(buildingType))));
   let warehouse = root.warehouses[id];
   if (!warehouse || typeof warehouse !== "object") {
     warehouse = root.warehouses[id] = {
