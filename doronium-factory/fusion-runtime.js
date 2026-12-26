@@ -63,11 +63,18 @@ export function inspectFusionInputAvailability(state, itemIDs) {
     }
   }
   const inventoryStacks = Array.isArray(runtime.itemStacks) ? runtime.itemStacks : [];
-  const warehouseRows = Object.entries(state?.warehouseStorage?.warehouses || {});
+  const activeWarehouseIDs = new Set((Array.isArray(state?.buildings) ? state.buildings : [])
+    .filter(building => building && ["storage","warehouse"].includes(building.type))
+    .map(building => String(building.uid || building.type)));
+  const allWarehouseRows = Object.entries(state?.warehouseStorage?.warehouses || {});
+  const warehouseRows = activeWarehouseIDs.size
+    ? allWarehouseRows.filter(([warehouseID]) => activeWarehouseIDs.has(warehouseID))
+    : allWarehouseRows;
   const rows = itemIDs.map(itemID => {
     const row = {
       itemID, inventoryAvailable: 0, warehouseAvailable: 0, totalAvailable: 0,
-      eligibleQuantity: 0, lowQualityQuantity: 0, lowPurityQuantity: 0,
+      eligibleQuantity: 0, inventoryEligibleQuantity: 0, warehouseEligibleQuantity: 0,
+      lowQualityQuantity: 0, lowPurityQuantity: 0,
       syntheticQuantity: 0, averageQuality: null, averagePurity: null,
       warehouseIDs: []
     };
@@ -85,7 +92,11 @@ export function inspectFusionInputAvailability(state, itemIDs) {
       if (quality < 90) row.lowQualityQuantity += amount;
       if (purity < 90) row.lowPurityQuantity += amount;
       if (isSynthetic) row.syntheticQuantity += amount;
-      if (quality >= 90 && purity >= 90 && !isSynthetic) row.eligibleQuantity += amount;
+      if (quality >= 90 && purity >= 90 && !isSynthetic) {
+        row.eligibleQuantity += amount;
+        if (source?.kind === "inventory") row.inventoryEligibleQuantity += amount;
+        if (source?.kind === "warehouse") row.warehouseEligibleQuantity += amount;
+      }
       if (source?.kind === "inventory") row.inventoryAvailable += amount;
       if (source?.kind === "warehouse") {
         row.warehouseAvailable += amount;
