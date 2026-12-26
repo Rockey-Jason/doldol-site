@@ -123,14 +123,18 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=44/);
+  assert.match(factory, /world3d\.js\?v=45/);
   assert.match(html, /industrial-target-hint/);
 });
 
-test("industrial scene adds visible transport lane markings and meat-tree collection equipment", async () => {
+test("industrial scene adds visible transport lane markings and the premium meat-tree collection model", async () => {
   const world = await read("./world3d.js");
+  const models = await read("./premium-asset-models.js");
   assert.match(world, /const roadPaint=\[\]/);
   assert.match(world, /new THREE\.LineSegments\(roadPaintGeometry/);
-  assert.match(world, /const collectionRig=new THREE\.Group\(\)/);
-  assert.match(world, /collectionRing/);
+  assert.match(world, /createPremiumMeatTreeModel\(THREE,nodeRoot,worldX,y,worldZ/);
+  assert.match(models, /Industrial bio-harvest collar/);
+  assert.match(models, /addRing\(THREE, root, gold, \[0, 2\.8, 0\], 14\.2/);
+  assert.match(models, /segmented collector rails/);
+  assert.match(models, /0x72d9e5/);
 });
