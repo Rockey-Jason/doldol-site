@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership } from "./ownership-runtime.js";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js";
 
 test("snapshots every declared item ownership domain with item totals", () => {
   const state={
@@ -105,4 +105,86 @@ test("completed and lost delivery shipments are not counted as in transit", () =
   assert.equal(snap.domains.IN_TRANSIT.length,1);
   assert.equal(snap.quantityByItem.ironPlate,3);
   assert.equal(snap.quantityByItem.coal,undefined);
+});
+
+
+test("snapshots palletized cargo as its own ownership domain", () => {
+  const snap = snapshotOwnershipByDomain({
+    runtime: { pallets: [{
+      id: "PAL-1",
+      stacks: [{
+        stackID: "PAL-STACK-1", itemID: "ironPlate", quantity: 8,
+        quality: 97, purity: 96, synthetic: false,
+        packaging: { stage: 2 }, sourceStackIDs: ["IS-ORIGIN-1"]
+      }]
+    }] },
+    buildings: []
+  });
+  assert.equal(snap.domains.PALLET.length, 1);
+  assert.equal(snap.domains.PALLET[0].ownerID, "PALLET:PAL-1");
+  assert.equal(snap.domains.PALLET[0].packageStage, 2);
+  assert.deepEqual(snap.domains.PALLET[0].sourceStackIDs, ["IS-ORIGIN-1"]);
+  assert.equal(snap.quantityByItem.ironPlate, 8);
+  assert.equal(validateOwnershipSnapshot(snap).valid, true);
+});
+
+test("atomic ownership transfer commits all source stacks and custody events together", () => {
+  const runtime = { custodyLedger: { schemaVersion: 1, nextEventID: 1, totalEventCount: 0, events: [] } };
+  let state = { source: 5, destination: 0 };
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "ironPlate", quantity: 5,
+    fromOwner: "WAREHOUSE:W-1", toOwner: "INVENTORY", reason: "WAREHOUSE_WITHDRAWAL", tick: 10,
+    snapshot: () => structuredClone(state),
+    restore: before => { state = before; },
+    withdraw: () => {
+      const stacks = [
+        { stackID: "W-1-A", itemID: "ironPlate", quantity: 2, quality: 96, purity: 95, synthetic: false },
+        { stackID: "W-1-B", itemID: "ironPlate", quantity: 3, quality: 92, purity: 91, synthetic: false }
+      ];
+      state.source -= 5;
+      return { ok: true, stacks };
+    },
+    deposit: stack => { state.destination += stack.quantity; return true; }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.transferred, 5);
+  assert.deepEqual(state, { source: 0, destination: 5 });
+  assert.equal(runtime.custodyLedger.events.length, 2);
+  assert.equal(runtime.custodyLedger.events.reduce((sum, event) => sum + event.quantity, 0), 5);
+  assert.ok(runtime.custodyLedger.events.every(event => event.reason === "WAREHOUSE_WITHDRAWAL"));
+});
+
+test("atomic ownership transfer rolls back source, destination and journal when destination rejects", () => {
+  const runtime = { custodyLedger: { schemaVersion: 1, nextEventID: 1, totalEventCount: 0, events: [] } };
+  let state = { source: 4, destination: 0 };
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "wire", quantity: 4,
+    fromOwner: "CONVEYOR:B-1", toOwner: "WAREHOUSE:W-1",
+    snapshot: () => structuredClone(state),
+    restore: before => { state = before; },
+    withdraw: () => { state.source -= 4; return { ok: true, stacks: [{ itemID: "wire", quantity: 4 }] }; },
+    deposit: () => false
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "DESTINATION_REJECTED");
+  assert.deepEqual(state, { source: 4, destination: 0 });
+  assert.equal(runtime.custodyLedger.events.length, 0);
+  assert.equal(runtime.custodyLedger.nextEventID, 1);
+});
+
+test("atomic ownership transfer rolls back if source quantity does not match", () => {
+  const runtime = { custodyLedger: { schemaVersion: 1, nextEventID: 1, totalEventCount: 0, events: [] } };
+  let state = { source: 5, destination: 0 };
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "circuit", quantity: 5,
+    fromOwner: "MACHINE_OUTPUT:M-1", toOwner: "CARRIED:CR-1",
+    snapshot: () => structuredClone(state),
+    restore: before => { state = before; },
+    withdraw: () => { state.source -= 4; return { ok: true, stacks: [{ itemID: "circuit", quantity: 4 }] }; },
+    deposit: stack => { state.destination += stack.quantity; return true; }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "SOURCE_QUANTITY_MISMATCH");
+  assert.deepEqual(state, { source: 5, destination: 0 });
+  assert.equal(runtime.custodyLedger.events.length, 0);
 });
