@@ -201,7 +201,7 @@ export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds
 
 /** Transfers a conveyor payload at most one segment per tick. Occupancy is read
  * before any moves, so update order cannot cause multi-hop movement or cloning. */
-export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem,getBeltSpeed}={}){
+export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directions,deltaSeconds=0,acceptItem,getBeltSpeed,canTransfer}={}){
   if(typeof getBuildingAt!=="function"||typeof isBelt!=="function"||!Array.isArray(directions))throw new TypeError("Conveyor routing callbacks are required");
   const belts=buildings.filter(b=>isBelt(b.type)).sort((a,b)=>String(a.uid).localeCompare(String(b.uid)));
   const occupied=new Set(belts.filter(b=>!!b.item).map(b=>String(b.uid))),reserved=new Set(),moves=[];
@@ -216,6 +216,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     if(!target){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
     if(isBelt(target.type)){
       const id=String(target.uid);if(occupied.has(id)||reserved.has(id)){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
+      if(typeof canTransfer==="function"&&!canTransfer({from:belt,to:target,item:belt.item,belt:true,fromOwner:"BELT:"+String(belt.uid),toOwner:"BELT:"+String(target.uid)})){belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);continue}
       reserved.add(id);moves.push({from:belt,to:target,item:belt.item,belt:true});continue;
     }
     const accepted=typeof acceptItem==="function"?acceptItem(target,belt.item,belt):false;
@@ -232,6 +233,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     const target=getBuildingAt(source.x+dir.x,source.y+dir.y,Math.max(0,Math.floor(Number(source.floor)||0)));if(!target)continue;
     if(isBelt(target.type)){
       const id=String(target.uid);if(target.item||reserved.has(id))continue;
+      if(typeof canTransfer==="function"&&!canTransfer({from:source,to:target,item:source.output,belt:true,fromOwner:"BUILDING_OUTPUT:"+String(source.uid),toOwner:"BELT:"+String(target.uid)}))continue;
       reserved.add(id);outputs.push({source,target,item:source.output,belt:true});
     }else if(typeof acceptItem==="function"){
       const accepted=acceptItem(target,source.output,source);
@@ -246,7 +248,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     completedOutputs.push(move);
   }
   const custodyTransfer=(item,fromOwner,toOwner,reason,acceptance=null)=>({
-    itemID:String(item?.id||""),quantity:Number(item?.qty)||0,fromOwner,
+    itemID:String(item?.id||""),quantity:Number(item?.qty)||0,fromOwner:String(acceptance?.fromOwner||fromOwner),
     toOwner:String(acceptance?.toOwner||toOwner),reason,
     sourceStackIDs:Array.isArray(item?.meta?.sourceStackIDs)?item.meta.sourceStackIDs:[],
     ...(acceptance?.custodyRecorded===true?{custodyRecorded:true}:{})
