@@ -579,7 +579,11 @@ try {
   await desktop.keyboard.down("w");
   assert.ok((await desktop.evaluate(() => window.__doroniumFactoryTest.heldKeys())).includes("w"),
     "A real browser W keydown must enter the movement input state");
-  await desktop.waitForTimeout(350);
+  await desktop.waitForFunction(
+    startZ => window.__doroniumFactoryTest.motion().z < startZ - 0.001,
+    beforeKeyboardMove.z,
+    { timeout: 4000, polling: 50 }
+  );
   await desktop.keyboard.up("w");
   const afterKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   assert.ok(afterKeyboardMove.z < beforeKeyboardMove.z,
