@@ -3793,10 +3793,36 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const machine={uid:"E2E-OUTPUT-LOCK",type:"smelter",x:55,y:80,dir:1,condition:100,status:"OUTPUT_READY",output:{id:"ironPlate",qty:4,meta:{quality:97,purity:96,synthetic:false}}};
     S.buildings=[machine];tamperJournal();
     const collected=collectOutput(machine);
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);ensureWarehouseStorageState(S);S.inventory={};S.meta={};
+    const supplyStore={uid:"E2E-CUSTODY-STORE",type:"warehouse",x:54,y:80,dir:1,condition:100,status:"IDLE"};
+    const supplyMachineBuilding={uid:"E2E-CUSTODY-SMELTER",type:"smelter",x:55,y:80,dir:1,condition:100,status:"IDLE",input:{},inputMeta:{},inputStackIDs:{}};
+    S.buildings=[supplyStore,supplyMachineBuilding];
+    const supplyRecipe=recipeFor(supplyMachineBuilding);
+    for(const[id,qty]of Object.entries(supplyRecipe.inputs||{})){
+     depositWarehousePayload(S,supplyStore.uid,{id,qty,meta:{quality:95,purity:94,synthetic:false,sourceStackIDs:["ATOMIC-"+id]}},{buildingType:"warehouse"});
+    }
+    const warehouseBefore=warehouseTotals(S);
+    S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"wood",quantity:1,fromOwner:"WORLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
+    S.runtime.custodyLedger.nextEventID=1;
+    const machineSupplyRejected=supplyMachine(supplyMachineBuilding)===false;
+    const warehouseAfter=warehouseTotals(S),machineInputTotal=Object.values(supplyMachineBuilding.input||{}).reduce((sum,value)=>sum+value,0);
+    const inventoryAfter=Object.values(S.inventory||{}).reduce((sum,value)=>sum+value,0);
+
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};
+    const recipeMachine={uid:"E2E-RECIPE-ROLLBACK",type:"smelter",x:54,y:80,dir:1,condition:100,status:"IDLE",input:{ironOre:2},inputMeta:{ironOre:{quality:92,purity:93,synthetic:false}},inputStackIDs:{ironOre:["BUFFER-ORE"]}};
+    S.buildings=[recipeMachine];
+    addItem("coal",1,{quality:91,purity:92,synthetic:false},false,"WORLD");
+    const recipeInventoryBefore=itemCount("coal"),recipeBufferBefore=recipeMachine.input.ironOre;
+    S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"wood",quantity:1,fromOwner:"WORLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
+    S.runtime.custodyLedger.nextEventID=1;
+    const recipeRejected=consumeRecipe(recipeMachine,{id:"E2E-ROLLBACK",inputs:{ironOre:2,coal:1},time:1})===null;
+
     return {
      add:{rejected:addRejected===false,count:addRejectedCount,stacks:addRejectedStacks},
      take:{seeded,countBefore:countBeforeTake,rejected:takeRejected===null,countAfter:countAfterTake,stackTotal:stacksAfterTake},
-     output:{collected:collected===false,stillBuffered:machine.output?.qty===4,inventory:itemCount("ironPlate")}
+     output:{collected:collected===false,stillBuffered:machine.output?.qty===4,inventory:itemCount("ironPlate")},
+     supplyRollback:{rejected:machineSupplyRejected,warehouseUnchanged:JSON.stringify(warehouseAfter)===JSON.stringify(warehouseBefore),machineInputTotal,inventoryTotal:inventoryAfter},
+     recipeRollback:{rejected:recipeRejected,inventoryBefore:recipeInventoryBefore,inventoryAfter:itemCount("coal"),bufferBefore:recipeBufferBefore,bufferAfter:recipeMachine.input.ironOre}
     };
    }finally{S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
   },
