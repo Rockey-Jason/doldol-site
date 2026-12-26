@@ -767,6 +767,7 @@ try {
       seconds: result.state.seconds,
       produced: result.state.stats.produced.ironPlate || 0,
       inventory: result.state.inventory.ironPlate || 0,
+      warehouse: result.state.warehouseStorage?.warehouses?.["test-storage"]?.stacks?.filter(stack => stack.itemID === "ironPlate").reduce((sum, stack) => sum + stack.quantity, 0) || 0,
       beltOccupied: result.state.buildings.some(b => b.type === "belt" && !!b.item),
       ledger: window.__doroniumFactoryTest.ledger()
     };
@@ -774,7 +775,8 @@ try {
   assert.equal(soak.ticks, 36000, "A virtual hour must execute exactly 36,000 fixed 0.1-second ticks");
   assert.ok(soak.seconds >= 8 * 3600 + 3600 - 0.001, "Simulation clock must advance by one virtual hour");
   assert.ok(soak.produced > 0, "Smelter must produce during the one-hour soak");
-  assert.ok(soak.inventory > 0, "Conveyor must route finished plates into storage");
+  assert.ok(soak.warehouse > 0, "Conveyor must route finished plates into the independent warehouse stock ledger");
+  assert.equal(soak.inventory, 0, "Conveyor warehouse deposits must not duplicate finished plates into player inventory");
   assert.equal(soak.ledger.oreBalance, 50000, "Ore + in-process and finished-plate equivalent must be conserved");
   assert.equal(soak.ledger.coalBalance, 30000, "Coal + in-process and finished-plate equivalent must be conserved");
 
