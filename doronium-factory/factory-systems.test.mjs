@@ -85,3 +85,23 @@ test("fast conveyor speed multipliers are applied by the actual transfer loop",(
  assert.equal(run(normal).moves,0,"Standard belt must respect the baseline transfer interval");
  assert.equal(run(fast).moves,1,"A 3× belt must move within one faster simulation interval");
 });
+
+test("conveyor receiver may declare an explicit owner and mark an already-recorded transfer",()=>{
+ const belt={uid:"belt-storage-source",type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:2,meta:{sourceStackIDs:["IS-20"]}},moveTimer:0};
+ const storage={uid:"warehouse-9",type:"warehouse",x:1,y:0};
+ const map=new Map([["0,0",belt],["1,0",storage]]);
+ const result=transferConveyorItems({
+  buildings:[belt,storage],getBuildingAt:(x,y)=>map.get(x+","+y),
+  isBelt:type=>type==="belt",
+  directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],
+  deltaSeconds:.75,
+  acceptItem:()=>({toOwner:"WAREHOUSE:warehouse-9",custodyRecorded:true})
+ });
+ assert.equal(result.beltMoves,1);
+ assert.deepEqual(result.transfers,[{
+  itemID:"ironPlate",quantity:2,fromOwner:"BELT:belt-storage-source",
+  toOwner:"WAREHOUSE:warehouse-9",reason:"CONVEYOR_TRANSFER",
+  sourceStackIDs:["IS-20"],custodyRecorded:true
+ }]);
+ assert.equal(belt.item,null);
+});
