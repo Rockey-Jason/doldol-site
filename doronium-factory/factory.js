@@ -3696,7 +3696,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    S.fusionJob=null;S.fusionDone=false;S.fusionDiagnostics=null;S.paused=false;S.victory=false;
    selectedBuild=null;selectedBuilding="test-fusion";markSceneDirty();changePanel("factory");renderMachineDetails();renderHud();drawWorld();
    const power=currentPower(),readiness=getFusionReadiness();
-   return {power,readiness,items:VARIANTS.length,stock:VARIANTS.map(id=>itemCount(id)),warehouseStock:Object.fromEntries(VARIANTS.map(id=>[id,warehouseItemCount(S,"test-fusion-warehouse",id)]))};
+   return {power,readiness,items:VARIANTS.length,stock:Object.fromEntries(VARIANTS.map(id=>[id,itemCount(id)])),warehouseStock:Object.fromEntries(VARIANTS.map(id=>[id,warehouseItemCount(S,"test-fusion-warehouse",id)])),inventoryValid:validateRuntimeState(S).valid,warehouseValid:validateWarehouseStorage(S).valid,custodyValid:validateCustodyLedger(S.runtime).valid};
   },
   fusionStatus(){
    return {job:S.fusionJob?structuredClone(S.fusionJob):null,stock:Object.fromEntries(VARIANTS.map(id=>[id,itemCount(id)])),warehouseStock:Object.fromEntries(VARIANTS.map(id=>[id,warehouseTotals(S)[id]||0])),available:Object.fromEntries(VARIANTS.map(id=>[id,availableItemCount(S,id)])),activeReservations:Object.keys(S.runtime.reservations||{}).length,warehouseValid:validateWarehouseStorage(S).valid,custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:reconcileWorldOwnership(S).valid,valid:validateRuntimeState(S).valid};
