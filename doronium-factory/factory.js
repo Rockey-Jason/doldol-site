@@ -17,6 +17,7 @@ import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, delivery
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=1";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
+import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership } from "./ownership-runtime.js?v=1";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
@@ -1521,6 +1522,33 @@ function exitMine(){
 function descendMine(){clearAdventureInput();lookPointer=null;if(S.player.mineLevel>=MINE_LEVELS){toast("현재 도달 가능한 최심부입니다.","warn");return}S.player.mineLevel++;if(S.player.mineLevel>=3)claimSkillPoint("EXPLORATION_MINE_DEPTH_3");if(S.player.mineLevel>=5)claimSkillPoint("EXPLORATION_MINE_DEPTH_5");S.player.x=3;S.player.y=12;playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false};toast("광산 "+S.player.mineLevel+"층 · Y "+mineFloorY(S.player.mineLevel)+"m");log("광산 심층 진입 · "+S.player.mineLevel+"층 · Y="+mineFloorY(S.player.mineLevel)+"m");markDirty();drawWorld()}
 function harvestMineDeposit(node){if(S.player.layer!=="mine"||S.activeTool!=="pickaxe"){toast("곡괭이를 장착해야 광물을 채굴할 수 있습니다.","warn");return}if(node.amount<=0){toast("광맥이 고갈되었습니다.","warn");return}const amount=Math.min(node.amount,node.type.startsWith("doronium_")?1:node.type==="diamond"?1:2),id=node.type;node.amount-=amount;if(node.amount<=0)markSceneDirty();if(RESOURCE[id]){const qualityValue=Number.isFinite(Number(node.quality))?clamp(Number(node.quality),0,100):clamp(82+Math.floor((node.seed%1700)/100)+Math.max(0,node.level-2),80,99),purityValue=Number.isFinite(Number(node.purity))?clamp(Number(node.purity),0,100):Math.min(99,86+node.level*2);addItem(id,amount,{quality:qualityValue,purity:purityValue,synthetic:false});S.stats.gathered[id]=(S.stats.gathered[id]||0)+amount;log(RESOURCE[id].name+" 채굴 · "+amount+"개 · Y="+node.depthY+"m");toast(RESOURCE[id].name+" +"+amount+" · Y="+node.depthY+"m");playTone(480+node.level*50,.08,"triangle");questCheck();renderInventory();renderHud();markDirty();drawWorld()}}
 function selectTool(tool){if(tool!=="pickaxe"){toast("산업 공장에서는 도끼를 사용하지 않습니다.");return}S.activeTool="pickaxe";document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool==="pickaxe"));const label=$("equipped-tool-label");if(label)label.textContent="곡괭이 장착";toast("곡괭이 장착")}
+let rapierCargoEngine=null,rapierCargoLoadPromise=null,rapierCargoLoadError=null;
+async function ensureRapierCargoEngine(){
+ if(rapierCargoEngine)return rapierCargoEngine;
+ if(!rapierCargoLoadPromise){
+  rapierCargoLoadPromise=(async()=>{
+   const RAPIER=await loadRapierSingleton();
+   const engine=createRapierCargoEngine(RAPIER,S.runtime,{solverIterations:8});
+   engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   rapierCargoEngine=engine;rapierCargoLoadError=null;
+   return engine;
+  })().catch(error=>{
+   rapierCargoLoadError=String(error?.message||error);
+   rapierCargoLoadPromise=null;
+   console.warn("Rapier cargo runtime could not initialize; using the local cargo fallback.",error);
+   return null;
+  });
+ }
+ return rapierCargoLoadPromise;
+}
+function advanceCargoPhysics(deltaSeconds){
+ const environment=cargoPhysicsEnvironment();
+ if(rapierCargoEngine)return rapierCargoEngine.advance(S.runtime,deltaSeconds,environment);
+ return stepCargoPhysics(S.runtime,deltaSeconds,environment);
+}
+function cargoPhysicsStatus(){
+ return rapierCargoEngine?.inspect?.()||{backend:"aabb-fallback",rapierVersion:RAPIER_VERSION,loading:!!rapierCargoLoadPromise,error:rapierCargoLoadError};
+}
 function cargoPhysicsEnvironment(){
  const staticColliders=[],conveyorSurfaces=[];
  for(const building of S.buildings||[]){
@@ -1553,9 +1581,11 @@ function updateCarriedCargoAnchor(){
  body.sleeping=false;body.sleepTime=0;
  return true;
 }
-function createCargoFromBuildingOutput(building){
+async function createCargoFromBuildingOutput(building){
  if(!building?.output)return false;
  if(world3d.backend!=="webgl"){toast("실제 3D 화물 운반은 WebGL 3D 모드에서 사용할 수 있습니다.","warn");return false}
+ toast("실물 화물 물리 엔진을 준비하고 있습니다…");
+ await ensureRapierCargoEngine();
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
  const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
@@ -1563,6 +1593,7 @@ function createCargoFromBuildingOutput(building){
  if(length<1){dx=-Math.sin(playerMotion.yaw);dz=-Math.cos(playerMotion.yaw);length=1}
  const spawnX=buildingX+dx/length*28,spawnZ=buildingZ+dz/length*28;
  const created=createCargoCrate(S.runtime,payload,{x:spawnX,y:12,z:spawnZ},{mass:8,halfX:11,halfY:11,halfZ:11});
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
  if(!created.ok){
   toast(created.reason==="BODY_LIMIT"?"동시에 운반할 수 있는 화물 상자 수는 48개입니다. 기존 상자를 창고로 옮기세요.":"출력물을 화물 상자로 전환하지 못했습니다.","warn");
   return false;
@@ -1675,7 +1706,7 @@ function performAdventureAction(){
  }
  if(target?.kind==="building"){
   const b=S.buildings.find(v=>v.uid===target.uid);if(!b)return;
-  if(b.output&&adventureKeys.has("e")){createCargoFromBuildingOutput(b);return}
+  if(b.output&&adventureKeys.has("e")){void createCargoFromBuildingOutput(b).catch(error=>{console.error(error);toast("화물 물리 엔진을 준비하지 못했습니다.","warn")});return}
   selectedBuilding=b.uid;selectedBuild=null;changePanel("factory");renderBuildList();renderMachineDetails();openBuildingManagement(b);toast((buildingDef(b.type)?.name||"시설")+" 선택");return;
  }
  const rect=canvas.getBoundingClientRect(),cell=world3d.pickTile(rect.left+rect.width/2,rect.top+rect.height/2);
@@ -2816,7 +2847,7 @@ function animationFrame(time){
  if(gameSessionStarted)updatePlayerMotion(elapsed);
  if(gameSessionStarted&&!S.paused&&S.player.layer!=="mine"){
   updateCarriedCargoAnchor();
-  const cargoAdvance=stepCargoPhysics(S.runtime,elapsed,cargoPhysicsEnvironment());
+  const cargoAdvance=advanceCargoPhysics(elapsed);
   if(cargoAdvance.steps&&S.runtime.physics?.bodies?.some(body=>!body.carried&&!body.sleeping))markDirty();
  }
  const simulationStart=performance.now();
@@ -2893,6 +2924,7 @@ if(E2E_MODE){
   musicStatus:()=>factoryMusic.getState(),
   backend:world3d.backend,
   cargoAudit:()=>validateCargoPhysicsState(S.runtime),
+  rapierStatus:()=>cargoPhysicsStatus(),
   ownershipAudit:()=>reconcileWorldOwnership(S),
   motion:()=>({x:playerMotion.x,z:playerMotion.z,y:playerMotion.y,velocityY:playerMotion.velocityY,grounded:playerMotion.grounded,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
   heldKeys:()=>[...adventureKeys],
@@ -3524,7 +3556,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   removeFusionMachineForRecoveryTest(){
    S.buildings=S.buildings.filter(b=>b.type!=="fusion");markSceneDirty();updateFusion(STEP);return {status:window.__doroniumFactoryTest.fusionStatus(),toast:document.querySelector("#toast-stack")?.textContent||""};
   },
-  cargoCrateFlowTest(){
+  async cargoCrateFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
@@ -3534,7 +3566,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const outputMachine={uid:"E2E-CARGO-OUTPUT",type:"smelter",x:56,y:80,dir:1,condition:100,progress:0,input:{},inputMeta:{},output:{id:"ironPlate",qty:3,meta:{quality:96,purity:95,synthetic:false}},status:"OUTPUT_READY"};
     const storage={uid:"E2E-CARGO-STORAGE",type:"storage",x:57,y:79,dir:1,input:{},status:"IDLE"};
     S.buildings=[outputMachine,storage];markSceneDirty();renderAll();
-    const created=createCargoFromBuildingOutput(outputMachine);
+    const created=await createCargoFromBuildingOutput(outputMachine);
     const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies[0];
     if(!created||!body)throw new Error("Physical crate could not be created from the machine output buffer");
     drawWorld();
@@ -3572,13 +3604,15 @@ move:(dx,dy)=>movePlayer(dx,dy),
     S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
    }
   },
-  prepareCargoTouchControlsTest(){
+  async prepareCargoTouchControlsTest(){
    gameSessionStarted=true;
    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
    S.inventory={};S.meta={};S.buildings=[];
    S.player={...S.player,x:57,y:80,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
    playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+   await ensureRapierCargoEngine();
    const created=createCargoCrate(S.runtime,{id:"ironPlate",qty:2,meta:{quality:96,purity:95,synthetic:false}},{x:57*32,y:12,z:80*32});
+   if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
    if(!created.ok)throw new Error("Could not prepare mobile cargo control crate");
    const picked=pickUpCargoCrate(created.body.id);
    setViewMode("first");syncCargoActionControls();drawWorld();
