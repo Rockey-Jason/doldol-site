@@ -238,7 +238,7 @@ def add_ear(name, coll, mat, center_x, base_z, width, height, y_front=-0.088, th
 def make_dori(out_dir):
     coll = collection("Dori_Pembroke_Plush")
     root = empty_root("Dori_Root_17cm", coll)
-    tan = make_material("Dori | warm caramel plush", (0.58, 0.33, 0.17), roughness=0.9, coat=0.04, subsurface=0.08)
+    tan = make_material("Dori | warm caramel plush", (0.40, 0.19, 0.08), roughness=0.9, coat=0.04, subsurface=0.08)
     # Correct the palette without relying on a texture: soft, natural tan.
     tan.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.58, 0.33, 0.17, 1)
     cream = make_material("Dori | warm ivory plush", (0.94, 0.90, 0.82), roughness=0.92, coat=0.03, subsurface=0.07)
@@ -734,9 +734,9 @@ def make_preview(coll, root, path):
     cam.data.ortho_scale = 0.275
     scene.camera = cam
     for name, loc, energy, size, color in [
-        ("Key", (-0.32, -0.38, 0.45), 8, 0.38, (1.0, 0.84, 0.70)),
-        ("Fill", (0.32, -0.25, 0.24), 3, 0.34, (0.66, 0.82, 1.0)),
-        ("Rim", (0.08, 0.25, 0.35), 5, 0.28, (0.42, 0.78, 1.0))
+        ("Key", (-0.32, -0.38, 0.45), 5, 0.38, (1.0, 0.95, 0.88)),
+        ("Fill", (0.32, -0.25, 0.24), 2, 0.34, (0.78, 0.88, 1.0)),
+        ("Rim", (0.08, 0.25, 0.35), 3, 0.28, (0.42, 0.78, 1.0))
     ]:
         ld = bpy.data.lights.new(name, "AREA")
         ld.energy = energy
@@ -758,7 +758,7 @@ def make_preview(coll, root, path):
     scene.render.resolution_y = 960
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "Standard"
-    scene.view_settings.exposure = -0.15
+    scene.view_settings.exposure = -0.35
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.film_transparent = False
