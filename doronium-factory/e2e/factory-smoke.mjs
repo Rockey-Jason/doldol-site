@@ -570,6 +570,10 @@ try {
   const movementStart = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMovementTest());
   assert.deepEqual(movementStart, {x:68,z:80,viewMode:"first",paused:false},
     "The real-input test must begin on a clear, unpaused first-person surface");
+  await desktop.bringToFront();
+  await desktop.locator("#world-canvas").evaluate(canvas=>canvas.focus({preventScroll:true}));
+  assert.equal(await desktop.evaluate(()=>document.activeElement?.id),"world-canvas",
+    "The gameplay canvas must hold keyboard focus before the real-input movement regression");
   const beforeKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   await desktop.keyboard.down("w");
   assert.ok((await desktop.evaluate(() => window.__doroniumFactoryTest.heldKeys())).includes("w"),
