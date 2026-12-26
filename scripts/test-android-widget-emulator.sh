@@ -117,16 +117,29 @@ tap_add_button "news"
 
 echo "[6/7] Verifying both widgets were actually pinned by the launcher"
 WIDGET_DUMP="$(adb shell dumpsys appwidget)"
-grep -q "CalendarWidgetProvider" <<<"$WIDGET_DUMP" || fail "Calendar widget was not found in AppWidgetService after approval."
-grep -q "NewsWidgetProvider" <<<"$WIDGET_DUMP" || fail "News widget was not found in AppWidgetService after approval."
 echo "$WIDGET_DUMP" > "doldol-appwidget-api${API_LEVEL}.txt"
+PINNED_WIDGETS="$(awk '/^Widgets:/{capture=1} /^Hosts:/{capture=0} capture {print}' <<<"$WIDGET_DUMP")"
+grep -q "provider=ProviderId.*CalendarWidgetProvider" <<<"$PINNED_WIDGETS" || fail "Calendar widget does not have a pinned AppWidget ID."
+grep -q "provider=ProviderId.*NewsWidgetProvider" <<<"$PINNED_WIDGETS" || fail "News widget does not have a pinned AppWidget ID."
+grep -Eq "widgets.size=2" <<<"$WIDGET_DUMP" || fail "Launcher host does not report two widget instances."
 
-echo "[7/7] Verifying the app remains alive and collecting the home-screen image"
+echo "[7/7] Returning to the launcher and collecting the home-screen image"
 [[ -n "$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r')" ]] || fail "App process is not alive after widget setup."
-adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
-sleep 3
+HOME_STATE=""
+for attempt in $(seq 1 15); do
+  adb shell input keyevent KEYCODE_HOME
+  sleep 1
+  HOME_STATE="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+  if grep -Eqi 'launcher' <<<"$HOME_STATE"; then
+    break
+  fi
+done
+echo "Launcher activity: $HOME_STATE"
+grep -Eqi 'launcher' <<<"$HOME_STATE" || fail "Home key did not return the device to its launcher."
+adb shell uiautomator dump /sdcard/doldol-home-ui.xml >/dev/null 2>&1 || true
+adb pull /sdcard/doldol-home-ui.xml "doldol-home-ui-api${API_LEVEL}.xml" >/dev/null 2>&1 || true
 adb exec-out screencap -p > "$SCREENSHOT"
 test -s "$SCREENSHOT" || fail "Home-screen screenshot was not captured."
 
-echo "PASS: signed APK installed, MainActivity launched, both widget pin confirmations were accepted, and AppWidgetService reports both widgets."
+echo "PASS: signed APK installed, MainActivity launched, both system pin confirmations were approved, AppWidgetService has two pinned widget IDs, and the launcher home screen was captured."
 echo "SCREENSHOT: $SCREENSHOT"
