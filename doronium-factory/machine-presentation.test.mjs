@@ -45,6 +45,16 @@ test("fluid-network error statuses are not presented as idle", () => {
   assert.equal(resolveMachinePresentation({ status: "MIXED_FLUID" }).signal, "fault");
 });
 
+test("warehouse stored, capacity and ledger error states have distinct signals", () => {
+  const stored = resolveMachinePresentation({ status: "STORED" });
+  const full = resolveMachinePresentation({ status: "STORAGE_FULL" });
+  const error = resolveMachinePresentation({ status: "STORAGE_ERROR" });
+  assert.equal(stored.signal, "complete");
+  assert.equal(stored.label, "보관 완료");
+  assert.equal(full.signal, "warning");
+  assert.equal(error.signal, "fault");
+});
+
 test("completed states use a steady green completion signal", () => {
   assert.equal(resolveMachinePresentation({ status: "QUALITY_PASS" }).signal, "complete");
   assert.equal(resolveMachinePresentation({ status: "SHIPPED" }).signal, "complete");
