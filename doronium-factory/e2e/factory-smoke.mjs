@@ -688,6 +688,13 @@ try {
   assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The remaining unit must reside in the independent warehouse ownership domain");
   assert.equal(cargoFlow.ownershipDomains.INVENTORY, 1, "The withdrawn units must reside in the independent inventory ownership domain");
 
+  const cargoStacking = await desktop.evaluate(() => window.__doroniumFactoryTest.rapierCargoStackingTest());
+  assert.equal(cargoStacking.ready, true, "The real Rapier engine must initialize for the 3D stacking regression");
+  assert.equal(cargoStacking.backend, "rapier-3d", "Cargo stacking must run on Rapier, not the fallback solver");
+  assert.equal(cargoStacking.stacked, true, "A dropped cargo crate must physically support a second crate without interpenetration");
+  assert.equal(cargoStacking.settled, true, "Stacked crates must settle rather than jitter indefinitely");
+  assert.equal(cargoStacking.valid, true, "The stacked cargo physics state must remain valid");
+
   const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
   assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
   assert.equal(custodyAtomic.add.count, 0, "A rejected inventory credit must not add aggregate quantity");
