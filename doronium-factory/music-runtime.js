@@ -294,6 +294,7 @@ export function createFactoryMusicController(options={}) {
       gain.gain.setValueAtTime(0.0001,when);gain.gain.linearRampToValueAtTime(event.gain,when+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,when+0.19);
       source.connect(filter);filter.connect(gain);
       if(pan){pan.pan.value=event.pan;gain.connect(pan);pan.connect(deck.bus)}else gain.connect(deck.bus);
+      source.onended=()=>{for(const node of [source,filter,gain,pan]){try{node?.disconnect()}catch{}}};
       source.start(when);source.stop(when+0.22);return;
     }
     if(!shape)return;
@@ -308,18 +309,21 @@ export function createFactoryMusicController(options={}) {
     envelope.gain.linearRampToValueAtTime(peak,when+attack);
     envelope.gain.setTargetAtTime(Math.max(0.0001,peak*shape.sustain),decayAt,Math.max(0.025,shape.decay*0.32));
     envelope.gain.setTargetAtTime(0.0001,end,Math.max(0.08,shape.release*0.32));
+    const oscillators=[];
     const osc=context.createOscillator();osc.type=shape.type;osc.frequency.setValueAtTime(frequency,when);
-    osc.connect(filter);osc.start(when);osc.stop(end+shape.release*5);
-    const partial=context.createOscillator();partial.type=shape.pad?"sine":"sine";partial.frequency.setValueAtTime(frequency*shape.partial,when);
+    osc.connect(filter);oscillators.push(osc);osc.start(when);osc.stop(end+shape.release*5);
+    const partial=context.createOscillator();partial.type="sine";partial.frequency.setValueAtTime(frequency*shape.partial,when);
     const partialGain=context.createGain();partialGain.gain.value=shape.partialGain;
-    partial.connect(partialGain);partialGain.connect(filter);partial.start(when);partial.stop(end+shape.release*5);
+    partial.connect(partialGain);partialGain.connect(filter);oscillators.push(partial);partial.start(when);partial.stop(end+shape.release*5);
+    let detunedGain=null;
     if(shape.pad){
       const detuned=context.createOscillator();detuned.type="sawtooth";detuned.frequency.setValueAtTime(frequency,when);detuned.detune.value=-6;
-      const detunedGain=context.createGain();detunedGain.gain.value=0.25;detuned.connect(detunedGain);detunedGain.connect(filter);detuned.start(when);detuned.stop(end+shape.release*5);
+      detunedGain=context.createGain();detunedGain.gain.value=0.25;detuned.connect(detunedGain);detunedGain.connect(filter);oscillators.push(detuned);detuned.start(when);detuned.stop(end+shape.release*5);
     }
     const pan=context.createStereoPanner?.();
     filter.connect(envelope);
     if(pan){pan.pan.setValueAtTime(event.pan,when);envelope.connect(pan);pan.connect(deck.bus)}else envelope.connect(deck.bus);
+    osc.onended=()=>{for(const node of [...oscillators,partialGain,detunedGain,filter,envelope,pan]){try{node?.disconnect()}catch{}}};
   }
   function scheduleDeck(deck,now) {
     const until=now+1.15,scoreEnd=deck.startAt+deck.score.duration;
