@@ -28,6 +28,7 @@ test("fusion preflight combines eligible inventory and warehouse stock while exc
   const firstStack=state.runtime.itemStacks.find(stack=>stack.itemID===IDS[0]);
   const reservations=reserveItemBatch(state,{[IDS[0]]:50},"other-machine");
   assert.ok(reservations && reservations.length===1);
+  state.buildings=[{uid:"WH-A",type:"storage"},{uid:"WH-B",type:"warehouse"}];
   state.warehouseStorage={
     schemaVersion:1,nextStackId:2,
     warehouses:{
@@ -44,6 +45,8 @@ test("fusion preflight combines eligible inventory and warehouse stock while exc
   assert.equal(audit.rows[0].inventoryAvailable,55);
   assert.equal(audit.rows[0].warehouseAvailable,60);
   assert.equal(audit.rows[0].eligibleQuantity,115);
+  assert.equal(audit.rows[0].inventoryEligibleQuantity,55);
+  assert.equal(audit.rows[0].warehouseEligibleQuantity,60);
   assert.equal(audit.rows[0].ready,true);
   assert.deepEqual(audit.rows[0].warehouseIDs,["WH-A","WH-B"]);
   assert.equal(audit.ready,true);
@@ -57,6 +60,7 @@ test("fusion preflight rejects ineligible warehouse and inventory quantities wit
   state.runtime.itemStacks=state.runtime.itemStacks.map(stack=>stack.itemID===itemID
     ? {...stack,quantity:90,quality:96,purity:95,synthetic:false}
     : stack);
+  state.buildings=[{uid:"WH-LOW-Q",type:"storage"},{uid:"WH-SYN",type:"warehouse"}];
   state.warehouseStorage={
     schemaVersion:1,nextStackId:3,
     warehouses:{
@@ -75,6 +79,23 @@ test("fusion preflight rejects ineligible warehouse and inventory quantities wit
   assert.equal(audit.rows[0].syntheticQuantity,10);
   assert.equal(audit.rows[0].ready,false);
   assert.equal(audit.ready,false);
+});
+
+test("fusion preflight ignores orphaned warehouse records with no storage building",()=>{
+  const state=makeState();
+  state.buildings=[];
+  state.warehouseStorage={
+    schemaVersion:1,nextStackId:2,
+    warehouses:{
+      "orphaned-wh":{warehouseID:"orphaned-wh",buildingType:"warehouse",capacity:5000,stacks:[{
+        stackID:"WH-orphaned-1",itemID:IDS[0],quantity:100,quality:99,purity:99,synthetic:false
+      }]}
+    }
+  };
+  const audit=inspectFusionInputAvailability(state,IDS);
+  assert.equal(audit.rows[0].warehouseAvailable,0);
+  assert.equal(audit.rows[0].eligibleQuantity,105);
+  assert.equal(audit.rows[0].ready,true);
 });
 
 test("fusion preflight returns a safe unavailable report for a malformed manifest",()=>{
