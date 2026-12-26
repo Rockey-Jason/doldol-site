@@ -3827,6 +3827,35 @@ move:(dx,dy)=>movePlayer(dx,dy),
   removeFusionMachineForRecoveryTest(){
    S.buildings=S.buildings.filter(b=>b.type!=="fusion");markSceneDirty();updateFusion(STEP);return {status:window.__doroniumFactoryTest.fusionStatus(),toast:document.querySelector("#toast-stack")?.textContent||""};
   },
+  async rapierCargoStackingTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;S.buildings=[];
+    const lowerCreated=createCargoCrate(S.runtime,{id:"ironPlate",qty:1,meta:{quality:98,purity:97,synthetic:false}},{x:81*32,y:11,z:67*32},{mass:8,halfX:11,halfY:11,halfZ:11,restitution:.02});
+    const upperCreated=createCargoCrate(S.runtime,{id:"ironPlate",qty:1,meta:{quality:96,purity:95,synthetic:false}},{x:81*32,y:48,z:67*32},{mass:8,halfX:11,halfY:11,halfZ:11,restitution:.02});
+    if(!lowerCreated.ok||!upperCreated.ok)throw new Error("Could not create the Rapier stacking fixtures");
+    const engine=await ensureRapierCargoEngine();
+    if(!engine)return {ready:false,backend:cargoPhysicsStatus().backend,error:cargoPhysicsStatus().error||"Rapier initialization failed"};
+    engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    const environment=cargoPhysicsEnvironment();
+    for(let index=0;index<240;index++)engine.advance(S.runtime,1/60,environment);
+    const bodies=S.runtime.physics.bodies,lower=bodies.find(row=>row.id===lowerCreated.body.id),upper=bodies.find(row=>row.id===upperCreated.body.id);
+    const separation=upper&&lower?upper.y-lower.y:0;
+    const valid=validateCargoPhysicsState(S.runtime);
+    return {
+     ready:true,backend:engine.backend,version:engine.version,lowerY:lower?.y??null,upperY:upper?.y??null,separation,
+     lowerVelocityY:lower?.vy??null,upperVelocityY:upper?.vy??null,
+     stacked:!!lower&&!!upper&&lower.y>=10.4&&separation>=20&&separation<=24.5,
+     settled:!!lower&&!!upper&&Math.abs(lower.vy)<1&&Math.abs(upper.vy)<1,
+     valid:valid.valid,errors:valid.errors
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();
+   }
+  },
   async cargoCrateFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
    try{
