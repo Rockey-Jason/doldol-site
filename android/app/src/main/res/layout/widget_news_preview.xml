@@ -43,12 +43,14 @@
             android:contentDescription="위젯 새로고침" />
     </LinearLayout>
 
-    <View
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="9dp"
         android:layout_marginBottom="7dp"
-        android:background="#35445E" />
+        android:background="#35445E" 
+        android:text=""
+        android:includeFontPadding="false" />
 
     <LinearLayout
         android:id="@+id/widgetNewsList"
@@ -73,12 +75,14 @@
             android:textSize="10sp"
             android:maxLines="2"
             android:ellipsize="end" />
-        <View
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="7dp"
             android:layout_marginBottom="7dp"
-            android:background="#35445E" />
+            android:background="#35445E" 
+        android:text=""
+        android:includeFontPadding="false" />
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
