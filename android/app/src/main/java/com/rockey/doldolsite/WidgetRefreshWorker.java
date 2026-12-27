@@ -20,7 +20,7 @@ public final class WidgetRefreshWorker extends Worker {
         long sessionRevision = WidgetSessionStore.getRevision(context);
 
         try {
-            WidgetDataRepository.Snapshot snapshot = WidgetDataRepository.load(context);
+            WidgetDataRepository.Snapshot snapshot = WidgetDataRepository.load(context, sessionRevision);
             boolean published = WidgetSessionStore.publishIfCurrent(
                     context,
                     sessionRevision,
