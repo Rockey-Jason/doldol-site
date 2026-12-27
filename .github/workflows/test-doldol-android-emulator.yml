@@ -6,6 +6,10 @@ on:
     paths:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
+      - "scripts/validate-android-widgets.mjs"
+      - "android/**"
+      - "js/rockey-shared-calendar.js"
+      - "readingrockeynews.html"
   pull_request:
     branches:
       - main
@@ -17,10 +21,7 @@ on:
   workflow_run:
     workflows: ["Build Doldol Android App"]
     types: [completed]
-    branches:
-      - main
-      - security/android-safe-install-and-webview-bridge
-      - fix/android-widget-reliability
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +45,9 @@ jobs:
         run: bash -n scripts/test-android-widget-emulator.sh
 
   runtime-widget-test:
-    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    # Run the full device test for PRs using an unsigned release-variant APK,
+    # and after successful main builds using the exact signed APK artifact.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -60,6 +63,31 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up JDK for pull request and manual runtime tests
+        if: github.event_name != 'workflow_run'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle for pull request and manual runtime tests
+        if: github.event_name != 'workflow_run'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build release-variant APK from the exact pull request source
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        working-directory: android
+        run: |
+          set -euo pipefail
+          bash ../.github/scripts/run-gradle-task.sh :app:assembleRelease
+          APK_PATH=$(find app/build/outputs/apk/release -maxdepth 1 -type f -name 'app-release*.apk' -print -quit)
+          test -n "$APK_PATH" || { echo "Release-variant APK missing from Gradle output." >&2; exit 1; }
+          cp "$APK_PATH" ../doldolsite-android.apk
+          test -s ../doldolsite-android.apk
+          echo "Built APK from the exact checked-out source: $APK_PATH"
 
       - name: Download APK from the exact completed Android build
         if: github.event_name == 'workflow_run'
@@ -80,20 +108,6 @@ jobs:
           test -n "$SIGNATURE_REPORT" || { echo "APK signature verification report missing." >&2; exit 1; }
           mkdir -p .
           cp "$APK_PATH" doldolsite-android.apk
-          test -s doldolsite-android.apk
-
-      - name: Download the latest official APK for manual runs
-        if: github.event_name != 'workflow_run'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          VERSION_NAME=$(sed -nE "s/^[[:space:]]*versionName '([^']+)'.*/\\1/p" android/app/build.gradle | head -n 1)
-          test -n "$VERSION_NAME"
-          gh release download "android-v$VERSION_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "doldolsite-android.apk" \
-            --dir .
           test -s doldolsite-android.apk
 
       - name: Validate Android widget test script syntax
