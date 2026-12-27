@@ -1,0 +1,139 @@
+name: Doldol PWA Cross-Browser Install QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "index.html"
+      - "js/pwa-install.js"
+      - "sw.js"
+      - "offline.html"
+      - "android-install.html"
+      - "android-store-config.json"
+      - "scripts/pwa-browser-tests.mjs"
+      - "scripts/test-pwa-android-install-emulator.sh"
+      - ".github/workflows/pwa-browser-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "index.html"
+      - "js/pwa-install.js"
+      - "sw.js"
+      - "offline.html"
+      - "android-install.html"
+      - "android-store-config.json"
+      - "scripts/pwa-browser-tests.mjs"
+      - "scripts/test-pwa-android-install-emulator.sh"
+      - ".github/workflows/pwa-browser-tests.yml"
+  workflow_run:
+    workflows: ["Deploy ROCKEY to GitHub Pages"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doldol-pwa-browser-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  browser-install-matrix:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the source or deployed main branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate browser test runner syntax
+        run: node --check scripts/pwa-browser-tests.mjs
+
+      - name: Validate Android PWA install test syntax
+        run: bash -n scripts/test-pwa-android-install-emulator.sh
+
+      - name: Install Playwright
+        run: npm install --no-save playwright@1.56.1
+
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run PWA and platform-specific installation tests
+        env:
+          DORI_PWA_BASE_URL: ${{ github.event_name == 'workflow_run' && 'https://rockey-jason.github.io/doldol-site/' || '' }}
+          PWA_ARTIFACT_DIR: artifacts/pwa-browser
+        run: node scripts/pwa-browser-tests.mjs
+
+      - name: Upload browser screenshots and QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doldol-pwa-browser-qa-${{ github.event_name }}
+          path: artifacts/pwa-browser/
+          if-no-files-found: warn
+          retention-days: 30
+
+  android-chrome-install:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DORI_PWA_URL: https://rockey-jason.github.io/doldol-site/
+      ANDROID_API_LEVEL: "35"
+    steps:
+      - name: Check out deployed main source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate Android PWA install test script
+        run: bash -n scripts/test-pwa-android-install-emulator.sh
+
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -e /dev/kvm
+
+      - name: Install the deployed PWA in Android Chrome
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 2048M
+          heap-size: 512M
+          disk-size: 6G
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash scripts/test-pwa-android-install-emulator.sh
+
+      - name: Upload Android Chrome PWA install evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doldol-pwa-android-chrome-install-api35
+          path: |
+            doldol-pwa-install-api35.txt
+            doldol-pwa-installed-api35.png
+            doldol-pwa-failure-api35.png
+            doldol-pwa-logcat-api35.txt
+            doldol-pwa-ui-api35.xml
+            doldol-pwa-packages-api35.txt
+            doldol-pwa-activity-api35.txt
+            doldol-chrome-package-api35.txt
+          if-no-files-found: ignore
+          retention-days: 30
+

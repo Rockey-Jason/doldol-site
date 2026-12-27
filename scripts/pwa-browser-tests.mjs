@@ -1,0 +1,311 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, firefox, webkit } from "playwright";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const OUTPUT = process.env.PWA_ARTIFACT_DIR || path.join(ROOT, "artifacts", "pwa-browser");
+fs.mkdirSync(OUTPUT, { recursive: true });
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/manifest+json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".glb": "model/gltf-binary",
+  ".gz": "application/gzip",
+  ".b64": "text/plain; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8"
+};
+
+function createStaticServer() {
+  const server = http.createServer((request, response) => {
+    if (!["GET", "HEAD"].includes(request.method || "GET")) {
+      response.writeHead(405).end("Method not allowed");
+      return;
+    }
+
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(request.url || "/", "http://localhost").pathname);
+    } catch {
+      response.writeHead(400).end("Bad request");
+      return;
+    }
+
+    if (pathname === "/") pathname = "/index.html";
+    const target = path.resolve(ROOT, "." + pathname);
+    if (target !== ROOT && !target.startsWith(ROOT + path.sep)) {
+      response.writeHead(403).end("Forbidden");
+      return;
+    }
+
+    let filePath = target;
+    try {
+      if (fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, "index.html");
+      const stat = fs.statSync(filePath);
+      if (!stat.isFile()) throw new Error("Not a file");
+      response.writeHead(200, {
+        "Content-Type": MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+        "Content-Length": stat.size,
+        "Cache-Control": "no-store",
+        "Service-Worker-Allowed": "/"
+      });
+      if (request.method === "HEAD") response.end();
+      else fs.createReadStream(filePath).pipe(response);
+    } catch {
+      response.writeHead(404).end("Not found");
+    }
+  });
+
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      resolve({
+        server,
+        url: "http://127.0.0.1:" + address.port + "/"
+      });
+    });
+  });
+}
+
+async function assertPwaShell(page, label) {
+  const base = new URL(BASE_URL);
+  const manifestUrl = new URL("manifest.json", BASE_URL).href;
+  const installerUrl = new URL("js/pwa-install.js?v=20261227-global-pwa-widget-split-1", BASE_URL).href;
+  const workerUrl = new URL("sw.js", BASE_URL).href;
+  const scopeUrl = BASE_URL.endsWith("/") ? BASE_URL : BASE_URL + "/";
+  const harness = "<!doctype html><html lang=\"ko\"><head>" +
+    "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+    "<meta name=\"theme-color\" content=\"#000033\">" +
+    "<link rel=\"manifest\" href=\"" + manifestUrl + "\">" +
+    "<title>돌이사이트 PWA 설치 검증</title>" +
+    "<style>body{margin:0;padding:24px;background:#071326;color:#eef3ff;font:16px sans-serif}" +
+    ".인증영역{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button{font:inherit}</style>" +
+    "</head><body><main><h1>돌이사이트 PWA 설치 검증</h1>" +
+    "<div class=\"인증영역\"><button type=\"button\">로그인</button></div></main>" +
+    "<script src=\"" + installerUrl + "\" defer></script>" +
+    "<script>window.addEventListener('load',function(){navigator.serviceWorker.register(" +
+    JSON.stringify(workerUrl) + ",{scope:" + JSON.stringify(scopeUrl) +
+    "}).catch(function(error){window.__doriWorkerError=String(error);});});</script>" +
+    "</body></html>";
+
+  const basePath = base.pathname;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.isNavigationRequest() && url.origin === base.origin && url.pathname === basePath) {
+      await route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: harness });
+      return;
+    }
+    await route.continue();
+  });
+
+  const response = await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 30000 });
+  assert.ok(response && response.ok(), label + ": PWA install test page did not load successfully");
+
+  await page.locator("#doriPwaInstallButton").waitFor({ state: "visible", timeout: 15000 });
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel="manifest"]');
+    if (!link) throw new Error("Manifest link is missing");
+    const response = await fetch(link.href, { cache: "no-store" });
+    if (!response.ok) throw new Error("Manifest fetch failed: " + response.status);
+    return response.json();
+  });
+
+  assert.equal(manifest.name, "돌이사이트", label + ": PWA name mismatch");
+  assert.equal(manifest.display, "standalone", label + ": PWA must launch standalone");
+  assert.ok(manifest.start_url && manifest.scope, label + ": PWA start_url/scope missing");
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0,
+    label + ": PWA launcher icons are missing");
+
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller, { timeout: 60000 }).catch(async () => {
+    await page.evaluate(async () => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      if (!registrations.length) throw new Error("No PWA service worker registration found");
+    });
+  });
+  const workerScript = await page.evaluate(async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    const registration = registrations.find(item => item.active || item.installing || item.waiting);
+    return registration?.active?.scriptURL ||
+      registration?.installing?.scriptURL ||
+      registration?.waiting?.scriptURL ||
+      null;
+  });
+  assert.ok(workerScript && workerScript.endsWith("/sw.js"),
+    label + ": PWA service worker was not registered");
+
+  const bounds = await page.locator("#doriPwaInstallButton").boundingBox();
+  assert.ok(bounds && bounds.width > 0 && bounds.height > 0,
+    label + ": PWA install control has no visible layout box");
+  const viewport = page.viewportSize();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1,
+    label + ": PWA install control overflows the viewport");
+
+  await page.screenshot({ path: path.join(OUTPUT, label + "-pwa-home.png"), fullPage: false });
+  return manifest;
+}
+
+async function testChromiumInstallPrompt() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 850 },
+      serviceWorkers: "allow"
+    });
+    const page = await context.newPage();
+    await assertPwaShell(page, "chromium-desktop");
+    assert.equal(await page.locator("#doriAndroidWidgetButton").isVisible(), false,
+      "Desktop Chromium must not show the Android-only widget app action");
+
+    // Chromium exposes beforeinstallprompt only when the browser considers the
+    // PWA installable. Simulate the event to exercise the production handler
+    // and acceptance path deterministically in CI.
+    await page.evaluate(() => {
+      const event = new Event("beforeinstallprompt", { cancelable: true });
+      Object.defineProperty(event, "prompt", {
+        value: async () => { window.__doriPwaPromptCalled = true; }
+      });
+      Object.defineProperty(event, "userChoice", {
+        value: Promise.resolve({ outcome: "accepted", platform: "web" })
+      });
+      window.dispatchEvent(event);
+    });
+
+    const button = page.locator("#doriPwaInstallButton");
+    assert.equal(await button.textContent(), "돌이사이트 설치",
+      "Chromium: native install prompt event was not accepted by the page handler");
+    await button.click();
+    await page.waitForFunction(() =>
+      window.__doriPwaPromptCalled === true &&
+      document.querySelector("#doriPwaInstallButton")?.hidden === true
+    );
+    await context.close();
+    console.log("PASS Chromium desktop: manifest, service worker, responsive install control and native-prompt acceptance handler.");
+  } finally {
+    await browser.close();
+  }
+}
+
+async function testFirefoxFallback() {
+  const browser = await firefox.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: "allow"
+    });
+    const page = await context.newPage();
+    await assertPwaShell(page, "firefox-mobile-viewport");
+
+    await page.locator("#doriPwaInstallButton").click();
+    const guide = page.locator("#doriPwaInstallGuide");
+    await guide.waitFor({ state: "visible" });
+    const guidance = await page.locator("#doriPwaGuideText").textContent();
+    assert.match(guidance, /Chrome 또는 Edge/,
+      "Firefox: unsupported native prompt must provide a supported browser fallback");
+    await page.screenshot({ path: path.join(OUTPUT, "firefox-install-guidance.png") });
+    await context.close();
+    console.log("PASS Firefox mobile viewport: PWA shell and manual supported-browser guidance.");
+  } finally {
+    await browser.close();
+  }
+}
+
+async function testSafariIosGuidance() {
+  const browser = await webkit.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      serviceWorkers: "allow"
+    });
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, "platform", { configurable: true, get: () => "iPhone" });
+      Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, get: () => 5 });
+    });
+    const page = await context.newPage();
+    await assertPwaShell(page, "webkit-ios-viewport");
+
+    await page.locator("#doriPwaInstallButton").click();
+    await page.locator("#doriPwaInstallGuide").waitFor({ state: "visible" });
+    const guidance = await page.locator("#doriPwaGuideText").textContent();
+    assert.match(guidance, /Safari.*공유 버튼.*홈 화면에 추가/,
+      "Safari iOS: install guidance must direct the user to Share > Add to Home Screen");
+    await page.screenshot({ path: path.join(OUTPUT, "safari-ios-install-guidance.png") });
+    await context.close();
+    console.log("PASS Safari/WebKit iPhone profile: PWA shell and iOS Add to Home Screen guidance.");
+  } finally {
+    await browser.close();
+  }
+}
+
+async function testAndroidWidgetRoute() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 393, height: 852 },
+      isMobile: true,
+      hasTouch: true,
+      userAgent: "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+      serviceWorkers: "allow"
+    });
+    const page = await context.newPage();
+    await assertPwaShell(page, "android-chromium-mobile");
+
+    const widgetButton = page.locator("#doriAndroidWidgetButton");
+    await widgetButton.waitFor({ state: "visible" });
+    assert.equal(await widgetButton.textContent(), "Android 위젯 앱");
+    const config = await page.evaluate(async () =>
+      fetch("android-store-config.json", { cache: "no-store" }).then(response => response.json())
+    );
+    assert.equal(config.applicationId, "com.rockey.doldolsite");
+    assert.equal(config.googlePlayEnabled, false,
+      "The app must not link to a store listing before it is actually published");
+    assert.equal(config.googlePlayUrl,
+      "https://play.google.com/store/apps/details?id=com.rockey.doldolsite");
+    await page.screenshot({ path: path.join(OUTPUT, "android-widget-install-entry.png") });
+    await context.close();
+    console.log("PASS Android Chrome mobile profile: separate native widget-app entry and safe unpublished-store gate.");
+  } finally {
+    await browser.close();
+  }
+}
+
+let localServer;
+const configuredUrl = process.env.DORI_PWA_BASE_URL;
+let BASE_URL;
+if (configuredUrl) {
+  BASE_URL = new URL(configuredUrl).toString();
+  if (!BASE_URL.startsWith("https://")) {
+    throw new Error("DORI_PWA_BASE_URL must be HTTPS for a deployed PWA smoke test.");
+  }
+} else {
+  localServer = await createStaticServer();
+  BASE_URL = localServer.url;
+}
+
+try {
+  console.log("PWA browser QA target: " + BASE_URL);
+  await testChromiumInstallPrompt();
+  await testFirefoxFallback();
+  await testSafariIosGuidance();
+  if (!configuredUrl) await testAndroidWidgetRoute();
+  console.log("PWA BROWSER QA PASSED");
+} finally {
+  if (localServer) await new Promise(resolve => localServer.server.close(resolve));
+}
