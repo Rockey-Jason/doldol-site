@@ -144,9 +144,9 @@ labels = " ".join(
     ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
     for node in root.iter("node")
 )
-raise SystemExit(0 if any(token in labels for token in expected) else 1)
+print("true" if any(token in labels for token in expected) else "false")
 PY
-)" && true || false
+)"
             if [[ "$still_visible" == "false" ]]; then
               dismissed="true"
               break
