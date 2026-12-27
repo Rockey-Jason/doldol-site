@@ -9,7 +9,7 @@
 - Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
 - Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
 - App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
-- App version: 1.1.0 (versionCode 3)
+- App version: 1.2.0 (versionCode 4)
 - Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
 ## 1. Android Studio 없이 GitHub에서 서명 키 만들기
