@@ -6,7 +6,7 @@ import { canRecordCustodyTransfer, recordCustodyTransfer } from "./custody-runti
 
 export const OWNERSHIP_DOMAIN_ORDER = Object.freeze([
   "INVENTORY","GROUND_DROP","CARRIED","MACHINE_INPUT","MACHINE_OUTPUT",
-  "CONVEYOR","ELEVATOR_BUFFER","WAREHOUSE_STORAGE","PACKAGING","PALLET","IN_TRANSIT"
+  "CONVEYOR","ELEVATOR_BUFFER","WAREHOUSE_STORAGE","PACKAGING","PALLET","MAINTENANCE_BUFFER","IN_TRANSIT"
 ]);
 
 const finiteQty = value => Number.isSafeInteger(Number(value)) ? Math.max(0, Number(value)) : 0;
@@ -105,6 +105,20 @@ export function snapshotOwnershipByDomain(state) {
     if (building.output) {
       const outputDomain = String(building.output.id || "").startsWith("pack") ? "PACKAGING" : "MACHINE_OUTPUT";
       addPayload(domains, outputDomain, "MACHINE_OUTPUT:" + uid, building.output, uid);
+    }
+    if (building.maintenanceJob && Array.isArray(building.maintenanceJob.materials)) {
+      for (const row of building.maintenanceJob.materials) {
+        add(domains, "MAINTENANCE_BUFFER", {
+          ownerID:"MAINTENANCE_BUFFER:"+uid,
+          refID:uid+":"+String(row?.itemID||""),
+          itemID:row?.itemID,
+          quantity:finiteQty(row?.quantity),
+          quality:row?.quality,
+          purity:row?.purity,
+          synthetic:row?.synthetic,
+          sourceStackIDs:row?.sourceStackIDs
+        });
+      }
     }
     if (Array.isArray(building.mergeQueue)) {
       building.mergeQueue.forEach((row, index) => addPayload(domains, "MACHINE_INPUT", "MERGER_QUEUE:" + uid, row?.payload || row, uid + ":queue:" + index));
