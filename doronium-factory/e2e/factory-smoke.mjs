@@ -334,7 +334,7 @@ try {
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
   assert.equal(audit.buildingCount, 82, "The industrial build list must include the pallet plus both research-free starter Doronium stations and exclude retired planetary facilities");
-  assert.equal(await desktop.locator("#build-list [data-build=\\"pallet\\"]").count(), 1, "The new physical pallet must be visible as a real buildable logistics facility");
+  assert.equal(await desktop.locator('#build-list [data-build="pallet"]').count(), 1, "The new physical pallet must be visible as a real buildable logistics facility");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
