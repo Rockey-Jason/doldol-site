@@ -18,16 +18,30 @@ function save() {
 }
 
 function timeout(promise, ms, label) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(label + " timed out")), ms))
-  ]);
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label + " timed out")), ms);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
+
+async function fetchWithTimeout(url, ms, label) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(label + " timed out");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function main() {
   if (!targetUrl) throw new Error("Usage: node diagnose-android-pwa-install.mjs <page-url> [output.json]");
 
-  const targetsResponse = await timeout(fetch("http://127.0.0.1:9222/json"), 8000, "Chrome DevTools target discovery");
+  const targetsResponse = await fetchWithTimeout("http://127.0.0.1:9222/json", 8000, "Chrome DevTools target discovery");
   if (!targetsResponse.ok) throw new Error("Chrome DevTools target discovery returned HTTP " + targetsResponse.status);
   const targets = await targetsResponse.json();
   const parsedTarget = new URL(targetUrl);
@@ -70,12 +84,19 @@ async function main() {
     else request.resolve(message.result || {});
   });
 
-  await timeout(new Promise((resolve, reject) => {
-    socket.addEventListener("open", resolve, { once: true });
-    socket.addEventListener("error", () => reject(new Error("Chrome DevTools WebSocket connection failed")), { once: true });
-  }), 8000, "Chrome DevTools WebSocket connection");
+  socket.addEventListener("close", () => {
+    for (const [id, request] of pending) {
+      clearTimeout(request.timer);
+      request.reject(new Error("Chrome DevTools WebSocket closed while waiting for " + request.method));
+      pending.delete(id);
+    }
+  });
 
   try {
+    await timeout(new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener("error", () => reject(new Error("Chrome DevTools WebSocket connection failed")), { once: true });
+    }), 8000, "Chrome DevTools WebSocket connection");
     await send("Page.enable");
     await send("Runtime.enable");
 
@@ -169,7 +190,11 @@ async function main() {
       output.errors.push(String(error));
     }
   } finally {
-    socket.close();
+    for (const [id, request] of pending) {
+      clearTimeout(request.timer);
+      pending.delete(id);
+    }
+    try { socket.close(); } catch (_) {}
   }
 }
 
