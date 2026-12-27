@@ -47,20 +47,28 @@ for (const required of requiredIcons) {
 
 assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
-assert.ok(homepage.includes("js/pwa-install.js?v=20261226-google-play-store-flow-1"),
+assert.ok(homepage.includes("js/pwa-install.js?v=20261227-global-pwa-widget-split-1"),
   "The homepage must load the cache-busted Android and PWA installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
+assert.ok(installScript.includes('pwaButton.id = "doriPwaInstallButton"'),
+  "The global PWA install action must have a stable, accessible button ID.");
+assert.ok(installScript.includes('beforeinstallprompt'),
+  "The PWA install action must use the browser's native install prompt when available.");
+assert.ok(installScript.includes('widgetButton.id = "doriAndroidWidgetButton"'),
+  "Android users must have a separate native widget-app action.");
 assert.ok(installScript.includes("intent://install-widgets"),
-  "Android install button must open the existing native app deep link.");
+  "The Android widget action must open the existing native app deep link.");
+assert.ok(installScript.includes("isPwaInstalled"),
+  "An already-installed PWA must not be offered for duplicate installation.");
 assert.ok(installScript.includes("android-store-config.json"),
-  "Android installer must read the store release switch.");
+  "Android widget installer must read the store release switch.");
 assert.ok(installScript.includes("googlePlayEnabled === true"),
   "Android installer must use Google Play only after explicit release enablement.");
 assert.ok(installScript.includes("play.google.com/store/apps/details?id="),
   "Android installer must target the official Google Play listing.");
 assert.ok(installScript.includes("android-install.html"),
-  "Android installer must have a no-sideload pending fallback.");
+  "Android widget installer must have a no-sideload pending fallback.");
 assert.ok(!installScript.includes("releases/latest/download/doldolsite-android.apk"),
   "The site installer must not automatically download an APK.");
 assert.ok(!installScript.includes("browser_fallback_url=" + "https%3A%2F%2Fgithub.com"),
@@ -78,7 +86,7 @@ assert.ok(androidInstallPage.includes("보안 설정을 변경"),
   "The pending page must not direct users to disable Android security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
-assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261226-google-play-store-flow-1")'),
+assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-global-pwa-widget-split-1")'),
   "The service worker must use the current installer script version.");
 assert.ok(fs.existsSync("offline.html"),
   "The PWA must include its offline fallback page.");
@@ -90,4 +98,4 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
-console.log("PWA QA passed: manifest, native-app deep link, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
+console.log("PWA QA passed: manifest, browser-native PWA installation, separate Android widget-app path, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
