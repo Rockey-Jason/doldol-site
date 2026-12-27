@@ -128,6 +128,8 @@ async function testChromiumInstallPrompt() {
     });
     const page = await context.newPage();
     await assertPwaShell(page, "chromium-desktop");
+    assert.equal(await page.locator("#doriAndroidWidgetButton").isVisible(), false,
+      "Desktop Chromium must not show the Android-only widget app action");
 
     // Chromium exposes beforeinstallprompt only when the browser considers the
     // PWA installable. Simulate the event to exercise the production handler
