@@ -30,8 +30,10 @@ final class WidgetAuthBridge {
     }
 
     void clearSession() {
+        // Clear encrypted credentials first, then immediately redact both widgets.
+        // WidgetRefreshWorker uses the session revision to reject any older in-flight response.
         WidgetSessionStore.clear(appContext);
-        WidgetWorkScheduler.enqueueNow(appContext);
+        WidgetUiUpdater.showSignedOut(appContext);
     }
 
     String getSession() {
