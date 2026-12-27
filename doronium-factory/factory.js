@@ -3521,8 +3521,14 @@ move:(dx,dy)=>movePlayer(dx,dy),
   machineReliabilityTest(){
    const previous=structuredClone(S),previousSelected=selectedBuilding,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
-    S=freshState();S.money=10000;
-    const machine={uid:"phase5-reliability-fixture",type:"smelter",condition:100,progress:12,activeMeta:{quality:92,purity:95,synthetic:false},status:"RUNNING",tick:S.tick,input:{},inputMeta:{},output:null};
+    S=freshState();S.money=10000;S.inventory={};S.meta={};ensureItemStacks(S);
+    const seededParts=[
+     addItem("ironPlate",2,{quality:98,purity:97,synthetic:false},false),
+     addItem("bearing",1,{quality:96,purity:95,synthetic:false},false),
+     addItem("wire",1,{quality:94,purity:93,synthetic:false},false)
+    ];
+    if(seededParts.some(value=>!value))throw new Error("Maintenance fixture could not seed spare parts");
+    const machine={uid:"phase5-reliability-fixture",type:"smelter",x:20,y:20,condition:100,progress:12,activeMeta:{quality:92,purity:95,synthetic:false},status:"RUNNING",tick:S.tick,input:{},inputMeta:{},inputStackIDs:{},output:null};
     S.buildings=[machine];selectedBuilding=machine.uid;markSceneDirty();
     const forcedProfile={...MACHINE_FAILURE_PROFILE,baseFailureProbability:.999999,referenceDurationSec:1};
     const hazard=calculateFailureHazard(forcedProfile,{temperature:0,pressure:0,powerInstability:0,wear:0,load:0,safetyFault:false},1);
@@ -3530,8 +3536,32 @@ move:(dx,dy)=>movePlayer(dx,dy),
     if(!event)throw new Error("Deterministic failure fixture did not produce an event");
     applyMachineFailure(machine,event);
     const failed={status:machine.status,condition:machine.condition,activeMetaPreserved:!!machine.activeMeta,progress:machine.progress,eventID:event.failureEventID};
-    const repairCost=machineRepairCost(machine),repaired=repairMachine(machine);
-    return {failed,repairCost,repaired,repairedStatus:machine.status,repairedCondition:machine.condition,activeMetaPreserved:!!machine.activeMeta};
+    const repairCost=machineRepairCost(machine),repairStarted=repairMachine(machine);
+    if(!repairStarted||!machine.maintenanceJob)throw new Error("Material-consuming maintenance job did not start");
+    const initialJob=structuredClone(machine.maintenanceJob);
+    const reservedOwnership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    const reservedQuantity=reservedOwnership.quantityByDomainAndItem?.MAINTENANCE_BUFFER?.ironPlate||0;
+    const reservedBearing=reservedOwnership.quantityByDomainAndItem?.MAINTENANCE_BUFFER?.bearing||0;
+    const duration=machine.maintenanceJob.durationSeconds;
+    for(let step=0;step<Math.ceil(duration/STEP)+2&&machine.maintenanceJob;step++)tickBuilding(machine,STEP,currentPower());
+    const custody=validateCustodyLedger(S.runtime);
+    const finalOwnership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    const consumedParts=S.runtime.custodyLedger.events.filter(row=>row.reason==="MAINTENANCE_PARTS_CONSUMED");
+    return {
+     failed,repairCost,repairStarted,
+     startedStatus:initialJob.status,startedCondition:failed.condition,
+     startedProgress:initialJob.elapsedSeconds,startedDuration:duration,
+     startedMaterialCount:initialJob.materials.reduce((sum,row)=>sum+row.quantity,0),
+     reservedOwnershipValid:reservedOwnership.valid,reservedQuantity,reservedBearing,
+     completed:!machine.maintenanceJob,repairedStatus:machine.status,repairedCondition:machine.condition,
+     activeMetaPreserved:!!machine.activeMeta,
+     inventoryIronPlate:itemCount("ironPlate"),inventoryBearing:itemCount("bearing"),inventoryWire:itemCount("wire"),
+     consumedPartQuantity:consumedParts.reduce((sum,row)=>sum+row.quantity,0),
+     consumedPartEvents:consumedParts.length,
+     custodyValid:custody.valid,ownershipValid:finalOwnership.valid,
+     finalMaintenanceBufferQuantity:finalOwnership.quantityByDomainAndItem?.MAINTENANCE_BUFFER?.ironPlate||0,
+     failureEventRepaired:!!S.runtime.failureEvents.find(row=>row.failureEventID===event.failureEventID)?.repairedTick
+    };
    }finally{S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   custodyLedgerTest(){
