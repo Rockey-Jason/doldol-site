@@ -6,7 +6,7 @@ const gradle = readFileSync("android/app/build.gradle", "utf8");
 const activity = readFileSync("android/app/src/main/java/com/rockey/doldolsite/MainActivity.java", "utf8");
 const bridge = readFileSync("android/app/src/main/java/com/rockey/doldolsite/WidgetAuthBridge.java", "utf8");
 
-const permissions = [...manifest.matchAll(/<uses-permission\\s+android:name="([^"]+)"/g)]
+const permissions = [...manifest.matchAll(/<uses-permission\s+android:name="([^"]+)"/g)]
   .map((match) => match[1])
   .sort();
 assert.deepEqual(permissions, [
@@ -30,7 +30,7 @@ assert.ok(activity.includes("settings.setSafeBrowsingEnabled(true)"));
 assert.ok(activity.includes("settings.setAllowFileAccess(false)"));
 assert.ok(activity.includes("cookies.setAcceptThirdPartyCookies(webView, false)"));
 assert.doesNotMatch(activity, /addJavascriptInterface|@JavascriptInterface/);
-assert.doesNotMatch(bridge, /@JavascriptInterface|android\\.webkit\\.JavascriptInterface/);
+assert.doesNotMatch(bridge, /@JavascriptInterface|android\.webkit\.JavascriptInterface/);
 assert.ok(bridge.includes("rawSession.length() > 32768"));
 assert.ok(bridge.includes("accessToken.length() > 8192"));
 assert.ok(bridge.includes('safeName.replaceAll("[\\\\p{Cntrl}]", "")'));
