@@ -84,6 +84,9 @@ jobs:
           node --check doronium-factory/physics-runtime.js
           node --check doronium-factory/physics-runtime.test.mjs
           node --test doronium-factory/physics-runtime.test.mjs
+          node --check doronium-factory/blueprint-runtime.js
+          node --check doronium-factory/blueprint-runtime.test.mjs
+          node --test doronium-factory/blueprint-runtime.test.mjs
           node --check doronium-factory/maintenance-runtime.js
           node --check doronium-factory/maintenance-runtime.test.mjs
           node --test doronium-factory/maintenance-runtime.test.mjs
@@ -188,6 +191,8 @@ jobs:
           test -s doronium-factory/fluid-runtime.test.mjs
           test -s doronium-factory/physics-runtime.js
           test -s doronium-factory/physics-runtime.test.mjs
+          test -s doronium-factory/blueprint-runtime.js
+          test -s doronium-factory/blueprint-runtime.test.mjs
           test -s doronium-factory/maintenance-runtime.js
           test -s doronium-factory/maintenance-runtime.test.mjs
           test -s doronium-factory/pallet-runtime.js
