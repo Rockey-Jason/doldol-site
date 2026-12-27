@@ -1816,7 +1816,116 @@ function releaseCarriedCargo(throwForce=0){
  toast(throwForce>0?"화물 상자를 던졌습니다.":"화물 상자를 바닥에 내려놓았습니다.");
  return true;
 }
+function syncPalletBuildingProjection(building){
+ if(!building||building.type!=="pallet")return null;
+ const pallet=ensurePalletRecord(S,building);
+ building.palletContents=pallet.stacks.map(row=>({
+  itemID:row.itemID,quantity:row.quantity,quality:row.quality,purity:row.purity,
+  synthetic:!!row.synthetic,packageStage:row.packageStage??row.packaging?.stage??null
+ }));
+ return pallet;
+}
+function interactWithPallet(building){
+ if(!building||building.type!=="pallet")return false;
+ if(Math.hypot(Number(building.x)*32-playerMotion.x*32,Number(building.y)*32-playerMotion.z*32)>150){
+  toast("팔레트 가까이 이동한 뒤 상호작용하세요.","warn");return false;
+ }
+ const physics=ensureCargoPhysicsState(S.runtime);
+ if(physics.carriedBodyId){
+  const body=physics.bodies.find(row=>row.id===physics.carriedBodyId);
+  if(!body)return false;
+  const pallet=syncPalletBuildingProjection(building);
+  const capacity=canLoadPalletStack(pallet,{
+   stackID:body.payload?.stackID||"CRATE-"+body.id,itemID:body.itemID,quantity:body.quantity
+  });
+  if(!capacity.ok){
+   toast(capacity.reason==="PALLET_STACK_LIMIT"?"팔레트에 적재할 수 있는 스택이 가득 찼습니다.":capacity.reason==="PALLET_CAPACITY"?"팔레트 적재 용량 5,000개를 초과합니다.":"화물 적재 조건을 확인하세요.","warn");
+   return false;
+  }
+  const bodyID=body.id,itemID=body.itemID,quantity=body.quantity,payloadMeta=body.payload?.meta||{};
+  const fromOwner="CARRIED:"+bodyID,toOwner="PALLET:"+pallet.id;
+  const moved=transferOwnershipAtomically({
+   runtime:S.runtime,itemID,quantity,fromOwner,toOwner,
+   reason:"PALLET_LOAD",tick:S.tick,
+   snapshot:()=>structuredClone(S),
+   restore:before=>{
+    S=before;
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();drawWorld();
+   },
+   withdraw:()=>{
+    const current=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===bodyID);
+    if(!current||!current.carried||!removeCargoCrate(S.runtime,bodyID))return {ok:false,reason:"CARRIED_CRATE_MISSING"};
+    return {ok:true,stacks:[{
+     stackID:current.payload?.stackID||"CRATE-"+bodyID,itemID:current.itemID,quantity:current.quantity,
+     quality:payloadMeta.quality??90,purity:payloadMeta.purity??90,synthetic:!!payloadMeta.synthetic,
+     packaging:payloadMeta.packaging||null,packageStage:payloadMeta.packaging?.stage??null,
+     sourceStackIDs:payloadMeta.sourceStackIDs||[]
+    }]};
+   },
+   deposit:stack=>{
+    const target=S.buildings.find(row=>row.uid===building.uid);
+    if(!target)return false;
+    const record=ensurePalletRecord(S,target);
+    const pushed=pushPalletStack(record,stack,S.tick);
+    if(!pushed.ok)return false;
+    syncPalletBuildingProjection(target);
+    return true;
+   }
+  });
+  if(!moved.ok){
+   toast("팔레트 적재를 완료하지 못했습니다. 화물 상자는 그대로 유지됩니다.","warn");return false;
+  }
+  syncCargoActionControls();markDirty();markSceneDirty();renderAll();drawWorld();
+  toast((RESOURCE[itemID]?.name||itemID)+" "+fmt(quantity)+"개를 팔레트에 적재했습니다.");
+  return true;
+ }
+ const pallet=syncPalletBuildingProjection(building);
+ if(!pallet.stacks.length){toast("팔레트에 하역할 화물이 없습니다.","warn");return false}
+ const top=pallet.stacks[pallet.stacks.length-1];
+ const predictedCrateID="CR-"+String(ensureCargoPhysicsState(S.runtime).nextBodyId);
+ const fromOwner="PALLET:"+pallet.id,toOwner="CRATE:"+predictedCrateID;
+ const moved=transferOwnershipAtomically({
+  runtime:S.runtime,itemID:top.itemID,quantity:top.quantity,fromOwner,toOwner,
+  reason:"PALLET_UNLOAD",tick:S.tick,
+  snapshot:()=>structuredClone(S),
+  restore:before=>{
+   S=before;
+   if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   markSceneDirty();renderAll();drawWorld();
+  },
+  withdraw:()=>{
+   const currentBuilding=S.buildings.find(row=>row.uid===building.uid);
+   if(!currentBuilding)return {ok:false,reason:"PALLET_NOT_FOUND"};
+   const record=ensurePalletRecord(S,currentBuilding),taken=popPalletTopStack(record);
+   if(!taken.ok)return {ok:false,reason:taken.reason};
+   syncPalletBuildingProjection(currentBuilding);
+   return {ok:true,stacks:[{
+    stackID:taken.stack.stackID,itemID:taken.stack.itemID,quantity:taken.stack.quantity,
+    quality:taken.stack.quality,purity:taken.stack.purity,synthetic:taken.stack.synthetic,
+    packaging:taken.stack.packaging||null,packageStage:taken.stack.packageStage??null,
+    sourceStackIDs:taken.stack.sourceStackIDs||[]
+   }]};
+  },
+  deposit:stack=>{
+   const created=createCargoCrate(S.runtime,{
+    id:stack.itemID,qty:stack.quantity,stackID:stack.stackID,
+    meta:{quality:stack.quality,purity:stack.purity,synthetic:stack.synthetic,
+      packaging:stack.packaging||null,sourceStackIDs:stack.sourceStackIDs||[]}
+   },{
+    x:Number(building.x)*32+32,y:20,z:Number(building.y)*32
+   },{mass:8,halfX:11,halfY:11,halfZ:11,restitution:.04});
+   return created.ok?{ok:true,crateID:created.body.id}:false;
+  }
+ });
+ if(!moved.ok){toast("팔레트 하역에 실패했습니다. 팔레트의 재고는 유지됩니다.","warn");return false}
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ syncCargoActionControls();markDirty();markSceneDirty();renderAll();drawWorld();
+ toast((RESOURCE[top.itemID]?.name||top.itemID)+" "+fmt(top.quantity)+"개를 물리 화물 상자로 하역했습니다.");
+ return true;
+}
 function insertCarriedCargoIntoBuilding(building){
+ if(building?.type==="pallet")return interactWithPallet(building);
  const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
  const body=physics.bodies.find(row=>row.id===id);
  if(!body||!building)return false;
@@ -1844,6 +1953,7 @@ function performAdventureAction(){
  if(!adventureMode()||S.paused)return;
  const target=world3d.pickTarget(190);
  if(target?.kind==="physicsCrate"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){toast("이미 화물 상자를 들고 있습니다.");return}pickUpCargoCrate(target.bodyId);return}
+ if(target?.kind==="building"&&target.type==="pallet"){interactWithPallet(S.buildings.find(row=>row.uid===target.uid));return}
  if(ensureCargoPhysicsState(S.runtime).carriedBodyId&&target?.kind==="building"&&insertCarriedCargoIntoBuilding(S.buildings.find(row=>row.uid===target.uid)))return;
  if(target?.kind==="meatDrop"){collectMeatDrop(target.dropId);return}
  if(target?.kind==="mineEntrance"){enterMine();return}
