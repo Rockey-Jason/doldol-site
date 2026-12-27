@@ -83,6 +83,7 @@ jobs:
             doldol-widget-home-api${{ matrix.api-level }}.png
             doldol-home-ui-api${{ matrix.api-level }}.xml
             doldol-widget-failure-api${{ matrix.api-level }}.png
+            doldol-widget-failure-ui-api${{ matrix.api-level }}.xml
             doldol-widget-test-api${{ matrix.api-level }}.txt
             doldol-appwidget-api${{ matrix.api-level }}.txt
             doldol-logcat-api${{ matrix.api-level }}.txt
