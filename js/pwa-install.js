@@ -9,7 +9,7 @@
   const ANDROID_APP_ID = "com.rockey.doldolsite";
   const ANDROID_PLAY_STORE_URL =
     "https://play.google.com/store/apps/details?id=" + ANDROID_APP_ID;
-  const ANDROID_APK_URL = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
+  const ANDROID_INSTALL_GUIDE_URL = new URL("android-install.html", document.baseURI).toString();
 
 
   function openNativeWidgetApp(fallbackUrl) {
@@ -57,7 +57,7 @@
     pwaButton.id = "doriPwaInstallButton";
     pwaButton.className = "dori-install-action";
     pwaButton.type = "button";
-    pwaButton.textContent = isAndroidBrowser() ? "Android 앱 설치" : "앱 설치";
+    pwaButton.textContent = isAndroidBrowser() ? "Android 설치 안내" : "앱 설치";
     pwaButton.setAttribute("aria-label", "돌이사이트를 무료 앱으로 설치");
     actions.appendChild(pwaButton);
 
@@ -97,7 +97,7 @@
       lastError: null
     };
     // The native widget app intent falls back to the first-party signed APK.
-    const androidFallbackUrl = ANDROID_APK_URL;
+    const androidFallbackUrl = ANDROID_INSTALL_GUIDE_URL;
     const isPwaInstalled = () => isStandalone();
 
     function showInstallGuide() {
@@ -144,8 +144,8 @@
     pwaButton.addEventListener("click", () => {
       installDiagnostics.buttonClickCount += 1;
       if (isAndroidBrowser()) {
-        installDiagnostics.lastClickMode = "native-apk-download";
-        window.location.assign(ANDROID_APK_URL);
+        installDiagnostics.lastClickMode = "android-install-guide";
+        window.location.assign(ANDROID_INSTALL_GUIDE_URL);
         return;
       }
       if (isPwaInstalled()) {
