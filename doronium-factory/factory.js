@@ -4287,6 +4287,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const loaded=picked&&interactWithPallet(pallet);
     const palletRecord=S.pallets.find(row=>row.buildingID===pallet.uid);
     const loadedStack=palletRecord?.stacks?.[0]||null;
+    const loadedStackCount=palletRecord?.stacks?.length||0;
     const afterLoad=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
     const unloaded=interactWithPallet(pallet);
     const remainingPallet=ensurePalletRecord(S,pallet);
@@ -4294,7 +4295,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const custody=validateCustodyLedger(S.runtime);
     const ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
     return {
-     picked,loaded,loadedCount:palletRecord?.stacks?.length||0,
+     picked,loaded,loadedCount:loadedStackCount,
      loadedQuantity:loadedStack?.quantity||0,loadedStage:loadedStack?.packageStage??loadedStack?.packaging?.stage??null,
      afterLoadValid:afterLoad.valid,unloaded,
      remainingPalletStacks:remainingPallet.stacks.length,
