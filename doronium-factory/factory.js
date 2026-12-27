@@ -4182,6 +4182,79 @@ move:(dx,dy)=>movePlayer(dx,dy),
     markSceneDirty();renderAll();
    }
   },
+  blueprintFlowSetupTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
+    S.buildings=[];S.blueprints=[];S.selectedBlueprintID=null;S.research=["logistics"];S.money=10000;
+    S.inventory={};S.meta={};
+    const pointA=unlockSkill(createSkillState(),"CONVEYOR_PLANNER");
+    if(!pointA.ok)throw new Error("Could not unlock conveyor planning fixture");
+    let skills=awardSkillPoints(pointA.state,"E2E_BLUEPRINT_POINT_2").state;
+    const pointB=unlockSkill(skills,"BUFFER_ENGINEER");
+    if(!pointB.ok)throw new Error("Could not unlock buffer engineering fixture");
+    skills=awardSkillPoints(pointB.state,"E2E_BLUEPRINT_POINT_3").state;
+    const pointC=unlockSkill(skills,"BLUEPRINT_TECHNICIAN");
+    if(!pointC.ok)throw new Error("Could not unlock Blueprint Technician fixture");
+    S.skills=pointC.state;
+    if(!addItem("wood",100,{},false)||!addItem("ironPlate",10,{},false))throw new Error("Could not seed blueprint build materials");
+    const reserved=new Set();
+    const findAdjacentPair=()=>{
+     for(let z=76;z<84;z++)for(let x=44;x<91;x++){
+      const a=x+","+z,b=(x+1)+","+z;
+      if(reserved.has(a)||reserved.has(b)||tileNode(x,z)||tileNode(x+1,z)||buildingAt(x,z)||buildingAt(x+1,z))continue;
+      if(canBuildOnIndustrialPlot(S.industrial,x,z,0)&&canBuildOnIndustrialPlot(S.industrial,x+1,z,0))return {x,y:z};
+     }
+     return null;
+    };
+    const source=findAdjacentPair();
+    if(!source)throw new Error("No adjacent starter plot cells are available for blueprint source");
+    if(!placeBuilding("pallet",source.x,source.y)||!placeBuilding("pallet",source.x+1,source.y))throw new Error("Could not build source pallet pair");
+    const sourceBuildings=S.buildings.filter(row=>row.type==="pallet");
+    sourceBuildings[0].dir=2;sourceBuildings[0].autoFeed=false;
+    sourceBuildings[1].dir=3;sourceBuildings[1].autoFeed=true;
+    reserved.add(source.x+","+source.y);reserved.add((source.x+1)+","+source.y);
+    const destination=findAdjacentPair();
+    if(!destination)throw new Error("No separate starter plot cells are available for blueprint placement");
+    S.player={...S.player,x:destination.x-2,y:destination.y-2,layer:"surface",floor:0};
+    playerMotion={...playerMotion,x:destination.x-2,z:destination.y-2,y:0,path:[],moving:false};
+    selectedBuild=null;selectedBuilding=null;
+    renderBlueprintManager();
+    return {
+     ready:true,sourceCount:sourceBuildings.length,sourceX:source.x,sourceY:source.y,
+     destinationX:destination.x,destinationY:destination.y,
+     sourceWood:itemCount("wood"),sourceIronPlate:itemCount("ironPlate"),
+     technicianUnlocked:hasBlueprintTechnician(),
+     expectedMoneyBeforeBlueprint:S.money,
+     blueprintId:"BP-"+String(S.tick)+"-1"
+    };
+   }catch(error){
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);
+    markSceneDirty();renderAll();return {ready:false,error:String(error?.message||error)};
+   }
+  },
+  blueprintFlowResultTest(expectedID){
+   const blueprint=S.blueprints?.find(row=>row.id===expectedID);
+   const placed=S.buildings.filter(row=>row.type==="pallet");
+   const positions=placed.map(row=>({x:row.x,y:row.y,dir:row.dir,autoFeed:row.autoFeed}));
+   const validation=blueprint?validateFactoryBlueprint(blueprint):{valid:false,errors:["BLUEPRINT_NOT_FOUND"]};
+   const destinationOrigin=positions.slice(2).sort((a,b)=>a.x-b.x);
+   return {
+    blueprintSaved:!!blueprint,blueprintValid:validation.valid,
+    blueprintCount:S.blueprints?.length||0,blueprintBuildingCount:blueprint?.buildingCount||0,
+    blueprintWidth:blueprint?.width||0,blueprintHeight:blueprint?.height||0,
+    blueprintRelativeDirections:blueprint?.entries?.map(row=>row.settings?.dir)||[],
+    buildingCount:placed.length,positions,
+    destinationPositions:destinationOrigin.map(row=>[row.x,row.y]),
+    settingsPreserved:destinationOrigin.length===2&&destinationOrigin[0].dir===2&&destinationOrigin[0].autoFeed===false&&destinationOrigin[1].dir===3&&destinationOrigin[1].autoFeed===true,
+    woodRemaining:itemCount("wood"),ironPlateRemaining:itemCount("ironPlate"),
+    moneyRemaining:S.money,
+    custodyValid:validateCustodyLedger(S.runtime).valid,
+    ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid,
+    selectedBlueprintID:S.selectedBlueprintID
+   };
+  },
   palletCargoFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
