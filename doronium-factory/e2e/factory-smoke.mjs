@@ -691,9 +691,15 @@ try {
   assert.equal(blueprintSetup.technicianUnlocked, true, "The Blueprint Technician specialization must unlock the blueprint manager");
   await desktop.locator("#blueprint-name").fill("E2E 적재 설비 배치");
   await desktop.locator("#blueprint-save").click();
-  await desktop.locator("#blueprint-select").selectOption(blueprintSetup.blueprintId);
+  const savedBlueprint = await desktop.evaluate(() => window.__doroniumFactoryTest.blueprintFlowResultTest());
+  assert.equal(savedBlueprint.blueprintSaved, true, "The actual save button must create a persisted blueprint entry before placement");
+  assert.equal(savedBlueprint.blueprintValid, true, "The saved blueprint must pass schema validation immediately after save");
+  assert.equal(savedBlueprint.blueprintCount, 1, "The save button must add exactly one blueprint to the persistent collection");
+  const savedBlueprintID = savedBlueprint.selectedBlueprintID;
+  assert.ok(savedBlueprintID, "The test must read the real blueprint ID generated when the save button is pressed");
+  await desktop.locator("#blueprint-select").selectOption(savedBlueprintID);
   await desktop.locator("#blueprint-place").click();
-  const blueprintResult = await desktop.evaluate(id => window.__doroniumFactoryTest.blueprintFlowResultTest(id), blueprintSetup.blueprintId);
+  const blueprintResult = await desktop.evaluate(id => window.__doroniumFactoryTest.blueprintFlowResultTest(id), savedBlueprintID);
   assert.equal(blueprintResult.blueprintSaved, true, "The actual blueprint save control must persist the selected factory layout");
   assert.equal(blueprintResult.blueprintValid, true, "The saved blueprint must pass its schema and overlap validation");
   assert.equal(blueprintResult.blueprintBuildingCount, 2, "The blueprint must retain both source buildings");
