@@ -26,6 +26,16 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Python for PWA icon generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate Chromium-required PWA launcher icons
+        run: |
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python scripts/generate-pwa-icons.py
+
       - name: Check site files, inline scripts, local assets and JSON
         run: node scripts/site-quality-check.mjs
 
