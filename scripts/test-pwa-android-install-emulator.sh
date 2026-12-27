@@ -224,12 +224,9 @@ if [[ -n "$PWA_BUTTON" ]]; then
   adb shell input tap "$px" "$py"
   sleep 6
 else
-  echo "No beforeinstallprompt label appeared; using Chrome's official install menu fallback."
+  echo "No beforeinstallprompt label appeared. The page CTA is visible; using Chrome's own install menu without opening the manual-guidance dialog."
   PWA_BUTTON="$(find_clickable "=앱 설치")"
-  [[ -n "$PWA_BUTTON" ]] || fail "The live PWA install button did not appear in Chrome."
-  read -r px py <<<"$PWA_BUTTON"
-  adb shell input tap "$px" "$py"
-  sleep 2
+  [[ -n "$PWA_BUTTON" ]] || fail "The live PWA install control did not appear in Chrome."
 fi
 
 
