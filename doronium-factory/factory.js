@@ -3938,7 +3938,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
      quality:(S.warehouseStorage?.warehouses?.[String(storage.uid)]?.stacks||[]).find(row=>row.itemID==="ironPlate")?.quality??0,
      purity:(S.warehouseStorage?.warehouses?.[String(storage.uid)]?.stacks||[]).find(row=>row.itemID==="ironPlate")?.purity??0,
      cargoValid:cargoValidation.valid,custodyValid:custodyValidation.valid,ownershipValid:ownershipValidation.valid,
-     ownershipDomains:ownershipValidation.domainCounts,physicsBackend:cargoPhysicsStatus().backend,physicsStatus:cargoPhysicsStatus()
+     ownershipDomains:ownershipValidation.domainCounts,ownershipQuantities:ownershipValidation.quantityByDomainAndItem,physicsBackend:cargoPhysicsStatus().backend,physicsStatus:cargoPhysicsStatus()
     };
    }finally{
     S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
