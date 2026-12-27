@@ -17,7 +17,10 @@ on:
   workflow_run:
     workflows: ["Build Doldol Android App"]
     types: [completed]
-    branches: [main]
+    branches:
+      - main
+      - security/android-safe-install-and-webview-bridge
+      - fix/android-widget-reliability
   workflow_dispatch:
 
 permissions:
