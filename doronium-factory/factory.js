@@ -4187,7 +4187,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
-    S.buildings=[];S.blueprints=[];S.selectedBlueprintID=null;S.research=["logistics"];S.money=10000;
+    S.buildings=[];S.blueprints=[];S.selectedBlueprintID=null;S.research=["logistics"];S.money=10000;activeCategory="all";
     S.inventory={};S.meta={};
     const pointA=unlockSkill(createSkillState(),"CONVEYOR_PLANNER");
     if(!pointA.ok)throw new Error("Could not unlock conveyor planning fixture");
