@@ -22,6 +22,7 @@ import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwn
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
+import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
@@ -913,7 +914,68 @@ function changePanel(name){activePanel=name;document.querySelectorAll(".main-tab
 function renderHud(){const p=currentPower();$("hud-money").textContent=short(S.money)+" D";$("hud-doronium").textContent=short(VARIANTS.reduce((a,id)=>a+itemCount(id),0));$("hud-power").textContent=(p.used?Math.round(p.ratio*100):Math.round(p.gen))+"%";const currentMusicTier=resolveFactoryMusicTier(S.research);$("hud-tier").textContent="TIER "+currentMusicTier;factoryMusic.setTier(currentMusicTier);$("build-count").textContent=S.buildings.length+" / "+BUILDING_LIMIT;$("active-machines").textContent="가동 기계 "+S.buildings.filter(b=>b.status==="RUNNING").length;$("world-population").textContent=(S.industrial?.ownedPlots?.filter(key=>key.startsWith("0:")).length||0)+" / 64 부지";$("system-state").textContent=p.ratio<.999?"전력 부족":S.victory?"인피니티 공장 완성":"시스템 정상";$("sim-speed").textContent="시뮬레이션 "+S.simSpeed+"×";$("pause-sim").textContent=S.paused?"▶ 재개":"Ⅱ 일시정지";$("speed-sim").textContent="속도 "+S.simSpeed+"×";const day=Math.floor(S.seconds/86400)+1,sec=S.seconds%86400,h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);$("world-clock-text").textContent="DAY "+String(day).padStart(2,"0")+" · "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");$("day-icon").textContent=h>=6&&h<18?"☀":"☾";$("weather-label").textContent=({Clear:"맑음",Rain:"비",Storm:"폭풍",Snow:"눈",Heat:"폭염"})[weatherNow()]||"맑음";$("world-coordinate").textContent="산업 공장 · 8 × 8 부지";$("region-title").innerHTML="외벽 시작 공장 <span>INDUSTRIAL ESTATE</span>";renderDoroniumTutorial();
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.classList.toggle("active",b.dataset.viewMode===S.player.viewMode));document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===S.activeTool));if($("equipped-tool-label"))$("equipped-tool-label").textContent=S.activeTool==="axe"?"도끼 장착":"곡괭이 장착";
 }
-function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?'<span class="build-cost-item">'+renderIndustrialItemIcon(b.catalogItemId,22)+'<small>'+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요")+'</small></span>':Object.entries(b.materials||{}).map(([id,n])=>'<span class="build-cost-item">'+renderIndustrialItemIcon(id,20)+'<small>×'+fmt(n)+'</small></span>').join("");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+renderIndustrialItemIcon(b.catalogItemId||("machine_"+b.id),36)+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBuildInspector()}
+function hasBlueprintTechnician(){return S.skills?.unlockedSkillIDs?.includes("BLUEPRINT_TECHNICIAN")===true}
+function renderBlueprintManager(){
+ const root=$("blueprint-manager");if(!root)return;
+ S.blueprints??=[];
+ const enabled=hasBlueprintTechnician();
+ const selected=root.querySelector("#blueprint-select")?.value||S.selectedBlueprintID||S.blueprints[0]?.id||"";
+ const options=S.blueprints.map(row=>'<option value="'+String(row.id).replace(/"/g,"&quot;")+'" '+(row.id===selected?"selected":"")+'>'+String(row.name||row.id).replace(/[&<>"']/g,"")+' · '+fmt(row.buildingCount||row.entries?.length||0)+'개</option>').join("");
+ root.innerHTML='<div class="blueprint-manager-heading"><div><strong>공장 설계도</strong><small>'+S.blueprints.length+' / '+BLUEPRINT_MAX_COUNT+' 저장 · '+(enabled?"기술 해금 완료":"Blueprint Technician 스킬 필요")+'</small></div><span class="blueprint-manager-badge">BLUEPRINT</span></div><div class="blueprint-manager-controls"><input id="blueprint-name" type="text" maxlength="48" placeholder="설계도 이름" aria-label="설계도 이름"><button id="blueprint-save" type="button" '+(!enabled||S.buildings.filter(row=>Number(row.floor||0)===activeFactoryFloor()).length===0||S.blueprints.length>=BLUEPRINT_MAX_COUNT?"disabled":"")+'>현재 층 저장</button></div><div class="blueprint-manager-controls"><select id="blueprint-select" aria-label="저장된 설계도" '+(!enabled||!S.blueprints.length?"disabled":"")+'>'+ (options||'<option value="">저장된 설계도 없음</option>') +'</select><button id="blueprint-place" type="button" '+(!enabled||!selected?"disabled":"")+'>엔지니어 근처에 배치</button></div><small class="blueprint-manager-help">'+(enabled?"현재 층의 설비 상대 좌표와 방향·레시피 설정을 저장합니다. 배치 전 전체 부지와 자원 조건을 검사하며 실패하면 모든 비용을 되돌립니다.":"연구 센터에서 물류 전문화 3단계 Blueprint Technician을 해금하면 사용할 수 있습니다.")+'</small>';
+ root.querySelector("#blueprint-save")?.addEventListener("click",saveCurrentFactoryBlueprint);
+ root.querySelector("#blueprint-place")?.addEventListener("click",placeSelectedFactoryBlueprint);
+ root.querySelector("#blueprint-select")?.addEventListener("change",event=>{S.selectedBlueprintID=event.target.value;markDirty()});
+}
+function saveCurrentFactoryBlueprint(){
+ if(!hasBlueprintTechnician()){toast("Blueprint Technician 스킬을 먼저 해금하세요.","warn");return false}
+ S.blueprints??=[];
+ if(S.blueprints.length>=BLUEPRINT_MAX_COUNT){toast("설계도 저장 한도 "+BLUEPRINT_MAX_COUNT+"개에 도달했습니다.","warn");return false}
+ const id="BP-"+String(S.tick)+"-"+String(S.blueprints.length+1);
+ const name=$("blueprint-name")?.value?.trim()||("공장 설계도 "+(S.blueprints.length+1));
+ const result=captureFactoryBlueprint({id,name,tick:S.tick,floor:activeFactoryFloor(),buildings:S.buildings});
+ if(!result.ok){toast(result.reason==="NO_BUILDINGS_ON_SELECTED_FLOOR"?"현재 층에 저장할 설비가 없습니다.":"설계도를 생성하지 못했습니다. "+result.reason,"warn");return false}
+ S.blueprints.push(result.blueprint);S.selectedBlueprintID=result.blueprint.id;
+ markDirty();renderBlueprintManager();
+ toast("설계도 저장 완료 · "+result.blueprint.name+" · "+result.blueprint.buildingCount+"개 설비");
+ return true;
+}
+function placeSelectedFactoryBlueprint(){
+ if(!hasBlueprintTechnician()){toast("Blueprint Technician 스킬을 먼저 해금하세요.","warn");return false}
+ const blueprint=S.blueprints?.find(row=>row.id===($("blueprint-select")?.value||S.selectedBlueprintID));
+ if(!blueprint){toast("배치할 설계도를 선택하세요.","warn");return false}
+ const validation=validateFactoryBlueprint(blueprint);
+ if(!validation.valid){toast("설계도 버전 또는 데이터가 올바르지 않습니다. 원본은 보존했습니다.","warn");return false}
+ const floor=activeFactoryFloor(),originX=Math.floor(Number(S.player.x)||0)+2,originY=Math.floor(Number(S.player.y)||0)+2;
+ const plan=planFactoryBlueprintPlacement({
+  blueprint,originX,originY,floor,existingBuildings:S.buildings,maxBuildings:BUILDING_LIMIT,
+  bounds:{minX:0,minY:0,maxX:WORLD_W-1,maxY:WORLD_H-1},
+  canPlaceCell:(entry,point)=>canBuildOnIndustrialPlot(S.industrial,point.x,point.y,point.floor)&&!buildingAt(point.x,point.y,point.floor)
+ });
+ if(!plan.ok){toast("설계도를 배치할 수 없습니다. "+(plan.errors||[]).slice(0,3).join(" · "),"warn");return false}
+ const before=structuredClone(S),previousSelectedBuild=selectedBuild,previousSelectedBuilding=selectedBuilding;
+ const placed=[];
+ for(const item of plan.placements){
+  const countBefore=S.buildings.length;
+  if(!placeBuilding(item.type,item.x,item.y)){
+   restoreFullGameState(before);selectedBuild=previousSelectedBuild;selectedBuilding=previousSelectedBuilding;
+   toast("설계도 배치가 중단되어 재료·자금·건설 내역을 모두 되돌렸습니다.","warn");
+   return false;
+  }
+  const building=S.buildings.slice(countBefore).find(row=>row.type===item.type&&row.x===item.x&&row.y===item.y&&Number(row.floor||0)===item.floor);
+  if(!building){
+   restoreFullGameState(before);selectedBuild=previousSelectedBuild;selectedBuilding=previousSelectedBuilding;
+   toast("설계도 생성물 검증에 실패해 전체 배치를 취소했습니다.","warn");return false;
+  }
+  building.dir=item.dir;
+  for(const [key,value] of Object.entries(item.settings||{}))building[key]=value;
+  placed.push(building.uid);
+ }
+ selectedBuild=null;selectedBuilding=placed.at(-1)||null;
+ markDirty();markSceneDirty();renderBuildList();renderFactory();drawWorld();
+ toast("설계도 배치 완료 · "+placed.length+"개 설비 · 부지와 자원 검증 통과");
+ return true;
+}
+function renderBuildList(){const list=BUILDINGS.filter(b=>!["minerIron","minerCopper","minerCoal"].includes(b.id)&&(activeCategory==="all"||b.cat===activeCategory));$("build-list").innerHTML=list.map(b=>{const locked=!unlockOk(b),afford=canAfford(b);const material=b.catalogItemId?'<span class="build-cost-item">'+renderIndustrialItemIcon(b.catalogItemId,22)+'<small>'+(itemCount(b.catalogItemId)>0?"보유 "+fmt(itemCount(b.catalogItemId)):"설비 아이템 제작 필요")+'</small></span>':Object.entries(b.materials||{}).map(([id,n])=>'<span class="build-cost-item">'+renderIndustrialItemIcon(id,20)+'<small>×'+fmt(n)+'</small></span>').join("");return '<button class="build-card '+(selectedBuild===b.id?"selected ":"")+(locked?"locked":"")+'" data-build="'+b.id+'"><div class="build-top"><span class="build-icon">'+renderIndustrialItemIcon(b.catalogItemId||("machine_"+b.id),36)+'</span><div style="min-width:0"><div class="build-name">'+b.name+'</div><div class="build-kind">'+({resource:"자원 생산",power:"전력 시설",process:"가공 설비",logistics:"물류 시설",advanced:"첨단 산업"})[b.cat]+'</div></div></div><div class="build-cost"><b>'+fmt(buildingMoneyCost(b))+' D</b><em>'+material+'</em></div>'+(locked?'<span class="build-lock-label">🔒 연구 필요</span>':"")+'</button>'}).join("");renderBlueprintManager();renderBuildInspector()}
 function renderBuildInspector(){
  const b=buildingDef(selectedBuild),el=$("build-inspector");
  $("build-mode-dot").classList.toggle("build",!!b);
