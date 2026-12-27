@@ -679,6 +679,11 @@ try {
   assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
   assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
   assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
+  const legacyBlueprintDefaults = await desktop.evaluate(() => window.__doroniumFactoryTest.legacyBlueprintSaveDefaultsTest());
+  assert.equal(legacyBlueprintDefaults.palletsInitialized, true, "Legacy saves without pallet state must load with a safe empty pallet collection");
+  assert.equal(legacyBlueprintDefaults.blueprintsInitialized, true, "Legacy saves without blueprints must load with a safe empty blueprint collection");
+  assert.equal(legacyBlueprintDefaults.selectedBlueprintReset, true, "Legacy saves must not inherit a stale blueprint selection");
+
   const blueprintSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.blueprintFlowSetupTest());
   assert.equal(blueprintSetup.ready, true, "Blueprint integration fixture must construct two real pallet buildings in owned starter plots");
   assert.equal(blueprintSetup.sourceCount, 2, "Blueprint capture must start from two actual built facilities");
