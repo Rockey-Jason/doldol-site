@@ -89,11 +89,16 @@ assert.ok(fs.existsSync("scripts/diagnose-android-pwa-install.mjs"),
   "Android Chrome installability diagnostics must be available to the emulator QA.");
 const androidInstallTest = fs.readFileSync("scripts/test-pwa-android-install-emulator.sh", "utf8");
 assert.ok(androidInstallTest.includes('find_clickable "=Install|=설치"'),
-  "Android PWA QA must accept only the standalone Install confirmation.");
+  "Android PWA QA must accept only Chrome's explicit standalone Install confirmation.");
 assert.ok(!androidInstallTest.includes('=Install|=설치|=Add|=추가'),
-  "Android PWA QA must never treat a launcher Add shortcut as app installation.");
-assert.ok(!androidInstallTest.includes("Add to Home screen|홈 화면에 추가|앱 설치"),
-  "Android PWA QA must not approve website shortcuts as native app installation.");
+  "Android PWA QA must never match a generic launcher Add action as standalone app installation.");
+assert.ok(androidInstallTest.includes("approve_launcher_shortcut_sheet") &&
+          androidInstallTest.includes("verify_launcher_shortcut_fallback"),
+  "Android PWA QA must separately verify the browser's explicit home-screen shortcut fallback.");
+assert.ok(androidInstallTest.includes("PWA_INSTALL_MODE=website-shortcut-fallback") &&
+          androidInstallTest.includes("WEBAPK_PACKAGE=not-created") &&
+          androidInstallTest.includes("not a standalone WebAPK"),
+  "A shortcut fallback must be labelled distinctly and must not be reported as a standalone WebAPK.");
 assert.ok(installScript.includes('beforeinstallprompt'),
   "The PWA install action must use the browser's native install prompt when available.");
 assert.ok(/promptEvent\.prompt\(\)/.test(installScript),

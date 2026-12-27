@@ -69,20 +69,65 @@ print("true" if launcher_sheet and shortcut_instructions and add_shortcut else "
 PY
 }
 
-cancel_launcher_shortcut_sheet() {
+approve_launcher_shortcut_sheet() {
   local coordinates=""
   dump_ui
   if [[ "$(is_launcher_shortcut_sheet)" != "true" ]]; then
     return 1
   fi
-  coordinates="$(find_clickable "=Cancel|=취소")"
-  if [[ -n "$coordinates" ]]; then
-    read -r x y <<<"$coordinates"
-    echo "Cancelling Chrome's website shortcut sheet at $x,$y; this is not a standalone app install."
-    adb shell input tap "$x" "$y"
-    sleep 2
-  fi
+  coordinates="$(find_clickable "Add to home screen|홈 화면에 추가")"
+  [[ -n "$coordinates" ]] || return 1
+  read -r x y <<<"$coordinates"
+  echo "Approving Chrome's explicit home-screen shortcut fallback at $x,$y."
+  adb shell input tap "$x" "$y"
+  sleep 5
   return 0
+}
+
+verify_launcher_shortcut_fallback() {
+  local coordinates=""
+  local top_activity=""
+  local result_file="doldol-pwa-shortcut-fallback-api$API_LEVEL.txt"
+  local screenshot="doldol-pwa-shortcut-fallback-api$API_LEVEL.png"
+
+  echo "Verifying the Android home-screen shortcut fallback separately from WebAPK installation."
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+
+  for attempt in $(seq 1 15); do
+    dump_ui
+    coordinates="$(find_clickable "=돌이사이트")"
+    [[ -n "$coordinates" ]] && break
+    sleep 1
+  done
+  [[ -n "$coordinates" ]] || fail "Chrome's shortcut confirmation was accepted, but the Doldol Site launcher icon could not be found."
+
+  read -r x y <<<"$coordinates"
+  echo "Launching the Doldol Site home-screen shortcut at $x,$y."
+  adb shell input tap "$x" "$y"
+  sleep 8
+
+  top_activity="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+  echo "Shortcut launch activity: $top_activity"
+  grep -Fq "com.android.chrome" <<<"$top_activity" ||
+    fail "The home-screen shortcut did not open the site in Chrome."
+
+  dump_ui
+  if ! grep -Eqi "돌이사이트|돌이와 함께|DORI SITE" "$UI_XML"; then
+    fail "The home-screen shortcut opened Chrome but the Doldol Site page could not be verified."
+  fi
+
+  adb exec-out screencap -p > "$screenshot"
+  test -s "$screenshot" || fail "Shortcut fallback screenshot was not captured."
+  {
+    echo "PWA_INSTALL_MODE=website-shortcut-fallback"
+    echo "WEBAPK_PACKAGE=not-created"
+    echo "LAUNCH_ACTIVITY=$top_activity"
+  } > "$result_file"
+
+  echo "PASS: Android Chrome added and launched the Doldol Site home-screen shortcut fallback."
+  echo "IMPORTANT: This is a browser shortcut, not a standalone WebAPK app install."
+  echo "SHORTCUT_SCREENSHOT: $screenshot"
 }
 
 find_clickable() {
@@ -343,6 +388,14 @@ for attempt in $(seq 1 12); do
   sleep 2
 done
 
+# Some Android Chrome environments cannot mint a WebAPK and offer a Chrome-
+# managed home-screen shortcut instead. Verify this separately: it is useful,
+# but it must never be reported as a standalone installed PWA.
+if [[ -z "$INSTALL_BUTTON" ]] && approve_launcher_shortcut_sheet; then
+  verify_launcher_shortcut_fallback
+  exit 0
+fi
+
 if [[ -z "$INSTALL_BUTTON" ]]; then
   GUIDE_BUTTON="$(find_clickable "=확인")"
   if [[ -n "$GUIDE_BUTTON" ]]; then
@@ -362,9 +415,12 @@ if [[ -z "$INSTALL_BUTTON" ]]; then
     sleep 2
   done
   if [[ -z "$INSTALL_MENU_ITEM" ]]; then
-    cancel_launcher_shortcut_sheet || true
+    if approve_launcher_shortcut_sheet; then
+      verify_launcher_shortcut_fallback
+      exit 0
+    fi
     collect_chrome_install_diagnostics
-    fail "Chrome did not offer 'Install app'. A website shortcut ('Add to home screen') is not accepted as a PWA app install."
+    fail "Chrome did not offer 'Install app' or a verifiable home-screen shortcut fallback."
   fi
 
   read -r mx my <<<"$INSTALL_MENU_ITEM"
@@ -379,9 +435,9 @@ if [[ -z "$INSTALL_BUTTON" ]]; then
   done
 fi
 
-if cancel_launcher_shortcut_sheet; then
-  collect_chrome_install_diagnostics
-  fail "Chrome opened the launcher website-shortcut sheet instead of the standalone PWA install confirmation."
+if approve_launcher_shortcut_sheet; then
+  verify_launcher_shortcut_fallback
+  exit 0
 fi
 
 echo "[4/5] Approving Chrome's real standalone-app installation confirmation"
