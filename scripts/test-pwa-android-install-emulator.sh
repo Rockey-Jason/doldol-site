@@ -237,14 +237,14 @@ echo "[3/5] Opening Chrome's native install menu"
 # Use Chrome's own install entry instead of the website's manual-help fallback.
 # This exercises Android Chrome's real installability decision and native UI.
 tap_required "Customize and control Google Chrome|More options|더보기"
-tap_required "Install app|Install this app|앱 설치"
+tap_required "Install app|Install this app|Add to Home screen|홈 화면에 추가|앱 설치"
 sleep 3
 
 echo "[4/5] Approving Chrome's real operating-system PWA install sheet"
 INSTALL_BUTTON=""
 for attempt in $(seq 1 20); do
   dump_ui
-  INSTALL_BUTTON="$(find_clickable "=Install|=설치")"
+  INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add|=추가")"
   if [[ -n "$INSTALL_BUTTON" ]]; then
     break
   fi
