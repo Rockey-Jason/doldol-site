@@ -54,5 +54,5 @@ dependencies {
     // 2.11.2 retains API 23 support; 2.12 raises the minimum to API 24.
     implementation "androidx.work:work-runtime:2.11.2"
     // Origin-restricted WebMessageListener replaces the all-frame JavaScript interface.
-    implementation "androidx.webkit:webkit:1.18.0"
+    implementation "androidx.webkit:webkit:1.15.0"
 }
