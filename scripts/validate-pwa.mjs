@@ -94,6 +94,12 @@ assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
 assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-global-pwa-widget-split-1")'),
   "The service worker must use the current installer script version.");
+assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1")'),
+  "The service worker must cache the 192px PWA launcher icon.");
+assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-512.png?v=20261227-pwa-installability-1")'),
+  "The service worker must cache the 512px PWA launcher icon.");
+assert.ok(fs.existsSync("scripts/generate-pwa-icons.py"),
+  "The approved-source PWA icon generation script must be present.");
 assert.ok(fs.existsSync("offline.html"),
   "The PWA must include its offline fallback page.");
 
