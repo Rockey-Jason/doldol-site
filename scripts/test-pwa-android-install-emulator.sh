@@ -107,6 +107,61 @@ tap_required() {
   return 1
 }
 
+dismiss_chrome_notifications_prompt() {
+  local coordinates=""
+  dump_ui
+  # Chrome's optional notifications onboarding dialog can cover the page.
+  # Dismiss it only when its specific title and Chrome-owned negative-button
+  # resource ID are both present; never tap a generic "No thanks" control.
+  coordinates="$(python3 - "$UI_XML" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    raise SystemExit(0)
+
+texts = [((node.attrib.get("text") or "")).strip().casefold() for node in root.iter("node")]
+descriptions = [((node.attrib.get("content-desc") or "")).strip().casefold() for node in root.iter("node")]
+all_text = " ".join(texts + descriptions)
+if "chrome notifications make things easier" not in all_text:
+    raise SystemExit(0)
+
+for node in root.iter("node"):
+    if (node.attrib.get("resource-id") != "com.android.chrome:id/negative_button" or
+        node.attrib.get("clickable") != "true"):
+        continue
+    label = (node.attrib.get("text") or "").strip().casefold()
+    if label not in {"no thanks", "아니요", "나중에"}:
+        continue
+    bounds = node.attrib.get("bounds", "")
+    try:
+        left_top, right_bottom = bounds.strip("[]").split("][")
+        x1, y1 = map(int, left_top.split(","))
+        x2, y2 = map(int, right_bottom.split(","))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+    except Exception:
+        pass
+PY
+)"
+  if [[ -n "$coordinates" ]]; then
+    read -r x y <<<"$coordinates"
+    echo "Dismissing Chrome's optional notifications onboarding dialog at $x,$y."
+    adb shell input tap "$x" "$y"
+    sleep 3
+    dump_ui
+    if grep -Fq "Chrome notifications make things easier" "$UI_XML"; then
+      fail "Chrome notifications onboarding dialog remained open after the targeted dismissal."
+    fi
+    echo "PASS: Chrome notifications onboarding dialog closed."
+    return 0
+  fi
+  echo "Chrome notifications onboarding dialog not present."
+  return 1
+}
+
 echo "=== Doldol Site native Android Chrome PWA installation test ==="
 echo "API level: $API_LEVEL"
 echo "Target: $PWA_URL"
@@ -149,6 +204,8 @@ for attempt in $(seq 1 3); do
 done
 grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY" || fail "Chrome did not remain in the foreground after first-run setup."
 sleep 8
+dismiss_chrome_notifications_prompt || true
+sleep 3
 
 echo "[2/5] Waiting for Android Chrome to offer the native PWA install event"
 PWA_BUTTON=""
@@ -167,12 +224,9 @@ if [[ -n "$PWA_BUTTON" ]]; then
   adb shell input tap "$px" "$py"
   sleep 6
 else
-  echo "No beforeinstallprompt label appeared; using Chrome's official install menu fallback."
+  echo "No beforeinstallprompt label appeared. The page CTA is visible; using Chrome's own install menu without opening the manual-guidance dialog."
   PWA_BUTTON="$(find_clickable "=앱 설치")"
-  [[ -n "$PWA_BUTTON" ]] || fail "The live PWA install button did not appear in Chrome."
-  read -r px py <<<"$PWA_BUTTON"
-  adb shell input tap "$px" "$py"
-  sleep 2
+  [[ -n "$PWA_BUTTON" ]] || fail "The live PWA install control did not appear in Chrome."
 fi
 
 

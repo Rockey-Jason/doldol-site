@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v111-home-global-install-split-20261227";
+const CACHE_NAME = "doldol-site-pwa-v112-home-pwa-icons-20261227";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -31,6 +31,8 @@ const APP_SHELL = [
   scopedUrl("rockey-study-exam-room.html"),
   scopedUrl("rockey-study-rewards.html"),
   scopedUrl("rockeysite-icon-3.png?v=20261214-original-art"),
+  scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1"),
+  scopedUrl("pwa-icons/rockeysite-icon-512.png?v=20261227-pwa-installability-1"),
   scopedUrl("manifest.json"),
   scopedUrl("offline.html"),
   scopedUrl("android-install.html"),
