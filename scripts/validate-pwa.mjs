@@ -51,6 +51,26 @@ for (const required of requiredIcons) {
     "PWA icon dimensions must match the manifest declaration: " + filePath);
 }
 
+const branchPagesFallbackIcons = [
+  { path: "pwa-icons/icon-192.png", width: 192, height: 192 },
+  { path: "pwa-icons/icon-512.png", width: 512, height: 512 }
+];
+for (const expected of branchPagesFallbackIcons) {
+  assert.ok(fs.existsSync(expected.path),
+    "The branch-based Pages fallback must include " + expected.path + ".");
+  const png = fs.readFileSync(expected.path);
+  assert.deepEqual(
+    [...png.subarray(0, 8)],
+    [137, 80, 78, 71, 13, 10, 26, 10],
+    "Fallback launcher icon must have a valid PNG signature: " + expected.path
+  );
+  assert.deepEqual(
+    [png.readUInt32BE(16), png.readUInt32BE(20)],
+    [expected.width, expected.height],
+    "Fallback launcher icon dimensions must be correct: " + expected.path
+  );
+}
+
 assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
 assert.ok(homepage.includes("js/pwa-install.js?v=20261227-global-pwa-widget-split-1"),
