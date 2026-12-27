@@ -4001,6 +4001,49 @@ move:(dx,dy)=>movePlayer(dx,dy),
     markSceneDirty();renderAll();
    }
   },
+  palletCargoFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;S.buildings=[];
+    S.pallets=[];
+    playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:57,y:80,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    const pallet={uid:"E2E-PALLET-1",type:"pallet",x:56,y:80,dir:0,floor:0,condition:100,status:"IDLE"};
+    S.buildings=[pallet];markSceneDirty();
+    const created=createCargoCrate(S.runtime,{
+     id:"ironPlate",qty:5,meta:{quality:97,purity:96,synthetic:false,packaging:{stage:2,barcode:"E2E-PALLET-PACK-02"},sourceStackIDs:["E2E-PALLET-SOURCE"]}
+    },{x:57*32,y:15,z:80*32});
+    if(!created.ok)throw new Error("Pallet fixture cargo crate could not be created");
+    const picked=pickUpCargoCrate(created.body.id);
+    const loaded=picked&&interactWithPallet(pallet);
+    const palletRecord=S.pallets.find(row=>row.buildingID===pallet.uid);
+    const loadedStack=palletRecord?.stacks?.[0]||null;
+    const afterLoad=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    const unloaded=interactWithPallet(pallet);
+    const remainingPallet=ensurePalletRecord(S,pallet);
+    const cargo=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.itemID==="ironPlate");
+    const custody=validateCustodyLedger(S.runtime);
+    const ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    return {
+     picked,loaded,loadedCount:palletRecord?.stacks?.length||0,
+     loadedQuantity:loadedStack?.quantity||0,loadedStage:loadedStack?.packageStage??loadedStack?.packaging?.stage??null,
+     afterLoadValid:afterLoad.valid,unloaded,
+     remainingPalletStacks:remainingPallet.stacks.length,
+     cargoRestored:!!cargo,cargoQuantity:cargo?.quantity||0,
+     cargoQuality:cargo?.payload?.meta?.quality??null,
+     cargoPurity:cargo?.payload?.meta?.purity??null,
+     cargoPackageStage:cargo?.payload?.meta?.packaging?.stage??null,
+     custodyValid:custody.valid,ownershipValid:ownership.valid,
+     palletOwnerQuantity:ownership.quantityByDomainAndItem?.PALLET?.ironPlate||0,
+     groundDropQuantity:ownership.quantityByDomainAndItem?.GROUND_DROP?.ironPlate||0
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();drawWorld();
+   }
+  },
   async cargoCrateFlowTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
    try{
