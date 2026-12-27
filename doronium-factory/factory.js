@@ -1453,7 +1453,7 @@ function createOutput(b,id,qty,meta){
  const quantity=Math.floor(Number(qty));
  if(!Number.isSafeInteger(quantity)||quantity<=0||(!RESOURCE[id]&&!CATALOG_ITEMS[id]))return false;
  if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner,toOwner}))return false;
- const lineage=[...new Set(meta?.sourceStackIDs||[])],outputMeta={...meta,sourceStackIDs:lineage};
+ const lineage=[...new Set(meta?.sourceStackIDs||[])],packageMatch=/^pack([123])_/.exec(String(id)),outputMeta={...meta,sourceStackIDs:lineage,...(packageMatch?{packaging:{...(meta?.packaging||{}),stage:Number(packageMatch[1])}}:{})};
  const payload={id,qty:quantity,meta:outputMeta,stackID:"CS-"+machineID+"-"+S.tick+"-"+id};
  const previous={output:structuredClone(b.output??null),completionBuffer:structuredClone(b.completionBuffer??null),status:b.status,outputDir:b.outputDir};
  if(!commitCompletionBuffer(b,payload)){b.status="PAUSED_OUTPUT";return false}
