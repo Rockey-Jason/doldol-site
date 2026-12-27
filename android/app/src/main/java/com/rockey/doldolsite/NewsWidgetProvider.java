@@ -20,14 +20,14 @@ public final class NewsWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) {
         WidgetWorkScheduler.ensurePeriodic(context);
-        WidgetWorkScheduler.enqueueNow(context);
+        WidgetUiUpdater.requestRefresh(context);
         super.onUpdate(context, manager, appWidgetIds);
     }
 
     @Override
     public void onEnabled(Context context) {
         WidgetWorkScheduler.ensurePeriodic(context);
-        WidgetWorkScheduler.enqueueNow(context);
+        WidgetUiUpdater.requestRefresh(context);
     }
 
     @Override
@@ -42,8 +42,8 @@ public final class NewsWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (WidgetWorkScheduler.ACTION_REFRESH.equals(intent.getAction())) {
-            WidgetWorkScheduler.enqueueNow(context);
+        if (intent != null && WidgetWorkScheduler.ACTION_REFRESH.equals(intent.getAction())) {
+            WidgetUiUpdater.requestRefresh(context);
             return;
         }
         super.onReceive(context, intent);
