@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PWA_URL=$DORI_PWA_URL
+API_LEVEL=$ANDROID_API_LEVEL
+RESULT="doldol-pwa-install-api$API_LEVEL.txt"
+SCREENSHOT="doldol-pwa-installed-api$API_LEVEL.png"
+UI_XML="/tmp/doldol-pwa-window-api$API_LEVEL.xml"
+
+exec > >(tee "$RESULT") 2>&1
+
+fail() {
+  echo "FAIL: $*" >&2
+  adb logcat -d -t 2500 > "doldol-pwa-logcat-api$API_LEVEL.txt" || true
+  adb shell dumpsys package com.android.chrome > "doldol-chrome-package-api$API_LEVEL.txt" || true
+  adb shell dumpsys activity activities > "doldol-pwa-activity-api$API_LEVEL.txt" || true
+  adb shell pm list packages -3 > "doldol-pwa-packages-api$API_LEVEL.txt" || true
+  adb shell uiautomator dump /sdcard/doldol-pwa-window.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/doldol-pwa-window.xml "doldol-pwa-ui-api$API_LEVEL.xml" >/dev/null 2>&1 || true
+  adb exec-out screencap -p > "doldol-pwa-failure-api$API_LEVEL.png" || true
+  echo "--- PWA UI hierarchy ---"
+  cat "doldol-pwa-ui-api$API_LEVEL.xml" 2>/dev/null || true
+  echo "--- PWA / Chrome logcat ---"
+  grep -Ei "webapk|web app|install|manifest|service.?worker|AndroidRuntime|FATAL EXCEPTION|Chrome" "doldol-pwa-logcat-api$API_LEVEL.txt" | tail -160 || true
+  echo "--- Installed third-party packages ---"
+  cat "doldol-pwa-packages-api$API_LEVEL.txt" || true
+  exit 1
+}
+
+dump_ui() {
+  adb shell uiautomator dump /sdcard/doldol-pwa-window.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/doldol-pwa-window.xml "$UI_XML" >/dev/null 2>&1 || true
+}
+
+find_clickable() {
+  local patterns="$1"
+  python3 - "$UI_XML" "$patterns" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+path, raw_patterns = sys.argv[1], sys.argv[2]
+patterns = [p.strip().casefold() for p in raw_patterns.split("|") if p.strip()]
+try:
+    root = ET.parse(path).getroot()
+except Exception:
+    raise SystemExit(0)
+
+for node in root.iter("node"):
+    if node.attrib.get("clickable") != "true":
+        continue
+    text = (node.attrib.get("text") or "").strip()
+    desc = (node.attrib.get("content-desc") or "").strip()
+    label = (text + " " + desc).casefold()
+    matched = False
+    for pattern in patterns:
+        if pattern.startswith("="):
+            exact = pattern[1:]
+            matched = text.casefold() == exact or desc.casefold() == exact
+        else:
+            matched = pattern in label
+        if matched:
+            break
+    if matched:
+        bounds = node.attrib.get("bounds", "")
+        try:
+            left_top, right_bottom = bounds.strip("[]").split("][")
+            x1, y1 = map(int, left_top.split(","))
+            x2, y2 = map(int, right_bottom.split(","))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            raise SystemExit(0)
+        except Exception:
+            pass
+PY
+}
+
+tap_if_present() {
+  local label="$1"
+  local coordinates=""
+  dump_ui
+  coordinates="$(find_clickable "$label")"
+  if [[ -n "$coordinates" ]]; then
+    read -r x y <<<"$coordinates"
+    echo "Tapping onboarding control '$label' at $x,$y"
+    adb shell input tap "$x" "$y"
+    sleep 3
+    return 0
+  fi
+  return 1
+}
+
+tap_required() {
+  local label="$1"
+  local coordinates=""
+  for attempt in $(seq 1 20); do
+    dump_ui
+    coordinates="$(find_clickable "$label")"
+    if [[ -n "$coordinates" ]]; then
+      read -r x y <<<"$coordinates"
+      echo "Tapping '$label' at $x,$y"
+      adb shell input tap "$x" "$y"
+      sleep 4
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Could not find clickable control matching: $label"
+  return 1
+}
+
+echo "=== Doldol Site native Android Chrome PWA installation test ==="
+echo "API level: $API_LEVEL"
+echo "Target: $PWA_URL"
+
+adb wait-for-device
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell settings put system accelerometer_rotation 0 || true
+
+CHROME_PATH="$(adb shell pm path com.android.chrome | tr -d '\r' | head -n 1)"
+[[ "$CHROME_PATH" == package:* ]] || fail "Chrome for Android is not installed in this Play Store emulator image."
+
+BEFORE_PACKAGES="$(adb shell pm list packages | tr -d '\r')"
+echo "$BEFORE_PACKAGES" > "doldol-pwa-before-packages-api$API_LEVEL.txt"
+
+echo "[1/5] Opening the live PWA in Chrome for Android"
+adb shell am force-stop com.android.chrome || true
+adb shell am start -a android.intent.action.VIEW -d "$PWA_URL" -p com.android.chrome
+sleep 8
+
+# Handle the first-run Chrome welcome/sync screens when the emulator image
+# presents them. These controls are intentionally optional on preconfigured images.
+tap_if_present "Accept & continue|동의하고 계속" || true
+tap_if_present "Use without an account|No thanks|사용하지 않음|계정 없이 사용" || true
+tap_if_present "No thanks|아니요|사용 안 함" || true
+sleep 12
+
+echo "[2/5] Waiting for the production PWA install action"
+PWA_BUTTON=""
+for attempt in $(seq 1 30); do
+  dump_ui
+  PWA_BUTTON="$(find_clickable "=앱 설치|=돌이사이트 설치|=Install Doldol Site")"
+  if [[ -n "$PWA_BUTTON" ]]; then
+    break
+  fi
+  sleep 2
+done
+[[ -n "$PWA_BUTTON" ]] || fail "The live PWA install button did not appear in Chrome."
+
+read -r px py <<<"$PWA_BUTTON"
+echo "Found the production PWA install button at $px,$py."
+adb shell input tap "$px" "$py"
+sleep 6
+
+echo "[3/5] Accepting Chrome's real operating-system PWA install sheet"
+# The page button calls the genuine beforeinstallprompt event in Android Chrome.
+# If Chrome elects to expose only its browser menu, use that official menu entry.
+INSTALL_BUTTON=""
+for attempt in $(seq 1 15); do
+  dump_ui
+  INSTALL_BUTTON="$(find_clickable "=Install|=설치")"
+  if [[ -n "$INSTALL_BUTTON" ]]; then
+    break
+  fi
+  sleep 2
+done
+
+if [[ -z "$INSTALL_BUTTON" ]]; then
+  echo "No direct prompt found; opening Chrome's official overflow menu."
+  tap_required "More options|더보기|More options menu"
+  tap_required "Install app|Add to Home screen|앱 설치|홈 화면에 추가"
+  sleep 3
+  dump_ui
+  INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add")"
+fi
+
+[[ -n "$INSTALL_BUTTON" ]] || fail "Chrome did not present a native PWA installation confirmation."
+read -r ix iy <<<"$INSTALL_BUTTON"
+echo "Approving Android Chrome's install confirmation at $ix,$iy."
+adb shell input tap "$ix" "$iy"
+
+echo "[4/5] Waiting for Android Chrome to install the WebAPK"
+WEBAPK_PACKAGE=""
+for attempt in $(seq 1 60); do
+  PACKAGES="$(adb shell pm list packages | tr -d '\r')"
+  WEBAPK_PACKAGE="$(grep -Eo 'package:org\.chromium\.webapk\.[^[:space:]]+' <<<"$PACKAGES" | head -n 1 | sed 's/^package://')"
+  if [[ -n "$WEBAPK_PACKAGE" ]]; then
+    break
+  fi
+  sleep 2
+done
+
+[[ -n "$WEBAPK_PACKAGE" ]] || fail "Chrome's WebAPK package was not installed after approving the PWA install."
+echo "Installed WebAPK package: $WEBAPK_PACKAGE"
+
+echo "[5/5] Launching the installed PWA independently of the Chrome tab"
+adb shell am force-stop com.android.chrome || true
+adb shell monkey -p "$WEBAPK_PACKAGE" 1
+sleep 8
+RESUMED="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+echo "Resumed activity: $RESUMED"
+grep -Fq "$WEBAPK_PACKAGE" <<<"$RESUMED" || fail "The installed WebAPK did not launch as a standalone activity."
+adb exec-out screencap -p > "$SCREENSHOT"
+test -s "$SCREENSHOT" || fail "Installed PWA screenshot was not captured."
+
+echo "PASS: the deployed PWA was opened in Android Chrome, the genuine install confirmation was approved, a WebAPK was installed, and that standalone app launched successfully."
+echo "WEBAPK_PACKAGE: $WEBAPK_PACKAGE"
+echo "SCREENSHOT: $SCREENSHOT"
