@@ -17,6 +17,7 @@ final class WidgetWorkScheduler {
     static final String ACTION_REFRESH = "com.rockey.doldolsite.action.REFRESH_WIDGETS";
     private static final String PERIODIC_NAME = "dori-widgets-periodic-refresh";
     private static final String IMMEDIATE_NAME = "dori-widgets-immediate-refresh";
+    private static final String FOLLOW_UP_NAME = "dori-widgets-follow-up-refresh";
 
     private WidgetWorkScheduler() {}
 
@@ -40,6 +41,15 @@ final class WidgetWorkScheduler {
     }
 
     static void enqueueNow(Context context) {
+        enqueueUnique(context, IMMEDIATE_NAME);
+    }
+
+    /** One coalesced second pass after a running worker notices a session change. */
+    static void enqueueFollowUp(Context context) {
+        enqueueUnique(context, FOLLOW_UP_NAME);
+    }
+
+    private static void enqueueUnique(Context context, String name) {
         Constraints constraints = new Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build();
@@ -48,7 +58,7 @@ final class WidgetWorkScheduler {
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 20, TimeUnit.SECONDS)
                 .build();
         WorkManager.getInstance(context.getApplicationContext()).enqueueUniqueWork(
-                IMMEDIATE_NAME,
+                name,
                 ExistingWorkPolicy.KEEP,
                 request
         );
