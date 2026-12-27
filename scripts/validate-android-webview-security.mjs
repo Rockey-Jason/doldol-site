@@ -16,7 +16,7 @@ assert.deepEqual(permissions, [
 
 assert.match(manifest, /android:allowBackup="false"/);
 assert.match(manifest, /android:usesCleartextTraffic="false"/);
-assert.ok(gradle.includes('implementation "androidx.webkit:webkit:1.18.0"'));
+assert.ok(gradle.includes('implementation "androidx.webkit:webkit:1.15.0"'));
 assert.ok(gradle.includes("versionCode 6"));
 assert.ok(gradle.includes("versionName '1.2.2'"));
 
