@@ -9,7 +9,7 @@
 - Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
 - Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
 - App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
-- App version: 1.2.0 (versionCode 4)
+- App version: 1.2.2 (versionCode 6)
 - Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
 ## 1. Android Studio 없이 GitHub에서 서명 키 만들기
@@ -120,12 +120,14 @@ Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **
 
 - 돌이사이트의 **앱 설치하기** 버튼은 Android 브라우저에서 `doldolsite://install-widgets` 앱 링크를 엽니다.
 - 앱이 이미 설치되어 있으면 앱으로 바로 이동해 아직 없는 위젯을 추가하도록 요청합니다.
-- 앱이 없으면 GitHub Releases의 `doldolsite-android.apk`로 이동해 설치 파일을 받습니다.
+- 앱이 없으면 `android-install.html` 안내 페이지로 이동합니다. 최신 GitHub Release APK, 서명·SHA-256 기록, 실제 APK에 병합된 권한 보고서를 확인할 수 있습니다.
 - 새 설치 후 앱을 처음 열면 로키 캘린더 위젯 추가를 요청하고, 승인하면 돌이신문 위젯 추가 요청이 이어집니다.
 - Android 런처의 시스템 확인은 반드시 사용자가 승인해야 합니다. Android 8.0(API 26) 이상이며 현재 런처가 빠른 위젯 추가를 지원할 때 자동 요청이 가능합니다. 미지원 기기에서는 홈 화면의 위젯 메뉴를 사용해야 합니다.
-- 웹사이트 설치 버튼이 사용할 최신 APK는 `main` 브랜치에 서명 키가 설정된 상태로 Android 빌드가 성공하면 `android-v[versionName]` GitHub Release의 `doldolsite-android.apk`로 게시됩니다.
+- Android 브라우저의 설치 버튼은 먼저 `android-install.html` 안내 페이지를 엽니다. 안내 페이지는 `releases/latest/download` 주소를 사용하므로 매 버전마다 사이트 스크립트에 APK 버전을 수동으로 고정할 필요가 없습니다.
+- 네이티브 위젯 브리지는 `addJavascriptInterface` 대신 AndroidX `WebMessageListener`를 사용합니다. `https://rockey-jason.github.io`의 최상위 문서와 사이트 경로에서 온 메시지만 처리하며, 기능 미지원 WebView에서는 브리지를 노출하지 않습니다.
+- Release 검증 단계는 `aapt dump permissions`로 APK 최종 병합 권한을 기록하고, 이 앱에서 필요하지 않은 SMS·연락처·통화·카메라·위치·마이크·전체 파일 접근 등의 민감 권한이 포함되면 빌드를 실패시킵니다.
 
-정식 APK 배포 시 빌드 워크플로는 `DOLDOL_KEYSTORE_PASSWORD` 하나로 저장소의 암호문을 복원하고 서명합니다. 원본 JKS는 저장소나 Actions Artifact에 올리지 않습니다.
+정식 APK 배포 시 빌드 워크플로는 `DOLDOL_KEYSTORE_PASSWORD` 하나로 저장소의 암호문을 복원하고 서명합니다. 원본 JKS는 저장소나 Actions Artifact에 올리지 않습니다. 서명과 SHA-256은 출처·무결성 기록이며, 악성코드 판정이나 Google Play Protect의 안전 인증은 아닙니다. 외부 APK의 브라우저 경고가 계속 나타날 수 있고 Family Link 설치 제한은 보호자가 승인해야 합니다.
 
 
 ## Google Play 정식 배포 준비
