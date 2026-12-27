@@ -18,6 +18,10 @@ on:
     paths:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
+      - "scripts/validate-android-widgets.mjs"
+      - "android/**"
+      - "js/rockey-shared-calendar.js"
+      - "readingrockeynews.html"
   workflow_run:
     workflows: ["Build Doldol Android App"]
     types: [completed]
