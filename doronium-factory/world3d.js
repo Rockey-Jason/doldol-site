@@ -1718,6 +1718,23 @@ export function createWorld3D(canvas, getState) {
       const rotor=new THREE.Mesh(new THREE.TorusGeometry(6,.7,8,24),new THREE.MeshStandardMaterial({color:0x59dce9,metalness:.55,roughness:.28}));
       rotor.position.y=19;rotor.rotation.x=Math.PI/2;g.add(rotor);anim.rings.push(rotor);
       lamp(0,22,0,0x48cfe5,.52);
+    } else if(b.type==="pallet"){
+      // Real timber pallet with fork openings, runners, deck slats and individually
+      // rendered cargo cartons. The stacks are a visual projection of saved pallet cargo.
+      const wood=mat(0x9a7043,.12,.78),woodLight=mat(0xc19a63,.08,.82),woodDark=mat(0x58402c,.08,.88);
+      for(const z of [-8,0,8])makeBox(g,0,4,z,27,3.2,4.2,woodDark,false);
+      for(let index=0;index<7;index++)makeBox(g,-12+index*4,6.4,0,3,1.8,26,index%2?woodLight:wood,false);
+      for(const x of [-10,10])makeBox(g,x,2.8,0,4,1.3,25,woodDark,false);
+      const cargo=Array.isArray(b.palletContents)?b.palletContents:[];
+      cargo.slice(0,8).forEach((stack,index)=>{
+        const x=-8+(index%4)*5.4,z=-5+Math.floor(index/4)*10.5;
+        const shade=[0x3f8b9c,0xa77c41,0x6b8794,0x8d9e79,0x596b86,0xb57b63,0x7d7b9a,0x6c947d][index%8];
+        const carton=mat(shade,.16,.62);
+        makeBox(g,x,11,z,4.8,6.4,8.8,carton,false);
+        makeBox(g,x,14.25,z,5,0.45,9,mats.gold,false);
+      });
+      const capacityBadge=makeBox(g,0,18,13.8,17,1.2,1.2,mats.cyan,false);
+      capacityBadge.name="pallet-cargo-status";
     } else if(b.type==="storage"||b.type==="warehouse"){
       makeBox(g,0,13,0,23,18,23,main);makeBox(g,0,23,0,19,2,19,mats.trim);
       for(const x of [-7,0,7])for(const z of [-7,0,7]){makeBox(g,x,8,z,5.5,8,5.5,((x+z)/7)%2?mats.gold:mats.steel);makeBox(g,x,12,z,4.6,.8,4.6,mats.trim);}
