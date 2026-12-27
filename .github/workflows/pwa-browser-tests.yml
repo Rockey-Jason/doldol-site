@@ -1,0 +1,76 @@
+name: Doldol PWA Cross-Browser Install QA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "index.html"
+      - "js/pwa-install.js"
+      - "sw.js"
+      - "offline.html"
+      - "android-install.html"
+      - "android-store-config.json"
+      - "scripts/pwa-browser-tests.mjs"
+      - ".github/workflows/pwa-browser-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "manifest.json"
+      - "index.html"
+      - "js/pwa-install.js"
+      - "sw.js"
+      - "offline.html"
+      - "android-install.html"
+      - "android-store-config.json"
+      - "scripts/pwa-browser-tests.mjs"
+      - ".github/workflows/pwa-browser-tests.yml"
+  workflow_run:
+    workflows: ["Deploy ROCKEY to GitHub Pages"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doldol-pwa-browser-\${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  browser-install-matrix:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the source or deployed main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright
+        run: npm install --no-save playwright@1.56.1
+
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run PWA and platform-specific installation tests
+        env:
+          DORI_PWA_BASE_URL: \${{ github.event_name == 'workflow_run' && 'https://rockey-jason.github.io/doldol-site/' || '' }}
+          PWA_ARTIFACT_DIR: artifacts/pwa-browser
+        run: node scripts/pwa-browser-tests.mjs
+
+      - name: Upload browser screenshots and QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: doldol-pwa-browser-qa-\${{ github.event_name }}
+          path: artifacts/pwa-browser/
+          if-no-files-found: warn
+          retention-days: 30
