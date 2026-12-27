@@ -54,6 +54,9 @@ jobs:
       - name: Validate Android and PWA original artwork branding
         run: node scripts/validate-android-branding.mjs
 
+      - name: Validate Android release verification script syntax
+        run: bash -n scripts/verify-android-release.sh
+
       - name: Validate SEO metadata and sitemap
         run: node scripts/site-seo-build.mjs --check
 

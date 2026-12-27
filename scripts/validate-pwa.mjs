@@ -73,7 +73,7 @@ for (const expected of branchPagesFallbackIcons) {
 
 assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
-assert.ok(homepage.includes("js/pwa-install.js?v=20261227-native-apk-installer-1"),
+assert.ok(homepage.includes("js/pwa-install.js?v=20261227-verified-apk-installer-2"),
   "The homepage must load the cache-busted Android and PWA installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
@@ -114,7 +114,7 @@ assert.ok(installScript.includes("intent://install-widgets"),
   "The Android widget action must open the existing native app deep link.");
 assert.ok(installScript.includes("isPwaInstalled"),
   "An already-installed PWA must not be offered for duplicate installation.");
-const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.0/doldolsite-android.apk";
+const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
 assert.ok(installScript.includes('const ANDROID_APK_URL = "' + officialAndroidApkUrl + '"'),
   "Android installation must point to the signed official APK release asset.");
 assert.ok(installScript.includes('installDiagnostics.lastClickMode = "native-apk-download"') &&
@@ -142,7 +142,7 @@ assert.ok(androidInstallPage.includes("보안 기능을 끄도록 안내하지 �
   "The Android installer page must not instruct users to disable device security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
-assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-native-apk-installer-1")'),
+assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-verified-apk-installer-2")'),
   "The service worker must use the current installer script version.");
 assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1")'),
   "The service worker must cache the 192px PWA launcher icon.");
@@ -159,5 +159,19 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
   "Injected script tags must not contain a doubled backslash before the closing slash.");
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
+
+const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
+const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
+assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v119-home-verified-android-1_2_1-20261227"'), "Installer security changes must invalidate the previous PWA shell cache.");
+assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The release must publish checksum and verification records.");
+assert.ok(androidBuildWorkflow.includes("uses: actions/attest@v4"), "The signed APK and AAB must receive GitHub build provenance attestations.");
+assert.ok(androidBuildWorkflow.includes("attestations: write") && androidBuildWorkflow.includes("id-token: write"), "The build must grant only the provenance action the required attestation permissions.");
+assert.ok(androidReleaseVerifier.includes('verify --verbose --print-certs "$APK_PATH"'), "APK signature verification is required.");
+assert.ok(androidReleaseVerifier.includes("KEYSTORE_CERT_SHA256") && androidReleaseVerifier.includes("APK_CERT_SHA256"), "The APK certificate must match the configured release keystore.");
+assert.ok(androidReleaseVerifier.includes("jarsigner -verify") && androidReleaseVerifier.includes("unzip -tq"), "The AAB signature and archive must be verified.");
+assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "Published checksum records must be checked during the build.");
+assert.ok(androidInstallPage.includes("doldolsite-android-verification.txt") && androidInstallPage.includes("doldolsite-android-checksums.txt"), "The installer must link the signed-build evidence.");
+assert.ok(androidInstallPage.includes("Google Play Protect") && androidInstallPage.includes("Family Link"), "The installer must explain Play Protect and supervised-device restrictions.");
 
 console.log("PWA static QA passed: Chromium install icons, browser PWA flow, direct signed Android APK installer, native widget deep link and APK fallback, security-safe widget instructions, service-worker cache and offline shell.");
