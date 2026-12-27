@@ -30,15 +30,20 @@ final class WidgetSessionStore {
         saveInternal(context, sessionJson, true);
     }
 
-    /** Stores a token refresh without invalidating the worker that performed it. */
-    static synchronized void saveRefreshedSession(Context context, String sessionJson) {
-        saveInternal(context, sessionJson, false);
+    /** Stores a token refresh only while the originating session is still current. */
+    static synchronized boolean saveRefreshedSession(
+            Context context,
+            String sessionJson,
+            long expectedRevision
+    ) {
+        if (getRevision(context) != expectedRevision) return false;
+        return saveInternal(context, sessionJson, false);
     }
 
-    private static void saveInternal(Context context, String sessionJson, boolean advanceRevision) {
+    private static boolean saveInternal(Context context, String sessionJson, boolean advanceRevision) {
         if (sessionJson == null || sessionJson.trim().isEmpty()) {
             clear(context);
-            return;
+            return false;
         }
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
