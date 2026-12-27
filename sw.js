@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v120-safe-android-installer-guide-20261227";
+const CACHE_NAME = "doldol-site-pwa-v120-home-safe-android-installer-guide-20261227";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
