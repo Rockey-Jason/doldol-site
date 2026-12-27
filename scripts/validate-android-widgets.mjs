@@ -47,7 +47,7 @@ assert.ok(appGradle.includes("androidx.work:work-runtime:2.11.2"));
 assert.ok(appGradle.includes("applicationIdSuffix '.debug'"));
 assert.ok(sessionStore.includes("AndroidKeyStore"));
 assert.ok(sessionStore.includes("AES/GCM/NoPadding"));
-assert.ok(appGradle.includes("androidx.webkit:webkit:1.18.0"));
+assert.ok(appGradle.includes("androidx.webkit:webkit:1.15.0"));
 assert.ok(main.includes("WebViewCompat.addWebMessageListener"));
 assert.ok(main.includes("WebViewFeature.WEB_MESSAGE_LISTENER"));
 assert.ok(main.includes('Collections.singleton("https://" + SITE_HOST)'));
