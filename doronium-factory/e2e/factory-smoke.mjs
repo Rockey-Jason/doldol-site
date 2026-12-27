@@ -670,6 +670,25 @@ try {
   assert.equal(sampleEfficiency.moneySpent, 7600, "Sample Efficiency must not discount research money cost");
   assert.equal(sampleEfficiency.custodyValid, true, "Reduced sample consumption must preserve item custody accounting");
 
+  const palletFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.palletCargoFlowTest());
+  assert.equal(palletFlow.picked, true, "A player must be able to pick up a cargo crate for pallet loading");
+  assert.equal(palletFlow.loaded, true, "Carried physical cargo must load onto an installed pallet");
+  assert.equal(palletFlow.loadedCount, 1, "The pallet must own the transferred cargo as one stack");
+  assert.equal(palletFlow.loadedQuantity, 5, "Pallet loading must preserve the complete cargo quantity");
+  assert.equal(palletFlow.loadedStage, 2, "Pallet loading must preserve the three-stage packaging metadata");
+  assert.equal(palletFlow.afterLoadValid, true, "Pallet ownership must reconcile immediately after loading");
+  assert.equal(palletFlow.unloaded, true, "An empty-handed player must unload the top pallet stack into a physical crate");
+  assert.equal(palletFlow.remainingPalletStacks, 0, "Unloading must remove the stack from the pallet exactly once");
+  assert.equal(palletFlow.cargoRestored, true, "Pallet unloading must create a new physical cargo body");
+  assert.equal(palletFlow.cargoQuantity, 5, "Pallet unloading must preserve cargo quantity");
+  assert.equal(palletFlow.cargoQuality, 97, "Pallet unloading must preserve cargo quality");
+  assert.equal(palletFlow.cargoPurity, 96, "Pallet unloading must preserve cargo purity");
+  assert.equal(palletFlow.cargoPackageStage, 2, "Pallet unloading must preserve packaging stage");
+  assert.equal(palletFlow.custodyValid, true, "Both pallet transfers must be recorded in the custody journal");
+  assert.equal(palletFlow.ownershipValid, true, "Pallet loading and unloading must reconcile global item ownership");
+  assert.equal(palletFlow.palletOwnerQuantity, 0, "No cargo may remain owned by the pallet after unload");
+  assert.equal(palletFlow.groundDropQuantity, 5, "Unloaded cargo must be owned by the physical crate in the world");
+
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
   assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
