@@ -12,6 +12,13 @@ export const OWNERSHIP_DOMAIN_ORDER = Object.freeze([
 const finiteQty = value => Number.isSafeInteger(Number(value)) ? Math.max(0, Number(value)) : 0;
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
 const entries = value => value && typeof value === "object" ? Object.entries(value) : [];
+const packageStageFor = (itemID, explicit = null) => {
+  if (explicit !== undefined && explicit !== null && Number.isInteger(Number(explicit)) && Number(explicit) >= 1 && Number(explicit) <= 3) {
+    return Number(explicit);
+  }
+  const match = /^pack([123])_/.exec(String(itemID || ""));
+  return match ? Number(match[1]) : null;
+};
 
 function createDomains() {
   return Object.fromEntries(OWNERSHIP_DOMAIN_ORDER.map(domain => [domain, []]));
@@ -25,7 +32,7 @@ function add(domains, domain, entry) {
     quality: Number.isFinite(Number(entry.quality)) ? Number(entry.quality) : null,
     purity: Number.isFinite(Number(entry.purity)) ? Number(entry.purity) : null,
     synthetic: !!entry.synthetic,
-    packageStage: Number.isSafeInteger(Number(entry.packageStage)) ? Number(entry.packageStage) : null,
+    packageStage: packageStageFor(entry.itemID, entry.packageStage),
     sourceStackIDs: Array.isArray(entry.sourceStackIDs) ? [...new Set(entry.sourceStackIDs.filter(id => typeof id === "string"))].slice(0, 32) : []
   });
 }
@@ -60,7 +67,7 @@ export function snapshotOwnershipByDomain(state) {
     add(domains, "INVENTORY", {
       ownerID: "INVENTORY", refID: stack.runtimeID,
       itemID: stack.itemID, quantity, quality: stack.quality, purity: stack.purity,
-      synthetic: stack.synthetic, packageStage: stack.packaging?.stage,
+      synthetic: stack.synthetic, packageStage: packageStageFor(stack.itemID, stack.packaging?.stage),
       sourceStackIDs: stack.sourceStackIDs
     });
   }
@@ -92,7 +99,7 @@ export function snapshotOwnershipByDomain(state) {
       add(domains, "MACHINE_INPUT", {
         ownerID: "MACHINE_INPUT:" + uid, refID: uid + ":" + itemID,
         itemID, quantity, quality: meta.quality, purity: meta.purity, synthetic: meta.synthetic,
-        sourceStackIDs: building.inputStackIDs?.[itemID]
+        packageStage: packageStageFor(itemID, meta.packaging?.stage), sourceStackIDs: building.inputStackIDs?.[itemID]
       });
     }
     if (building.output) {
@@ -136,7 +143,7 @@ export function snapshotOwnershipByDomain(state) {
           refID: String(stack?.stackID || warehouseID + ":" + stack?.itemID),
           itemID: stack?.itemID, quantity: finiteQty(stack?.quantity),
           quality: stack?.quality, purity: stack?.purity, synthetic: stack?.synthetic,
-          packageStage: stack?.packaging?.stage, sourceStackIDs: stack?.sourceStackIDs
+          packageStage: packageStageFor(stack?.itemID, stack?.packaging?.stage), sourceStackIDs: stack?.sourceStackIDs
         });
       }
       continue;
@@ -173,7 +180,7 @@ export function snapshotOwnershipByDomain(state) {
         quality: stack?.quality ?? meta.quality,
         purity: stack?.purity ?? meta.purity,
         synthetic: stack?.synthetic ?? meta.synthetic,
-        packageStage: stack?.packaging?.stage ?? meta.packaging?.stage,
+        packageStage: packageStageFor(stack?.itemID || stack?.id, stack?.packaging?.stage ?? meta.packaging?.stage),
         sourceStackIDs: stack?.sourceStackIDs || meta.sourceStackIDs
       });
     });
@@ -187,7 +194,7 @@ export function snapshotOwnershipByDomain(state) {
         ownerID: "SHIPMENT:" + String(shipment.claimId || shipment.contractId || "unknown"),
         refID: String(shipment.claimId || shipment.contractId || ""),
         itemID, quantity: finiteQty(quantityValue), quality: meta.quality, purity: meta.purity,
-        synthetic: meta.synthetic, sourceStackIDs: meta.sourceStackIDs
+        synthetic: meta.synthetic, packageStage: packageStageFor(itemID, meta.packaging?.stage), sourceStackIDs: meta.sourceStackIDs
       });
     }
   }
