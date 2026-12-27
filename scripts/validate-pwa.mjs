@@ -149,4 +149,4 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
-console.log("PWA QA passed: 192px/512px Chromium install icons, original source icon, browser-native PWA installation, separate Android widget-app path, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
+console.log("PWA static QA passed: 192px/512px Chromium install icons, original source icon, native-prompt handler contract, Android shortcut rejection, Chrome installability diagnostics, separate Android widget-app path, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
