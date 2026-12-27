@@ -54,7 +54,7 @@ assert.match(serviceWorker, /const CACHE_NAME = "doldol-site-pwa-v\d+-[^"]+";/,
 assert.ok(!adaptive.includes("rockeysite_icon.jpg") && !legacy.includes("rockeysite_icon.jpg"),
   "The damaged legacy JPG must never be used by Android launcher resources.");
 const installedVersionCode = Number(gradle.match(/versionCode\s+(\d+)/)?.[1] || 0);
-assert.ok(installedVersionCode >= 3 && gradle.includes("versionName '1.1.0'"),
+assert.ok(installedVersionCode >= 4 && gradle.includes("versionName '1.2.0'"),
   "The Android widget release must use a new installable app version.");
 assert.ok(gradle.includes("signingConfigs") && !gradle.includes("DOLDOL_KEYSTORE_BASE64"),
   "Release signing must read the local build environment, without embedding private signing material.");
