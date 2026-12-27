@@ -31,7 +31,7 @@ export function findUnmappedDoroniumSaveIDs(state){
   const check=id=>{
     if(typeof id!=="string")return;
     if(!/^doronium_[a-z0-9_-]+$/i.test(id))return;
-    if(!CANONICAL_DORONIUM_ID_SET.has(id)&&!LEGACY_DORONIUM_ALIAS_SET.has(id)&&!DORONIUM_ARCHIVE_ONLY_SET.has(id))ids.add(id);
+    if(!CANONICAL_DORONIUM_ID_SET.has(id)&&!LEGACY_DORONIUM_ALIAS_SET.has(id))ids.add(id);
   };
   const checkMap=map=>{if(map&&typeof map==="object"&&!Array.isArray(map))for(const id of Object.keys(map))check(id)};
   const checkPayload=payload=>{
@@ -82,17 +82,34 @@ export function findArchiveOnlyDoroniumSaveIDs(state){
   const found=new Set();
   const check=id=>{if(typeof id==="string"&&DORONIUM_ARCHIVE_ONLY_SET.has(id))found.add(id)};
   const checkMap=map=>{if(map&&typeof map==="object"&&!Array.isArray(map))for(const id of Object.keys(map))check(id)};
+  const checkPayload=payload=>{check(payload?.id);check(payload?.itemID);check(payload?.payload?.id);check(payload?.payload?.itemID)};
   if(!state||typeof state!=="object")return [];
-  for(const stack of state.runtime?.itemStacks||[])check(stack?.itemID);
-  for(const reservation of Object.values(state.runtime?.reservations||{}))check(reservation?.itemID);
+  const runtime=state.runtime||{};
+  for(const stack of runtime.itemStacks||[])check(stack?.itemID);
+  for(const reservation of Object.values(runtime.reservations||{}))check(reservation?.itemID);
+  for(const body of runtime.physics?.bodies||[]){check(body?.itemID);checkPayload(body?.payload)}
+  for(const event of runtime.custodyLedger?.events||[])check(event?.itemID);
   for(const map of [state.inventory,state.meta,state.stats?.produced,state.stats?.gathered])checkMap(map);
   for(const building of state.buildings||[]){
     for(const field of ["variant","copyItemId","filterItemId","lastShipment","fluidType"])check(building?.[field]);
-    for(const field of ["input","inputMeta","inputStackIDs"])checkMap(building?.[field]);
-    check(building?.output?.id);check(building?.item?.id);
+    for(const field of ["input","inputMeta","inputStackIDs","fluidRemainders","liftBuffer"])checkMap(building?.[field]);
+    checkPayload(building?.output);checkPayload(building?.item);
+    for(const row of Array.isArray(building?.outputQueue)?building.outputQueue:[])checkPayload(row);
+    for(const row of Array.isArray(building?.mergeQueue)?building.mergeQueue:[])checkPayload(row?.payload||row);
   }
-  for(const stack of state.runtime?.physics?.bodies||[]){check(stack?.itemID);check(stack?.payload?.id)}
-  for(const event of state.runtime?.custodyLedger?.events||[])check(event?.itemID);
+  for(const root of [state.mineElevatorBuffers,state.mineElevatorStorage,state.warehouseStorage?.warehouses,state.warehouseStorage]){
+    for(const record of Object.values(root||{})){
+      checkMap(record);
+      for(const stack of Array.isArray(record?.stacks)?record.stacks:[])check(stack?.itemID);
+      for(const stack of Array.isArray(record?.items)?record.items:[])checkPayload(stack);
+    }
+  }
+  for(const pallets of [state.pallets,state.palletStorage?.pallets,runtime.pallets]){
+    for(const pallet of Array.isArray(pallets)?pallets:[]){
+      for(const stack of Array.isArray(pallet?.stacks)?pallet.stacks:Array.isArray(pallet?.cargo)?pallet.cargo:[])checkPayload(stack);
+    }
+  }
+  for(const shipment of state.deliveryLedger||[])for(const field of ["cargo","cargoMeta","requirements"])checkMap(shipment?.[field]);
   return [...found].sort();
 }
 export const FUSION_STAGES = Object.freeze([
@@ -163,11 +180,23 @@ export function migrateDoroniumSave(state){
       remapMap(building.maintenanceJob.materials,"sum");
   }
 
-  for(const root of [state.mineElevatorBuffers,state.mineElevatorStorage]){
-    for(const buffer of Object.values(root||{})){
-      if(!buffer||typeof buffer!=="object")continue;
-      remapMap(buffer,"first");
+  const remapElevatorBuffer=buffer=>{
+    if(!buffer||typeof buffer!=="object")return;
+    for(const [oldID,newID] of Object.entries(DORONIUM_SAVE_ALIASES)){
+      if(!(oldID in buffer))continue;
+      const oldStack=buffer[oldID],newStack=buffer[newID];
+      if(newStack&&oldStack&&typeof newStack==="object"&&typeof oldStack==="object"){
+        const oldQty=Math.max(0,Number(oldStack.quantity)||0),newQty=Math.max(0,Number(newStack.quantity)||0),total=oldQty+newQty;
+        newStack.quality=total?(Number(newStack.quality??90)*newQty+Number(oldStack.quality??90)*oldQty)/total:90;
+        newStack.purity=total?(Number(newStack.purity??90)*newQty+Number(oldStack.purity??90)*oldQty)/total:90;
+        newStack.quantity=total;newStack.synthetic=!!(newStack.synthetic||oldStack.synthetic);
+        newStack.sourceStackIDs=[...new Set([...(newStack.sourceStackIDs||[]),...(oldStack.sourceStackIDs||[])])];
+      }else if(!(newID in buffer))buffer[newID]=oldStack;
+      delete buffer[oldID];migrated=true;
     }
+  };
+  for(const root of [state.mineElevatorBuffers,state.mineElevatorStorage]){
+    for(const buffer of Object.values(root||{}))remapElevatorBuffer(buffer);
   }
   const warehouseRoots=[state.warehouseStorage?.warehouses,state.warehouseStorage];
   for(const root of warehouseRoots){
