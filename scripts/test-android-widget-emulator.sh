@@ -303,30 +303,24 @@ PY
   test -s "$page_png" || fail "Launcher page $page screenshot was not captured."
 }
 
-# The launcher may place the large monthly calendar and compact news widget
-# on separate workspace pages. Scan the current page, then up to three pages
-# to the left and back across the same pages to the right.
+# Keep the Pixel launcher workspace safe: never swipe left from the first
+# home page, because that opens Google Discover. Scan the current page and
+# only move right through up to three adjacent workspace pages.
 inspect_home_page "$PAGE_NUMBER"
 if [[ "$CALENDAR_VISIBLE" != "true" || "$NEWS_VISIBLE" != "true" ]]; then
-  for direction in left right; do
-    for step in 1 2 3 4; do
-      if [[ "$direction" == "left" ]]; then
-        adb shell input swipe 900 1050 180 1050 420
-      else
-        adb shell input swipe 180 1050 900 1050 420
-      fi
-      sleep 2
-      PAGE_NUMBER=$((PAGE_NUMBER + 1))
-      inspect_home_page "$PAGE_NUMBER"
-      if [[ "$CALENDAR_VISIBLE" == "true" && "$NEWS_VISIBLE" == "true" ]]; then
-        break 2
-      fi
-    done
+  for step in 1 2 3; do
+    adb shell input swipe 180 1050 900 1050 420
+    sleep 2
+    PAGE_NUMBER=$((PAGE_NUMBER + 1))
+    inspect_home_page "$PAGE_NUMBER"
+    if [[ "$CALENDAR_VISIBLE" == "true" && "$NEWS_VISIBLE" == "true" ]]; then
+      break
+    fi
   done
 fi
 
-[[ "$CALENDAR_VISIBLE" == "true" ]] || fail "Calendar widget ID exists in AppWidgetService but no visible calendar widget was found on the scanned launcher pages."
-[[ "$NEWS_VISIBLE" == "true" ]] || fail "News widget ID exists in AppWidgetService but no visible news widget was found on the scanned launcher pages."
+[[ "$CALENDAR_VISIBLE" == "true" ]] || fail "Both widgets are pinned, but the calendar was not visible on the current or next three launcher pages."
+[[ "$NEWS_VISIBLE" == "true" ]] || fail "Both widgets are pinned, but the news widget was not visible on the current or next three launcher pages."
 
 echo "PASS: signed APK installed, MainActivity launched, both system pin confirmations were approved, both AppWidget IDs exist, and both widget views were visible on the launcher workspace."
 echo "SCREENSHOT: $SCREENSHOT"
