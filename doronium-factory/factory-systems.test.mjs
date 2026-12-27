@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {migrateDoroniumSave,transferConveyorItems} from "./factory-systems.js";
+import {migrateDoroniumSave,findUnmappedDoroniumSaveIDs,findArchiveOnlyDoroniumSaveIDs,transferConveyorItems} from "./factory-systems.js";
 
 test("legacy Doronium aliases migrate through inventories, runtime, machine buffers and elevator stores",()=>{
  const state={
@@ -151,4 +151,65 @@ test("conveyor ownership transfer preserves full quality, purity, synthetic and 
  assert.equal(result.transfers.length,1);
  assert.deepEqual(result.transfers[0].meta,{quality:97,purity:96,synthetic:false,packaging:{stage:1,barcode:"DF-001"},sourceStackIDs:["IS-31"]});
  assert.equal(result.transfers[0].toOwner,"WAREHOUSE:storage-quality");
+});
+
+
+test("Dorონium migration covers warehouse, physical cargo, pallet, shipment and custody stores while preserving archive-only IDs",()=>{
+ const state={
+  runtime:{
+   itemStacks:[
+    {runtimeID:"IS-CLEAR",itemID:"doronium_clear",quantity:2,quality:95,purity:96,synthetic:false},
+    {runtimeID:"IS-OLD",itemID:"doronium_resonant",quantity:1,quality:91,purity:90,synthetic:false}
+   ],
+   reservations:{r:{itemID:"doronium_thermal"}},
+   physics:{bodies:[{id:"CR-1",itemID:"doronium_special",payload:{id:"doronium_special",qty:1,meta:{quality:93,purity:94}}}]},
+   custodyLedger:{events:[{eventID:"MOVE-1",itemID:"doronium_limited",quantity:1}]}
+  },
+  warehouseStorage:{schemaVersion:1,warehouses:{
+   "WH-1":{warehouseID:"WH-1",stacks:[{stackID:"WH-S1",itemID:"doronium_limited",quantity:3,quality:92,purity:93}]}
+  }},
+  pallets:[{id:"PAL-1",stacks:[{stackID:"PAL-S1",itemID:"doronium_special",quantity:2,quality:91,purity:92}]}],
+  deliveryLedger:[{claimId:"SHIP-1",status:"IN_TRANSIT",requirements:{doronium_thermal:1},cargo:{doronium_thermal:1},cargoMeta:{doronium_thermal:{quality:96,purity:95}}}],
+  buildings:[{
+   uid:"B-1",type:"catalog_merger",
+   item:{id:"doronium_clear",qty:1,meta:{}},
+   mergeQueue:[{payload:{id:"doronium_cold",qty:1,meta:{}}}],
+   productionHistory:[{itemID:"doronium_special",quantity:1}]
+  }],
+  nodes:{},
+  inventory:{specialDoronium:2,limitedDoronium:1}
+ };
+ const result=migrateDoroniumSave(state);
+ assert.equal(result.migrated,true);
+ assert.equal(result.unmappedIDs.length,0);
+ assert.deepEqual(result.archiveOnlyIDs,["doronium_resonant"]);
+ assert.equal(state.runtime.itemStacks[0].itemID,"doronium_translucent");
+ assert.equal(state.runtime.reservations.r.itemID,"doronium_thermal_crystal");
+ assert.equal(state.runtime.physics.bodies[0].itemID,"doronium_special_edition");
+ assert.equal(state.runtime.physics.bodies[0].payload.id,"doronium_special_edition");
+ assert.equal(state.runtime.custodyLedger.events[0].itemID,"doronium_limited_edition");
+ assert.equal(state.warehouseStorage.warehouses["WH-1"].stacks[0].itemID,"doronium_limited_edition");
+ assert.equal(state.pallets[0].stacks[0].itemID,"doronium_special_edition");
+ assert.equal(state.deliveryLedger[0].cargo.doronium_thermal_crystal,1);
+ assert.equal(state.deliveryLedger[0].cargoMeta.doronium_thermal_crystal.quality,96);
+ assert.equal(state.buildings[0].item.id,"doronium_translucent");
+ assert.equal(state.buildings[0].mergeQueue[0].payload.id,"doronium_cold_crystal");
+ assert.equal(state.buildings[0].productionHistory[0].itemID,"doronium_special_edition");
+ assert.equal(state.inventory.doronium_special_edition,2);
+ assert.equal(state.inventory.doronium_limited_edition,1);
+ assert.equal(state.runtime.itemStacks[1].itemID,"doronium_resonant","Ambiguous legacy IDs must remain byte-for-byte preserved");
+ assert.deepEqual(findArchiveOnlyDoroniumSaveIDs(state),["doronium_resonant"]);
+ assert.deepEqual(findUnmappedDoroniumSaveIDs(state),[]);
+ const afterFirst=structuredClone(state);
+ const second=migrateDoroniumSave(state);
+ assert.equal(second.migrated,false,"The migration must be idempotent");
+ assert.deepEqual(state,afterFirst);
+});
+
+test("truly unknown Doronium IDs remain visible as unmapped and are never remapped",()=>{
+ const state={runtime:{itemStacks:[{runtimeID:"UNKNOWN-1",itemID:"doronium_unknown_variant",quantity:4}]},buildings:[]};
+ const before=structuredClone(state);
+ const result=migrateDoroniumSave(state);
+ assert.deepEqual(result.unmappedIDs,["doronium_unknown_variant"]);
+ assert.deepEqual(state,before);
 });
