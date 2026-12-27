@@ -186,7 +186,7 @@
               // The user may dismiss the OS sheet; keep the action available
               // and wait for a fresh beforeinstallprompt event before retrying.
               pwaButton.hidden = false;
-              pwaButton.textContent = "다시 설치";
+              pwaButton.textContent = "설치 방법 보기";
               pwaButton.dataset.installState = "dismissed";
             }
           })
