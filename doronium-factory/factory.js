@@ -20,6 +20,7 @@ import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargo
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
+import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
@@ -113,6 +114,7 @@ const BUILDINGS=[
 {id:"beltAdaptive",name:"경사 대응 컨베이어",icon:"〰️",cat:"logistics",cost:55,materials:{wood:2,ironPlate:1},desc:"구매한 공장 부지의 높이 차에 대응하는 경사형 물류 벨트입니다.",unlock:"logistics",kind:"belt",power:0,conveyorType:"inclined",conveyorSpeed:.9,conveyorCapacity:4},
 {id:"storage",name:"산업 창고",icon:"📦",cat:"logistics",cost:90,materials:{wood:6,stone:3},desc:"벨트로 전달된 아이템을 공용 창고에 보관합니다.",unlock:null,kind:"storage",power:0},
 {id:"warehouse",name:"통합 물류 센터",icon:"🏬",cat:"logistics",cost:450,materials:{wood:12,ironPlate:5},desc:"인접 벨트의 생산품을 자동으로 회수하고 대량 보관합니다.",unlock:"logistics",kind:"warehouse",power:1},
+{id:"pallet",name:"산업용 적재 팔레트",icon:"🪵",cat:"logistics",cost:55,materials:{wood:6,ironPlate:1},desc:"물리 화물 상자를 최대 8스택·5,000개까지 적재합니다. 화물을 들고 팔레트에 다가가 E를 누르면 적재하고, 빈손으로 E를 누르면 맨 위 화물을 하역합니다.",unlock:"logistics",kind:"pallet",power:0},
 {id:"solar",name:"태양광 발전기",icon:"☀️",cat:"power",cost:140,materials:{wood:8,stone:4,copperOre:2},desc:"낮에 전력을 생산합니다. 밤에는 발전량이 감소합니다.",unlock:null,kind:"power",power:0,gen:8},
 {id:"wind",name:"풍력 발전기",icon:"🌬️",cat:"power",cost:280,materials:{wood:10,stone:8,ironPlate:2},desc:"날씨에 영향을 받지만 밤에도 전력을 공급합니다.",unlock:"electricity",kind:"power",power:0,gen:7},
 {id:"coalgen",name:"석탄 화력 발전소",icon:"♨️",cat:"power",cost:520,materials:{ironPlate:6,stone:10},desc:"석탄을 태워 안정적으로 대량의 전력을 생산합니다.",unlock:"metallurgy",kind:"power",power:0,gen:18},
