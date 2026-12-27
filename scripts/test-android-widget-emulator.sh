@@ -36,7 +36,7 @@ adb shell input keyevent KEYCODE_WAKEUP || true
 adb shell wm dismiss-keyguard || true
 adb shell settings put system accelerometer_rotation 0 || true
 
-echo "[1/7] Installing signed release APK"
+echo "[1/7] Installing the release-variant APK under test"
 adb install -r "$APK_PATH"
 PACKAGE_PATH="$(adb shell pm path "$PACKAGE" | tr -d '\r')"
 [[ "$PACKAGE_PATH" == package:* ]] || fail "Package $PACKAGE was not installed."
@@ -259,6 +259,6 @@ fi
 [[ "$CALENDAR_VISIBLE" == "true" ]] || fail "Both widgets are pinned, but the calendar was not visible on the current or next three launcher pages."
 [[ "$NEWS_VISIBLE" == "true" ]] || fail "Both widgets are pinned, but the news widget was not visible on the current or next three launcher pages."
 
-echo "PASS: signed APK installed, MainActivity launched, both system pin confirmations were approved, both AppWidget IDs exist, and both widget views were visible on the launcher workspace."
+echo "PASS: APK under test installed, MainActivity launched, both system pin confirmations were approved, both AppWidget IDs exist, and both widget views were visible on the launcher workspace."
 echo "SCREENSHOT: $SCREENSHOT"
 echo "PAGE_EVIDENCE: $PAGE_REPORT"
