@@ -686,6 +686,7 @@ try {
 
   const blueprintSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.blueprintFlowSetupTest());
   assert.equal(blueprintSetup.ready, true, "Blueprint integration fixture must construct two real pallet buildings in owned starter plots");
+  await openPanel(desktop, "build");
   assert.equal(blueprintSetup.sourceCount, 2, "Blueprint capture must start from two actual built facilities");
   assert.equal(blueprintSetup.technicianUnlocked, true, "The Blueprint Technician specialization must unlock the blueprint manager");
   await desktop.locator("#blueprint-name").fill("E2E 적재 설비 배치");
