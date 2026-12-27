@@ -159,6 +159,8 @@ jobs:
             doldol-pwa-activity-api35.txt
             doldol-chrome-package-api35.txt
             doldol-chrome-installability-api35.json
+            doldol-pwa-shortcut-fallback-api35.txt
+            doldol-pwa-shortcut-fallback-api35.png
           if-no-files-found: ignore
           retention-days: 30
 
