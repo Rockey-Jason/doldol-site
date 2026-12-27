@@ -17,6 +17,33 @@ SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 test -n "$SDK_ROOT" && test -d "$SDK_ROOT/build-tools" || { echo "Android SDK build-tools directory was not found." >&2; exit 1; }
 APKSIGNER="$(find "$SDK_ROOT/build-tools" -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
 test -x "$APKSIGNER" || { echo "Android apksigner tool was not found." >&2; exit 1; }
+AAPT="$(find "$SDK_ROOT/build-tools" -maxdepth 2 -type f -name aapt -print | sort -V | tail -n 1)"
+test -x "$AAPT" || { echo "Android aapt tool was not found; packaged permissions cannot be audited." >&2; exit 1; }
+
+# Audit the effective permissions in the final APK, including all merged library manifests.
+"$AAPT" dump permissions "$APK_PATH" > "$OUTPUT_DIR/doldolsite-android-permissions.txt"
+test -s "$OUTPUT_DIR/doldolsite-android-permissions.txt" || { echo "Packaged APK permission report is empty." >&2; exit 1; }
+FORBIDDEN_PERMISSIONS=(
+  android.permission.READ_SMS android.permission.RECEIVE_SMS android.permission.SEND_SMS
+  android.permission.READ_CONTACTS android.permission.WRITE_CONTACTS android.permission.GET_ACCOUNTS
+  android.permission.READ_CALL_LOG android.permission.WRITE_CALL_LOG android.permission.PROCESS_OUTGOING_CALLS
+  android.permission.READ_PHONE_STATE android.permission.CALL_PHONE android.permission.RECORD_AUDIO
+  android.permission.CAMERA android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION
+  android.permission.ACCESS_BACKGROUND_LOCATION android.permission.MANAGE_EXTERNAL_STORAGE
+  android.permission.REQUEST_INSTALL_PACKAGES android.permission.QUERY_ALL_PACKAGES
+  android.permission.SYSTEM_ALERT_WINDOW android.permission.WRITE_SETTINGS
+  android.permission.BODY_SENSORS android.permission.ACTIVITY_RECOGNITION
+  android.permission.READ_MEDIA_IMAGES android.permission.READ_MEDIA_VIDEO
+  android.permission.READ_MEDIA_AUDIO android.permission.READ_EXTERNAL_STORAGE
+  android.permission.WRITE_EXTERNAL_STORAGE
+)
+for permission in "${FORBIDDEN_PERMISSIONS[@]}"; do
+  if grep -Fq "$permission" "$OUTPUT_DIR/doldolsite-android-permissions.txt"; then
+    echo "Unexpected high-risk permission found in the final APK: $permission" >&2
+    cat "$OUTPUT_DIR/doldolsite-android-permissions.txt" >&2
+    exit 1
+  fi
+done
 
 "$APKSIGNER" verify --verbose --print-certs "$APK_PATH" > "$OUTPUT_DIR/apk-signature-verification.txt" 2>&1
 grep -q '^Verifies$' "$OUTPUT_DIR/apk-signature-verification.txt" || { cat "$OUTPUT_DIR/apk-signature-verification.txt"; echo "APK signature verification did not report Verifies." >&2; exit 1; }
@@ -58,10 +85,12 @@ APK signer certificate SHA-256: $APK_CERT_SHA256
 AAB signature: VERIFIED by jarsigner
 APK SHA-256: $APK_SHA256
 AAB SHA-256: $AAB_SHA256
-Source manifest permissions: android.permission.INTERNET, android.permission.ACCESS_NETWORK_STATE
+Packaged APK permissions (from Android aapt):
+$(grep -Eo "android\\.permission\\.[A-Z0-9_]+" "$OUTPUT_DIR/doldolsite-android-permissions.txt" | sort -u | paste -sd ", " -)
+Permission report: doldolsite-android-permissions.txt
 
 Scope and safety:
-This record verifies signature integrity, signer continuity with the configured release keystore, archive integrity, and file hashes.
+This record verifies signature integrity, signer continuity with the configured release keystore, archive integrity, packaged APK permissions, and file hashes.
 It is not a malware verdict or a guarantee that every device security product will classify the app as safe.
 The APK is distributed directly outside Google Play. Google Play Protect may request a scan for an app it has not seen before.
 Keep Play Protect enabled. Family Link and other parental/device policies remain in force and are not bypassed by this app.

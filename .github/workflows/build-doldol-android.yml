@@ -8,6 +8,7 @@ on:
       - "js/rockey-shared-calendar.js"
       - "readingrockeynews.html"
       - "scripts/validate-android-widgets.mjs"
+      - "scripts/validate-android-webview-security.mjs"
       - "js/pwa-install.js"
       - "manifest.json"
       - "scripts/validate-pwa.mjs"
@@ -133,6 +134,9 @@ jobs:
       - name: Validate Android home-screen widgets
         run: node scripts/validate-android-widgets.mjs
 
+      - name: Validate Android WebView bridge and app security
+        run: node scripts/validate-android-webview-security.mjs
+
       - name: Validate Android signing setup workflow
         run: node scripts/validate-android-signing-setup.mjs
 
@@ -217,6 +221,7 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
             doldolsite-android-checksums.txt
             doldolsite-android-verification.txt
+            doldolsite-android-permissions.txt
             apk-signature-verification.txt
             aab-signature-verification.txt
           if-no-files-found: error
@@ -241,10 +246,10 @@ jobs:
           TITLE="돌이사이트 Android $VERSION_NAME"
           NOTES="돌이사이트 공식 Android 앱입니다. APK와 AAB 서명 검증, 인증서 일치 확인, SHA-256 체크섬 기록을 함께 제공합니다. doldolsite-android.apk는 Google Play 외부 직접 배포 파일이므로 Play Protect가 새 앱 검사를 요청할 수 있습니다. 보호 기능을 끄지 마세요. Family Link 등 기기 보호자 정책은 그대로 적용됩니다. 처음 실행하면 로키 캘린더와 돌이신문 위젯 추가를 요청합니다."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" doldolsite-android.apk doldolsite-android.aab doldolsite-android-checksums.txt doldolsite-android-verification.txt --clobber
+            gh release upload "$TAG" doldolsite-android.apk doldolsite-android.aab doldolsite-android-checksums.txt doldolsite-android-verification.txt doldolsite-android-permissions.txt --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" doldolsite-android.apk doldolsite-android.aab doldolsite-android-checksums.txt doldolsite-android-verification.txt --title "$TITLE" --notes "$NOTES" --latest
+            gh release create "$TAG" doldolsite-android.apk doldolsite-android.aab doldolsite-android-checksums.txt doldolsite-android-verification.txt doldolsite-android-permissions.txt --title "$TITLE" --notes "$NOTES" --latest
           fi
 
       - name: Clean signing key

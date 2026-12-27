@@ -26,6 +26,15 @@ import android.webkit.SslErrorHandler;
 import android.net.http.SslError;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONObject;
+
+import java.util.Collections;
 import android.webkit.DownloadListener;
 
 public class MainActivity extends Activity {
@@ -33,6 +42,8 @@ public class MainActivity extends Activity {
     private static final String SITE_HOST = "rockey-jason.github.io";
     private static final String SITE_PATH = "/doldol-site/";
     private WebView webView;
+    private WidgetAuthBridge widgetAuthBridge;
+    private boolean widgetBridgeAvailable;
     private ValueCallback<Uri[]> uploadCallback;
     private static final int FILE_CHOOSER_REQUEST = 4102;
     private final Handler widgetSyncHandler = new Handler(Looper.getMainLooper());
@@ -60,7 +71,13 @@ public class MainActivity extends Activity {
         }
 
         webView = new WebView(this);
-        webView.addJavascriptInterface(new WidgetAuthBridge(this), "DoriWidgetBridge");
+        widgetAuthBridge = new WidgetAuthBridge(this);
+        widgetBridgeAvailable = configureWidgetBridge(webView);
+        if (!widgetBridgeAvailable) {
+            Toast.makeText(this,
+                    "위젯 로그인 연동을 위해 Android System WebView 업데이트가 필요합니다.",
+                    Toast.LENGTH_LONG).show();
+        }
         webView.setBackgroundColor(Color.rgb(0, 0, 16));
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -78,7 +95,6 @@ public class MainActivity extends Activity {
         }
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
         settings.setLoadsImagesAutomatically(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
@@ -93,7 +109,7 @@ public class MainActivity extends Activity {
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, true);
+        cookies.setAcceptThirdPartyCookies(webView, false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -198,18 +214,92 @@ public class MainActivity extends Activity {
                 && uri.getPath().startsWith(SITE_PATH);
     }
 
+    private boolean configureWidgetBridge(WebView target) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            return false;
+        }
+        WebViewCompat.addWebMessageListener(
+                target,
+                "DoriWidgetBridge",
+                Collections.singleton("https://" + SITE_HOST),
+                (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                    // Reject every iframe and every origin except the exact first-party HTTPS origin.
+                    if (!isMainFrame || !isFirstPartySiteOrigin(sourceOrigin)
+                            || !isFirstPartySiteUrl(view.getUrl())) return;
+                    handleWidgetBridgeMessage(message.getData(), replyProxy);
+                }
+        );
+        return true;
+    }
+
+    private boolean isFirstPartySiteOrigin(Uri uri) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
+                || !SITE_HOST.equalsIgnoreCase(uri.getHost())) return false;
+        int port = uri.getPort();
+        return port == -1 || port == 443;
+    }
+
+    private void handleWidgetBridgeMessage(String rawMessage, JavaScriptReplyProxy replyProxy) {
+        if (widgetAuthBridge == null || rawMessage == null || rawMessage.length() > 40000) return;
+        try {
+            JSONObject request = new JSONObject(rawMessage);
+            String type = request.optString("type", "");
+            switch (type) {
+                case "getSession": {
+                    String session = widgetAuthBridge.getSession();
+                    JSONObject response = new JSONObject();
+                    response.put("type", "session");
+                    response.put("session", session == null || session.isEmpty()
+                            ? JSONObject.NULL : new JSONObject(session));
+                    replyProxy.postMessage(response.toString());
+                    break;
+                }
+                case "updateSession": {
+                    String session = request.optString("session", "");
+                    widgetAuthBridge.updateSession(session);
+                    break;
+                }
+                case "clearSession":
+                    widgetAuthBridge.clearSession();
+                    break;
+                case "setCalendarRoom":
+                    widgetAuthBridge.setCalendarRoom(
+                            request.optString("roomId", ""),
+                            request.optString("roomName", "로키 캘린더")
+                    );
+                    break;
+                default:
+                    // Unknown bridge messages are ignored.
+                    break;
+            }
+        } catch (Exception ignored) {
+            // Malformed or unexpected page messages are never persisted.
+        }
+    }
+
     private void syncWidgetSessionFromPage() {
-        if (webView == null || !isFirstPartySiteUrl(webView.getUrl())) return;
+        if (!widgetBridgeAvailable || webView == null || !isFirstPartySiteUrl(webView.getUrl())) return;
         String script = "(function(){try{"
-                + "var b=window.DoriWidgetBridge;if(!b)return;"
+                + "var b=window.DoriWidgetBridge;if(!b||typeof b.postMessage!=='function')return;"
                 + "var k='sb-scttowfhygcpdirrekqm-auth-token';"
-                + "var local=localStorage.getItem(k);"
-                + "var nativeRaw=b.getSession();"
+                + "if(!window.__doriWidgetAuthHooked){"
+                + "window.__doriWidgetAuthHooked=true;"
+                + "b.onmessage=function(event){try{"
+                + "var packet=JSON.parse(event.data);if(packet.type!=='session')return;"
+                + "var nativeSession=packet.session;var local=localStorage.getItem(k);"
                 + "var web=local?JSON.parse(local):null;"
-                + "var nativeSession=nativeRaw?JSON.parse(nativeRaw):null;"
-                + "if(nativeSession&&nativeSession.access_token&&(!web||Number(nativeSession.expires_at||0)>Number(web.expires_at||0)+10)){localStorage.setItem(k,nativeRaw);location.reload();return;}"
-                + "if(local){b.updateSession(local);}else{b.clearSession();}"
-                + "if(window.doriSupabase&&window.doriSupabase.auth&&!window.__doriWidgetAuthHooked){window.__doriWidgetAuthHooked=true;window.doriSupabase.auth.onAuthStateChange(function(event,session){if(event==='SIGNED_OUT'||!session){b.clearSession();}else{b.updateSession(JSON.stringify(session));}});}"
+                + "if(nativeSession&&nativeSession.access_token&&(!web||Number(nativeSession.expires_at||0)>Number(web.expires_at||0)+10)){"
+                + "localStorage.setItem(k,JSON.stringify(nativeSession));location.reload();return;}"
+                + "if(local){b.postMessage(JSON.stringify({type:'updateSession',session:local}));}"
+                + "else{b.postMessage(JSON.stringify({type:'clearSession'}));}"
+                + "}catch(e){}};"
+                + "if(window.doriSupabase&&window.doriSupabase.auth){"
+                + "window.doriSupabase.auth.onAuthStateChange(function(event,session){"
+                + "if(event==='SIGNED_OUT'||!session){b.postMessage(JSON.stringify({type:'clearSession'}));}"
+                + "else{b.postMessage(JSON.stringify({type:'updateSession',session:JSON.stringify(session)}));}"
+                + "});}"
+                + "}"
+                + "b.postMessage(JSON.stringify({type:'getSession'}));"
                 + "}catch(e){}})();";
         webView.evaluateJavascript(script, null);
     }
