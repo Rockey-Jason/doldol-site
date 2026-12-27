@@ -131,6 +131,26 @@ async function assertPwaShell(page, label) {
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0,
     label + ": PWA launcher icons are missing");
 
+  for (const required of [
+    { size: "192x192", width: 192, height: 192 },
+    { size: "512x512", width: 512, height: 512 }
+  ]) {
+    const icon = manifest.icons.find(item =>
+      item.type === "image/png" &&
+      String(item.sizes || "").split(/\\s+/).includes(required.size) &&
+      String(item.purpose || "any").split(/\\s+/).includes("any")
+    );
+    assert.ok(icon, label + ": required " + required.size + " install icon is missing");
+    const dimensions = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = new URL(src, document.baseURI).href;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, icon.src);
+    assert.deepEqual(dimensions, [required.width, required.height],
+      label + ": required PWA icon dimensions do not match " + required.size);
+  }
+
   await page.waitForFunction(() => !!navigator.serviceWorker?.controller, { timeout: 60000 }).catch(async () => {
     await page.evaluate(async () => {
       const registrations = await navigator.serviceWorker.getRegistrations();
