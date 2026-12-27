@@ -18,7 +18,7 @@ import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, adva
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=2";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
