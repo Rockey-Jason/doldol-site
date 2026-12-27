@@ -114,6 +114,16 @@ final class WidgetSessionStore {
                 .commit();
     }
 
+    /** Atomically invalidates the old session and applies its redacted UI. */
+    static synchronized void clearAndRun(Context context, Runnable action) {
+        SharedPreferences preferences = prefs(context);
+        preferences.edit()
+                .remove(VALUE)
+                .putLong(SESSION_REVISION, preferences.getLong(SESSION_REVISION, 0L) + 1L)
+                .commit();
+        action.run();
+    }
+
     private static SharedPreferences prefs(Context context) {
         return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
