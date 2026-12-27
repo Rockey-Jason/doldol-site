@@ -14,6 +14,7 @@ on:
       - "scripts/pwa-browser-tests.mjs"
       - "scripts/generate-pwa-icons.py"
       - "scripts/test-pwa-android-install-emulator.sh"
+      - "scripts/diagnose-android-pwa-install.mjs"
       - ".github/workflows/pwa-browser-tests.yml"
   pull_request:
     branches: [main]
@@ -28,6 +29,7 @@ on:
       - "scripts/pwa-browser-tests.mjs"
       - "scripts/generate-pwa-icons.py"
       - "scripts/test-pwa-android-install-emulator.sh"
+      - "scripts/diagnose-android-pwa-install.mjs"
       - ".github/workflows/pwa-browser-tests.yml"
   workflow_run:
     workflows: ["Deploy ROCKEY to GitHub Pages"]
@@ -108,6 +110,14 @@ jobs:
         with:
           ref: main
 
+      - name: Set up Node.js for Chrome DevTools diagnostics
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate Android PWA install diagnostics
+        run: node --check scripts/diagnose-android-pwa-install.mjs
+
       - name: Validate Android PWA install test script
         run: bash -n scripts/test-pwa-android-install-emulator.sh
 
@@ -148,6 +158,7 @@ jobs:
             doldol-pwa-webapk-path-api35.txt
             doldol-pwa-activity-api35.txt
             doldol-chrome-package-api35.txt
+            doldol-chrome-installability-api35.json
           if-no-files-found: ignore
           retention-days: 30
 
