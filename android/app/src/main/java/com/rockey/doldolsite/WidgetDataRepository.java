@@ -76,9 +76,9 @@ final class WidgetDataRepository {
         boolean signedIn;
     }
 
-    static Snapshot load(Context context) throws IOException {
+    static Snapshot load(Context context, long expectedSessionRevision) throws IOException {
         Snapshot snapshot = new Snapshot();
-        JSONObject session = readAndRefreshSession(context);
+        JSONObject session = readAndRefreshSession(context, expectedSessionRevision);
         if (session == null) {
             snapshot.calendarMessage = "돌이사이트 앱에서 로그인해 주세요.";
             snapshot.newsMessage = "로그인 후 최신 기사를 확인할 수 있어요.";
@@ -164,7 +164,11 @@ final class WidgetDataRepository {
         }
     }
 
-    private static JSONObject readAndRefreshSession(Context context) throws IOException {
+    private static JSONObject readAndRefreshSession(
+            Context context,
+            long expectedSessionRevision
+    ) throws IOException {
+        if (WidgetSessionStore.getRevision(context) != expectedSessionRevision) return null;
         String raw = WidgetSessionStore.read(context);
         if (raw == null) return null;
         JSONObject session;
@@ -205,7 +209,13 @@ final class WidgetDataRepository {
             if (!refreshed.has("user") && session.has("user")) {
                 refreshed.put("user", session.optJSONObject("user"));
             }
-            WidgetSessionStore.saveRefreshedSession(context, refreshed.toString());
+            if (!WidgetSessionStore.saveRefreshedSession(
+                    context,
+                    refreshed.toString(),
+                    expectedSessionRevision
+            )) {
+                return null;
+            }
             return refreshed;
         } catch (ApiException exception) {
             if (exception.statusCode == 400 || exception.statusCode == 401) {
