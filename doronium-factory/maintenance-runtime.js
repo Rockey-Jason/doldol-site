@@ -51,8 +51,10 @@ export function createMaintenanceJob({ machineID, tick = 0, plan, materials } = 
 }
 
 export function advanceMaintenanceJob(job, deltaSeconds) {
-  if (!job || job.status!=="IN_PROGRESS") return {completed:false,progress:0,remainingSeconds:0};
+  if (!job) return {completed:false,progress:0,remainingSeconds:0};
   if (Number(job.schemaVersion||MAINTENANCE_SCHEMA_VERSION)>MAINTENANCE_SCHEMA_VERSION) throw new Error("MAINTENANCE_SCHEMA_NEWER_THAN_RUNTIME");
+  if (job.status==="READY_TO_COMMIT") return {completed:true,progress:1,remainingSeconds:0};
+  if (job.status!=="IN_PROGRESS") return {completed:false,progress:0,remainingSeconds:0};
   const dt=Math.max(0,Number.isFinite(Number(deltaSeconds))?Number(deltaSeconds):0);
   job.elapsedSeconds=Math.min(job.durationSeconds,Math.max(0,Number(job.elapsedSeconds)||0)+dt);
   const progress=Math.max(0,Math.min(1,job.elapsedSeconds/Math.max(1,job.durationSeconds)));
