@@ -6,6 +6,11 @@ on:
     paths:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/test-doldol-android-emulator.yml"
+      - "scripts/test-android-widget-emulator.sh"
   workflow_run:
     workflows: ["Build Doldol Android App"]
     types: [completed]
@@ -20,8 +25,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate-widget-test-script:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out proposed test changes
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Validate Android widget test shell syntax
+        run: bash -n scripts/test-android-widget-emulator.sh
+
   runtime-widget-test:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
