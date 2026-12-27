@@ -117,7 +117,7 @@ assert.deepEqual(dayCellIds, Array.from({ length: 42 }, (_, index) => index));
 assert.ok(calendarLayout.includes('android:id="@+id/widgetAgendaTitle"'));
 assert.ok(calendarDayNormal.includes("<shape"));
 assert.ok(calendarDayToday.includes("#E9C879"));
-assert.ok(calendarScript.includes("DoriWidgetBridge?.setCalendarRoom"));
+assert.ok(calendarScript.includes('DoriWidgetBridge?.postMessage?.(JSON.stringify({type:"setCalendarRoom"'));
 assert.ok(calendarScript.includes('new URLSearchParams(window.location.search).get("date")'));
 assert.ok(reader.includes('get("news_number")'));
 assert.ok(!repository.toLowerCase().includes("service_role"));
