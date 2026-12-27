@@ -99,6 +99,9 @@ assert.ok(androidInstallTest.includes("PWA_INSTALL_MODE=website-shortcut-fallbac
           androidInstallTest.includes("WEBAPK_PACKAGE=not-created") &&
           androidInstallTest.includes("not a standalone WebAPK"),
   "A shortcut fallback must be labelled distinctly and must not be reported as a standalone WebAPK.");
+assert.ok(androidInstallTest.includes("accepted the install prompt but no WebAPK package was created") &&
+          androidInstallTest.includes("if [[ \"$(is_launcher_shortcut_sheet)\" == \"true\" ]]"),
+  "Android PWA QA must inspect and verify the launcher fallback after an accepted install prompt fails to create a WebAPK.");
 assert.ok(installScript.includes('beforeinstallprompt'),
   "The PWA install action must use the browser's native install prompt when available.");
 assert.ok(/promptEvent\.prompt\(\)/.test(installScript),
