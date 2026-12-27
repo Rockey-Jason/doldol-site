@@ -52,3 +52,18 @@ test("future maintenance schemas are rejected and never normalized destructively
  assert.throws(()=>advanceMaintenanceJob(job,1),/MAINTENANCE_SCHEMA_NEWER_THAN_RUNTIME/);
  assert.deepEqual(job,before);
 });
+
+
+test("ready-to-commit maintenance remains retryable without advancing beyond completion",()=>{
+ const plan=resolveMaintenancePlan({type:"smelter"});
+ const result=createMaintenanceJob({machineID:"M-RETRY",plan,materials:{
+  ironPlate:{quantity:2},bearing:{quantity:1},wire:{quantity:1}
+ }});
+ advanceMaintenanceJob(result.job,plan.durationSeconds);
+ const before=result.job.elapsedSeconds;
+ const retry=advanceMaintenanceJob(result.job,100);
+ assert.equal(retry.completed,true);
+ assert.equal(retry.progress,1);
+ assert.equal(result.job.elapsedSeconds,before);
+ assert.equal(result.job.status,"READY_TO_COMMIT");
+});
