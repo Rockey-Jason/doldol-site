@@ -214,9 +214,19 @@ echo "[5/7] Approving the second system widget pin request (Dori News)"
 tap_add_button "news"
 
 echo "[6/7] Verifying both widgets were actually pinned by the launcher"
-WIDGET_DUMP="$(adb shell dumpsys appwidget)"
+WIDGET_DUMP=""
+PINNED_WIDGETS=""
+for attempt in $(seq 1 15); do
+  WIDGET_DUMP="$(adb shell dumpsys appwidget)"
+  PINNED_WIDGETS="$(awk '/^Widgets:/{capture=1} /^Hosts:/{capture=0} capture {print}' <<<"$WIDGET_DUMP")"
+  if grep -q "provider=ProviderId.*CalendarWidgetProvider" <<<"$PINNED_WIDGETS" &&
+     grep -q "provider=ProviderId.*NewsWidgetProvider" <<<"$PINNED_WIDGETS" &&
+     grep -Eq "widgets.size=2" <<<"$WIDGET_DUMP"; then
+    break
+  fi
+  sleep 1
+done
 echo "$WIDGET_DUMP" > "doldol-appwidget-api${API_LEVEL}.txt"
-PINNED_WIDGETS="$(awk '/^Widgets:/{capture=1} /^Hosts:/{capture=0} capture {print}' <<<"$WIDGET_DUMP")"
 grep -q "provider=ProviderId.*CalendarWidgetProvider" <<<"$PINNED_WIDGETS" || fail "Calendar widget does not have a pinned AppWidget ID."
 grep -q "provider=ProviderId.*NewsWidgetProvider" <<<"$PINNED_WIDGETS" || fail "News widget does not have a pinned AppWidget ID."
 grep -Eq "widgets.size=2" <<<"$WIDGET_DUMP" || fail "Launcher host does not report two widget instances."
