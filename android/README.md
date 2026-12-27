@@ -118,9 +118,8 @@ Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **
 
 ## 웹사이트에서 Android 앱 설치 및 위젯 자동 추가
 
-- 돌이사이트의 **앱 설치하기** 버튼은 Android 브라우저에서 `doldolsite://install-widgets` 앱 링크를 엽니다.
-- 앱이 이미 설치되어 있으면 앱으로 바로 이동해 아직 없는 위젯을 추가하도록 요청합니다.
-- 앱이 없으면 `android-install.html` 안내 페이지로 이동합니다. 최신 GitHub Release APK, 서명·SHA-256 기록, 실제 APK에 병합된 권한 보고서를 확인할 수 있습니다.
+- Android 브라우저의 **Android 설치 안내** 버튼은 먼저 같은 사이트의 `android-install.html` 안내 페이지를 엽니다. 여기에서 최신 GitHub Release APK, 서명·SHA-256 기록, 실제 APK에 병합된 권한 보고서를 확인할 수 있습니다.
+- **Android 위젯 앱** 버튼은 `doldolsite://install-widgets` 앱 링크를 엽니다. 앱이 이미 설치되어 있으면 앱으로 이동해 아직 없는 위젯 추가 요청을 시작하고, 앱이 없으면 동일한 설치 안내 페이지로 돌아옵니다.
 - 새 설치 후 앱을 처음 열면 로키 캘린더 위젯 추가를 요청하고, 승인하면 돌이신문 위젯 추가 요청이 이어집니다.
 - Android 런처의 시스템 확인은 반드시 사용자가 승인해야 합니다. Android 8.0(API 26) 이상이며 현재 런처가 빠른 위젯 추가를 지원할 때 자동 요청이 가능합니다. 미지원 기기에서는 홈 화면의 위젯 메뉴를 사용해야 합니다.
 - Android 브라우저의 설치 버튼은 먼저 `android-install.html` 안내 페이지를 엽니다. 안내 페이지는 `releases/latest/download` 주소를 사용하므로 매 버전마다 사이트 스크립트에 APK 버전을 수동으로 고정할 필요가 없습니다.
@@ -132,4 +131,4 @@ Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **
 
 ## Google Play 정식 배포 준비
 
-정식 Google Play 등록 및 설치 버튼 전환 절차는 [`GOOGLE_PLAY_RELEASE.md`](./GOOGLE_PLAY_RELEASE.md)를 확인합니다. Android 설치 버튼은 기존 앱이 있으면 앱의 위젯 설정을 열고, 앱이 없으면 등록이 활성화된 경우에만 Google Play로 연결합니다. 실제 스토어 등록 전에는 APK 자동 다운로드를 하지 않고 준비 안내 페이지를 표시합니다. 빌드 workflow는 서명된 `doldolsite-android.aab`를 GitHub Release에도 게시합니다.
+정식 Google Play 등록 절차는 [`GOOGLE_PLAY_RELEASE.md`](./GOOGLE_PLAY_RELEASE.md)를 확인합니다. 현재 앱은 Google Play에 등록되었다고 표시하지 않으며, Android 브라우저 설치 버튼은 검증 안내 페이지로 연결됩니다. 실제 스토어 등록과 테스트 트랙 확인이 끝나기 전에는 Google Play 설치를 지원한다고 안내하지 않습니다. 빌드 workflow는 서명된 `doldolsite-android.aab`를 GitHub Release에도 게시합니다.
