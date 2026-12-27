@@ -51,11 +51,11 @@ assert.ok(homepage.includes("js/pwa-install.js?v=20261227-global-pwa-widget-spli
   "The homepage must load the cache-busted Android and PWA installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
-assert.ok(installScript.includes('id = "doriPwaInstallButton"'),
+assert.ok(installScript.includes('pwaButton.id = "doriPwaInstallButton"'),
   "The global PWA install action must have a stable, accessible button ID.");
 assert.ok(installScript.includes('beforeinstallprompt'),
   "The PWA install action must use the browser's native install prompt when available.");
-assert.ok(installScript.includes('id = "doriAndroidWidgetButton"'),
+assert.ok(installScript.includes('widgetButton.id = "doriAndroidWidgetButton"'),
   "Android users must have a separate native widget-app action.");
 assert.ok(installScript.includes("intent://install-widgets"),
   "The Android widget action must open the existing native app deep link.");
