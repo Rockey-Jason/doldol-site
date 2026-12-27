@@ -97,7 +97,7 @@ for (const [name, layout] of [
   ["news widget", newsLayout],
   ["news picker preview", newsPreview]
 ]) {
-  assert.doesNotMatch(layout, /<\\/?View\\b/,
+  assert.doesNotMatch(layout, /<\/?View\b/,
     name + " must not use generic android.view.View, which RemoteViews cannot inflate on older Android launchers.");
 }
 
