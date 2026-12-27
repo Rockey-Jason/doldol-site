@@ -1013,3 +1013,16 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .maintenance-warning{display:block;margin:6px 0;color:#ffb1a2;font-size:8px;line-height:1.5}
 .machine-maintenance-panel .action-button{width:100%;margin:7px 0}
 .machine-maintenance-panel .action-button:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.35)}
+
+/* Blueprint manager */
+.blueprint-manager{display:grid;gap:8px;margin:12px 0;padding:11px;border:1px solid rgba(100,160,177,.27);border-radius:11px;background:linear-gradient(140deg,rgba(17,45,62,.96),rgba(9,27,41,.96))}
+.blueprint-manager-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.blueprint-manager-heading strong{display:block;color:#d9edf2;font-size:11px}
+.blueprint-manager-heading small{display:block;margin-top:3px;color:#819eac;font-size:8px}
+.blueprint-manager-badge{padding:4px 7px;border:1px solid rgba(219,184,112,.35);border-radius:6px;color:#e3c58b;font-size:7px;letter-spacing:.09em}
+.blueprint-manager-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.blueprint-manager-controls input,.blueprint-manager-controls select{width:100%;min-width:0;height:34px;padding:0 9px;border:1px solid #31536a;border-radius:7px;background:#091e2d;color:#d7e8ed;font:inherit;font-size:9px}
+.blueprint-manager-controls button{min-height:34px;padding:0 10px;border:1px solid rgba(215,180,105,.45);border-radius:7px;background:rgba(103,79,42,.28);color:#efd8a6;font:inherit;font-size:8px;font-weight:800;cursor:pointer}
+.blueprint-manager-controls button:disabled{opacity:.4;cursor:not-allowed}
+.blueprint-manager-help{color:#83a1b0;font-size:8px;line-height:1.55}
+@media(max-width:520px){.blueprint-manager-controls{grid-template-columns:1fr}.blueprint-manager-controls button{width:100%}}
