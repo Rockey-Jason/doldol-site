@@ -176,6 +176,14 @@ jobs:
           keytool -list -v             -keystore android/doldol-upload-keystore.jks             -storepass "$KEYSTORE_PASSWORD"             -alias "$KEY_ALIAS" |
             grep -E "Alias name:|SHA256:"
 
+      - name: Stage release artifacts for integrity verification
+        if: env.HAS_SIGNING_KEY == 'true'
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk doldolsite-android.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab doldolsite-android.aab
+          test -s doldolsite-android.apk
+          test -s doldolsite-android.aab
+
       - name: Verify signed Android release and generate integrity records
         if: env.HAS_SIGNING_KEY == 'true'
         env:
