@@ -188,3 +188,42 @@ test("atomic ownership transfer rolls back if source quantity does not match", (
   assert.deepEqual(state, { source: 5, destination: 0 });
   assert.equal(runtime.custodyLedger.events.length, 0);
 });
+
+
+test("ownership snapshots reconcile exact item quantities independently in each owner domain", () => {
+  const snap = snapshotOwnershipByDomain({
+    runtime: {
+      itemStacks: [
+        { runtimeID: "INV-IRON-1", itemID: "ironPlate", quantity: 2, quality: 96, purity: 95 },
+        { runtimeID: "INV-WIRE-1", itemID: "wire", quantity: 5, quality: 90, purity: 90 }
+      ]
+    },
+    warehouseStorage: {
+      schemaVersion: 1,
+      warehouses: {
+        "W-1": {
+          warehouseID: "W-1",
+          stacks: [{ stackID: "WH-IRON-1", itemID: "ironPlate", quantity: 1, quality: 96, purity: 95 }]
+        }
+      }
+    },
+    buildings: []
+  });
+  const result = validateOwnershipSnapshot(snap);
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+  assert.equal(result.quantityByDomainAndItem.INVENTORY.ironPlate, 2);
+  assert.equal(result.quantityByDomainAndItem.INVENTORY.wire, 5);
+  assert.equal(result.quantityByDomainAndItem.WAREHOUSE_STORAGE.ironPlate, 1);
+  assert.equal(result.quantityByDomainAndItem.WAREHOUSE_STORAGE.wire || 0, 0);
+});
+
+test("ownership validator detects per-domain item total tampering", () => {
+  const snap = snapshotOwnershipByDomain({
+    runtime: { itemStacks: [{ runtimeID: "INV-IRON-2", itemID: "ironPlate", quantity: 2 }] },
+    buildings: []
+  });
+  snap.quantityByDomainAndItem.INVENTORY.ironPlate = 3;
+  const result = validateOwnershipSnapshot(snap);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("ownership-domain-item-total-mismatch:INVENTORY:ironPlate"));
+});
