@@ -73,7 +73,7 @@ for (const expected of branchPagesFallbackIcons) {
 
 assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
-assert.ok(homepage.includes("js/pwa-install.js?v=20261227-global-pwa-widget-split-1"),
+assert.ok(homepage.includes("js/pwa-install.js?v=20261227-direct-native-prompt-1"),
   "The homepage must load the cache-busted Android and PWA installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
@@ -81,6 +81,10 @@ assert.ok(installScript.includes('pwaButton.id = "doriPwaInstallButton"'),
   "The global PWA install action must have a stable, accessible button ID.");
 assert.ok(installScript.includes('beforeinstallprompt'),
   "The PWA install action must use the browser's native install prompt when available.");
+assert.ok(/promptEvent\.prompt\(\)/.test(installScript),
+  "The native install prompt must be invoked directly from the install button click handler.");
+assert.ok(/pwaButton\.addEventListener\("click", \(\) =>/.test(installScript),
+  "The PWA install control must use a direct, non-delayed click handler.");
 assert.ok(installScript.includes('widgetButton.id = "doriAndroidWidgetButton"'),
   "Android users must have a separate native widget-app action.");
 assert.ok(installScript.includes("intent://install-widgets"),
@@ -112,7 +116,7 @@ assert.ok(androidInstallPage.includes("보안 설정을 변경"),
   "The pending page must not direct users to disable Android security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
-assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-global-pwa-widget-split-1")'),
+assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-direct-native-prompt-1")'),
   "The service worker must use the current installer script version.");
 assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1")'),
   "The service worker must cache the 192px PWA launcher icon.");

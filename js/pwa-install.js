@@ -110,45 +110,103 @@
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
 
     let installPrompt = null;
+    let promptInProgress = false;
     const isPwaInstalled = () => isStandalone();
-    if (isPwaInstalled()) pwaButton.hidden = true;
 
-    window.addEventListener("beforeinstallprompt", (event) => {
-      event.preventDefault();
-      installPrompt = event;
-      pwaButton.hidden = false;
-      pwaButton.textContent = "돌이사이트 설치";
-    });
-
-    window.addEventListener("appinstalled", () => {
-      installPrompt = null;
-      pwaButton.hidden = true;
-      close();
-    });
-
-    pwaButton.addEventListener("click", async () => {
-      if (isPwaInstalled()) {
-        pwaButton.hidden = true;
-        return;
-      }
-      if (installPrompt) {
-        const promptEvent = installPrompt;
-        installPrompt = null;
-        await promptEvent.prompt();
-        const choice = await promptEvent.userChoice;
-        if (choice && choice.outcome === "accepted") pwaButton.hidden = true;
-        return;
-      }
-
+    function showInstallGuide() {
       const ua = navigator.userAgent || "";
       const isAppleMobile = /iphone|ipad|ipod/i.test(ua) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const text = isAppleMobile
-        ? "Safari에서 돌이사이트를 연 다음 공유 버튼을 누르고 ‘홈 화면에 추가’를 선택하면 무료로 설치할 수 있어요."
-        : "Chrome 또는 Edge에서 돌이사이트를 연 다음 주소창의 설치 아이콘을 누르거나 브라우저 메뉴에서 ‘앱 설치’를 선택해 주세요. Android에서는 이 설치로 돌이사이트 PWA를 사용할 수 있어요.";
+        ? "Safari의 공유 버튼을 누른 다음 ‘홈 화면에 추가’를 선택하면 돌이사이트를 무료로 설치할 수 있어요."
+        : "이 브라우저가 자동 설치창을 제공하지 않아요. Chrome 또는 Edge의 메뉴에서 ‘앱 설치’ 또는 주소창의 설치 아이콘을 선택해 주세요.";
       guide.querySelector("#doriPwaGuideText").textContent = text;
       guide.setAttribute("aria-hidden", "false");
       guide.querySelector("#doriPwaInstallClose").focus();
+    }
+
+    if (isPwaInstalled()) pwaButton.hidden = true;
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      // Keep the browser's real installation event until the user taps the
+      // button. The prompt() call must happen synchronously inside that tap.
+      event.preventDefault();
+      installPrompt = event;
+      pwaButton.hidden = false;
+      pwaButton.disabled = false;
+      pwaButton.textContent = "돌이사이트 설치";
+      pwaButton.dataset.installState = "ready";
+    });
+
+    window.addEventListener("appinstalled", () => {
+      installPrompt = null;
+      promptInProgress = false;
+      pwaButton.disabled = false;
+      pwaButton.hidden = true;
+      pwaButton.dataset.installState = "installed";
+      close();
+    });
+
+    pwaButton.addEventListener("click", () => {
+      if (isPwaInstalled()) {
+        pwaButton.hidden = true;
+        return;
+      }
+      if (promptInProgress) return;
+
+      if (installPrompt) {
+        const promptEvent = installPrompt;
+        installPrompt = null;
+        promptInProgress = true;
+        pwaButton.disabled = true;
+        pwaButton.textContent = "설치창 여는 중…";
+        pwaButton.dataset.installState = "prompting";
+
+        // Call prompt() directly in the user-activation click handler.
+        // Do not await or fetch anything before invoking the native browser UI.
+        let promptResult;
+        try {
+          promptResult = promptEvent.prompt();
+        } catch (error) {
+          promptInProgress = false;
+          pwaButton.disabled = false;
+          pwaButton.textContent = "앱 설치";
+          pwaButton.dataset.installState = "fallback";
+          showInstallGuide();
+          return;
+        }
+
+        Promise.resolve(promptResult)
+          .then(() => promptEvent.userChoice)
+          .then((choice) => {
+            if (choice && choice.outcome === "accepted") {
+              pwaButton.hidden = true;
+              pwaButton.dataset.installState = "accepted";
+            } else {
+              // The user may dismiss the OS sheet; keep the action available
+              // and wait for a fresh beforeinstallprompt event before retrying.
+              pwaButton.hidden = false;
+              pwaButton.textContent = "설치 방법 보기";
+              pwaButton.dataset.installState = "dismissed";
+            }
+          })
+          .catch(() => {
+            pwaButton.hidden = false;
+            pwaButton.textContent = "앱 설치";
+            pwaButton.dataset.installState = "fallback";
+            showInstallGuide();
+          })
+          .finally(() => {
+            promptInProgress = false;
+            pwaButton.disabled = false;
+          });
+        return;
+      }
+
+      // Browsers that do not expose beforeinstallprompt (notably iOS Safari
+      // and Firefox) cannot be forced to show their native installer by script.
+      // Provide the shortest browser-specific manual route instead.
+      showInstallGuide();
     });
 
     widgetButton.addEventListener("click", async () => {

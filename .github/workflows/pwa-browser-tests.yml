@@ -13,7 +13,6 @@ on:
       - "android-store-config.json"
       - "scripts/pwa-browser-tests.mjs"
       - "scripts/generate-pwa-icons.py"
-      - "scripts/generate-pwa-icons.py"
       - "scripts/test-pwa-android-install-emulator.sh"
       - ".github/workflows/pwa-browser-tests.yml"
   pull_request:
@@ -145,6 +144,8 @@ jobs:
             doldol-pwa-logcat-api35.txt
             doldol-pwa-ui-api35.xml
             doldol-pwa-packages-api35.txt
+            doldol-pwa-before-packages-api35.txt
+            doldol-pwa-webapk-path-api35.txt
             doldol-pwa-activity-api35.txt
             doldol-chrome-package-api35.txt
           if-no-files-found: ignore

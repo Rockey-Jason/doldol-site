@@ -84,7 +84,7 @@ function createStaticServer() {
 async function assertPwaShell(page, label) {
   const base = new URL(BASE_URL);
   const manifestUrl = new URL("manifest.json", BASE_URL).href;
-  const installerUrl = new URL("js/pwa-install.js?v=20261227-global-pwa-widget-split-1", BASE_URL).href;
+  const installerUrl = new URL("js/pwa-install.js?v=20261227-direct-native-prompt-1", BASE_URL).href;
   const workerUrl = new URL("sw.js", BASE_URL).href;
   const scopeUrl = BASE_URL.endsWith("/") ? BASE_URL : BASE_URL + "/";
   const harness = "<!doctype html><html lang=\"ko\"><head>" +
@@ -211,7 +211,9 @@ async function testChromiumInstallPrompt() {
     await button.click();
     await page.waitForFunction(() =>
       window.__doriPwaPromptCalled === true &&
-      document.querySelector("#doriPwaInstallButton")?.hidden === true
+      document.querySelector("#doriPwaInstallButton")?.hidden === true &&
+      document.querySelector("#doriPwaInstallButton")?.dataset.installState === "accepted" &&
+      document.querySelector("#doriPwaInstallGuide")?.getAttribute("aria-hidden") === "true"
     );
     await context.close();
     console.log("PASS Chromium desktop: manifest, service worker, responsive install control and native-prompt acceptance handler.");
