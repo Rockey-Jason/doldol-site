@@ -193,15 +193,17 @@ export function snapshotOwnershipByDomain(state) {
   }
 
   const quantityByItem = {};
+  const quantityByDomainAndItem = Object.fromEntries(OWNERSHIP_DOMAIN_ORDER.map(domain => [domain, {}]));
   let entryCount = 0;
   for (const domain of OWNERSHIP_DOMAIN_ORDER) {
     for (const entry of domains[domain]) {
       quantityByItem[entry.itemID] = (quantityByItem[entry.itemID] || 0) + entry.quantity;
+      quantityByDomainAndItem[domain][entry.itemID] = (quantityByDomainAndItem[domain][entry.itemID] || 0) + entry.quantity;
       entryCount++;
     }
   }
   return {
-    domains, quantityByItem, entryCount,
+    domains, quantityByItem, quantityByDomainAndItem, entryCount,
     supportedDomains: [...OWNERSHIP_DOMAIN_ORDER],
     unsupportedLocations: []
   };
@@ -214,6 +216,7 @@ export function validateOwnershipSnapshot(snapshot) {
   }
   const refs = new Set();
   const calculatedTotals = {};
+  const calculatedDomainTotals = Object.fromEntries(OWNERSHIP_DOMAIN_ORDER.map(domain => [domain, {}]));
   let entryCount = 0;
   for (const domain of OWNERSHIP_DOMAIN_ORDER) {
     const rows = snapshot.domains[domain];
@@ -222,7 +225,10 @@ export function validateOwnershipSnapshot(snapshot) {
       entryCount++;
       if (row.domain !== domain || !row.ownerID || !row.itemID || !row.refID) errors.push("invalid-ownership-entry:" + domain);
       if (!Number.isSafeInteger(row.quantity) || row.quantity <= 0) errors.push("invalid-ownership-quantity:" + domain + ":" + row.refID);
-      else calculatedTotals[row.itemID] = (calculatedTotals[row.itemID] || 0) + row.quantity;
+      else {
+        calculatedTotals[row.itemID] = (calculatedTotals[row.itemID] || 0) + row.quantity;
+        calculatedDomainTotals[domain][row.itemID] = (calculatedDomainTotals[domain][row.itemID] || 0) + row.quantity;
+      }
       const identity = domain + "|" + row.ownerID + "|" + row.refID + "|" + row.itemID;
       if (refs.has(identity)) errors.push("duplicate-ownership-ref:" + identity);
       refs.add(identity);
@@ -239,7 +245,28 @@ export function validateOwnershipSnapshot(snapshot) {
   for (const itemID of new Set([...Object.keys(calculatedTotals), ...Object.keys(reportedTotals)])) {
     if (Number(calculatedTotals[itemID] || 0) !== Number(reportedTotals[itemID] || 0)) errors.push("ownership-item-total-mismatch:" + itemID);
   }
-  return { valid: errors.length === 0, errors, entryCount, domainCounts: Object.fromEntries(OWNERSHIP_DOMAIN_ORDER.map(domain => [domain, snapshot.domains[domain]?.length || 0])) };
+  const reportedDomainTotals = snapshot.quantityByDomainAndItem && typeof snapshot.quantityByDomainAndItem === "object"
+    ? snapshot.quantityByDomainAndItem : null;
+  if (!reportedDomainTotals) errors.push("missing-ownership-domain-item-totals");
+  for (const domain of OWNERSHIP_DOMAIN_ORDER) {
+    const reported = reportedDomainTotals?.[domain];
+    if (!reported || typeof reported !== "object") {
+      errors.push("missing-ownership-domain-item-total:" + domain);
+      continue;
+    }
+    for (const itemID of new Set([...Object.keys(calculatedDomainTotals[domain]), ...Object.keys(reported)])) {
+      const value = Number(reported[itemID] || 0);
+      if (!Number.isSafeInteger(value) || value < 0 ||
+          value !== Number(calculatedDomainTotals[domain][itemID] || 0)) {
+        errors.push("ownership-domain-item-total-mismatch:" + domain + ":" + itemID);
+      }
+    }
+  }
+  return {
+    valid: errors.length === 0, errors, entryCount,
+    domainCounts: Object.fromEntries(OWNERSHIP_DOMAIN_ORDER.map(domain => [domain, snapshot.domains[domain]?.length || 0])),
+    quantityByDomainAndItem: calculatedDomainTotals
+  };
 }
 
 export function reconcileWorldOwnership(state) {
