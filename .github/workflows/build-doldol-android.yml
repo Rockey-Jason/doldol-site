@@ -27,6 +27,9 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
+  artifact-metadata: write
 
 concurrency:
   group: doldol-android-${{ github.ref }}
@@ -186,6 +189,14 @@ jobs:
             "$KEYSTORE_PASSWORD" \
             "$KEY_ALIAS" \
             .
+
+      - name: Generate GitHub build provenance attestations
+        if: env.HAS_SIGNING_KEY == 'true'
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
