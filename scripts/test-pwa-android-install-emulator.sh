@@ -207,34 +207,42 @@ sleep 8
 dismiss_chrome_notifications_prompt || true
 sleep 3
 
-echo "[2/5] Waiting for Android Chrome to offer the native PWA install event"
+# Dismissing Chrome's optional onboarding sheet can change the foreground
+# window on emulator images. Re-check it and reopen the live URL if necessary.
+TOP_ACTIVITY="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+if ! grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY"; then
+  echo "Chrome left the foreground after onboarding; reopening the live PWA."
+  adb shell am start -W -a android.intent.action.VIEW -d "$PWA_URL" -p com.android.chrome
+  sleep 10
+  TOP_ACTIVITY="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+fi
+echo "Chrome foreground after onboarding: $TOP_ACTIVITY"
+grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY" || fail "Chrome was not in the foreground after first-run onboarding."
+
+echo "[2/5] Verifying the live PWA install control is present"
 PWA_BUTTON=""
 for attempt in $(seq 1 30); do
   dump_ui
-  PWA_BUTTON="$(find_clickable "=돌이사이트 설치|=Install Doldol Site")"
+  # This is the actual production aria-label shown by Android accessibility.
+  PWA_BUTTON="$(find_clickable "돌이사이트를 무료 앱으로 설치")"
   if [[ -n "$PWA_BUTTON" ]]; then
     break
   fi
   sleep 2
 done
+[[ -n "$PWA_BUTTON" ]] || fail "The production PWA install control was not visible in the live page."
+echo "PASS: production PWA install action is visible at $PWA_BUTTON."
 
-if [[ -n "$PWA_BUTTON" ]]; then
-  echo "The real beforeinstallprompt event reached the production install control."
-  read -r px py <<<"$PWA_BUTTON"
-  adb shell input tap "$px" "$py"
-  sleep 6
-else
-  echo "No beforeinstallprompt label appeared. The page CTA is visible; using Chrome's own install menu without opening the manual-guidance dialog."
-  PWA_BUTTON="$(find_clickable "=앱 설치")"
-  [[ -n "$PWA_BUTTON" ]] || fail "The live PWA install control did not appear in Chrome."
-fi
+echo "[3/5] Opening Chrome's native install menu"
+# Use Chrome's own install entry instead of the website's manual-help fallback.
+# This exercises Android Chrome's real installability decision and native UI.
+tap_required "Customize and control Google Chrome|More options|더보기"
+tap_required "Install app|Install this app|앱 설치"
+sleep 3
 
-
-echo "[3/5] Accepting Chrome's real operating-system PWA install sheet"
-# The page button calls the genuine beforeinstallprompt event in Android Chrome.
-# If Chrome elects to expose only its browser menu, use that official menu entry.
+echo "[4/5] Approving Chrome's real operating-system PWA install sheet"
 INSTALL_BUTTON=""
-for attempt in $(seq 1 15); do
+for attempt in $(seq 1 20); do
   dump_ui
   INSTALL_BUTTON="$(find_clickable "=Install|=설치")"
   if [[ -n "$INSTALL_BUTTON" ]]; then
@@ -242,22 +250,12 @@ for attempt in $(seq 1 15); do
   fi
   sleep 2
 done
-
-if [[ -z "$INSTALL_BUTTON" ]]; then
-  echo "No direct prompt found; opening Chrome's official overflow menu."
-  tap_required "More options|더보기|More options menu"
-  tap_required "Install app|Add to Home screen|앱 설치|홈 화면에 추가"
-  sleep 3
-  dump_ui
-  INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add")"
-fi
-
-[[ -n "$INSTALL_BUTTON" ]] || fail "Chrome did not present a native PWA installation confirmation."
+[[ -n "$INSTALL_BUTTON" ]] || fail "Chrome did not present a native PWA installation confirmation after selecting Install app."
 read -r ix iy <<<"$INSTALL_BUTTON"
 echo "Approving Android Chrome's install confirmation at $ix,$iy."
 adb shell input tap "$ix" "$iy"
 
-echo "[4/5] Waiting for Android Chrome to install the WebAPK"
+echo "[5/5] Waiting for Android Chrome to install the WebAPK"
 WEBAPK_PACKAGE=""
 for attempt in $(seq 1 60); do
   PACKAGES="$(adb shell pm list packages | tr -d '\r')"
