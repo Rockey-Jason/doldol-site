@@ -101,10 +101,15 @@ final class WidgetDataRepository {
             snapshot.roomName = room.optString("name", "ROCKEY CALENDAR");
             String roomId = room.optString("id", "");
             saveRoomName(context, roomId, snapshot.roomName);
-            snapshot.events.addAll(loadMonthEvents(roomId, session));
-            snapshot.calendarMessage = snapshot.events.isEmpty()
-                    ? "이번 달에 등록된 일정이 없어요."
-                    : "";
+            try {
+                snapshot.events.addAll(loadMonthEvents(roomId, session));
+                snapshot.calendarMessage = snapshot.events.isEmpty()
+                        ? "이번 달에 등록된 일정이 없어요."
+                        : "";
+            } catch (IOException exception) {
+                snapshot.calendarMessage =
+                        "캘린더를 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.";
+            }
         }
 
         try {
@@ -134,7 +139,7 @@ final class WidgetDataRepository {
             snapshot.newsMessage = "기사를 불러오지 못했어요. 눌러서 다시 확인해 주세요.";
         }
 
-        snapshot.refreshedLabel = "방금 업데이트";
+        snapshot.refreshedLabel = formatDate(new Date(), "M/d a h:mm") + " 업데이트";
         return snapshot;
     }
 
@@ -200,7 +205,7 @@ final class WidgetDataRepository {
             if (!refreshed.has("user") && session.has("user")) {
                 refreshed.put("user", session.optJSONObject("user"));
             }
-            WidgetSessionStore.save(context, refreshed.toString());
+            WidgetSessionStore.saveRefreshedSession(context, refreshed.toString());
             return refreshed;
         } catch (ApiException exception) {
             if (exception.statusCode == 400 || exception.statusCode == 401) {
