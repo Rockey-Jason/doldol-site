@@ -4248,7 +4248,8 @@ move:(dx,dy)=>movePlayer(dx,dy),
    }
   },
   blueprintFlowResultTest(expectedID){
-   const blueprint=S.blueprints?.find(row=>row.id===expectedID);
+   const selectedID=typeof expectedID==="string"&&expectedID?expectedID:S.selectedBlueprintID;
+   const blueprint=S.blueprints?.find(row=>row.id===selectedID);
    const placed=S.buildings.filter(row=>row.type==="pallet");
    const positions=placed.map(row=>({x:row.x,y:row.y,dir:row.dir,autoFeed:row.autoFeed}));
    const validation=blueprint?validateFactoryBlueprint(blueprint):{valid:false,errors:["BLUEPRINT_NOT_FOUND"]};
