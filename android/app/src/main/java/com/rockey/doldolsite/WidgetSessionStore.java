@@ -53,9 +53,10 @@ final class WidgetSessionStore {
             if (advanceRevision) {
                 editor.putLong(SESSION_REVISION, preferences.getLong(SESSION_REVISION, 0L) + 1L);
             }
-            editor.commit();
+            return editor.commit();
         } catch (Exception ignored) {
             clear(context);
+            return false;
         }
     }
 
