@@ -2,7 +2,7 @@
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
 import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
-import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=1";
+import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=3";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
 import { createPremiumEngineerModel, createPremiumDoriModel, createPremiumMeatTreeModel, createPremiumResourceItemModel, enhancePremiumMachineModel } from "./premium-asset-models.js?v=2";
 let THREE = null;
