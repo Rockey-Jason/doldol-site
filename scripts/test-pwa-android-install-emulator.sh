@@ -134,22 +134,28 @@ tap_if_present "Use without an account|No thanks|사용하지 않음|계정 없�
 tap_if_present "No thanks|아니요|사용 안 함" || true
 sleep 12
 
-echo "[2/5] Waiting for the production PWA install action"
+echo "[2/5] Waiting for Android Chrome to offer the native PWA install event"
 PWA_BUTTON=""
 for attempt in $(seq 1 30); do
   dump_ui
-  PWA_BUTTON="$(find_clickable "=앱 설치|=돌이사이트 설치|=Install Doldol Site")"
+  PWA_BUTTON="$(find_clickable "=돌이사이트 설치|=Install Doldol Site")"
   if [[ -n "$PWA_BUTTON" ]]; then
     break
   fi
   sleep 2
 done
-[[ -n "$PWA_BUTTON" ]] || fail "The live PWA install button did not appear in Chrome."
 
-read -r px py <<<"$PWA_BUTTON"
-echo "Found the production PWA install button at $px,$py."
-adb shell input tap "$px" "$py"
-sleep 6
+if [[ -n "$PWA_BUTTON" ]]; then
+  echo "The real beforeinstallprompt event reached the production install control."
+else
+  echo "No beforeinstallprompt label appeared; using Chrome's official install menu fallback."
+  PWA_BUTTON="$(find_clickable "=앱 설치")"
+  [[ -n "$PWA_BUTTON" ]] || fail "The live PWA install button did not appear in Chrome."
+  read -r px py <<<"$PWA_BUTTON"
+  adb shell input tap "$px" "$py"
+  sleep 2
+fi
+
 
 echo "[3/5] Accepting Chrome's real operating-system PWA install sheet"
 # The page button calls the genuine beforeinstallprompt event in Android Chrome.
