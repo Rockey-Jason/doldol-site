@@ -144,7 +144,16 @@ labels = " ".join(
     ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
     for node in root.iter("node")
 )
-print("true" if any(token in labels for token in expected) else "false")
+has_target = any(token in labels for token in expected)
+has_add = any(
+    node.attrib.get("clickable") == "true" and (
+        (node.attrib.get("text") or "").strip().casefold() in {"add", "추가"} or
+        "add to home" in ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold() or
+        "홈 화면에 추가" in ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
+    )
+    for node in root.iter("node")
+)
+print("true" if has_target and has_add else "false")
 PY
 )"
             if [[ "$still_visible" == "false" ]]; then
