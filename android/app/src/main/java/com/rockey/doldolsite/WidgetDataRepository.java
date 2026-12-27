@@ -100,7 +100,7 @@ final class WidgetDataRepository {
             JSONObject room = chooseRoom(context, rooms);
             snapshot.roomName = room.optString("name", "ROCKEY CALENDAR");
             String roomId = room.optString("id", "");
-            saveRoomName(context, roomId, snapshot.roomName);
+            saveRoomName(context, roomId, snapshot.roomName, expectedSessionRevision);
             try {
                 snapshot.events.addAll(loadMonthEvents(roomId, session));
                 snapshot.calendarMessage = snapshot.events.isEmpty()
@@ -157,10 +157,20 @@ final class WidgetDataRepository {
         return selected != null ? selected : (first == null ? new JSONObject() : first);
     }
 
-    private static void saveRoomName(Context context, String roomId, String roomName) {
+    private static void saveRoomName(
+            Context context,
+            String roomId,
+            String roomName,
+            long expectedSessionRevision
+    ) {
         if (roomId == null || roomId.isEmpty()) return;
         if (!roomId.equals(WidgetAuthBridge.selectedRoomId(context))) {
-            WidgetAuthBridge.saveSelectedRoom(context, roomId, roomName);
+            WidgetAuthBridge.saveSelectedRoom(
+                    context,
+                    roomId,
+                    roomName,
+                    expectedSessionRevision
+            );
         }
     }
 
