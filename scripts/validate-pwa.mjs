@@ -114,29 +114,32 @@ assert.ok(installScript.includes("intent://install-widgets"),
   "The Android widget action must open the existing native app deep link.");
 assert.ok(installScript.includes("isPwaInstalled"),
   "An already-installed PWA must not be offered for duplicate installation.");
-assert.ok(installScript.includes("android-store-config.json"),
-  "Android widget installer must read the store release switch.");
-assert.ok(installScript.includes("googlePlayEnabled === true"),
-  "Android installer must use Google Play only after explicit release enablement.");
-assert.ok(installScript.includes("play.google.com/store/apps/details?id="),
-  "Android installer must target the official Google Play listing.");
-assert.ok(installScript.includes("android-install.html"),
-  "Android widget installer must have a no-sideload pending fallback.");
-assert.ok(!installScript.includes("releases/latest/download/doldolsite-android.apk"),
-  "The site installer must not automatically download an APK.");
-assert.ok(!installScript.includes("browser_fallback_url=" + "https%3A%2F%2Fgithub.com"),
-  "The browser fallback must not point to a GitHub APK download.");
+const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.0/doldolsite-android.apk";
+assert.ok(installScript.includes('const ANDROID_APK_URL = "' + officialAndroidApkUrl + '"'),
+  "Android installation must point to the signed official APK release asset.");
+assert.ok(installScript.includes('installDiagnostics.lastClickMode = "native-apk-download"') &&
+          installScript.includes("window.location.assign(ANDROID_APK_URL)"),
+  "The Android app-install button must download the native APK rather than a PWA shortcut.");
+assert.ok(installScript.includes("const androidFallbackUrl = ANDROID_APK_URL"),
+  "The Android widget intent must fall back to the same signed APK when the app is not installed.");
+assert.ok(installScript.includes("intent://install-widgets") &&
+          installScript.includes("S.browser_fallback_url="),
+  "The Android widget action must open the installed native app or fall back to its APK download.");
+assert.ok(!installScript.includes("android-store-config.json") &&
+          !installScript.includes("googlePlayEnabled === true"),
+  "Direct APK installation must not be blocked by the unpublished Google Play listing.");
 assert.equal(storeConfig.applicationId, "com.rockey.doldolsite",
-  "Store configuration must retain the existing Android package ID.");
+  "The reserved Google Play package ID must remain stable for a future store release.");
 assert.equal(storeConfig.googlePlayEnabled, false,
-  "The Play Store link must remain disabled until the app listing is actually published.");
-assert.equal(storeConfig.googlePlayUrl,
-  "https://play.google.com/store/apps/details?id=com.rockey.doldolsite",
-  "The Play Store URL must match the existing Android package ID.");
-assert.ok(androidInstallPage.includes("공식 앱 설치를 준비하고 있어요."),
-  "The pending page must clearly explain the current store-publication state.");
-assert.ok(androidInstallPage.includes("보안 설정을 변경"),
-  "The pending page must not direct users to disable Android security.");
+  "Google Play must remain disabled until a listing is actually published.");
+assert.ok(androidInstallPage.includes(officialAndroidApkUrl),
+  "The Android installer page must expose the official signed APK download.");
+assert.ok(androidInstallPage.includes("공식 서명 Android") &&
+          androidInstallPage.includes("로키 캘린더") &&
+          androidInstallPage.includes("돌이신문"),
+  "The Android installer page must identify the official app and both included widget providers.");
+assert.ok(androidInstallPage.includes("보안 기능을 끄도록 안내하지 않습니다"),
+  "The Android installer page must not instruct users to disable device security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
 assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-android-diagnostics-3")'),
@@ -157,4 +160,4 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
-console.log("PWA static QA passed: 192px/512px Chromium install icons, original source icon, native-prompt handler contract, Android shortcut rejection, Chrome installability diagnostics, separate Android widget-app path, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
+console.log("PWA static QA passed: Chromium install icons, browser PWA flow, direct signed Android APK installer, native widget deep link and APK fallback, security-safe widget instructions, service-worker cache and offline shell.");

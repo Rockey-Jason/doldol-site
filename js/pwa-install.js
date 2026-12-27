@@ -9,33 +9,8 @@
   const ANDROID_APP_ID = "com.rockey.doldolsite";
   const ANDROID_PLAY_STORE_URL =
     "https://play.google.com/store/apps/details?id=" + ANDROID_APP_ID;
-  const ANDROID_STORE_CONFIG_URL = new URL("android-store-config.json", document.baseURI).href;
-  const ANDROID_PENDING_URL = new URL("android-install.html", document.baseURI).href;
+  const ANDROID_APK_URL = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.0/doldolsite-android.apk";
 
-  async function getAndroidInstallFallbackUrl() {
-    try {
-      const response = await fetch(ANDROID_STORE_CONFIG_URL, {
-        cache: "no-store",
-        credentials: "same-origin"
-      });
-      if (!response.ok) throw new Error("Android store configuration unavailable");
-      const config = await response.json();
-      const configuredUrl = new URL(config.googlePlayUrl || "", window.location.href);
-      const isOfficialStoreUrl =
-        configuredUrl.origin === "https://play.google.com" &&
-        configuredUrl.pathname === "/store/apps/details" &&
-        configuredUrl.searchParams.get("id") === ANDROID_APP_ID;
-
-      if (config.applicationId === ANDROID_APP_ID &&
-          config.googlePlayEnabled === true &&
-          isOfficialStoreUrl) {
-        return ANDROID_PLAY_STORE_URL;
-      }
-    } catch (error) {
-      // Never fall back to an APK download or an unverified third-party store.
-    }
-    return ANDROID_PENDING_URL;
-  }
 
   function openNativeWidgetApp(fallbackUrl) {
     const safeFallback = encodeURIComponent(fallbackUrl);
@@ -82,7 +57,7 @@
     pwaButton.id = "doriPwaInstallButton";
     pwaButton.className = "dori-install-action";
     pwaButton.type = "button";
-    pwaButton.textContent = "앱 설치";
+    pwaButton.textContent = isAndroidBrowser() ? "Android 앱 설치" : "앱 설치";
     pwaButton.setAttribute("aria-label", "돌이사이트를 무료 앱으로 설치");
     actions.appendChild(pwaButton);
 
@@ -121,15 +96,8 @@
       lastChoice: null,
       lastError: null
     };
-    let androidFallbackUrl = ANDROID_PENDING_URL;
-    if (isAndroidBrowser()) {
-      // Resolve the approved store fallback before a tap. The intent navigation
-      // itself must happen synchronously in the click handler to preserve the
-      // browser user-activation required by Android intent URLs.
-      getAndroidInstallFallbackUrl().then((url) => {
-        androidFallbackUrl = url;
-      }).catch(() => {});
-    }
+    // The native widget app intent falls back to the first-party signed APK.
+    const androidFallbackUrl = ANDROID_APK_URL;
     const isPwaInstalled = () => isStandalone();
 
     function showInstallGuide() {
@@ -158,7 +126,7 @@
       installPrompt = event;
       pwaButton.hidden = false;
       pwaButton.disabled = false;
-      pwaButton.textContent = "돌이사이트 설치";
+      pwaButton.textContent = isAndroidBrowser() ? "Android 앱 설치" : "돌이사이트 설치";
       pwaButton.dataset.installState = "ready";
     });
 
@@ -175,6 +143,11 @@
 
     pwaButton.addEventListener("click", () => {
       installDiagnostics.buttonClickCount += 1;
+      if (isAndroidBrowser()) {
+        installDiagnostics.lastClickMode = "native-apk-download";
+        window.location.assign(ANDROID_APK_URL);
+        return;
+      }
       if (isPwaInstalled()) {
         pwaButton.hidden = true;
         return;
