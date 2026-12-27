@@ -32,6 +32,16 @@ jobs:
       - name: Build ROCKEY
         working-directory: rockey-client
         run: npm run build
+
+      - name: Set up Python for PWA icon generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate Chromium-required PWA launcher icons
+        run: |
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python scripts/generate-pwa-icons.py
       - name: Validate Dori Life animation data and inline JavaScript
         run: node scripts/validate-dori-life.mjs
       - name: Validate shared runtime and visibility lifecycles
