@@ -55,7 +55,7 @@ test("empty state produces complete empty domain arrays", () => {
   const snap=snapshotOwnershipByDomain({runtime:{},buildings:[],nodes:{}});
   assert.equal(validateOwnershipSnapshot(snap).valid,true);
   assert.equal(snap.entryCount,0);
-  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(11).fill(0));
+  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(12).fill(0));
 });
 
 test("reconciliation reports domain counts and tracked quantity without mutating state", () => {
@@ -252,4 +252,22 @@ test("package stage is inferred from canonical packaged IDs when legacy stack me
   assert.equal(snap.domains.WAREHOUSE_STORAGE[0].packageStage, 2);
   assert.equal(snap.domains.PACKAGING[0].packageStage, 3);
   assert.equal(validateOwnershipSnapshot(snap).valid, true);
+});
+
+
+test("maintenance spare parts are audited in an independent owner domain",()=>{
+ const snap=snapshotOwnershipByDomain({
+  runtime:{itemStacks:[]},
+  buildings:[{
+   uid:"M-REPAIR-1",type:"smelter",status:"MAINTENANCE",
+   maintenanceJob:{materials:[
+    {itemID:"ironPlate",quantity:2,quality:97,purity:96,synthetic:false,sourceStackIDs:["IS-A"]},
+    {itemID:"bearing",quantity:1,quality:94,purity:93,synthetic:false,sourceStackIDs:["IS-B"]}
+   ]}
+  }]
+ });
+ assert.equal(snap.domains.MAINTENANCE_BUFFER.length,2);
+ assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.ironPlate,2);
+ assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.bearing,1);
+ assert.equal(validateOwnershipSnapshot(snap).valid,true);
 });
