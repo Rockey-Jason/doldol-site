@@ -56,15 +56,17 @@ jobs:
         run: node scripts/site-seo-build.mjs --check
       - name: Run repository-wide quality checks
         run: node scripts/site-quality-check.mjs
-      - name: Commit built ROCKEY files for branch-based Pages fallback
+      - name: Commit built ROCKEY files and canonical PWA icons for branch-based Pages
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add rockey
+          git add pwa-icons/rockeysite-icon-192.png pwa-icons/rockeysite-icon-512.png
+          git add pwa-icons/icon-192.png pwa-icons/icon-512.png
           if git diff --cached --quiet; then
-            echo "ROCKEY build output is already current"
+            echo "ROCKEY build output and canonical PWA icons are already current"
           else
-            git commit -m "Build ROCKEY static game assets"
+            git commit -m "Build ROCKEY assets and persist valid PWA icons"
             git push origin HEAD:main
           fi
       - name: Assemble Dori Site
@@ -73,6 +75,33 @@ jobs:
           rsync -a --exclude='.git' --exclude='rockey-client/node_modules' --exclude='rockey-server/node_modules' --exclude='_site' ./ _site/
           touch _site/.nojekyll
           node scripts/site-seo-build.mjs --root _site
+      - name: Verify all published PWA icon files in Pages artifact
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          root = Path("_site")
+          expected = {
+              "pwa-icons/rockeysite-icon-192.png": (192, 192),
+              "pwa-icons/rockeysite-icon-512.png": (512, 512),
+              "pwa-icons/icon-192.png": (192, 192),
+              "pwa-icons/icon-512.png": (512, 512),
+          }
+          for relative, dimensions in expected.items():
+              path = root / relative
+              if not path.is_file():
+                  raise SystemExit(f"Missing Pages PWA icon: {relative}")
+              with Image.open(path) as image:
+                  image.verify()
+              with Image.open(path) as image:
+                  image.load()
+                  if image.format != "PNG" or image.size != dimensions:
+                      raise SystemExit(
+                          f"Invalid Pages PWA icon {relative}: {image.format} {image.size}"
+                      )
+              print(f"Verified _site/{relative} ({dimensions[0]}x{dimensions[1]})")
+          PY
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
