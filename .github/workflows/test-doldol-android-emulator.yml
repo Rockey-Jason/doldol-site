@@ -93,6 +93,34 @@ jobs:
           test -s ../doldolsite-android.apk
           echo "Built APK from the exact checked-out source: $APK_PATH"
 
+      - name: Sign pull request APK with an ephemeral CI-only key
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          TEST_KEYSTORE="$RUNNER_TEMP/doldol-widget-ci-test.jks"
+          TEST_SIGNED_APK="$RUNNER_TEMP/doldolsite-android-ci-signed.apk"
+          keytool -genkeypair -noprompt \
+            -keystore "$TEST_KEYSTORE" \
+            -storetype JKS \
+            -storepass "widget-ci-only" \
+            -keypass "widget-ci-only" \
+            -alias "doldol-widget-ci" \
+            -dname "CN=Doldol Widget CI Test,O=Rockey" \
+            -keyalg RSA -keysize 2048 -validity 2
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER" || { echo "Android apksigner tool is missing." >&2; exit 1; }
+          "$APKSIGNER" sign \
+            --ks "$TEST_KEYSTORE" \
+            --ks-key-alias "doldol-widget-ci" \
+            --ks-pass pass:widget-ci-only \
+            --key-pass pass:widget-ci-only \
+            --out "$TEST_SIGNED_APK" \
+            doldolsite-android.apk
+          "$APKSIGNER" verify --verbose "$TEST_SIGNED_APK"
+          cp "$TEST_SIGNED_APK" doldolsite-android.apk
+          test -s doldolsite-android.apk
+          rm -f "$TEST_KEYSTORE" "$TEST_SIGNED_APK"
+
       - name: Download APK from the exact completed Android build
         if: github.event_name == 'workflow_run'
         uses: actions/download-artifact@v4
