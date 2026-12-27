@@ -1149,8 +1149,21 @@ function renderMachineDetails(){
  const powerStorageInfo=d?.batteryStorage?'<div class="machine-buffer"><span>축전 에너지</span><b>'+fmt(b.storedEnergyKJ||0)+' / '+fmt(d.batteryStorage.capacityKJ)+' kJ</b></div><div class="machine-buffer"><span>충전·방전 한도</span><b>'+fmt(d.batteryStorage.maxInputKW)+' / '+fmt(d.batteryStorage.maxOutputKW)+' kW</b></div>':"";
   const connectedFluidIDs=fluidNetworkSnapshot.connectorNetworks[String(b.uid)]?[fluidNetworkSnapshot.connectorNetworks[String(b.uid)]]:(fluidNetworkSnapshot.consumerNetworks[String(b.uid)]||[]);
   const connectedFluidNetworks=connectedFluidIDs.map(id=>fluidNetworkSnapshot.networks.find(network=>network.id===id)).filter(Boolean);
-  const needsRepair=Number(b.condition??b.durability??100)<99.999||["PAUSED_FAILURE","BROKEN"].includes(b.status),repairCost=needsRepair?machineRepairCost(b):0;
- const repairControl=needsRepair?'<div class="machine-buffer"><span>정비 비용</span><b>'+fmt(repairCost)+' D · 정비 후 내구도 100%</b></div><button class="action-button gold-button" id="machine-repair">설비 정비 · '+fmt(repairCost)+' D</button>':"";
+  const needsRepair=Number(b.condition??b.durability??100)<99.999||["PAUSED_FAILURE","BROKEN"].includes(b.status)||!!b.maintenanceJob;
+ const repairCost=needsRepair?machineRepairCost(b):0;
+ const machineMaintenancePlan=needsRepair?resolveMaintenancePlan(b):null;
+ const maintenanceWarehouseTotals=needsRepair?warehouseTotals(S):{};
+ const repairMissing=machineMaintenancePlan?Object.entries(machineMaintenancePlan.materials).map(([id,qty])=>({
+  id,qty,available:availableItemCount(S,id)+Math.max(0,Number(maintenanceWarehouseTotals[id])||0)
+ })).filter(row=>row.available<row.qty):[];
+ const repairCanStart=!!machineMaintenancePlan&&!b.maintenanceJob&&S.money>=repairCost&&!repairMissing.length;
+ const maintenanceJob=b.maintenanceJob||null;
+ const maintenanceProgress=maintenanceJob?clamp((Number(maintenanceJob.elapsedSeconds)||0)/Math.max(1,Number(maintenanceJob.durationSeconds)||1)*100,0,100):0;
+ const repairControl=maintenanceJob
+  ?'<section class="machine-maintenance-panel" aria-label="설비 정비 진행"><div class="machine-buffer"><span>정비 진행</span><b>'+Math.floor(maintenanceProgress)+'% · '+Math.ceil(Math.max(0,maintenanceJob.durationSeconds-maintenanceJob.elapsedSeconds))+'초 남음</b></div><div class="maintenance-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.floor(maintenanceProgress)+'"><i style="width:'+maintenanceProgress+'%"></i></div><div class="maintenance-parts-list">'+maintenanceJob.materials.map(row=>'<span>'+(RESOURCE[row.itemID]?.name||row.itemID)+' × '+fmt(row.quantity)+'</span>').join("")+'</div><small>설비는 정비가 끝날 때까지 생산과 자동화를 멈춥니다. 정비 부품은 완료 시 소모됩니다.</small></section>'
+  :needsRepair
+   ?'<section class="machine-maintenance-panel" aria-label="설비 정비 요구 사항"><div class="machine-buffer"><span>정비 비용</span><b>'+fmt(repairCost)+' D</b></div><div class="machine-buffer"><span>예상 정비 시간</span><b>'+machineMaintenancePlan.durationSeconds+'초 · '+({standard:"표준",utility:"유틸리티",heavy:"중장비"}[machineMaintenancePlan.tier]||"표준")+'</b></div><div class="maintenance-parts-list">'+Object.entries(machineMaintenancePlan.materials).map(([id,qty])=>'<span class="'+((availableItemCount(S,id)+Math.max(0,Number(maintenanceWarehouseTotals[id])||0)>=qty)?"ready":"missing")+'">'+(RESOURCE[id]?.name||id)+' · '+fmt(availableItemCount(S,id)+Math.max(0,Number(maintenanceWarehouseTotals[id])||0))+'/'+fmt(qty)+'</span>').join("")+'</div>'+(repairMissing.length?'<small class="maintenance-warning">부족 부품: '+repairMissing.map(row=>(RESOURCE[row.id]?.name||row.id)+' '+fmt(row.qty-row.available)+'개').join(" · ")+'</small>':"")+'<button class="action-button gold-button" id="machine-repair" '+(!repairCanStart?"disabled":"")+'>부품 확보 및 정비 시작</button><small>창고에 있는 부품은 먼저 인벤토리로 회수합니다. 정비 중인 설비는 작동하지 않습니다.</small></section>'
+   :"";
  const fluidNetworkInfo=connectedFluidNetworks.map(network=>'<div class="machine-buffer"><span>유체망 · '+network.id+'</span><b>'+(network.fluidID?(RESOURCE[network.fluidID]?.name||network.fluidID):"유체 미확정")+' · '+network.status+' · 파이프 '+network.pipeCount+'개 · 저장 '+Number(network.storedLiters||0).toFixed(1)+' L</b></div>').join("");
   const fluidSourceNode=b.type==="fluidPump"?tileNode(b.x,b.y):null;
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
@@ -1319,7 +1332,7 @@ function openBuildingManagement(b){
   if(b.type==="fusion"&&!S.fusionJob)buttons.push({label:"퓨전 시작",cls:"gold-button",action:()=>{startFusion();closeModal()}});
   if(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved")buttons.push({label:"퓨전 중단 · 원료 반환",cls:"secondary",action:()=>{abortFusionJob("사용자가 퓨전을 중단했습니다.");closeModal()}});
   if(b.type==="core")buttons.push({label:"인피니티 설치",cls:"gold-button",action:()=>{installCore(b);closeModal()}});
-  if(Number(b.condition??b.durability??100)<99.999||["PAUSED_FAILURE","BROKEN"].includes(b.status))buttons.push({label:"설비 정비 · "+fmt(machineRepairCost(b))+" D",cls:"gold-button",action:()=>{repairMachine(b);closeModal()}});
+  if((Number(b.condition??b.durability??100)<99.999||["PAUSED_FAILURE","BROKEN"].includes(b.status))&&!b.maintenanceJob)buttons.push({label:"부품 확보 및 정비 시작 · "+fmt(machineRepairCost(b))+" D",cls:"gold-button",action:()=>{repairMachine(b);closeModal()}});
   buttons.push({label:"방향 회전",cls:"secondary",action:()=>{b.dir=((b.dir||1)+1)%4;markDirty();renderMachineDetails();drawWorld();closeModal();openBuildingManagement(b)}});
   buttons.push({label:"시설 해체",cls:"danger",action:()=>{removeBuilding(b);closeModal()}});
  }
