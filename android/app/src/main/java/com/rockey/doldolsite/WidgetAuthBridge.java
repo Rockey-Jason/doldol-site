@@ -52,12 +52,16 @@ final class WidgetAuthBridge {
         String safeName = roomName == null ? "로키 캘린더" : roomName.trim();
         safeName = safeName.replaceAll("[\\p{Cntrl}]", "");
         if (safeName.length() > 48) safeName = safeName.substring(0, 48);
-        SharedPreferences prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        prefs.edit()
-                .putString("selected_room_id", roomId)
-                .putString("selected_room_name", safeName)
-                .apply();
-        WidgetWorkScheduler.enqueueNow(appContext);
+        long expectedRevision = WidgetSessionStore.getRevision(appContext);
+        if (WidgetSessionStore.read(appContext) == null) return;
+        boolean saved = WidgetSessionStore.publishIfCurrent(appContext, expectedRevision, () -> {
+            SharedPreferences prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            prefs.edit()
+                    .putString("selected_room_id", roomId)
+                    .putString("selected_room_name", safeName)
+                    .apply();
+        });
+        if (saved) WidgetWorkScheduler.enqueueNow(appContext);
     }
 
     static String selectedRoomId(Context context) {
