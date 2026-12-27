@@ -338,6 +338,15 @@ done
 
 [[ -n "$WEBAPK_PACKAGE" ]] || fail "Chrome's WebAPK package was not installed after approving the PWA install."
 echo "Installed WebAPK package: $WEBAPK_PACKAGE"
+adb shell pm path "$WEBAPK_PACKAGE" > "doldol-pwa-webapk-path-api$API_LEVEL.txt"
+grep -q "package:" "doldol-pwa-webapk-path-api$API_LEVEL.txt" || fail "The detected WebAPK package has no installed APK path."
+
+AFTER_PACKAGES="$(adb shell pm list packages | tr -d '\r')"
+NEW_PACKAGES="$(comm -13 <(printf '%s\n' "$BEFORE_PACKAGES" | sort) <(printf '%s\n' "$AFTER_PACKAGES" | sort) || true)"
+echo "$AFTER_PACKAGES" > "doldol-pwa-packages-api$API_LEVEL.txt"
+echo "--- Packages added by the install action ---"
+echo "$NEW_PACKAGES"
+grep -Fq "$WEBAPK_PACKAGE" <<<"$NEW_PACKAGES" || fail "The WebAPK package was not newly installed by this run."
 
 echo "[5/5] Launching the installed PWA independently of the Chrome tab"
 adb shell am force-stop com.android.chrome || true
