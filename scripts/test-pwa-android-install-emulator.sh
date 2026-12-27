@@ -458,7 +458,21 @@ for attempt in $(seq 1 60); do
   sleep 2
 done
 
-[[ -n "$WEBAPK_PACKAGE" ]] || fail "Chrome's WebAPK package was not installed after approving the PWA install."
+if [[ -z "$WEBAPK_PACKAGE" ]]; then
+  # Chrome may accept the install prompt but Android/Play services can fail to
+  # mint a WebAPK (for example when the emulator cannot reach Play endpoints).
+  # In that case Chrome can leave the launcher-owned "Add to home screen"
+  # confirmation open. Verify this fallback explicitly instead of failing
+  # before the launcher has a chance to confirm it.
+  dump_ui
+  if [[ "$(is_launcher_shortcut_sheet)" == "true" ]] && approve_launcher_shortcut_sheet; then
+    verify_launcher_shortcut_fallback
+    exit 0
+  fi
+  collect_chrome_install_diagnostics
+  fail "Chrome accepted the install prompt but no WebAPK package was created, and no verifiable home-screen shortcut fallback was available."
+fi
+
 echo "Installed WebAPK package: $WEBAPK_PACKAGE"
 adb shell pm path "$WEBAPK_PACKAGE" > "doldol-pwa-webapk-path-api$API_LEVEL.txt"
 grep -q "package:" "doldol-pwa-webapk-path-api$API_LEVEL.txt" || fail "The detected WebAPK package has no installed APK path."
