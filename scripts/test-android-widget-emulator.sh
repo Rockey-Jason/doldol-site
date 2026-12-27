@@ -69,9 +69,10 @@ tap_add_button() {
   local coordinates=""
   local expected=""
 
+  local provider=""
   case "$label" in
-    calendar) expected="로키 캘린더|Rockey Calendar" ;;
-    news) expected="돌이신문|Dori News" ;;
+    calendar) expected="로키 캘린더|Rockey Calendar"; provider="CalendarWidgetProvider" ;;
+    news) expected="돌이신문|Dori News"; provider="NewsWidgetProvider" ;;
     *) fail "Unknown widget approval target: $label" ;;
   esac
 
@@ -123,90 +124,26 @@ PY
         sleep 1
         adb shell input tap "$x" "$y"
 
-        # Require the matching widget preview/approval sheet to disappear.
-        # Re-tap the same fresh UI target if a launcher transition swallowed
-        # the first touch; do not silently assume the confirmation succeeded.
-        local dismissed="false"
-        for verify in $(seq 1 8); do
-          sleep 1
-          adb shell uiautomator dump /sdcard/doldol-widget-window.xml >/dev/null 2>&1 || true
-          adb pull /sdcard/doldol-widget-window.xml "$xml" >/dev/null 2>&1 || true
-          if [[ -s "$xml" ]]; then
-            local still_visible
-            still_visible="$(python3 - "$xml" "$expected" <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception:
-    raise SystemExit(1)
-expected = [part.strip().casefold() for part in sys.argv[2].split("|")]
-labels = " ".join(
-    ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
-    for node in root.iter("node")
-)
-has_target = any(token in labels for token in expected)
-has_add = any(
-    node.attrib.get("clickable") == "true" and (
-        (node.attrib.get("text") or "").strip().casefold() in {"add", "추가"} or
-        "add to home" in ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold() or
-        "홈 화면에 추가" in ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
-    )
-    for node in root.iter("node")
-)
-print("true" if has_target and has_add else "false")
-PY
-)"
-            if [[ "$still_visible" == "false" ]]; then
-              dismissed="true"
-              break
-            fi
-            echo "The $label confirmation is still visible after attempt $verify."
-            if [[ "$verify" == "3" || "$verify" == "6" ]]; then
-              coordinates="$(python3 - "$xml" "$expected" <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception:
-    raise SystemExit(0)
-expected = [part.strip().casefold() for part in sys.argv[2].split("|")]
-labels = " ".join(
-    ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
-    for node in root.iter("node")
-)
-if not any(token in labels for token in expected):
-    raise SystemExit(0)
-for node in root.iter("node"):
-    if node.attrib.get("clickable") != "true":
-        continue
-    text = (node.attrib.get("text") or "").strip().casefold()
-    desc = (node.attrib.get("content-desc") or "").strip().casefold()
-    if text in {"add", "추가"} or "add to home" in (text + " " + desc) or "홈 화면에 추가" in (text + " " + desc):
-        bounds = node.attrib.get("bounds", "")
-        try:
-            left_top, right_bottom = bounds.strip("[]").split("][")
-            x1, y1 = map(int, left_top.split(","))
-            x2, y2 = map(int, right_bottom.split(","))
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            raise SystemExit(0)
-        except Exception:
-            pass
-PY
-)"
-              if [[ -n "$coordinates" ]]; then
-                read -r rx ry <<<"$coordinates"
-                adb shell input tap "$rx" "$ry"
-              fi
-            fi
+        # Confirm the OS accepted the pin request by checking the authoritative
+        # AppWidgetService registry. Android 15 may keep a stale accessibility
+        # preview node visible after the launcher has already created the widget;
+        # treating that stale node as a failed approval caused false negatives.
+        # Never tap the Add control repeatedly: that can create duplicate widgets.
+        local pinned="false"
+        for verify in $(seq 1 15); do
+          local widget_dump
+          widget_dump="$(adb shell dumpsys appwidget)"
+          if awk '/^Widgets:/{capture=1} /^Hosts:/{capture=0} capture {print}' <<<"$widget_dump" | grep -Fq "$provider"; then
+            pinned="true"
+            break
           fi
+          sleep 1
         done
-
-        if [[ "$dismissed" == "true" ]]; then
-          echo "PASS: the $label system confirmation sheet closed."
+        if [[ "$pinned" == "true" ]]; then
+          echo "PASS: Android AppWidgetService confirms the $label widget was pinned ($provider)."
           return 0
         fi
-        echo "The $label approval sheet did not close; waiting for a fresh launcher state before retrying."
+        echo "The $label widget has not appeared in AppWidgetService yet; waiting for the launcher confirmation."
       fi
     fi
     sleep 1
