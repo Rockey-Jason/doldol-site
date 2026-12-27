@@ -211,7 +211,9 @@ async function testChromiumInstallPrompt() {
     await button.click();
     await page.waitForFunction(() =>
       window.__doriPwaPromptCalled === true &&
-      document.querySelector("#doriPwaInstallButton")?.hidden === true
+      document.querySelector("#doriPwaInstallButton")?.hidden === true &&
+      document.querySelector("#doriPwaInstallButton")?.dataset.installState === "accepted" &&
+      document.querySelector("#doriPwaInstallGuide")?.getAttribute("aria-hidden") === "true"
     );
     await context.close();
     console.log("PASS Chromium desktop: manifest, service worker, responsive install control and native-prompt acceptance handler.");
