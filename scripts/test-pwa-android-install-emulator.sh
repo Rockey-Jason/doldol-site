@@ -45,12 +45,14 @@ try:
 except Exception:
     raise SystemExit(0)
 
+parents = {child: parent for parent in root.iter() for child in parent}
 for node in root.iter("node"):
-    if node.attrib.get("clickable") != "true":
-        continue
     text = (node.attrib.get("text") or "").strip()
     desc = (node.attrib.get("content-desc") or "").strip()
     label = (text + " " + desc).casefold()
+    if not label.strip():
+        continue
+
     matched = False
     for pattern in patterns:
         if pattern.startswith("="):
@@ -60,16 +62,24 @@ for node in root.iter("node"):
             matched = pattern in label
         if matched:
             break
-    if matched:
-        bounds = node.attrib.get("bounds", "")
-        try:
-            left_top, right_bottom = bounds.strip("[]").split("][")
-            x1, y1 = map(int, left_top.split(","))
-            x2, y2 = map(int, right_bottom.split(","))
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-            raise SystemExit(0)
-        except Exception:
-            pass
+    if not matched:
+        continue
+
+    # Android Compose/Chrome menus often expose the label on a child TextView
+    # while the clickable hit target belongs to a parent container.
+    target = node
+    while target is not None:
+        if target.attrib.get("clickable") == "true":
+            bounds = target.attrib.get("bounds", "")
+            try:
+                left_top, right_bottom = bounds.strip("[]").split("][")
+                x1, y1 = map(int, left_top.split(","))
+                x2, y2 = map(int, right_bottom.split(","))
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                raise SystemExit(0)
+            except Exception:
+                pass
+        target = parents.get(target)
 PY
 }
 
@@ -103,8 +113,30 @@ tap_required() {
     fi
     sleep 2
   done
+  dump_ui
   echo "Could not find clickable control matching: $label"
-  return 1
+  echo "--- Visible Android menu labels ---"
+  python3 - "$UI_XML" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception as exc:
+    print(f"Could not parse UI hierarchy: {exc}")
+    raise SystemExit(0)
+for node in root.iter("node"):
+    text = (node.attrib.get("text") or "").strip()
+    desc = (node.attrib.get("content-desc") or "").strip()
+    if text or desc:
+        print({
+            "text": text,
+            "contentDescription": desc,
+            "clickable": node.attrib.get("clickable"),
+            "resourceId": node.attrib.get("resource-id"),
+            "bounds": node.attrib.get("bounds")
+        })
+PY
+  fail "Android Chrome did not expose a clickable menu item matching: $label"
 }
 
 dismiss_chrome_notifications_prompt() {
@@ -237,14 +269,14 @@ echo "[3/5] Opening Chrome's native install menu"
 # Use Chrome's own install entry instead of the website's manual-help fallback.
 # This exercises Android Chrome's real installability decision and native UI.
 tap_required "Customize and control Google Chrome|More options|더보기"
-tap_required "Install app|Install this app|앱 설치"
+tap_required "Install app|Install this app|Add to Home screen|홈 화면에 추가|앱 설치"
 sleep 3
 
 echo "[4/5] Approving Chrome's real operating-system PWA install sheet"
 INSTALL_BUTTON=""
 for attempt in $(seq 1 20); do
   dump_ui
-  INSTALL_BUTTON="$(find_clickable "=Install|=설치")"
+  INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add|=추가")"
   if [[ -n "$INSTALL_BUTTON" ]]; then
     break
   fi
