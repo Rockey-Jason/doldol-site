@@ -50,6 +50,7 @@ assert.ok(appGradle.includes("applicationIdSuffix '.debug'"));
 assert.ok(sessionStore.includes("AndroidKeyStore"));
 assert.ok(sessionStore.includes("AES/GCM/NoPadding"));
 assert.ok(sessionStore.includes("SESSION_REVISION"));
+assert.ok(sessionStore.includes("clearAndRun"));
 assert.ok(sessionStore.includes("publishIfCurrent"));
 assert.ok(sessionStore.includes("saveRefreshedSession"));
 assert.ok(appGradle.includes("androidx.webkit:webkit:1.15.0"));
@@ -63,6 +64,7 @@ assert.doesNotMatch(bridge, /@JavascriptInterface|android\.webkit\.JavascriptInt
 assert.ok(bridge.includes("rawSession.length() > 32768"));
 assert.ok(bridge.includes("accessToken.length() > 8192"));
 assert.ok(bridge.includes("WidgetUiUpdater.showSignedOut(appContext)"));
+assert.ok(bridge.includes("clearAndRun(appContext"));
 assert.ok(bridge.includes('remove("selected_room_id")'));
 assert.ok(bridge.includes('remove("selected_room_name")'));
 assert.ok(bridge.includes("WidgetSessionStore.publishIfCurrent(context, expectedSessionRevision"));
