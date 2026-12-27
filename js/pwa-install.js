@@ -50,7 +50,7 @@
     const style = document.createElement("style");
     style.id = "doriPwaInstallStyles";
     style.textContent = `
-      .dori-install-actions{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
+      .dori-install-actions{position:fixed;z-index:10019;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:calc(100vw - 28px);padding:7px;border:1px solid rgba(229,200,121,.2);border-radius:14px;background:rgba(5,14,29,.94);box-shadow:0 10px 34px rgba(0,0,0,.32);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .dori-install-actions [hidden]{display:none!important}
       .dori-install-action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid rgba(229,200,121,.38);border-radius:10px;background:linear-gradient(145deg,rgba(229,200,121,.16),rgba(125,96,42,.12));color:#f1dda2;font:400 12px sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
       .dori-install-action:hover{border-color:rgba(242,217,155,.72);background:rgba(125,96,42,.25);transform:translateY(-1px)}
@@ -71,8 +71,7 @@
 
   function init() {
     if (isNativeAndroidApp()) return;
-    const auth = document.querySelector(".인증영역");
-    if (!auth || document.getElementById("doriPwaInstallActions")) return;
+    if (document.getElementById("doriPwaInstallActions")) return;
     addStyles();
 
     const actions = document.createElement("div");
@@ -96,7 +95,10 @@
     widgetButton.hidden = !isAndroidBrowser();
     if (isAndroidBrowser()) actions.appendChild(widgetButton);
 
-    auth.insertBefore(actions, auth.firstChild);
+    // Keep install actions outside login/landing containers: those regions can
+    // be hidden or replaced while authentication state is resolving. A fixed,
+    // safe-area-aware launcher remains reachable on both desktop and mobile.
+    document.body.appendChild(actions);
 
     const guide = document.createElement("div");
     guide.id = "doriPwaInstallGuide";
@@ -111,6 +113,15 @@
 
     let installPrompt = null;
     let promptInProgress = false;
+    let androidFallbackUrl = ANDROID_PENDING_URL;
+    if (isAndroidBrowser()) {
+      // Resolve the approved store fallback before a tap. The intent navigation
+      // itself must happen synchronously in the click handler to preserve the
+      // browser user-activation required by Android intent URLs.
+      getAndroidInstallFallbackUrl().then((url) => {
+        androidFallbackUrl = url;
+      }).catch(() => {});
+    }
     const isPwaInstalled = () => isStandalone();
 
     function showInstallGuide() {
@@ -209,9 +220,8 @@
       showInstallGuide();
     });
 
-    widgetButton.addEventListener("click", async () => {
-      const fallbackUrl = await getAndroidInstallFallbackUrl();
-      openNativeWidgetApp(fallbackUrl);
+    widgetButton.addEventListener("click", () => {
+      openNativeWidgetApp(androidFallbackUrl);
     });
   }
 
