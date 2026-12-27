@@ -9,7 +9,7 @@
   const ANDROID_APP_ID = "com.rockey.doldolsite";
   const ANDROID_PLAY_STORE_URL =
     "https://play.google.com/store/apps/details?id=" + ANDROID_APP_ID;
-  const ANDROID_APK_URL = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.0/doldolsite-android.apk";
+  const ANDROID_APK_URL = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
 
 
   function openNativeWidgetApp(fallbackUrl) {
