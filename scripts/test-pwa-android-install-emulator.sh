@@ -147,6 +147,9 @@ done
 
 if [[ -n "$PWA_BUTTON" ]]; then
   echo "The real beforeinstallprompt event reached the production install control."
+  read -r px py <<<"$PWA_BUTTON"
+  adb shell input tap "$px" "$py"
+  sleep 6
 else
   echo "No beforeinstallprompt label appeared; using Chrome's official install menu fallback."
   PWA_BUTTON="$(find_clickable "=앱 설치")"
