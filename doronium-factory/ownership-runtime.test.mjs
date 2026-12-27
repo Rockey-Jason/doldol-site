@@ -227,3 +227,29 @@ test("ownership validator detects per-domain item total tampering", () => {
   assert.equal(result.valid, false);
   assert.ok(result.errors.includes("ownership-domain-item-total-mismatch:INVENTORY:ironPlate"));
 });
+
+
+test("package stage is inferred from canonical packaged IDs when legacy stack metadata is absent", () => {
+  const snap = snapshotOwnershipByDomain({
+    runtime: {
+      itemStacks: [
+        { runtimeID: "PACK-1", itemID: "pack1_coal", quantity: 2, quality: 94, purity: 93 },
+        { runtimeID: "PACK-3", itemID: "pack3_ironPlate", quantity: 1, quality: 97, purity: 96 }
+      ]
+    },
+    warehouseStorage: {
+      schemaVersion: 1,
+      warehouses: {
+        "W-PACK": {
+          warehouseID: "W-PACK",
+          stacks: [{ stackID: "WH-PACK-2", itemID: "pack2_circuit", quantity: 4, quality: 91, purity: 90 }]
+        }
+      }
+    },
+    buildings: [{ uid: "PACKAGING-OUTPUT", output: { id: "pack3_coal", qty: 1, meta: { quality: 98, purity: 97 } } }]
+  });
+  assert.deepEqual(snap.domains.INVENTORY.map(row => row.packageStage), [1, 3]);
+  assert.equal(snap.domains.WAREHOUSE_STORAGE[0].packageStage, 2);
+  assert.equal(snap.domains.PACKAGING[0].packageStage, 3);
+  assert.equal(validateOwnershipSnapshot(snap).valid, true);
+});
