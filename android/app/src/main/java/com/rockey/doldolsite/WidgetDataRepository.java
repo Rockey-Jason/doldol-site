@@ -76,9 +76,9 @@ final class WidgetDataRepository {
         boolean signedIn;
     }
 
-    static Snapshot load(Context context) throws IOException {
+    static Snapshot load(Context context, long expectedSessionRevision) throws IOException {
         Snapshot snapshot = new Snapshot();
-        JSONObject session = readAndRefreshSession(context);
+        JSONObject session = readAndRefreshSession(context, expectedSessionRevision);
         if (session == null) {
             snapshot.calendarMessage = "돌이사이트 앱에서 로그인해 주세요.";
             snapshot.newsMessage = "로그인 후 최신 기사를 확인할 수 있어요.";
@@ -100,11 +100,16 @@ final class WidgetDataRepository {
             JSONObject room = chooseRoom(context, rooms);
             snapshot.roomName = room.optString("name", "ROCKEY CALENDAR");
             String roomId = room.optString("id", "");
-            saveRoomName(context, roomId, snapshot.roomName);
-            snapshot.events.addAll(loadMonthEvents(roomId, session));
-            snapshot.calendarMessage = snapshot.events.isEmpty()
-                    ? "이번 달에 등록된 일정이 없어요."
-                    : "";
+            saveRoomName(context, roomId, snapshot.roomName, expectedSessionRevision);
+            try {
+                snapshot.events.addAll(loadMonthEvents(roomId, session));
+                snapshot.calendarMessage = snapshot.events.isEmpty()
+                        ? "이번 달에 등록된 일정이 없어요."
+                        : "";
+            } catch (IOException exception) {
+                snapshot.calendarMessage =
+                        "캘린더를 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요.";
+            }
         }
 
         try {
@@ -134,7 +139,7 @@ final class WidgetDataRepository {
             snapshot.newsMessage = "기사를 불러오지 못했어요. 눌러서 다시 확인해 주세요.";
         }
 
-        snapshot.refreshedLabel = "방금 업데이트";
+        snapshot.refreshedLabel = formatDate(new Date(), "M/d a h:mm") + " 업데이트";
         return snapshot;
     }
 
@@ -152,14 +157,28 @@ final class WidgetDataRepository {
         return selected != null ? selected : (first == null ? new JSONObject() : first);
     }
 
-    private static void saveRoomName(Context context, String roomId, String roomName) {
+    private static void saveRoomName(
+            Context context,
+            String roomId,
+            String roomName,
+            long expectedSessionRevision
+    ) {
         if (roomId == null || roomId.isEmpty()) return;
         if (!roomId.equals(WidgetAuthBridge.selectedRoomId(context))) {
-            WidgetAuthBridge.saveSelectedRoom(context, roomId, roomName);
+            WidgetAuthBridge.saveSelectedRoom(
+                    context,
+                    roomId,
+                    roomName,
+                    expectedSessionRevision
+            );
         }
     }
 
-    private static JSONObject readAndRefreshSession(Context context) throws IOException {
+    private static JSONObject readAndRefreshSession(
+            Context context,
+            long expectedSessionRevision
+    ) throws IOException {
+        if (WidgetSessionStore.getRevision(context) != expectedSessionRevision) return null;
         String raw = WidgetSessionStore.read(context);
         if (raw == null) return null;
         JSONObject session;
@@ -200,7 +219,13 @@ final class WidgetDataRepository {
             if (!refreshed.has("user") && session.has("user")) {
                 refreshed.put("user", session.optJSONObject("user"));
             }
-            WidgetSessionStore.save(context, refreshed.toString());
+            if (!WidgetSessionStore.saveRefreshedSession(
+                    context,
+                    refreshed.toString(),
+                    expectedSessionRevision
+            )) {
+                return null;
+            }
             return refreshed;
         } catch (ApiException exception) {
             if (exception.statusCode == 400 || exception.statusCode == 401) {

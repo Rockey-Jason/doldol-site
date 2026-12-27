@@ -1,7 +1,5 @@
 package com.rockey.doldolsite;
 
-import android.appwidget.AppWidgetManager;
-import android.content.ComponentName;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
@@ -19,19 +17,46 @@ public final class WidgetRefreshWorker extends Worker {
     @Override
     public Result doWork() {
         Context context = getApplicationContext();
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] calendarIds = manager.getAppWidgetIds(new ComponentName(context, CalendarWidgetProvider.class));
-        int[] newsIds = manager.getAppWidgetIds(new ComponentName(context, NewsWidgetProvider.class));
-        if (calendarIds.length == 0 && newsIds.length == 0) return Result.success();
+        long sessionRevision = WidgetSessionStore.getRevision(context);
 
         try {
-            WidgetDataRepository.Snapshot snapshot = WidgetDataRepository.load(context);
-            CalendarWidgetProvider.updateAll(context, calendarIds, snapshot);
-            NewsWidgetProvider.updateAll(context, newsIds, snapshot);
+            WidgetDataRepository.Snapshot snapshot = WidgetDataRepository.load(context, sessionRevision);
+            boolean published = WidgetSessionStore.publishIfCurrent(
+                    context,
+                    sessionRevision,
+                    () -> WidgetUiUpdater.updateAll(context, snapshot)
+            );
+            if (!published) {
+                // Login/logout changed while the request was in flight. Never render
+                // the old response; redraw the current auth state and queue one fresh pass.
+                WidgetUiUpdater.showCurrentState(context);
+            }
             return Result.success();
         } catch (IOException exception) {
+            boolean published = WidgetSessionStore.publishIfCurrent(
+                    context,
+                    sessionRevision,
+                    () -> WidgetUiUpdater.updateAll(
+                            context,
+                            WidgetUiUpdater.failureSnapshot(context)
+                    )
+            );
+            if (!published) {
+                WidgetUiUpdater.showCurrentState(context);
+            }
             return Result.retry();
         } catch (RuntimeException exception) {
+            boolean published = WidgetSessionStore.publishIfCurrent(
+                    context,
+                    sessionRevision,
+                    () -> WidgetUiUpdater.updateAll(
+                            context,
+                            WidgetUiUpdater.failureSnapshot(context)
+                    )
+            );
+            if (!published) {
+                WidgetUiUpdater.showCurrentState(context);
+            }
             return Result.failure();
         }
     }

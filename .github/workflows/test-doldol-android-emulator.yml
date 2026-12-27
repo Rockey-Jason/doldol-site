@@ -6,11 +6,22 @@ on:
     paths:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
+      - "scripts/validate-android-widgets.mjs"
+      - "android/**"
+      - "js/rockey-shared-calendar.js"
+      - "readingrockeynews.html"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - security/android-safe-install-and-webview-bridge
+      - fix/android-widget-reliability
     paths:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
+      - "scripts/validate-android-widgets.mjs"
+      - "android/**"
+      - "js/rockey-shared-calendar.js"
+      - "readingrockeynews.html"
   workflow_run:
     workflows: ["Build Doldol Android App"]
     types: [completed]
@@ -19,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: doldol-android-widget-emulator-${{ github.event.workflow_run.head_sha || github.sha }}
@@ -37,7 +49,9 @@ jobs:
         run: bash -n scripts/test-android-widget-emulator.sh
 
   runtime-widget-test:
-    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    # Run the full device test for PRs using an unsigned release-variant APK,
+    # and after successful main builds using the exact signed APK artifact.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -52,19 +66,80 @@ jobs:
       - name: Check out the tested source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Download the signed production APK
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Set up JDK for pull request and manual runtime tests
+        if: github.event_name != 'workflow_run'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle for pull request and manual runtime tests
+        if: github.event_name != 'workflow_run'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build release-variant APK from the exact pull request source
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        working-directory: android
         run: |
           set -euo pipefail
-          VERSION_NAME=$(sed -nE "s/^[[:space:]]*versionName '([^']+)'.*/\\1/p" android/app/build.gradle | head -n 1)
-          test -n "$VERSION_NAME"
-          gh release download "android-v$VERSION_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "doldolsite-android.apk" \
-            --dir .
+          bash ../.github/scripts/run-gradle-task.sh :app:assembleRelease
+          APK_PATH=$(find app/build/outputs/apk/release -maxdepth 1 -type f -name 'app-release*.apk' -print -quit)
+          test -n "$APK_PATH" || { echo "Release-variant APK missing from Gradle output." >&2; exit 1; }
+          cp "$APK_PATH" ../doldolsite-android.apk
+          test -s ../doldolsite-android.apk
+          echo "Built APK from the exact checked-out source: $APK_PATH"
+
+      - name: Sign pull request APK with an ephemeral CI-only key
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          TEST_KEYSTORE="$RUNNER_TEMP/doldol-widget-ci-test.jks"
+          TEST_SIGNED_APK="$RUNNER_TEMP/doldolsite-android-ci-signed.apk"
+          keytool -genkeypair -noprompt \
+            -keystore "$TEST_KEYSTORE" \
+            -storetype JKS \
+            -storepass "widget-ci-only" \
+            -keypass "widget-ci-only" \
+            -alias "doldol-widget-ci" \
+            -dname "CN=Doldol Widget CI Test,O=Rockey" \
+            -keyalg RSA -keysize 2048 -validity 2
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER" || { echo "Android apksigner tool is missing." >&2; exit 1; }
+          "$APKSIGNER" sign \
+            --ks "$TEST_KEYSTORE" \
+            --ks-key-alias "doldol-widget-ci" \
+            --ks-pass pass:widget-ci-only \
+            --key-pass pass:widget-ci-only \
+            --out "$TEST_SIGNED_APK" \
+            doldolsite-android.apk
+          "$APKSIGNER" verify --verbose "$TEST_SIGNED_APK"
+          cp "$TEST_SIGNED_APK" doldolsite-android.apk
+          test -s doldolsite-android.apk
+          rm -f "$TEST_KEYSTORE" "$TEST_SIGNED_APK"
+
+      - name: Download APK from the exact completed Android build
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: doldolsite-android
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: android-test-artifacts
+
+      - name: Select the signed APK from the tested build
+        if: github.event_name == 'workflow_run'
+        run: |
+          set -euo pipefail
+          APK_PATH=$(find android-test-artifacts -type f -path '*/apk/release/app-release.apk' -print -quit)
+          SIGNATURE_REPORT=$(find android-test-artifacts -type f -name 'apk-signature-verification.txt' -print -quit)
+          test -n "$APK_PATH" || { echo "Signed release APK missing from build artifact." >&2; exit 1; }
+          test -n "$SIGNATURE_REPORT" || { echo "APK signature verification report missing." >&2; exit 1; }
+          mkdir -p .
+          cp "$APK_PATH" doldolsite-android.apk
           test -s doldolsite-android.apk
 
       - name: Validate Android widget test script syntax

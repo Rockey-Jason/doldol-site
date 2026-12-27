@@ -19,6 +19,7 @@ import javax.crypto.spec.GCMParameterSpec;
 final class WidgetSessionStore {
     private static final String PREFS = "dori_widget_secure";
     private static final String VALUE = "encrypted_session_v1";
+    private static final String SESSION_REVISION = "session_revision";
     private static final String KEY_ALIAS = "dori_widget_session_aes_v1";
     private static final String ANDROID_KEYSTORE = "AndroidKeyStore";
     private static final int IV_LENGTH = 12;
@@ -26,9 +27,23 @@ final class WidgetSessionStore {
     private WidgetSessionStore() {}
 
     static synchronized void save(Context context, String sessionJson) {
+        saveInternal(context, sessionJson, true);
+    }
+
+    /** Stores a token refresh only while the originating session is still current. */
+    static synchronized boolean saveRefreshedSession(
+            Context context,
+            String sessionJson,
+            long expectedRevision
+    ) {
+        if (getRevision(context) != expectedRevision) return false;
+        return saveInternal(context, sessionJson, false);
+    }
+
+    private static boolean saveInternal(Context context, String sessionJson, boolean advanceRevision) {
         if (sessionJson == null || sessionJson.trim().isEmpty()) {
             clear(context);
-            return;
+            return false;
         }
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -38,10 +53,34 @@ final class WidgetSessionStore {
             output.write(cipher.getIV());
             output.write(encrypted);
             String encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP);
-            prefs(context).edit().putString(VALUE, encoded).apply();
+            SharedPreferences preferences = prefs(context);
+            SharedPreferences.Editor editor = preferences.edit().putString(VALUE, encoded);
+            if (advanceRevision) {
+                editor.putLong(SESSION_REVISION, preferences.getLong(SESSION_REVISION, 0L) + 1L);
+            }
+            return editor.commit();
         } catch (Exception ignored) {
             clear(context);
+            return false;
         }
+    }
+
+    static synchronized long getRevision(Context context) {
+        return prefs(context).getLong(SESSION_REVISION, 0L);
+    }
+
+    /**
+     * Serializes widget publication with login/logout changes. A worker started
+     * before logout cannot overwrite the signed-out widgets after logout.
+     */
+    static synchronized boolean publishIfCurrent(
+            Context context,
+            long expectedRevision,
+            Runnable publication
+    ) {
+        if (getRevision(context) != expectedRevision) return false;
+        publication.run();
+        return true;
     }
 
     static synchronized String read(Context context) {
@@ -68,7 +107,21 @@ final class WidgetSessionStore {
     }
 
     static synchronized void clear(Context context) {
-        prefs(context).edit().remove(VALUE).apply();
+        SharedPreferences preferences = prefs(context);
+        preferences.edit()
+                .remove(VALUE)
+                .putLong(SESSION_REVISION, preferences.getLong(SESSION_REVISION, 0L) + 1L)
+                .commit();
+    }
+
+    /** Atomically invalidates the old session and applies its redacted UI. */
+    static synchronized void clearAndRun(Context context, Runnable action) {
+        SharedPreferences preferences = prefs(context);
+        preferences.edit()
+                .remove(VALUE)
+                .putLong(SESSION_REVISION, preferences.getLong(SESSION_REVISION, 0L) + 1L)
+                .commit();
+        action.run();
     }
 
     private static SharedPreferences prefs(Context context) {
