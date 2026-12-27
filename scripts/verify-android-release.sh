@@ -21,11 +21,14 @@ test -x "$APKSIGNER" || { echo "Android apksigner tool was not found." >&2; exit
 "$APKSIGNER" verify --verbose --print-certs "$APK_PATH" > "$OUTPUT_DIR/apk-signature-verification.txt" 2>&1
 grep -q '^Verifies$' "$OUTPUT_DIR/apk-signature-verification.txt" || { cat "$OUTPUT_DIR/apk-signature-verification.txt"; echo "APK signature verification did not report Verifies." >&2; exit 1; }
 
-APK_CERT_SHA256="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: *([0-9A-Fa-f:]+).*/\1/p' "$OUTPUT_DIR/apk-signature-verification.txt" | head -n 1)"
-KEYSTORE_CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | sed -nE 's/^[[:space:]]*SHA256: *([0-9A-Fa-f:]+).*/\1/p' | head -n 1)"
-normalize_fingerprint() { printf '%s' "$1" | tr -d ' :' | tr '[:upper:]' '[:lower:]'; }
-test -n "$APK_CERT_SHA256" || { echo "Could not read the APK signer certificate fingerprint." >&2; exit 1; }
-test -n "$KEYSTORE_CERT_SHA256" || { echo "Could not read the release keystore certificate fingerprint." >&2; exit 1; }
+APK_CERT_SHA256="$(grep -iE 'certificate[[:space:]]+SHA-?256[[:space:]]+digest:' "$OUTPUT_DIR/apk-signature-verification.txt" | sed -E 's/.*digest:[[:space:]]*//' | tr -cd '[:xdigit:]' | head -c 64)"
+KEYSTORE_CERT_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | awk -F'SHA256: ' '/SHA256:/{print $2; exit}' | tr -cd '[:xdigit:]') "
+KEYSTORE_CERT_SHA256="${KEYSTORE_CERT_SHA256% }"
+normalize_fingerprint() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+echo "APK signer certificate SHA-256: $APK_CERT_SHA256"
+echo "Release keystore certificate SHA-256: $KEYSTORE_CERT_SHA256"
+test "${#APK_CERT_SHA256}" -eq 64 && [[ "$APK_CERT_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || { echo "Could not parse a 64-character APK signer certificate SHA-256 digest. Full apksigner output follows:" >&2; cat "$OUTPUT_DIR/apk-signature-verification.txt" >&2; exit 1; }
+test "${#KEYSTORE_CERT_SHA256}" -eq 64 && [[ "$KEYSTORE_CERT_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || { echo "Could not parse a 64-character release keystore certificate SHA-256 digest." >&2; exit 1; }
 test "$(normalize_fingerprint "$APK_CERT_SHA256")" = "$(normalize_fingerprint "$KEYSTORE_CERT_SHA256")" || { echo "APK signer certificate does not match the configured release keystore." >&2; exit 1; }
 
 jarsigner -verify "$AAB_PATH" > "$OUTPUT_DIR/aab-signature-verification.txt" 2>&1 || { cat "$OUTPUT_DIR/aab-signature-verification.txt"; echo "AAB signature verification failed." >&2; exit 1; }
