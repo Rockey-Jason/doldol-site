@@ -151,6 +151,11 @@ PY
     echo "Dismissing Chrome's optional notifications onboarding dialog at $x,$y."
     adb shell input tap "$x" "$y"
     sleep 3
+    dump_ui
+    if grep -Fq "Chrome notifications make things easier" "$UI_XML"; then
+      fail "Chrome notifications onboarding dialog remained open after the targeted dismissal."
+    fi
+    echo "PASS: Chrome notifications onboarding dialog closed."
     return 0
   fi
   echo "Chrome notifications onboarding dialog not present."
