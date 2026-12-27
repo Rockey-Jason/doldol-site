@@ -15,6 +15,8 @@ fail() {
   adb shell dumpsys appwidget > "doldol-appwidget-api${API_LEVEL}.txt" || true
   adb shell dumpsys package "$PACKAGE" > "doldol-package-api${API_LEVEL}.txt" || true
   adb shell dumpsys activity activities > "doldol-activity-api${API_LEVEL}.txt" || true
+  adb shell uiautomator dump /sdcard/doldol-widget-failure-ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/doldol-widget-failure-ui.xml "doldol-widget-failure-ui-api${API_LEVEL}.xml" >/dev/null 2>&1 || true
   adb exec-out screencap -p > "doldol-widget-failure-api${API_LEVEL}.png" || true
   echo "--- Relevant Android logcat ---"
   grep -Ei "WidgetPin|AndroidRuntime|FATAL EXCEPTION|AppWidget|Launcher|ActivityTaskManager|SecurityException|IllegalStateException" "doldol-logcat-api${API_LEVEL}.txt" | tail -120 || true
@@ -64,11 +66,22 @@ tap_add_button() {
   local label="$1"
   local xml="/tmp/doldol-widget-window.xml"
   local coordinates=""
+  local expected=""
+
+  case "$label" in
+    calendar) expected="로키 캘린더|Rockey Calendar" ;;
+    news) expected="돌이신문|Dori News" ;;
+    *) fail "Unknown widget approval target: $label" ;;
+  esac
+
+  # The Android 15 launcher can animate the second pin sheet after the first
+  # callback. Match the expected widget identity, not just a generic Add button,
+  # so a stale Calendar dialog can never be mistaken for the News dialog.
   for attempt in $(seq 1 45); do
     adb shell uiautomator dump /sdcard/doldol-widget-window.xml >/dev/null 2>&1 || true
     adb pull /sdcard/doldol-widget-window.xml "$xml" >/dev/null 2>&1 || true
     if [[ -s "$xml" ]]; then
-      coordinates="$(python3 - "$xml" <<'PY'
+      coordinates="$(python3 - "$xml" "$expected" <<'PY'
 import sys
 import xml.etree.ElementTree as ET
 
@@ -77,11 +90,19 @@ try:
 except Exception:
     raise SystemExit(0)
 
+expected = [part.strip().casefold() for part in sys.argv[2].split("|")]
+all_labels = " ".join(
+    ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
+    for node in root.iter("node")
+)
+if not any(token in all_labels for token in expected):
+    raise SystemExit(0)
+
 for node in root.iter("node"):
     if node.attrib.get("clickable") != "true":
         continue
-    text = (node.attrib.get("text") or "").strip().lower()
-    desc = (node.attrib.get("content-desc") or "").strip().lower()
+    text = (node.attrib.get("text") or "").strip().casefold()
+    desc = (node.attrib.get("content-desc") or "").strip().casefold()
     label = text + " " + desc
     if text in {"add", "추가"} or "add to home" in label or "홈 화면에 추가" in label:
         bounds = node.attrib.get("bounds", "")
@@ -97,18 +118,104 @@ PY
 )"
       if [[ -n "$coordinates" ]]; then
         read -r x y <<<"$coordinates"
-        echo "Found launcher approval button at $x,$y ($label)."
+        echo "Found $label-specific launcher approval button at $x,$y."
+        sleep 1
         adb shell input tap "$x" "$y"
-        sleep 4
-        return 0
+
+        # Require the matching widget preview/approval sheet to disappear.
+        # Re-tap the same fresh UI target if a launcher transition swallowed
+        # the first touch; do not silently assume the confirmation succeeded.
+        local dismissed="false"
+        for verify in $(seq 1 8); do
+          sleep 1
+          adb shell uiautomator dump /sdcard/doldol-widget-window.xml >/dev/null 2>&1 || true
+          adb pull /sdcard/doldol-widget-window.xml "$xml" >/dev/null 2>&1 || true
+          if [[ -s "$xml" ]]; then
+            local still_visible
+            still_visible="$(python3 - "$xml" "$expected" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    raise SystemExit(1)
+expected = [part.strip().casefold() for part in sys.argv[2].split("|")]
+labels = " ".join(
+    ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
+    for node in root.iter("node")
+)
+has_target = any(token in labels for token in expected)
+has_add = any(
+    node.attrib.get("clickable") == "true" and (
+        (node.attrib.get("text") or "").strip().casefold() in {"add", "추가"} or
+        "add to home" in ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold() or
+        "홈 화면에 추가" in ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
+    )
+    for node in root.iter("node")
+)
+print("true" if has_target and has_add else "false")
+PY
+)"
+            if [[ "$still_visible" == "false" ]]; then
+              dismissed="true"
+              break
+            fi
+            echo "The $label confirmation is still visible after attempt $verify."
+            if [[ "$verify" == "3" || "$verify" == "6" ]]; then
+              coordinates="$(python3 - "$xml" "$expected" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    raise SystemExit(0)
+expected = [part.strip().casefold() for part in sys.argv[2].split("|")]
+labels = " ".join(
+    ((node.attrib.get("text") or "") + " " + (node.attrib.get("content-desc") or "")).casefold()
+    for node in root.iter("node")
+)
+if not any(token in labels for token in expected):
+    raise SystemExit(0)
+for node in root.iter("node"):
+    if node.attrib.get("clickable") != "true":
+        continue
+    text = (node.attrib.get("text") or "").strip().casefold()
+    desc = (node.attrib.get("content-desc") or "").strip().casefold()
+    if text in {"add", "추가"} or "add to home" in (text + " " + desc) or "홈 화면에 추가" in (text + " " + desc):
+        bounds = node.attrib.get("bounds", "")
+        try:
+            left_top, right_bottom = bounds.strip("[]").split("][")
+            x1, y1 = map(int, left_top.split(","))
+            x2, y2 = map(int, right_bottom.split(","))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            raise SystemExit(0)
+        except Exception:
+            pass
+PY
+)"
+              if [[ -n "$coordinates" ]]; then
+                read -r rx ry <<<"$coordinates"
+                adb shell input tap "$rx" "$ry"
+              fi
+            fi
+          fi
+        done
+
+        if [[ "$dismissed" == "true" ]]; then
+          echo "PASS: the $label system confirmation sheet closed."
+          return 0
+        fi
+        echo "The $label approval sheet did not close; waiting for a fresh launcher state before retrying."
       fi
     fi
     sleep 1
   done
-  echo "Last launcher UI hierarchy:"
+
+  echo "Last launcher UI hierarchy for $label:"
   cat "$xml" 2>/dev/null || true
-  fail "System approval button for $label did not appear."
+  fail "System approval for $label was shown but could not be confirmed."
 }
+
 
 tap_add_button "calendar"
 
@@ -116,9 +223,19 @@ echo "[5/7] Approving the second system widget pin request (Dori News)"
 tap_add_button "news"
 
 echo "[6/7] Verifying both widgets were actually pinned by the launcher"
-WIDGET_DUMP="$(adb shell dumpsys appwidget)"
+WIDGET_DUMP=""
+PINNED_WIDGETS=""
+for attempt in $(seq 1 15); do
+  WIDGET_DUMP="$(adb shell dumpsys appwidget)"
+  PINNED_WIDGETS="$(awk '/^Widgets:/{capture=1} /^Hosts:/{capture=0} capture {print}' <<<"$WIDGET_DUMP")"
+  if grep -q "provider=ProviderId.*CalendarWidgetProvider" <<<"$PINNED_WIDGETS" &&
+     grep -q "provider=ProviderId.*NewsWidgetProvider" <<<"$PINNED_WIDGETS" &&
+     grep -Eq "widgets.size=2" <<<"$WIDGET_DUMP"; then
+    break
+  fi
+  sleep 1
+done
 echo "$WIDGET_DUMP" > "doldol-appwidget-api${API_LEVEL}.txt"
-PINNED_WIDGETS="$(awk '/^Widgets:/{capture=1} /^Hosts:/{capture=0} capture {print}' <<<"$WIDGET_DUMP")"
 grep -q "provider=ProviderId.*CalendarWidgetProvider" <<<"$PINNED_WIDGETS" || fail "Calendar widget does not have a pinned AppWidget ID."
 grep -q "provider=ProviderId.*NewsWidgetProvider" <<<"$PINNED_WIDGETS" || fail "News widget does not have a pinned AppWidget ID."
 grep -Eq "widgets.size=2" <<<"$WIDGET_DUMP" || fail "Launcher host does not report two widget instances."

@@ -127,12 +127,28 @@ adb shell am force-stop com.android.chrome || true
 adb shell am start -a android.intent.action.VIEW -d "$PWA_URL" -p com.android.chrome
 sleep 8
 
-# Handle the first-run Chrome welcome/sync screens when the emulator image
-# presents them. These controls are intentionally optional on preconfigured images.
+# Complete only the explicit Chrome welcome steps. Do not blindly tap a
+# generic "No thanks" button: on Play Store emulator images that can close
+# Chrome and return to the launcher instead of finishing browser onboarding.
 tap_if_present "Accept & continue|동의하고 계속" || true
-tap_if_present "Use without an account|No thanks|사용하지 않음|계정 없이 사용" || true
-tap_if_present "No thanks|아니요|사용 안 함" || true
-sleep 12
+tap_if_present "Use without an account|사용하지 않음|계정 없이 사용" || true
+sleep 3
+
+# Chrome's first-run screen can consume the initial VIEW intent. Re-open the
+# real deployed PWA after onboarding and confirm Chrome, not the launcher,
+# owns the foreground activity before looking for the page's install button.
+echo "Re-opening the deployed PWA after Chrome first-run setup."
+for attempt in $(seq 1 3); do
+  adb shell am start -W -a android.intent.action.VIEW -d "$PWA_URL" -p com.android.chrome
+  sleep 8
+  TOP_ACTIVITY="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+  echo "Chrome foreground check $attempt: $TOP_ACTIVITY"
+  if grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY"; then
+    break
+  fi
+done
+grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY" || fail "Chrome did not remain in the foreground after first-run setup."
+sleep 8
 
 echo "[2/5] Waiting for Android Chrome to offer the native PWA install event"
 PWA_BUTTON=""
