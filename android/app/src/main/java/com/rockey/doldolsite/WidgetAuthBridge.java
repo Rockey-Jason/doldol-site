@@ -33,6 +33,11 @@ final class WidgetAuthBridge {
         // Clear encrypted credentials first, then immediately redact both widgets.
         // WidgetRefreshWorker uses the session revision to reject any older in-flight response.
         WidgetSessionStore.clear(appContext);
+        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .remove("selected_room_id")
+                .remove("selected_room_name")
+                .apply();
         WidgetUiUpdater.showSignedOut(appContext);
     }
 
@@ -61,12 +66,20 @@ final class WidgetAuthBridge {
                 .getString("selected_room_id", "");
     }
 
-    static void saveSelectedRoom(Context context, String roomId, String roomName) {
-        SharedPreferences prefs = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        prefs.edit()
-                .putString("selected_room_id", roomId == null ? "" : roomId)
-                .putString("selected_room_name", roomName == null ? "로키 캘린더" : roomName)
-                .apply();
+    static void saveSelectedRoom(
+            Context context,
+            String roomId,
+            String roomName,
+            long expectedSessionRevision
+    ) {
+        if (roomId == null || roomId.isEmpty()) return;
+        WidgetSessionStore.publishIfCurrent(context, expectedSessionRevision, () -> {
+            SharedPreferences prefs = context.getApplicationContext()
+                    .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            prefs.edit()
+                    .putString("selected_room_id", roomId)
+                    .putString("selected_room_name", roomName == null ? "로키 캘린더" : roomName)
+                    .apply();
+        });
     }
 }
