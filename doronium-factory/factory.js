@@ -4182,6 +4182,20 @@ move:(dx,dy)=>movePlayer(dx,dy),
     markSceneDirty();renderAll();
    }
   },
+  legacyBlueprintSaveDefaultsTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   const legacy=freshState();delete legacy.pallets;delete legacy.blueprints;delete legacy.selectedBlueprintID;
+   try{
+    hydrateState(legacy);
+    return {
+     palletsInitialized:Array.isArray(S.pallets)&&S.pallets.length===0,
+     blueprintsInitialized:Array.isArray(S.blueprints)&&S.blueprints.length===0,
+     selectedBlueprintReset:S.selectedBlueprintID===null
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;markSceneDirty();renderAll();drawWorld();
+   }
+  },
   blueprintFlowSetupTest(){
    const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    const previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
