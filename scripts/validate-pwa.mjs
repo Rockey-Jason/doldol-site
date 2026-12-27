@@ -17,7 +17,9 @@ assert.equal(manifest.prefer_related_applications, false,
   "The PWA must prefer browser installation over a related native app.");
 
 const requiredIcons = [
-  { size: "1536x1536", width: 1536, height: 1536 }
+  { size: "192x192", width: 192, height: 192, path: "pwa-icons/rockeysite-icon-192.png" },
+  { size: "512x512", width: 512, height: 512, path: "pwa-icons/rockeysite-icon-512.png" },
+  { size: "1536x1536", width: 1536, height: 1536, path: "rockeysite-icon-3.png" }
 ];
 for (const required of requiredIcons) {
   const icon = (manifest.icons || []).find((item) =>
@@ -25,6 +27,10 @@ for (const required of requiredIcons) {
     item.type === "image/png" && (item.purpose || "any").split(" ").includes("any")
   );
   assert.ok(icon, "The manifest must provide an any-purpose PNG icon at " + required.size + ".");
+  const declaredPath = new URL(icon.src, "https://example.test/doldol-site/manifest.json")
+    .pathname.slice("/doldol-site/".length);
+  assert.equal(declaredPath, required.path,
+    "PWA manifest icon must use the approved generated/source file for " + required.size + ".");
 
   const url = new URL(icon.src, "https://example.test/doldol-site/manifest.json");
   assert.equal(url.origin, "https://example.test", "PWA icons must remain same-origin.");
@@ -98,4 +104,4 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
-console.log("PWA QA passed: manifest, browser-native PWA installation, separate Android widget-app path, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
+console.log("PWA QA passed: 192px/512px Chromium install icons, original source icon, browser-native PWA installation, separate Android widget-app path, Google Play release gate, no-sideload fallback, service-worker cache and offline shell.");
