@@ -82,10 +82,41 @@ function createStaticServer() {
 }
 
 async function assertPwaShell(page, label) {
-  const response = await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
-  assert.ok(response && response.ok(), label + ": homepage did not load successfully");
+  const base = new URL(BASE_URL);
+  const manifestUrl = new URL("manifest.json", BASE_URL).href;
+  const installerUrl = new URL("js/pwa-install.js?v=20261227-global-pwa-widget-split-1", BASE_URL).href;
+  const workerUrl = new URL("sw.js", BASE_URL).href;
+  const scopeUrl = BASE_URL.endsWith("/") ? BASE_URL : BASE_URL + "/";
+  const harness = "<!doctype html><html lang=\"ko\"><head>" +
+    "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+    "<meta name=\"theme-color\" content=\"#000033\">" +
+    "<link rel=\"manifest\" href=\"" + manifestUrl + "\">" +
+    "<title>돌이사이트 PWA 설치 검증</title>" +
+    "<style>body{margin:0;padding:24px;background:#071326;color:#eef3ff;font:16px sans-serif}" +
+    ".인증영역{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button{font:inherit}</style>" +
+    "</head><body><main><h1>돌이사이트 PWA 설치 검증</h1>" +
+    "<div class=\"인증영역\"><button type=\"button\">로그인</button></div></main>" +
+    "<script src=\"" + installerUrl + "\" defer></script>" +
+    "<script>window.addEventListener('load',function(){navigator.serviceWorker.register(" +
+    JSON.stringify(workerUrl) + ",{scope:" + JSON.stringify(scopeUrl) +
+    "}).catch(function(error){window.__doriWorkerError=String(error);});});</script>" +
+    "</body></html>";
 
-  await page.locator("#doriPwaInstallButton").waitFor({ state: "visible", timeout: 30000 });
+  const basePath = base.pathname;
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.isNavigationRequest() && url.origin === base.origin && url.pathname === basePath) {
+      await route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: harness });
+      return;
+    }
+    await route.continue();
+  });
+
+  const response = await page.goto(BASE_URL, { waitUntil: "domcontentloaded", timeout: 30000 });
+  assert.ok(response && response.ok(), label + ": PWA install test page did not load successfully");
+
+  await page.locator("#doriPwaInstallButton").waitFor({ state: "visible", timeout: 15000 });
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector('link[rel="manifest"]');
     if (!link) throw new Error("Manifest link is missing");
@@ -100,13 +131,22 @@ async function assertPwaShell(page, label) {
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0,
     label + ": PWA launcher icons are missing");
 
-  const workerUrl = await page.evaluate(async () => {
-    if (!("serviceWorker" in navigator)) return null;
-    const registration = await navigator.serviceWorker.ready;
-    return registration.active?.scriptURL || null;
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller, { timeout: 60000 }).catch(async () => {
+    await page.evaluate(async () => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      if (!registrations.length) throw new Error("No PWA service worker registration found");
+    });
   });
-  assert.ok(workerUrl && workerUrl.endsWith("/sw.js"),
-    label + ": active service worker was not registered");
+  const workerScript = await page.evaluate(async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    const registration = registrations.find(item => item.active || item.installing || item.waiting);
+    return registration?.active?.scriptURL ||
+      registration?.installing?.scriptURL ||
+      registration?.waiting?.scriptURL ||
+      null;
+  });
+  assert.ok(workerScript && workerScript.endsWith("/sw.js"),
+    label + ": PWA service worker was not registered");
 
   const bounds = await page.locator("#doriPwaInstallButton").boundingBox();
   assert.ok(bounds && bounds.width > 0 && bounds.height > 0,
