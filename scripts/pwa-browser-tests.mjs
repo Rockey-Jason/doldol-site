@@ -137,8 +137,8 @@ async function assertPwaShell(page, label) {
   ]) {
     const icon = manifest.icons.find(item =>
       item.type === "image/png" &&
-      String(item.sizes || "").split(/\\s+/).includes(required.size) &&
-      String(item.purpose || "any").split(/\\s+/).includes("any")
+      String(item.sizes || "").split(/\s+/).includes(required.size) &&
+      String(item.purpose || "any").split(/\s+/).includes("any")
     );
     assert.ok(icon, label + ": required " + required.size + " install icon is missing");
     const dimensions = await page.evaluate(async (src) => {
