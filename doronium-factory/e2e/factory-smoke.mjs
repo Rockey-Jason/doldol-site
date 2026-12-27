@@ -693,8 +693,8 @@ try {
   assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
   assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
   assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
-  assert.equal(cargoFlow.ownershipDomains.WAREHOUSE_STORAGE, 1, "The remaining unit must reside in the independent warehouse ownership domain");
-  assert.equal(cargoFlow.ownershipDomains.INVENTORY, 1, "The withdrawn units must reside in the independent inventory ownership domain");
+  assert.equal(cargoFlow.ownershipQuantities.WAREHOUSE_STORAGE.ironPlate, 1, "The remaining iron plate must reside in the independent warehouse ownership domain");
+  assert.equal(cargoFlow.ownershipQuantities.INVENTORY.ironPlate, 2, "The withdrawn iron plates must reside in the independent inventory ownership domain");
 
   const cargoStacking = await desktop.evaluate(() => window.__doroniumFactoryTest.rapierCargoStackingTest());
   assert.equal(cargoStacking.ready, true, "The real Rapier engine must initialize for the 3D stacking regression");
