@@ -84,17 +84,17 @@ jobs:
           retention-days: 30
 
   android-chrome-install:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       DORI_PWA_URL: https://rockey-jason.github.io/doldol-site/
       ANDROID_API_LEVEL: "35"
     steps:
-      - name: Check out deployed main source
+      - name: Check out test source for PR or deployed main source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
 
       - name: Validate Android PWA install test script
         run: bash -n scripts/test-pwa-android-install-emulator.sh
