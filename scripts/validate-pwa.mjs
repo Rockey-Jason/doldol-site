@@ -73,12 +73,16 @@ for (const expected of branchPagesFallbackIcons) {
 
 assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
-assert.ok(homepage.includes("js/pwa-install.js?v=20261227-direct-native-prompt-1"),
+assert.ok(homepage.includes("js/pwa-install.js?v=20261227-fixed-launcher-user-activation-2"),
   "The homepage must load the cache-busted Android and PWA installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
 assert.ok(installScript.includes('pwaButton.id = "doriPwaInstallButton"'),
   "The global PWA install action must have a stable, accessible button ID.");
+assert.ok(installScript.includes("position:fixed;z-index:10019"),
+  "The install controls must remain visible outside login and landing containers on mobile.");
+assert.ok(installScript.includes("document.body.appendChild(actions)"),
+  "The install controls must not depend on the visibility of the authentication header.");
 assert.ok(installScript.includes('beforeinstallprompt'),
   "The PWA install action must use the browser's native install prompt when available.");
 assert.ok(/promptEvent\.prompt\(\)/.test(installScript),
@@ -116,7 +120,7 @@ assert.ok(androidInstallPage.includes("보안 설정을 변경"),
   "The pending page must not direct users to disable Android security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
-assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-direct-native-prompt-1")'),
+assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-fixed-launcher-user-activation-2")'),
   "The service worker must use the current installer script version.");
 assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1")'),
   "The service worker must cache the 192px PWA launcher icon.");
