@@ -84,6 +84,9 @@ jobs:
           node --check doronium-factory/physics-runtime.js
           node --check doronium-factory/physics-runtime.test.mjs
           node --test doronium-factory/physics-runtime.test.mjs
+          node --check doronium-factory/pallet-runtime.js
+          node --check doronium-factory/pallet-runtime.test.mjs
+          node --test doronium-factory/pallet-runtime.test.mjs
           node --check doronium-factory/rapier-cargo-runtime.js
           node --check doronium-factory/rapier-cargo-runtime.test.mjs
           node --test doronium-factory/rapier-cargo-runtime.test.mjs
@@ -182,6 +185,8 @@ jobs:
           test -s doronium-factory/fluid-runtime.test.mjs
           test -s doronium-factory/physics-runtime.js
           test -s doronium-factory/physics-runtime.test.mjs
+          test -s doronium-factory/pallet-runtime.js
+          test -s doronium-factory/pallet-runtime.test.mjs
           test -s doronium-factory/rapier-cargo-runtime.js
           test -s doronium-factory/rapier-cargo-runtime.test.mjs
           grep -q 'rapier-cargo-runtime.js?v=1' doronium-factory/factory.js
