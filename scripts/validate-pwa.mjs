@@ -160,4 +160,15 @@ assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
 assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
   "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
+const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
+const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
+assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
+assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The release must publish checksum and verification records.");
+assert.ok(androidReleaseVerifier.includes("apksigner verify --verbose --print-certs"), "APK signature verification is required.");
+assert.ok(androidReleaseVerifier.includes("KEYSTORE_CERT_SHA256") && androidReleaseVerifier.includes("APK_CERT_SHA256"), "The APK certificate must match the configured release keystore.");
+assert.ok(androidReleaseVerifier.includes("jarsigner -verify") && androidReleaseVerifier.includes("unzip -tq"), "The AAB signature and archive must be verified.");
+assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "Published checksum records must be checked during the build.");
+assert.ok(androidInstallPage.includes("doldolsite-android-verification.txt") && androidInstallPage.includes("doldolsite-android-checksums.txt"), "The installer must link the signed-build evidence.");
+assert.ok(androidInstallPage.includes("Google Play Protect") && androidInstallPage.includes("Family Link"), "The installer must explain Play Protect and supervised-device restrictions.");
+
 console.log("PWA static QA passed: Chromium install icons, browser PWA flow, direct signed Android APK installer, native widget deep link and APK fallback, security-safe widget instructions, service-worker cache and offline shell.");
