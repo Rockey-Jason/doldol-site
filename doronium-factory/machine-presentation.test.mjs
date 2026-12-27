@@ -78,3 +78,17 @@ test("signal intensities remain bounded and reduced motion is steady", () => {
     );
   }
 });
+
+
+test("maintenance, ready-to-commit and maintenance error states are explicit",()=>{
+ const maintenance=resolveMachinePresentation({status:"MAINTENANCE",condition:35});
+ const ready=resolveMachinePresentation({status:"MAINTENANCE_READY",condition:35});
+ const error=resolveMachinePresentation({status:"MAINTENANCE_ERROR",condition:35});
+ assert.equal(maintenance.signal,"warning");
+ assert.match(maintenance.label,/정비 진행/);
+ assert.equal(ready.signal,"warning");
+ assert.match(ready.label,/정비 마무리/);
+ assert.equal(error.signal,"fault");
+ assert.match(error.label,/정비 오류/);
+ assert.equal(maintenance.operating,false);
+});
