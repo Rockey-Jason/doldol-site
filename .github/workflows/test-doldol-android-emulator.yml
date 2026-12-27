@@ -7,7 +7,10 @@ on:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - security/android-safe-install-and-webview-bridge
+      - fix/android-widget-reliability
     paths:
       - ".github/workflows/test-doldol-android-emulator.yml"
       - "scripts/test-android-widget-emulator.sh"
@@ -19,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: doldol-android-widget-emulator-${{ github.event.workflow_run.head_sha || github.sha }}
@@ -52,9 +56,31 @@ jobs:
       - name: Check out the tested source
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Download the signed production APK
+      - name: Download APK from the exact completed Android build
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
+        with:
+          name: doldolsite-android
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: android-test-artifacts
+
+      - name: Select the signed APK from the tested build
+        if: github.event_name == 'workflow_run'
+        run: |
+          set -euo pipefail
+          APK_PATH=$(find android-test-artifacts -type f -path '*/apk/release/app-release.apk' -print -quit)
+          SIGNATURE_REPORT=$(find android-test-artifacts -type f -name 'apk-signature-verification.txt' -print -quit)
+          test -n "$APK_PATH" || { echo "Signed release APK missing from build artifact." >&2; exit 1; }
+          test -n "$SIGNATURE_REPORT" || { echo "APK signature verification report missing." >&2; exit 1; }
+          mkdir -p .
+          cp "$APK_PATH" doldolsite-android.apk
+          test -s doldolsite-android.apk
+
+      - name: Download the latest official APK for manual runs
+        if: github.event_name != 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
