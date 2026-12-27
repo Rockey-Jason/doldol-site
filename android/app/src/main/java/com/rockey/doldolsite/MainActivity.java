@@ -224,7 +224,8 @@ public class MainActivity extends Activity {
                 Collections.singleton("https://" + SITE_HOST),
                 (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
                     // Reject every iframe and every origin except the exact first-party HTTPS origin.
-                    if (!isMainFrame || !isFirstPartySiteOrigin(sourceOrigin)) return;
+                    if (!isMainFrame || !isFirstPartySiteOrigin(sourceOrigin)
+                            || !isFirstPartySiteUrl(view.getUrl())) return;
                     handleWidgetBridgeMessage(message.getData(), replyProxy);
                 }
         );
