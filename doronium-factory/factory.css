@@ -994,3 +994,9 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .warehouse-stock-empty{margin:0;padding:13px 8px;border:1px dashed #b8cbd0;border-radius:9px;color:#607b89;font-size:11px;line-height:1.5;text-align:center}
 @media(max-width:560px){.warehouse-stock-panel{padding:10px}.warehouse-stock-row{gap:7px}.warehouse-stock-row .action-button{min-height:36px;padding:0 7px}}
 @media(prefers-reduced-motion:reduce){.warehouse-stock-meter i{transition:none}}
+
+/* Physical pallet loading and unloading */
+.pallet-stock-panel .warehouse-stock-row{align-items:center}
+.pallet-stack-index{min-width:24px;height:24px;display:grid;place-items:center;border:1px solid rgba(216,184,111,.42);border-radius:6px;background:rgba(112,82,39,.2);color:#f1d18b;font-size:8px;font-variant-numeric:tabular-nums}
+.pallet-instructions{display:block;margin:9px 0 7px;color:#8faebc;font-size:8px;line-height:1.6}
+.pallet-interaction-button{width:100%;margin-top:5px;border-color:rgba(211,178,107,.5);color:#f1d49a;background:rgba(106,78,38,.22)}
