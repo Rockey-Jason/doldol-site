@@ -652,12 +652,14 @@
             android:contentDescription="달력 날짜" />
     </LinearLayout>
 
-    <View
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:layout_marginTop="5dp"
         android:layout_marginBottom="5dp"
-        android:background="#35445E" />
+        android:background="#35445E" 
+        android:text=""
+        android:includeFontPadding="false" />
 
     <TextView
         android:id="@+id/widgetAgendaTitle"
