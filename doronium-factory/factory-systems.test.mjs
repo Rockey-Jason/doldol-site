@@ -154,7 +154,7 @@ test("conveyor ownership transfer preserves full quality, purity, synthetic and 
 });
 
 
-test("Dorონium migration covers warehouse, physical cargo, pallet, shipment and custody stores while preserving archive-only IDs",()=>{
+test("Doronium migration covers warehouse, physical cargo, pallet, shipment and custody stores while preserving archive-only IDs",()=>{
  const state={
   runtime:{
    itemStacks:[
@@ -181,7 +181,7 @@ test("Dorონium migration covers warehouse, physical cargo, pallet, shipment 
  };
  const result=migrateDoroniumSave(state);
  assert.equal(result.migrated,true);
- assert.equal(result.unmappedIDs.length,0);
+ assert.deepEqual(result.unmappedIDs,["doronium_resonant"],"Archive-only IDs remain flagged as unresolved, not silently accepted");
  assert.deepEqual(result.archiveOnlyIDs,["doronium_resonant"]);
  assert.equal(state.runtime.itemStacks[0].itemID,"doronium_translucent");
  assert.equal(state.runtime.reservations.r.itemID,"doronium_thermal_crystal");
