@@ -32,6 +32,59 @@ dump_ui() {
   adb pull /sdcard/doldol-pwa-window.xml "$UI_XML" >/dev/null 2>&1 || true
 }
 
+collect_chrome_install_diagnostics() {
+  local output="doldol-chrome-installability-api$API_LEVEL.json"
+  echo "Collecting Chrome DevTools PWA installability diagnostics."
+  adb forward tcp:9222 localabstract:chrome_devtools_remote >/dev/null 2>&1 || true
+  if node scripts/diagnose-android-pwa-install.mjs "$PWA_URL" "$output"; then
+    echo "Chrome installability diagnostics saved to $output."
+    cat "$output"
+  else
+    echo "WARN: Chrome DevTools diagnostics could not be collected."
+  fi
+}
+
+is_launcher_shortcut_sheet() {
+  python3 - "$UI_XML" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    raise SystemExit(1)
+nodes = list(root.iter("node"))
+labels = " ".join(
+    ((node.attrib.get("text") or "") + " " +
+     (node.attrib.get("content-desc") or "")).casefold()
+    for node in nodes
+)
+resource_ids = " ".join(node.attrib.get("resource-id", "") for node in nodes)
+launcher_sheet = (
+    "add_item_bottom_sheet_content" in resource_ids or
+    "add_item_drag_layer" in resource_ids
+)
+shortcut_instructions = "touch & hold the widget to move it around the home screen" in labels
+add_shortcut = "add to home screen" in labels or "홈 화면에 추가" in labels
+print("true" if launcher_sheet and shortcut_instructions and add_shortcut else "false")
+PY
+}
+
+cancel_launcher_shortcut_sheet() {
+  local coordinates=""
+  dump_ui
+  if [[ "$(is_launcher_shortcut_sheet)" != "true" ]]; then
+    return 1
+  fi
+  coordinates="$(find_clickable "=Cancel|=취소")"
+  if [[ -n "$coordinates" ]]; then
+    read -r x y <<<"$coordinates"
+    echo "Cancelling Chrome's website shortcut sheet at $x,$y; this is not a standalone app install."
+    adb shell input tap "$x" "$y"
+    sleep 2
+  fi
+  return 0
+}
+
 find_clickable() {
   local patterns="$1"
   python3 - "$UI_XML" "$patterns" <<'PY'
@@ -276,52 +329,65 @@ adb shell input tap "$bx" "$by"
 sleep 5
 dump_ui
 
+# Capture the browser's actual installability decision before touching any
+# Chrome menu. A home-screen shortcut is not a standalone installed PWA.
+collect_chrome_install_diagnostics
+
 INSTALL_BUTTON=""
 for attempt in $(seq 1 12); do
-  INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add|=추가")"
+  dump_ui
+  INSTALL_BUTTON="$(find_clickable "=Install|=설치")"
   if [[ -n "$INSTALL_BUTTON" ]]; then
     break
   fi
   sleep 2
-  dump_ui
 done
 
 if [[ -z "$INSTALL_BUTTON" ]]; then
   GUIDE_BUTTON="$(find_clickable "=확인")"
   if [[ -n "$GUIDE_BUTTON" ]]; then
-    echo "The browser did not expose beforeinstallprompt; the page correctly showed its fallback guide."
+    echo "Chrome did not provide a native install prompt; dismissing the site's honest fallback guidance."
     read -r gx gy <<<"$GUIDE_BUTTON"
     adb shell input tap "$gx" "$gy"
     sleep 2
-  else
-    # A supported browser can delay the system sheet while it resolves the
-    # installability checks. Keep waiting briefly before opening the menu.
-    for attempt in $(seq 1 10); do
-      dump_ui
-      INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add|=추가")"
-      [[ -n "$INSTALL_BUTTON" ]] && break
-      sleep 2
-    done
   fi
-fi
 
-if [[ -z "$INSTALL_BUTTON" ]]; then
-  echo "No native install sheet came from the page button. Using Chrome's official menu fallback."
+  echo "Checking Chrome's menu for the standalone 'Install app' command."
   tap_required "Customize and control Google Chrome|More options|더보기"
-  tap_required "Install app|Install this app|Add to Home screen|홈 화면에 추가|앱 설치"
+  INSTALL_MENU_ITEM=""
+  for attempt in $(seq 1 12); do
+    dump_ui
+    INSTALL_MENU_ITEM="$(find_clickable "Install app|Install this app|앱 설치")"
+    [[ -n "$INSTALL_MENU_ITEM" ]] && break
+    sleep 2
+  done
+  if [[ -z "$INSTALL_MENU_ITEM" ]]; then
+    cancel_launcher_shortcut_sheet || true
+    collect_chrome_install_diagnostics
+    fail "Chrome did not offer 'Install app'. A website shortcut ('Add to home screen') is not accepted as a PWA app install."
+  fi
+
+  read -r mx my <<<"$INSTALL_MENU_ITEM"
+  echo "Selecting Chrome's explicit standalone-app menu action at $mx,$my."
+  adb shell input tap "$mx" "$my"
   sleep 3
   for attempt in $(seq 1 20); do
     dump_ui
-    INSTALL_BUTTON="$(find_clickable "=Install|=설치|=Add|=추가")"
+    INSTALL_BUTTON="$(find_clickable "=Install|=설치")"
     [[ -n "$INSTALL_BUTTON" ]] && break
     sleep 2
   done
 fi
 
-echo "[4/5] Approving Chrome's real operating-system PWA install sheet"
-[[ -n "$INSTALL_BUTTON" ]] || fail "Chrome did not present a native PWA installation confirmation after tapping the site install button and checking its official menu."
+if cancel_launcher_shortcut_sheet; then
+  collect_chrome_install_diagnostics
+  fail "Chrome opened the launcher website-shortcut sheet instead of the standalone PWA install confirmation."
+fi
+
+echo "[4/5] Approving Chrome's real standalone-app installation confirmation"
+[[ -n "$INSTALL_BUTTON" ]] || fail "Chrome did not present a standalone PWA install confirmation. The Android home-screen shortcut path is deliberately not treated as app installation."
 read -r ix iy <<<"$INSTALL_BUTTON"
-echo "Approving Android Chrome's install confirmation at $ix,$iy."
+echo "Approving Android Chrome's standalone-app install confirmation at $ix,$iy."
 adb shell input tap "$ix" "$iy"
 sleep 5
 

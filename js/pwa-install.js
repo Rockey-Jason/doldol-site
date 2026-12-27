@@ -113,6 +113,14 @@
 
     let installPrompt = null;
     let promptInProgress = false;
+    const installDiagnostics = window.__doriPwaInstallDiagnostics = {
+      beforeInstallPromptSeen: false,
+      appInstalledSeen: false,
+      buttonClickCount: 0,
+      lastClickMode: "not-clicked",
+      lastChoice: null,
+      lastError: null
+    };
     let androidFallbackUrl = ANDROID_PENDING_URL;
     if (isAndroidBrowser()) {
       // Resolve the approved store fallback before a tap. The intent navigation
@@ -128,9 +136,12 @@
       const ua = navigator.userAgent || "";
       const isAppleMobile = /iphone|ipad|ipod/i.test(ua) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /android/i.test(ua);
       const text = isAppleMobile
         ? "Safari의 공유 버튼을 누른 다음 ‘홈 화면에 추가’를 선택하면 돌이사이트를 무료로 설치할 수 있어요."
-        : "이 브라우저가 자동 설치창을 제공하지 않아요. Chrome 또는 Edge의 메뉴에서 ‘앱 설치’ 또는 주소창의 설치 아이콘을 선택해 주세요.";
+        : isAndroid
+          ? "Chrome 메뉴에 ‘앱 설치’가 표시되면 그 항목을 선택해 주세요. ‘홈 화면에 추가’는 웹사이트 바로가기이며 독립 앱 설치와는 달라요."
+          : "이 브라우저가 자동 설치창을 제공하지 않아요. Chrome 또는 Edge 메뉴에 ‘앱 설치’가 표시되는 경우 해당 항목을 선택해 주세요.";
       guide.querySelector("#doriPwaGuideText").textContent = text;
       guide.setAttribute("aria-hidden", "false");
       guide.querySelector("#doriPwaInstallClose").focus();
@@ -142,6 +153,8 @@
       // Keep the browser's real installation event until the user taps the
       // button. The prompt() call must happen synchronously inside that tap.
       event.preventDefault();
+      installDiagnostics.beforeInstallPromptSeen = true;
+      installDiagnostics.lastClickMode = "native-prompt-ready";
       installPrompt = event;
       pwaButton.hidden = false;
       pwaButton.disabled = false;
@@ -150,6 +163,8 @@
     });
 
     window.addEventListener("appinstalled", () => {
+      installDiagnostics.appInstalledSeen = true;
+      installDiagnostics.lastChoice = "appinstalled";
       installPrompt = null;
       promptInProgress = false;
       pwaButton.disabled = false;
@@ -159,6 +174,7 @@
     });
 
     pwaButton.addEventListener("click", () => {
+      installDiagnostics.buttonClickCount += 1;
       if (isPwaInstalled()) {
         pwaButton.hidden = true;
         return;
@@ -166,6 +182,7 @@
       if (promptInProgress) return;
 
       if (installPrompt) {
+        installDiagnostics.lastClickMode = "beforeinstallprompt";
         const promptEvent = installPrompt;
         installPrompt = null;
         promptInProgress = true;
@@ -192,16 +209,19 @@
           .then((choice) => {
             if (choice && choice.outcome === "accepted") {
               pwaButton.hidden = true;
+              installDiagnostics.lastChoice = choice.outcome;
               pwaButton.dataset.installState = "accepted";
             } else {
               // The user may dismiss the OS sheet; keep the action available
               // and wait for a fresh beforeinstallprompt event before retrying.
               pwaButton.hidden = false;
               pwaButton.textContent = "설치 방법 보기";
+              installDiagnostics.lastChoice = choice ? choice.outcome : "unknown";
               pwaButton.dataset.installState = "dismissed";
             }
           })
-          .catch(() => {
+          .catch((error) => {
+            installDiagnostics.lastError = String(error && (error.message || error));
             pwaButton.hidden = false;
             pwaButton.textContent = "앱 설치";
             pwaButton.dataset.installState = "fallback";
@@ -214,9 +234,9 @@
         return;
       }
 
-      // Browsers that do not expose beforeinstallprompt (notably iOS Safari
-      // and Firefox) cannot be forced to show their native installer by script.
-      // Provide the shortest browser-specific manual route instead.
+      // Do not pretend that a home-screen shortcut is a standalone app install.
+      // Browsers without a native install event must use an explicit, truthful guide.
+      installDiagnostics.lastClickMode = "manual-guide-no-beforeinstallprompt";
       showInstallGuide();
     });
 
