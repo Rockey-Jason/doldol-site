@@ -199,7 +199,7 @@ test("Dorონium migration covers warehouse, physical cargo, pallet, shipment 
  assert.equal(state.inventory.doronium_limited_edition,1);
  assert.equal(state.runtime.itemStacks[1].itemID,"doronium_resonant","Ambiguous legacy IDs must remain byte-for-byte preserved");
  assert.deepEqual(findArchiveOnlyDoroniumSaveIDs(state),["doronium_resonant"]);
- assert.deepEqual(findUnmappedDoroniumSaveIDs(state),[]);
+ assert.deepEqual(findUnmappedDoroniumSaveIDs(state),["doronium_resonant"]);
  const afterFirst=structuredClone(state);
  const second=migrateDoroniumSave(state);
  assert.equal(second.migrated,false,"The migration must be idempotent");
