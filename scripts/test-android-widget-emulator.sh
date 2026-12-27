@@ -6,6 +6,7 @@ APK_PATH="${1:-doldolsite-android.apk}"
 API_LEVEL="${ANDROID_API_LEVEL:-unknown}"
 SCREENSHOT="doldol-widget-home-api${API_LEVEL}.png"
 RESULT="doldol-widget-test-api${API_LEVEL}.txt"
+PAGE_REPORT="doldol-widget-pages-api${API_LEVEL}.txt"
 
 exec > >(tee "$RESULT") 2>&1
 
@@ -254,9 +255,79 @@ done
 echo "Launcher activity: $HOME_STATE"
 grep -Eqi 'launcher' <<<"$HOME_STATE" || fail "Home key did not return the device to its launcher."
 adb shell uiautomator dump /sdcard/doldol-home-ui.xml >/dev/null 2>&1 || true
-adb pull /sdcard/doldol-home-ui.xml "doldol-home-ui-api${API_LEVEL}.xml" >/dev/null 2>&1 || true
+adb pull /sdcard/doldol-home-ui.xml "doldol-home-ui-api\${API_LEVEL}.xml" >/dev/null 2>&1 || true
 adb exec-out screencap -p > "$SCREENSHOT"
 test -s "$SCREENSHOT" || fail "Home-screen screenshot was not captured."
 
-echo "PASS: signed APK installed, MainActivity launched, both system pin confirmations were approved, AppWidgetService has two pinned widget IDs, and the launcher home screen was captured."
+echo "[8/8] Verifying both widget views are visible across launcher home-screen pages"
+: > "$PAGE_REPORT"
+CALENDAR_VISIBLE="false"
+NEWS_VISIBLE="false"
+PAGE_NUMBER=1
+
+inspect_home_page() {
+  local page="$1"
+  local page_xml="doldol-widget-page-api\${API_LEVEL}-\${page}.xml"
+  local page_png="doldol-widget-home-api\${API_LEVEL}-page\${page}.png"
+  local flags=""
+
+  adb shell uiautomator dump /sdcard/doldol-widget-page.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/doldol-widget-page.xml "$page_xml" >/dev/null 2>&1 || true
+  [[ -s "$page_xml" ]] || fail "Launcher page $page UI hierarchy could not be captured."
+
+  flags="$(python3 - "$page_xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+labels = []
+for node in root.iter("node"):
+    labels.append((node.attrib.get("text") or "").casefold())
+    labels.append((node.attrib.get("content-desc") or "").casefold())
+    labels.append((node.attrib.get("resource-id") or "").casefold())
+joined = " ".join(labels)
+calendar = "rockey calendar" in joined or "로키 캘린더" in joined
+news = "dori news" in joined or "돌이신문 최신 기사" in joined or "돌이신문 위젯" in joined
+print("true" if calendar else "false", "true" if news else "false")
+PY
+)"
+  local page_calendar page_news
+  read -r page_calendar page_news <<<"$flags"
+
+  echo "Launcher page $page: calendar=$page_calendar news=$page_news"
+  echo "page=$page calendar=$page_calendar news=$page_news" >> "$PAGE_REPORT"
+  if [[ "$page_calendar" == "true" ]]; then CALENDAR_VISIBLE="true"; fi
+  if [[ "$page_news" == "true" ]]; then NEWS_VISIBLE="true"; fi
+
+  adb exec-out screencap -p > "$page_png"
+  test -s "$page_png" || fail "Launcher page $page screenshot was not captured."
+}
+
+# The launcher may place the large monthly calendar and compact news widget
+# on separate workspace pages. Scan the current page, then up to three pages
+# to the left and back across the same pages to the right.
+inspect_home_page "$PAGE_NUMBER"
+if [[ "$CALENDAR_VISIBLE" != "true" || "$NEWS_VISIBLE" != "true" ]]; then
+  for direction in left right; do
+    for step in 1 2 3 4; do
+      if [[ "$direction" == "left" ]]; then
+        adb shell input swipe 900 1050 180 1050 420
+      else
+        adb shell input swipe 180 1050 900 1050 420
+      fi
+      sleep 2
+      PAGE_NUMBER=$((PAGE_NUMBER + 1))
+      inspect_home_page "$PAGE_NUMBER"
+      if [[ "$CALENDAR_VISIBLE" == "true" && "$NEWS_VISIBLE" == "true" ]]; then
+        break 2
+      fi
+    done
+  done
+fi
+
+[[ "$CALENDAR_VISIBLE" == "true" ]] || fail "Calendar widget ID exists in AppWidgetService but no visible calendar widget was found on the scanned launcher pages."
+[[ "$NEWS_VISIBLE" == "true" ]] || fail "News widget ID exists in AppWidgetService but no visible news widget was found on the scanned launcher pages."
+
+echo "PASS: signed APK installed, MainActivity launched, both system pin confirmations were approved, both AppWidget IDs exist, and both widget views were visible on the launcher workspace."
 echo "SCREENSHOT: $SCREENSHOT"
+echo "PAGE_EVIDENCE: $PAGE_REPORT"
