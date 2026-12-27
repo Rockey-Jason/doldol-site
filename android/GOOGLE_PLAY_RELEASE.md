@@ -3,7 +3,7 @@
 ## 앱 고정 정보
 
 - Android application ID: `com.rockey.doldolsite`
-- 현재 버전: `1.1.0` (versionCode `3`)
+- 현재 작업 버전: `1.2.2` (versionCode `6`)
 - target SDK: `36` (Android 16)
 - 업로드 파일: GitHub Release의 `doldolsite-android.aab`
 - 앱 서명: 저장소의 기존 암호화 업로드 키를 유지합니다. 키를 새로 만들거나 교체하지 않습니다.
@@ -14,7 +14,7 @@
 
 1. 기존 앱이 설치되어 있으면 `doldolsite://install-widgets`를 열어 두 위젯의 추가 요청을 시작합니다.
 2. 앱이 설치되어 있지 않고 Google Play 등록이 활성화되어 있으면 공식 Play 스토어 앱 페이지로 이동합니다.
-3. 스토어 등록이 아직 끝나지 않았다면 APK를 내려받지 않고 `android-install.html` 안내 페이지를 표시합니다.
+3. 스토어 등록이 아직 끝나지 않았다면 APK를 자동으로 내려받지 않고 `android-install.html` 안내 페이지를 표시합니다. 이 페이지에서 최신 GitHub Release 파일과 서명·체크섬·실제 병합 권한 보고서를 확인할 수 있습니다.
 
 실제 등록이 완료되고 공개 또는 테스트 트랙의 설치 페이지가 작동하는 것을 확인한 뒤에만 `android-store-config.json`의 `googlePlayEnabled`를 `true`로 바꿉니다. application ID와 Google Play URL은 변경하지 않습니다.
 
