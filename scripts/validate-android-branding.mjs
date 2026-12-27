@@ -43,12 +43,42 @@ assert.ok(baseSplash.includes("@color/launcher_background"), "Older Android laun
 assert.ok(baseTheme.includes("@drawable/dori_launch_background"), "The base Android theme must apply the app launch background.");
 
 const iconEntries = manifest.icons || [];
-assert.ok(iconEntries.length >= 1, "The PWA manifest must provide its original high-resolution launcher icon.");
-for (const entry of iconEntries) {
-  assert.ok(entry.src.includes(originalIcon), "Every PWA launcher icon must use the original Dori artwork.");
+const iconGenerator = read("scripts/generate-pwa-icons.py");
+const pwaIconFiles = [
+  { path: originalIcon, size: "1536x1536", width, height },
+  { path: "pwa-icons/rockeysite-icon-192.png", size: "192x192", width: 192, height: 192 },
+  { path: "pwa-icons/rockeysite-icon-512.png", size: "512x512", width: 512, height: 512 }
+];
+const iconPath = value => String(value || "").split("?", 1)[0].replace(/^\.\//, "");
+assert.ok(iconEntries.length >= pwaIconFiles.length,
+  "The PWA manifest must provide 192px, 512px and original high-resolution launcher icons.");
+assert.ok(iconGenerator.includes('SOURCE = ROOT / "rockeysite-icon-3.png"') &&
+          iconGenerator.includes("Image.Resampling.LANCZOS"),
+  "Generated PWA icon sizes must be derived from the approved original Dori artwork.");
+
+for (const expected of pwaIconFiles) {
+  const entry = iconEntries.find(item => iconPath(item.src) === expected.path);
+  assert.ok(entry, "The PWA manifest must include " + expected.path + ".");
+  assert.equal(entry.sizes, expected.size, "PWA launcher icon size declaration must match " + expected.path + ".");
   assert.equal(entry.type, "image/png", "PWA icon must be declared as PNG.");
+  assert.ok((entry.purpose || "any").split(/\s+/).includes("any"),
+    "PWA icon must support its standard launcher purpose: " + expected.path);
+
+  assert.ok(fs.existsSync(expected.path), "Generated PWA icon file must exist: " + expected.path);
+  const asset = fs.readFileSync(expected.path);
+  assert.deepEqual([...asset.subarray(0, 8)],
+    [137, 80, 78, 71, 13, 10, 26, 10],
+    "PWA launcher icon must be a valid PNG: " + expected.path);
+  assert.equal(asset.readUInt32BE(16), expected.width,
+    "PWA launcher icon width is incorrect: " + expected.path);
+  assert.equal(asset.readUInt32BE(20), expected.height,
+    "PWA launcher icon height is incorrect: " + expected.path);
 }
+
 assert.ok(serviceWorker.includes(originalIcon), "The service worker must precache the original app artwork.");
+assert.ok(serviceWorker.includes("pwa-icons/rockeysite-icon-192.png") &&
+          serviceWorker.includes("pwa-icons/rockeysite-icon-512.png"),
+  "The service worker must precache the generated PWA icon sizes.");
 assert.match(serviceWorker, /const CACHE_NAME = "doldol-site-pwa-v\d+-[^"]+";/,
   "Replacing the icon must be paired with a versioned app-shell cache.");
 assert.ok(!adaptive.includes("rockeysite_icon.jpg") && !legacy.includes("rockeysite_icon.jpg"),
@@ -59,4 +89,4 @@ assert.ok(installedVersionCode >= 4 && gradle.includes("versionName '1.2.0'"),
 assert.ok(gradle.includes("signingConfigs") && !gradle.includes("DOLDOL_KEYSTORE_BASE64"),
   "Release signing must read the local build environment, without embedding private signing material.");
 
-console.log("ANDROID BRANDING QA PASSED: original PNG, launcher, round icon, PWA manifest, splash screen and cache references.");
+console.log("ANDROID BRANDING QA PASSED: original PNG, launcher, round icon, original-derived 192px/512px PWA icons, splash screen and offline cache references.");
