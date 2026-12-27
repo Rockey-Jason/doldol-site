@@ -21,6 +21,7 @@ import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
+import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
@@ -2237,6 +2238,7 @@ function startFusion(){
  }}]);
 }
 function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.type);if(!d)return;const localRatio=powerRatioForBuilding(b,power);
+ if(b.maintenanceJob){advanceMachineMaintenance(b,dt);return}
  if(b.type==="catalog_control_computer"){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  if(["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  const automationControlled=d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"||["catalog_resource_copier","catalog_item_copier","catalog_auto_miner","catalog_oil_drill","catalog_dori_harvester","doriFarm"].includes(b.type);
@@ -2320,19 +2322,88 @@ function applyMachineFailure(b,event){
  log((buildingDef(b.type)?.name||b.type)+" 고장 발생 · "+({minor:"경미",major:"중대",critical:"치명적"}[event.grade]||"일반")+" 등급 · 생산 원료와 진행 데이터 보존","warn");
  markDirty();return true;
 }
-function repairMachine(b){
- if(!b||!S.buildings.some(row=>row.uid===b.uid))return false;
- const damaged=Number(b.condition??b.durability??100)<99.999,failed=["PAUSED_FAILURE","BROKEN"].includes(b.status);
+function restoreFullGameState(snapshot){
+ S=snapshot;
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ markSceneDirty();renderAll();drawWorld();
+}
+function startMachineMaintenance(b){
+ if(!b||!S.buildings.some(row=>row.uid===b.uid)||b.maintenanceJob)return false;
+ const damaged=Number(b.condition??b.durability??100)<99.999;
+ const failed=["PAUSED_FAILURE","BROKEN"].includes(b.status);
  if(!damaged&&!failed)return false;
+ const plan=resolveMaintenancePlan(b);
  const cost=machineRepairCost(b);
  if(S.money<cost){toast("정비 자금이 부족합니다. 필요 금액 "+fmt(cost)+" D","warn");return false}
+ const stateBefore=structuredClone(S);
+ const sourced=supplyWarehouseItemsForMachine({...b,input:{}},plan.materials);
+ if(!sourced.ok||!hasItems(plan.materials)){
+  restoreFullGameState(stateBefore);
+  const missing=Object.entries(plan.materials).filter(([id,qty])=>availableItemCount(S,id)<qty)
+   .map(([id,qty])=>(RESOURCE[id]?.name||id)+" "+fmt(Math.max(0,qty-availableItemCount(S,id)))+"개");
+  toast("정비 부품이 부족합니다. "+missing.join(" · "),"warn");return false;
+ }
+ const details=takeItems(plan.materials,"MAINTENANCE_BUFFER:"+String(b.uid),null,true);
+ if(!details){
+  restoreFullGameState(stateBefore);
+  toast("정비 부품의 소유권을 확보하지 못했습니다. 부품 이동을 취소했습니다.","warn");return false;
+ }
+ const created=createMaintenanceJob({machineID:String(b.uid),tick:S.tick,plan,materials:details});
+ if(!created.ok){
+  restoreFullGameState(stateBefore);
+  toast("정비 작업을 준비하지 못했습니다. 부품을 원상 복구했습니다.","warn");return false;
+ }
+ const failureEvent=S.runtime.failureEvents?.find(row=>row.failureEventID===b.activeFailureID);
+ b.maintenanceJob=created.job;
+ b.maintenanceJob.cost=cost;
+ b.maintenanceJob.failureEventID=b.activeFailureID||null;
  S.money-=cost;
- const failureEventID=b.activeFailureID,event=S.runtime.failureEvents?.find(row=>row.failureEventID===failureEventID);
+ b.status="MAINTENANCE";
+ log((buildingDef(b.type)?.name||b.type)+" 정비 시작 · "+plan.tier+" 등급 · "+plan.durationSeconds+"초 · 예비 부품 예약");
+ toast("정비 시작 · "+plan.durationSeconds+"초 동안 설비를 사용할 수 없습니다.");
+ markDirty();renderMachineDetails();renderHud();return true;
+}
+function advanceMachineMaintenance(b,dt){
+ const job=b?.maintenanceJob;
+ if(!job)return false;
+ const validity=validateMaintenanceJob(job);
+ if(!validity.valid){b.status="MAINTENANCE_ERROR";b.maintenanceError=validity.errors.join(",");return false}
+ const progress=advanceMaintenanceJob(job,dt);
+ b.status=progress.completed?"MAINTENANCE_READY":"MAINTENANCE";
+ if(!progress.completed){return true}
+ const runtimeBefore=structuredClone(S.runtime);
+ for(const part of job.materials){
+  if(!canRecordCustodyTransfer(S.runtime,{
+   itemID:part.itemID,quantity:part.quantity,
+   fromOwner:"MAINTENANCE_BUFFER:"+String(b.uid),
+   toOwner:"CONSUMED:MAINTENANCE"
+  })){
+   S.runtime=runtimeBefore;b.status="MAINTENANCE_READY";
+   log("정비 부품 소유권 검증 실패 · 정비 완료를 보류했습니다.","warn");markDirty();return false;
+  }
+ }
+ for(const part of job.materials){
+  const event=recordCustody(part.itemID,part.quantity,
+   "MAINTENANCE_BUFFER:"+String(b.uid),"CONSUMED:MAINTENANCE",
+   "MAINTENANCE_PARTS_CONSUMED",part,part.sourceStackIDs||[]);
+  if(!event){
+   S.runtime=runtimeBefore;b.status="MAINTENANCE_READY";
+   log("정비 부품 이력 기록 실패 · 정비 완료를 보류했습니다.","warn");markDirty();return false;
+  }
+ }
+ const event=S.runtime.failureEvents?.find(row=>row.failureEventID===job.failureEventID||row.failureEventID===b.activeFailureID);
  if(event)event.repairedTick=S.tick;
  b.condition=100;if("durability" in b)b.durability=100;
- b.status="IDLE";b.maintenanceRecommended=false;b.activeFailureReason=null;b.activeFailureID=null;b.failureExposureSec=0;b.repairedAtTick=S.tick;
- log((buildingDef(b.type)?.name||b.type)+" 정비 완료 · 내구도 100%","good");
- toast("설비 정비 완료 · 내구도 100%");markDirty();renderAll();return true;
+ b.status="IDLE";b.maintenanceRecommended=false;b.activeFailureReason=null;b.activeFailureID=null;
+ b.failureExposureSec=0;b.repairedAtTick=S.tick;b.lastMaintenanceTick=S.tick;
+ b.lastMaintenanceParts=job.materials.map(row=>({itemID:row.itemID,quantity:row.quantity,quality:row.quality,purity:row.purity,synthetic:row.synthetic}));
+ b.maintenanceJob=null;b.maintenanceError=null;
+ log((buildingDef(b.type)?.name||b.type)+" 정비 완료 · 부품 "+job.materials.reduce((sum,row)=>sum+row.quantity,0)+"개 소모 · 내구도 100%","good");
+ toast("정비 완료 · 설비 내구도가 100%로 복구되었습니다.");
+ markDirty();renderHud();if(selectedBuilding===b.uid)renderMachineDetails();return true;
+}
+function repairMachine(b){
+ return startMachineMaintenance(b);
 }
 function tickMachine(b,dt,ratio,failureCandidates=[]){
  if(S.factoryAutomationPaused){b.status="PAUSED_CONTROL";return}
