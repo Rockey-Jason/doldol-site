@@ -25,6 +25,7 @@ on:
       - "android-install.html"
       - "android-store-config.json"
       - "scripts/pwa-browser-tests.mjs"
+      - "scripts/test-pwa-android-install-emulator.sh"
       - ".github/workflows/pwa-browser-tests.yml"
   workflow_run:
     workflows: ["Deploy ROCKEY to GitHub Pages"]
@@ -57,6 +58,9 @@ jobs:
 
       - name: Validate browser test runner syntax
         run: node --check scripts/pwa-browser-tests.mjs
+
+      - name: Validate Android PWA install test syntax
+        run: bash -n scripts/test-pwa-android-install-emulator.sh
 
       - name: Install Playwright
         run: npm install --no-save playwright@1.56.1
