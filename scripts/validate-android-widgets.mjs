@@ -20,6 +20,7 @@ const pinCoordinator = read("android/app/src/main/java/com/rockey/doldolsite/Wid
 const newsProvider = read("android/app/src/main/java/com/rockey/doldolsite/NewsWidgetProvider.java");
 const calendarInfo = read("android/app/src/main/res/xml/calendar_widget_info.xml");
 const calendarLayout = read("android/app/src/main/res/layout/widget_calendar.xml");
+const newsLayout = read("android/app/src/main/res/layout/widget_news.xml");
 const calendarPreview = read("android/app/src/main/res/layout/widget_calendar_preview.xml");
 const calendarPreviewFallback = read("android/app/src/main/res/drawable/widget_calendar_preview_fallback.xml");
 const calendarDayNormal = read("android/app/src/main/res/drawable/widget_calendar_day_normal.xml");
@@ -89,6 +90,16 @@ assert.ok(newsPreviewFallback.includes("<vector"));
 assert.ok(newsPreview.includes("제 1회 돌이신문"));
 assert.ok(newsPreview.includes("주요 업데이트"));
 assert.ok(newsInfo.includes('android:description="@string/widget_news_description"'));
+
+for (const [name, layout] of [
+  ["calendar widget", calendarLayout],
+  ["calendar picker preview", calendarPreview],
+  ["news widget", newsLayout],
+  ["news picker preview", newsPreview]
+]) {
+  assert.doesNotMatch(layout, /<\\/?View\\b/,
+    name + " must not use generic android.view.View, which RemoteViews cannot inflate on older Android launchers.");
+}
 
 const dayCellIds = calendarLayout
   .split("@+id/calendarDay")
