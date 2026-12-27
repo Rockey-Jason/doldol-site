@@ -63,6 +63,9 @@ assert.doesNotMatch(bridge, /@JavascriptInterface|android\.webkit\.JavascriptInt
 assert.ok(bridge.includes("rawSession.length() > 32768"));
 assert.ok(bridge.includes("accessToken.length() > 8192"));
 assert.ok(bridge.includes("WidgetUiUpdater.showSignedOut(appContext)"));
+assert.ok(bridge.includes('remove("selected_room_id")'));
+assert.ok(bridge.includes('remove("selected_room_name")'));
+assert.ok(bridge.includes("WidgetSessionStore.publishIfCurrent(context, expectedSessionRevision"));
 assert.ok(worker.includes("WidgetSessionStore.getRevision(context)"));
 assert.ok(worker.includes("WidgetSessionStore.publishIfCurrent"));
 assert.ok(worker.includes("WidgetUiUpdater.failureSnapshot(context)"));
@@ -74,6 +77,7 @@ assert.ok(newsProvider.includes("WidgetUiUpdater.requestRefresh(context)"));
 assert.ok(repository.includes("캘린더를 불러오지 못했어요."));
 assert.ok(repository.includes("saveRefreshedSession("));
 assert.ok(repository.includes("expectedSessionRevision"));
+assert.ok(repository.includes("saveRoomName(context, roomId, snapshot.roomName, expectedSessionRevision)"));
 assert.ok(!repository.includes("방금 업데이트"));
 assert.ok(!calendarLayout.includes("2026년 12월"));
 assert.ok(calendarLayout.includes('android:text="현재 날짜를 불러오는 중"'));
