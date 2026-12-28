@@ -2803,9 +2803,42 @@ function resolveFactoryLogisticsOwnership(target,item,source){
  return {fromOwner,toOwner,custodyRecorded,reason};
 }
 function tickBelts(dt){
- // Avoid cloning the complete authority snapshot while every logistics owner is idle.
+ // Avoid cloning authoritative state on every 0.1s tick while cargo is only
+ // accumulating its conveyor timer. Start a transaction only when a transfer
+ // can actually be attempted, or when a fully occupied cycle needs recovery.
  const hasPayload=S.buildings.some(building=>isBeltType(building.type)?!!building.item:!!building.output);
  if(!hasPayload)return {beltMoves:0,outputMoves:0,transfers:[],deadlockResolutions:0};
+ const cyclesBefore=detectConveyorDeadlockCycles({
+  buildings:S.buildings,getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
+  isBelt:isBeltType,directions:DIRS
+ });
+ const transferReady=S.buildings.some(building=>{
+  if(isBeltType(building.type)){
+   if(!building.item)return false;
+   const speed=Math.max(.1,Number(building.conveyorSpeed)||Number(buildingDef(building.type)?.conveyorSpeed)||1);
+   const nextTimer=Math.max(0,Number(building.moveTimer)||0)+Math.max(0,Number(dt)||0)*speed;
+   if(nextTimer+1e-9<0.75)return false;
+   const direction=DIRS[((Number(building.dir)||0)%DIRS.length+DIRS.length)%DIRS.length];
+   const target=buildingAt(building.x+direction.x,building.y+direction.y,Math.max(0,Math.floor(Number(building.floor)||0)));
+   if(!target)return false;
+   return !isBeltType(target.type)||!target.item;
+  }
+  if(!building.output)return false;
+  const requested=building.type==="catalog_distributor"?logisticsDirection(building,building.output):undefined;
+  const selected=Number.isInteger(requested)?requested:(Number.isInteger(building.outputDir)?building.outputDir:(Number(building.dir)||0));
+  const direction=DIRS[((selected%DIRS.length)+DIRS.length)%DIRS.length];
+  const target=buildingAt(building.x+direction.x,building.y+direction.y,Math.max(0,Math.floor(Number(building.floor)||0)));
+  if(!target)return false;
+  return !isBeltType(target.type)||!target.item;
+ });
+ if(!transferReady&&!cyclesBefore.length){
+  for(const building of S.buildings){
+   if(!isBeltType(building.type)||!building.item)continue;
+   const speed=Math.max(.1,Number(building.conveyorSpeed)||Number(buildingDef(building.type)?.conveyorSpeed)||1);
+   building.moveTimer=Math.min(0.75,Math.max(0,Number(building.moveTimer)||0)+Math.max(0,Number(dt)||0)*speed);
+  }
+  return {beltMoves:0,outputMoves:0,transfers:[],deadlockResolutions:0};
+ }
  // Validate the bounded custody journal once at the simulation boundary.
  const audit=validateCustodyLedger(S.runtime);
  const ledger=S.runtime?.custodyLedger;
