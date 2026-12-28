@@ -15,7 +15,7 @@ The Playwright runner is `doronium-factory/e2e/factory-smoke.mjs`. Current cover
 - Registry audits, item/reservation invariants, production/power/conveyor, Fusion and machine failure/repair.
 - Save/reload, multi-slot restoration, delivery in-transit/reload/settlement and duplicate-claim prevention.
 - Virtual 36,000 fixed 0.1-second ticks with production and resource-ledger checks.
-- Academy: 18 lessons/six phases, correct answer progress persistence, BOM scaling, Takt/capacity bottleneck change, live input focus retention and floor-plan validation.
+- Unified main campaign: eight chapter / twelve mission manifest, starter-resource-to-first-Doronium production flow, first-ingredient collection persistence, campaign HUD, mission ordering, and absence of separate Academy/tutorial UI.
 
 ## Latest verified baseline
 
