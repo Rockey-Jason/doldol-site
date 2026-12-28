@@ -2583,11 +2583,11 @@ function acceptFactoryLogisticsItem(target,item,source=null){
  }
  if(type==="market"){
   const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.8);
-  S.money+=earned;S.stats.sold+=copy.qty;log("산업 거래소 자동 거래 · "+fmt(earned)+" D");return true;
+  S.money+=earned;S.stats.sold+=copy.qty;questCheck();log("산업 거래소 자동 거래 · "+fmt(earned)+" D");return true;
  }
  if(type==="catalog_shipping_center"){
   const earned=Math.floor(copy.qty*(RESOURCE[copy.id]?.price||0)*.95);
-  S.money+=earned;S.stats.sold+=copy.qty;target.shipped=(target.shipped||0)+copy.qty;target.lastShipment=copy.id;
+  S.money+=earned;S.stats.sold+=copy.qty;questCheck();target.shipped=(target.shipped||0)+copy.qty;target.lastShipment=copy.id;
   target.status="SHIPPED";log("출하 센터 정산 · "+(RESOURCE[copy.id]?.name||copy.id)+" × "+fmt(copy.qty)+" · "+fmt(earned)+" D");return true;
  }
  if(type==="catalog_quality_checker"||type==="catalog_auto_quality_checker"){
@@ -2846,7 +2846,7 @@ function sellHarborProduct(itemID){
  if(!item||quantity<=0){toast("판매 가능한 포장 제품이 없습니다.","warn");return false}
  const unitPrice=Math.max(1,Math.floor(Number(item.price)||0)),revenue=unitPrice*quantity;
  if(!takeItem(itemID,quantity)){toast("제품 차감에 실패했습니다. 판매를 취소했습니다.","warn");return false}
- S.money+=revenue;S.stats.sold=(S.stats.sold||0)+quantity;S.stats.deliveryRevenue=(S.stats.deliveryRevenue||0)+revenue;
+ S.money+=revenue;S.stats.sold=(S.stats.sold||0)+quantity;questCheck();S.stats.deliveryRevenue=(S.stats.deliveryRevenue||0)+revenue;
  log("항구 출하 · "+item.name+" × "+fmt(quantity)+" · +"+fmt(revenue)+" D","good");
  toast(item.name+" "+fmt(quantity)+"개 출하 완료 · +"+fmt(revenue)+" D");markDirty();renderInventory();renderHud();return true;
 }
@@ -2925,7 +2925,7 @@ function settingsModal(){
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
-function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
+function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;questCheck();log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
