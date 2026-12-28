@@ -1234,6 +1234,9 @@ try {
     const firstRect = first?.getBoundingClientRect();
     return {
       panelWidth: panel.width,
+      panelClientHeight: el.clientHeight,
+      panelScrollHeight: el.scrollHeight,
+      panelOverflowY: getComputedStyle(el).overflowY,
       listWidth: list.getBoundingClientRect().width,
       listClientHeight: list.clientHeight,
       listScrollHeight: list.scrollHeight,
@@ -1248,8 +1251,10 @@ try {
     "The current mission must be surfaced before completed and locked missions");
   assert.ok(missionPanelMetrics.activeCardRight <= missionPanelMetrics.listRight + 1,
     "Mission cards must stay within the scrollable mission panel width");
-  assert.ok(missionPanelMetrics.listScrollHeight >= missionPanelMetrics.listClientHeight,
-    "The mission list must scroll inside the panel instead of extending across the play screen");
+  assert.equal(missionPanelMetrics.panelOverflowY, "auto",
+    "The mission panel must own its vertical scroll area");
+  assert.ok(missionPanelMetrics.panelScrollHeight > missionPanelMetrics.panelClientHeight,
+    "The complete campaign must scroll inside the compact mission panel");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-mission-panel.png"), fullPage: true });
   await mobile.locator("#panel-close").click();
   const moveChoice = await mobile.evaluate(() => {
