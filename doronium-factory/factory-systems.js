@@ -10,6 +10,31 @@ export const CANONICAL_DORONIUM_IDS = Object.freeze([
   "doronium_translucent","doronium_thermal_crystal","doronium_cold_crystal",
   "doronium_black","doronium_special_edition","doronium_limited_edition"
 ]);
+export const DORONIUM_MANIFEST_VERSION = 1;
+export const DORONIUM_CANONICAL_MANIFEST = Object.freeze([
+  { id:"doronium_normal", name:"일반 도로늄", recipeID:"basic_doronium" },
+  { id:"doronium_yellow", name:"황다도로늄", recipeID:"yellow_doronium" },
+  { id:"doronium_ultra", name:"울트라 도로늄", recipeID:"ultra_doronium" },
+  { id:"doronium_blue", name:"블루 도로늄", recipeID:"blue_doronium" },
+  { id:"doronium_red", name:"레드 도로늄", recipeID:"red_doronium" },
+  { id:"doronium_iron", name:"아이언 도로늄", recipeID:"iron_doronium" },
+  { id:"doronium_orange", name:"오렌지 도로늄", recipeID:"orange_doronium" },
+  { id:"doronium_slightly_rusted", name:"약간 녹슨 도로늄", recipeID:"slightly_rusted_doronium" },
+  { id:"doronium_rusted", name:"녹슨 도로늄", recipeID:"rusted_doronium" },
+  { id:"doronium_translucent", name:"반투명 도로늄", recipeID:"translucent_doronium" },
+  { id:"doronium_thermal_crystal", name:"열 도로늄 결정체", recipeID:"thermal_doronium_crystal" },
+  { id:"doronium_cold_crystal", name:"냉 도로늄 결정체", recipeID:"cold_doronium_crystal" },
+  { id:"doronium_black", name:"블랙 도로늄", recipeID:"black_doronium_coal" },
+  { id:"doronium_special_edition", name:"도로늄 스페셜 에디션", recipeID:"special_edition" },
+  { id:"doronium_limited_edition", name:"도로늄 리미티드 에디션", recipeID:"limited_edition" }
+].map(Object.freeze));
+/*
+ * Manifest v1 decision:
+ * - These 15 lower-case IDs are the only current Fusion/catalog identities.
+ * - Known, unambiguous aliases below migrate losslessly into these identities.
+ * - Four unresolved historic IDs remain separately preserved and are never guessed.
+ * - Save-envelope schema stays v5; this is an item-catalog contract, not a destructive save rewrite.
+ */
 export const DORONIUM_SAVE_ALIASES = Object.freeze({
   doronium_thermal:"doronium_thermal_crystal", doronium_cold:"doronium_cold_crystal",
   doronium_clear:"doronium_translucent", doronium_special:"doronium_special_edition",
@@ -263,6 +288,7 @@ export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds
   const hubs=[],consumers=[];let totalGenerationKW=0;
   for(const building of buildings){
     const d=getDefinition(building.type);if(!d)continue;
+    if(d.isPowerLink||building.type==="powerPole"){hubs.push({kind:"cable",building});continue}
     const generation=d.generation||({solar:"solar",wind:"wind",coalgen:"coal"}[building.type]);
     if(["solar","wind","coal","doronium"].includes(generation)){
       const gen=generation==="solar"?(Number(d.gen)||8)*sun*(weather==="Storm"?.45:weather==="Rain"?.72:1)

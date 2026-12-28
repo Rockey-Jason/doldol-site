@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {migrateDoroniumSave,findUnmappedDoroniumSaveIDs,findArchiveOnlyDoroniumSaveIDs,transferConveyorItems} from "./factory-systems.js";
+import {migrateDoroniumSave,findUnmappedDoroniumSaveIDs,findArchiveOnlyDoroniumSaveIDs,transferConveyorItems,resolveFactoryPower,CANONICAL_DORONIUM_IDS,DORONIUM_CANONICAL_MANIFEST} from "./factory-systems.js";
 
 test("legacy Doronium aliases migrate through inventories, runtime, machine buffers and elevator stores",()=>{
  const state={
@@ -212,4 +212,45 @@ test("truly unknown Doronium IDs remain visible as unmapped and are never remapp
  const result=migrateDoroniumSave(state);
  assert.deepEqual(result.unmappedIDs,["doronium_unknown_variant"]);
  assert.deepEqual(state,before);
+});
+
+
+test("power pole relays connect generators and consumers across long factory distances",()=>{
+ const buildings=[
+  {uid:"solar-a",type:"solar",x:0,y:0},
+  {uid:"pole-a",type:"powerPole",x:12,y:0},
+  {uid:"pole-b",type:"powerPole",x:24,y:0},
+  {uid:"press",type:"smelter",x:32,y:0}
+ ];
+ const definitions={
+  solar:{generation:"solar",gen:20},
+  powerPole:{isPowerLink:true,power:0},
+  smelter:{power:8}
+ };
+ const result=resolveFactoryPower({
+  buildings,getDefinition:id=>definitions[id]||null,seconds:12*3600,
+  deltaSeconds:1,weather:"Clear",commitBattery:false
+ });
+ assert.equal(result.localRatios.press,1);
+ assert.ok(result.consumerNetworks.press);
+ assert.equal(result.disconnectedRequiredKW,0);
+});
+
+test("power cable relays never create generation and disconnected machines stay unpowered",()=>{
+ const buildings=[
+  {uid:"solar-a",type:"solar",x:0,y:0},
+  {uid:"pole-a",type:"powerPole",x:12,y:0},
+  {uid:"press",type:"smelter",x:60,y:0}
+ ];
+ const definitions={solar:{generation:"solar",gen:20},powerPole:{isPowerLink:true},smelter:{power:8}};
+ const result=resolveFactoryPower({buildings,getDefinition:id=>definitions[id]||null,seconds:12*3600});
+ assert.equal(result.gen,20);
+ assert.equal(result.localRatios.press,0);
+ assert.equal(result.disconnectedRequiredKW,8);
+});
+
+test("canonical Doronium manifest and Fusion item list remain identical and unique",()=>{
+ assert.equal(DORONIUM_CANONICAL_MANIFEST.length,15);
+ assert.deepEqual(CANONICAL_DORONIUM_IDS,DORONIUM_CANONICAL_MANIFEST.map(row=>row.id));
+ assert.equal(new Set(CANONICAL_DORONIUM_IDS).size,15);
 });

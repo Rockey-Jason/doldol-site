@@ -222,7 +222,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=138' doronium-factory/index.html
+          grep -q 'factory.js?v=139' doronium-factory/index.html
           grep -q 'id="doronium-tutorial"' doronium-factory/index.html
           grep -q 'DORONIUM_TUTORIAL_STEPS' doronium-factory/factory.js
           grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/factory.js
@@ -336,8 +336,7 @@ jobs:
           grep -q 'id="cargo-action-controls"' doronium-factory/index.html
           grep -q 'function syncCargoActionControls' doronium-factory/factory.js
           grep -q 'bindCargoButton("cargo-throw-button"' doronium-factory/factory.js
-          grep -q 'prepareCargoTouchControlsTest' doronium-factory/factory.js
-          grep -q 'prepareCargoTouchControlsTest' doronium-factory/e2e/factory-smoke.mjs
+          node -e "const fs=require('node:fs'); for (const file of ['doronium-factory/factory.js','doronium-factory/e2e/factory-smoke.mjs']) { const source=fs.readFileSync(file,'utf8'); if (!source.includes('prepareCargoTouchControlsTest')) throw new Error(file + ' is missing prepareCargoTouchControlsTest'); } console.log('Cargo touch-control test hooks are present in game and browser regression.');"
 
 
       - name: Check browser source for server-only credentials

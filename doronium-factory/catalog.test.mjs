@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, CATALOG_PACKAGE_TARGETS, CATALOG_MACHINE_ROWS, validateCatalog } from "./catalog.js";
+import { DORONIUM_MANIFEST_VERSION, DORONIUM_CANONICAL_MANIFEST, DORONIUM_SAVE_ALIASES, DORONIUM_SAVE_ARCHIVE_ONLY_IDS } from "./factory-systems.js";
 test("catalog inputs and outputs reference known resources", () => {
   const result = validateCatalog();
   assert.equal(result.valid, true, result.errors.join("\n"));
@@ -70,4 +71,24 @@ test("all recipes have valid time and output quantity", () => {
     assert.ok(Number.isFinite(recipe.time) && recipe.time > 0, "invalid duration: " + id);
     assert.ok(Number.isInteger(recipe.qty) && recipe.qty > 0, "invalid output: " + id);
   }
+});
+
+test("frozen 15-item Doronium manifest has one catalog item and recipe per canonical ID",()=>{
+  assert.equal(DORONIUM_MANIFEST_VERSION,1);
+  assert.equal(DORONIUM_CANONICAL_MANIFEST.length,15);
+  assert.deepEqual(DORONIUM_CANONICAL_MANIFEST.map(row=>row.id),[
+    "doronium_normal","doronium_yellow","doronium_ultra","doronium_blue","doronium_red",
+    "doronium_iron","doronium_orange","doronium_slightly_rusted","doronium_rusted",
+    "doronium_translucent","doronium_thermal_crystal","doronium_cold_crystal",
+    "doronium_black","doronium_special_edition","doronium_limited_edition"
+  ]);
+  for(const row of DORONIUM_CANONICAL_MANIFEST){
+    assert.ok(CATALOG_ITEMS[row.id],"missing canonical catalog product: "+row.id);
+    assert.equal(CATALOG_RECIPES[row.recipeID]?.output,row.id,"recipe mismatch: "+row.id);
+  }
+  assert.ok(Object.hasOwn(DORONIUM_SAVE_ALIASES,"doronium_thermal"));
+  assert.ok(Object.hasOwn(DORONIUM_SAVE_ALIASES,"specialDoronium"));
+  assert.deepEqual([...DORONIUM_SAVE_ARCHIVE_ONLY_IDS].sort(),[
+    "doronium_crystal","doronium_prismatic","doronium_resonant","doronium_void"
+  ]);
 });

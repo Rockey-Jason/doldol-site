@@ -375,3 +375,38 @@ export function transferOwnershipAtomically({
     return { ok: false, reason: "TRANSFER_EXCEPTION", error: String(error?.message || error) };
   }
 }
+
+
+/**
+ * Commits a group of already-routed logistics moves as one state transaction.
+ * snapshot/restore should cover every authoritative owner touched by execute().
+ * An explicit { ok:false } result or thrown error restores the whole batch.
+ */
+export function runOwnershipBatchAtomically({ snapshot, restore, execute } = {}) {
+  if (typeof snapshot !== "function" || typeof restore !== "function" || typeof execute !== "function") {
+    return { ok: false, reason: "BATCH_CALLBACKS_REQUIRED", rolledBack: false };
+  }
+  let before;
+  try {
+    before = snapshot();
+    const result = execute();
+    if (result?.ok === false) {
+      restore(before);
+      return { ...result, ok: false, rolledBack: true };
+    }
+    return { ok: true, result, rolledBack: false };
+  } catch (error) {
+    let rollbackError = null;
+    if (before !== undefined) {
+      try { restore(before); }
+      catch (restoreError) { rollbackError = String(restoreError?.message || restoreError); }
+    }
+    return {
+      ok: false,
+      reason: "BATCH_EXECUTION_FAILED",
+      error: String(error?.message || error),
+      rollbackError,
+      rolledBack: before !== undefined && rollbackError === null
+    };
+  }
+}

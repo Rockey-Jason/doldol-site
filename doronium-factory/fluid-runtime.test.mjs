@@ -150,3 +150,49 @@ test("empty tanks can accept fluid and never exceed their configured capacity",(
   closeTo(100-result.totals.producedLiters,97);
   assert.ok(reservoir.fluidAmount<=reservoir.fluidCapacityL);
 });
+
+
+test("separate branches use their own pipe capacity instead of one network-wide choke point",()=>{
+ const source=pump("pump",0,0,{fluidRateLps:20,pressureKPa:300});
+ const left=machine("left-machine",2,0),right=machine("right-machine",0,2);
+ const buildings=[source,pipe("left-pipe",1,0),pipe("right-pipe",0,1),left,right];
+ const {result}=runNetwork(buildings,{
+  seconds:1,
+  sources:{pump:{fluidID:"water",available:50,rateLps:20,pressureKPa:300}},
+  demands:{
+   "left-machine":[{fluidID:"water",required:10}],
+   "right-machine":[{fluidID:"water",required:10}]
+  }
+ });
+ closeTo(result.totals.deliveredLiters,20);
+ closeTo(left.input.water,10);
+ closeTo(right.input.water,10);
+ assert.equal(result.networks[0].aggregatePipeCapacityLps,24);
+ assert.ok(result.deliveries.every(row=>row.pressureKPa>0&&row.path.length>=2));
+});
+
+test("long pipe branches report pressure loss and refuse delivery below machine minimum",()=>{
+ const reservoir=tank("tank",0,0,{fluidType:"water",fluidAmount:20,fluidCapacityL:30,pressureKPa:150});
+ const pipes=Array.from({length:5},(_,index)=>pipe("pressure-pipe-"+index,index+1,0));
+ const consumer=machine("high-pressure-machine",6,0,{minFluidPressureKPa:130});
+ const {result}=runNetwork([reservoir,...pipes,consumer],{
+  demands:{"high-pressure-machine":[{fluidID:"water",required:5}]}
+ });
+ assert.equal(result.deliveries.length,0);
+ assert.equal(consumer.fluidStatus,"LOW_PRESSURE");
+ assert.ok(consumer.fluidPressureKPa<130);
+ closeTo(reservoir.fluidAmount,20);
+ assert.equal(result.networks[0].status,"LOW_PRESSURE");
+ assert.ok(result.networks[0].minimumPressureKPa<130);
+});
+
+test("a high-pressure pump can serve two independent pipe branches concurrently",()=>{
+ const source=pump("pump",0,0,{fluidRateLps:20,pressureKPa:240});
+ const machineA=machine("A",2,0),machineB=machine("B",0,2);
+ const {result}=runNetwork([source,pipe("branch-a",1,0),pipe("branch-b",0,1),machineA,machineB],{
+  sources:{pump:{fluidID:"crudeOil",available:40,rateLps:20,pressureKPa:240}},
+  demands:{A:[{fluidID:"crudeOil",required:10}],B:[{fluidID:"crudeOil",required:10}]}
+ });
+ closeTo(result.totals.deliveredLiters,20);
+ closeTo(result.networks[0].maximumPressureKPa,240-4*(1+0.5*Math.pow(10/12,2)));
+});

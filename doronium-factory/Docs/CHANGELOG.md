@@ -21,3 +21,15 @@
 - Added three selectable local/cloud save slots. Slot 1 preserves the established keys; slots 2 and 3 use isolated keys with independent recovery backups. The active slot survives reloads and account session changes, with browser regression coverage.
 - Added three delivery routes with visible time/risk tradeoffs, saved accident outcomes, optional cargo insurance, arrival settlement, and one-time compensation. Node tests cover safe delivery, uninsured loss, insured loss, and insufficient-premium rollback; Playwright covers safe dispatch through reload to payout.
 - Kept the canonical item mapping open; no live user save, cloud schema, or production deployment was changed.
+
+## 2026-12-28 — Integrated logistics, canonical Doronium and simulation pass
+
+- Added rollback-safe multi-transfer transactions around conveyor and machine-output routing. If any late custody commit fails, the complete tick snapshot is restored. Idle logistics now bypasses snapshot cloning.
+- Added deterministic, sink-aware distributor path planning and full occupied-loop detection with simultaneous ring rotation and custody events.
+- Froze Doronium Manifest v1 at 15 canonical current IDs. Added safe aliases and archive-only preservation for four historically ambiguous IDs; save envelope remains schema v5 and migration is load-time/idempotent.
+- Added non-generating power relay poles to the existing power-hub graph. The graph is still spatial/range-based; explicit port/cable edge simulation and electrical loss/isolation remain open.
+- Extended fluid simulation with per-pipe branch capacity, source pressure, per-segment pressure loss and consumer minimum-pressure gating.
+- Added five machine failure classes and integrated tool/machine wear and maintenance-speed skill effects, process sensor/fault diagnostics and material-analysis panels. Skills that lack supporting gameplay/source data remain explicitly partial.
+- Expanded the Blender build pipeline with editable factory source and five repository-authored machine models, LOD0/1/2 GLB export and triangle progression validation.
+- Added physical Windows and Samsung Galaxy acceptance instructions. No real hardware test is claimed; CI mobile tests remain Playwright emulation.
+- CI, release PR and deployment evidence will be recorded only after the current branch workflows complete.

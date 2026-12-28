@@ -5,6 +5,44 @@ const finite=(v,fallback)=>Number.isFinite(Number(v))?Number(v):fallback;
 const RISK_KEYS=["temperature","pressure","powerInstability","wear","load"];
 const GRADE_KEYS=["minor","major","critical"];
 
+const FAILURE_CLASS_MODIFIERS=Object.freeze({
+  GENERAL:{probability:1,weights:{temperature:1,pressure:1,powerInstability:1,wear:1,load:1},damage:1},
+  THERMAL:{probability:1.06,weights:{temperature:1.9,pressure:.85,powerInstability:1.05,wear:1.05,load:1.05},damage:1.05},
+  PRESSURE:{probability:1.08,weights:{temperature:1.15,pressure:1.85,powerInstability:1,wear:1.2,load:1.1},damage:1.12},
+  FLUID:{probability:1.04,weights:{temperature:.9,pressure:1.45,powerInstability:1.35,wear:1.25,load:1},damage:1.04},
+  LOGISTICS:{probability:.92,weights:{temperature:.65,pressure:.6,powerInstability:.9,wear:1.7,load:1.4},damage:.82},
+  REACTOR:{probability:1.2,weights:{temperature:1.55,pressure:1.65,powerInstability:1.3,wear:1.2,load:1.25},damage:1.25}
+});
+export function resolveMachineFailureProfile(baseProfile,machine={}){
+  if(!baseProfile||typeof baseProfile!=="object")return baseProfile;
+  const type=String(machine.type||machine.machineType||"").toLowerCase();
+  const kind=String(machine.kind||machine.machineKind||"").toLowerCase();
+  let profileClass="GENERAL";
+  if(kind==="reactor"||/(fusion|reactor)/.test(type))profileClass="REACTOR";
+  else if(/(compress|press|pressure|rolling|extrud)/.test(type))profileClass="PRESSURE";
+  else if(/(furnace|smelter|heater|cooler|thermal)/.test(type))profileClass="THERMAL";
+  else if(/(pump|pipe|valve|tank|refinery|oil|fluid)/.test(type))profileClass="FLUID";
+  else if(/(belt|conveyor|merger|sorter|distributor|elevator|packag|warehouse|pallet|shipping)/.test(type))profileClass="LOGISTICS";
+  const modifiers=FAILURE_CLASS_MODIFIERS[profileClass];
+  const weights=Object.fromEntries(RISK_KEYS.map(key=>[key,Math.max(0,finite(baseProfile.weights?.[key],0))*modifiers.weights[key]]));
+  const outcomes=Object.fromEntries(GRADE_KEYS.map(grade=>{
+    const source=baseProfile.outcomes?.[grade]||{};
+    return [grade,{
+      ...source,
+      conditionLoss:Math.max(0,finite(source.conditionLoss,0)*modifiers.damage),
+      progressLossSeconds:Math.max(0,finite(source.progressLossSeconds,0)*modifiers.damage),
+      forceShutdown:source.forceShutdown!==false
+    }];
+  }));
+  return {
+    ...baseProfile,
+    profileClass,
+    baseFailureProbability:Math.min(.95,Math.max(0,finite(baseProfile.baseFailureProbability,0)*modifiers.probability)),
+    weights,outcomes
+  };
+}
+
+
 export function validateFailureProfile(profile){
  const errors=[];
  if(!profile||typeof profile!=="object")return {valid:false,errors:["failure profile is missing"]};

@@ -333,11 +333,17 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 82, "The industrial build list must include the pallet plus both research-free starter Doronium stations and exclude retired planetary facilities");
+  assert.equal(audit.buildingCount, 83, "The industrial build list must include the pallet, starter Doronium stations and the new power relay while excluding retired planetary facilities");
   assert.equal(await desktop.locator('#build-list [data-build="pallet"]').count(), 1, "The new physical pallet must be visible as a real buildable logistics facility");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
+  assert.equal(audit.doroniumManifestVersion, 1, "The canonical Doronium catalog manifest must be versioned");
+  assert.equal(audit.canonicalDoroniumIDs.length, 15, "Exactly 15 current Doronium variants must be used by Fusion");
+  assert.equal(audit.canonicalDoroniumCatalogValid, true, "Every canonical Doronium ID must resolve to a resource, recipe and crystal model");
+  assert.equal(audit.powerPoleDefinitionPresent, true, "The build list must contain non-generating power relay poles");
+  assert.deepEqual(audit.machineFailureProfileClasses,{THERMAL:"THERMAL",PRESSURE:"PRESSURE",FLUID:"FLUID",LOGISTICS:"LOGISTICS",REACTOR:"REACTOR"},
+    "The game must classify the five machine-specific failure families");
   assert.equal(audit.saveSchemaVersion, 5, "Phase 5 must use save schema version 5");
   assert.equal(audit.runtimeSchemaVersion, 5, "Phase 5 must use runtime schema version 5");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
@@ -350,7 +356,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 82, "The industrial build list must include the pallet plus both starter Doronium stations and exclude retired planetary facilities");
+  assert.equal(audit.buildingCount, 83, "The industrial build list must include the pallet, starter Doronium stations and the new power relay while excluding retired planetary facilities");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
@@ -1058,6 +1064,14 @@ try {
   assert.equal(duplicateDelivery.reason, "ALREADY_DISPATCHED", "A completed claim cannot be dispatched or paid twice");
   assert.equal((await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot())).money, delivered.money,
     "Duplicate delivery attempts must not create another payout");
+
+  const rejectedSettlement = await savePage.evaluate(() => window.__doroniumFactoryTest.deliverySettlementAtomicTest());
+  assert.equal(rejectedSettlement.completed, 0, "A delivery without a valid custody commit must not settle");
+  assert.equal(rejectedSettlement.status, "IN_TRANSIT", "Failed delivery ownership commit must restore the shipment state");
+  assert.equal(rejectedSettlement.money, 100, "Failed delivery ownership commit must roll back the reward");
+  assert.equal(rejectedSettlement.delivered, 0, "Failed delivery ownership commit must roll back delivery statistics");
+  assert.equal(rejectedSettlement.integrityError, true, "The failed settlement must surface a custody integrity warning");
+  assert.equal(rejectedSettlement.custodyEvents, 1, "Failed delivery settlement must retain only the pre-existing tampered event");
   await saveContext.close();
 
   const mouseContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });

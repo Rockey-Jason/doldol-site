@@ -8,22 +8,22 @@ import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
-import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, calculateResearchSampleRequirements, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=2";
+import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, calculateResearchSampleRequirements, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=3";
 import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs, inspectFusionInputAvailability } from "./fusion-runtime.js?v=1";
-import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=5";
-import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
+import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, DORONIUM_MANIFEST_VERSION, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=6";
+import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=2";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
-import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
+import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile, resolveMachineFailureProfile } from "./failure-runtime.js?v=3";
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, runOwnershipBatchAtomically } from "./ownership-runtime.js?v=4";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
 import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
-import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
+import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview, detectConveyorDeadlockCycles, findConveyorSinkRoute } from "./factory-overview-runtime.js?v=3";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
 import { createFactoryMusicController, resolveFactoryMusicTier, FACTORY_MUSIC_THEMES, FACTORY_MUSIC_TRACKS_PER_TIER, FACTORY_MUSIC_TRACK_SECONDS, FACTORY_MUSIC_CROSSFADE_SECONDS } from "./music-runtime.js?v=2";
@@ -94,16 +94,25 @@ const RESOURCE={
  wire:{name:"구리 전선",icon:"〰️",price:18,kind:"part"},circuit:{name:"산업 회로",icon:"▦",price:95,kind:"part"},
  doriMeat:{name:"돌이 고기",icon:"🍖",price:55,kind:"special"},doriFur:{name:"돌이 털",icon:"🧶",price:80,kind:"special"},
  doronium_normal:{name:"일반 도로늄",icon:"🔷",price:900,kind:"doronium"},
+ doronium_yellow:{name:"황다도로늄",icon:"🟡",price:4200,kind:"doronium"},
+ doronium_ultra:{name:"울트라 도로늄",icon:"💠",price:9800,kind:"doronium"},
  doronium_blue:{name:"블루 도로늄",icon:"🟦",price:1400,kind:"doronium"},
  doronium_red:{name:"레드 도로늄",icon:"🟥",price:1500,kind:"doronium"},
  doronium_iron:{name:"아이언 도로늄",icon:"⚙️",price:1600,kind:"doronium"},
  doronium_orange:{name:"오렌지 도로늄",icon:"🟠",price:1700,kind:"doronium"},
- doronium_thermal:{name:"써멀 크리스탈",icon:"🔥",price:1900,kind:"doronium"},
- doronium_cold:{name:"콜드 크리스탈",icon:"❄️",price:1900,kind:"doronium"},
+ doronium_slightly_rusted:{name:"약간 녹슨 도로늄",icon:"🟤",price:1350,kind:"doronium"},
+ doronium_rusted:{name:"녹슨 도로늄",icon:"🟫",price:1100,kind:"doronium"},
+ doronium_translucent:{name:"반투명 도로늄",icon:"💎",price:2200,kind:"doronium"},
+ doronium_thermal_crystal:{name:"열 도로늄 결정체",icon:"🔥",price:2600,kind:"doronium"},
+ doronium_cold_crystal:{name:"냉 도로늄 결정체",icon:"❄️",price:2600,kind:"doronium"},
+ doronium_thermal:{name:"써멀 크리스탈 · 보관 호환 별칭",icon:"🔥",price:1900,kind:"doronium"},
+ doronium_cold:{name:"콜드 크리스탈 · 보관 호환 별칭",icon:"❄️",price:1900,kind:"doronium"},
  doronium_black:{name:"블랙 도로늄",icon:"⚫",price:2400,kind:"doronium"},
  doronium_clear:{name:"투명 도로늄",icon:"💎",price:2600,kind:"doronium"},
- doronium_special:{name:"스페셜 도로늄",icon:"✨",price:3200,kind:"doronium"},
- doronium_limited:{name:"리미티드 도로늄",icon:"🌟",price:5000,kind:"doronium"},
+ doronium_special_edition:{name:"도로늄 스페셜 에디션",icon:"🌟",price:18000,kind:"doronium"},
+ doronium_limited_edition:{name:"도로늄 리미티드 에디션",icon:"👑",price:30000,kind:"doronium"},
+ doronium_special:{name:"스페셜 도로늄 · 보관 호환 별칭",icon:"✨",price:3200,kind:"doronium"},
+ doronium_limited:{name:"리미티드 도로늄 · 보관 호환 별칭",icon:"💎",price:5000,kind:"doronium"},
  doronium_crystal:{name:"크리스탈 도로늄",icon:"🔮",price:3800,kind:"doronium"},
  doronium_resonant:{name:"공명 도로늄",icon:"🪄",price:4200,kind:"doronium"},
  doronium_prismatic:{name:"프리즈매틱 도로늄",icon:"🌈",price:4800,kind:"doronium"},
@@ -111,6 +120,7 @@ const RESOURCE={
  infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"}
 };
 const VARIANTS=[...CANONICAL_DORONIUM_IDS];
+const DORONIUM_CATALOG_VERSION=DORONIUM_MANIFEST_VERSION;
 const BUILDINGS=[
 {id:"belt",name:"기본 컨베이어 벨트",icon:"➜",cat:"logistics",cost:12,materials:{wood:1},desc:"구매한 공장 부지에 설치하는 표준 물류 벨트입니다. X 키로 방향을 바꾸세요.",unlock:null,kind:"belt",power:0,conveyorType:"straight",conveyorSpeed:1,conveyorCapacity:4},
 {id:"beltAdaptive",name:"경사 대응 컨베이어",icon:"〰️",cat:"logistics",cost:55,materials:{wood:2,ironPlate:1},desc:"구매한 공장 부지의 높이 차에 대응하는 경사형 물류 벨트입니다.",unlock:"logistics",kind:"belt",power:0,conveyorType:"inclined",conveyorSpeed:.9,conveyorCapacity:4},
@@ -119,6 +129,7 @@ const BUILDINGS=[
 {id:"pallet",name:"산업용 적재 팔레트",icon:"🪵",cat:"logistics",cost:55,materials:{wood:6,ironPlate:1},desc:"물리 화물 상자를 최대 8스택·5,000개까지 적재합니다. 화물을 들고 팔레트에 다가가 E를 누르면 적재하고, 빈손으로 E를 누르면 맨 위 화물을 하역합니다.",unlock:"logistics",kind:"pallet",power:0},
 {id:"solar",name:"태양광 발전기",icon:"☀️",cat:"power",cost:140,materials:{wood:8,stone:4,copperOre:2},desc:"낮에 전력을 생산합니다. 밤에는 발전량이 감소합니다.",unlock:null,kind:"power",power:0,gen:8},
 {id:"wind",name:"풍력 발전기",icon:"🌬️",cat:"power",cost:280,materials:{wood:10,stone:8,ironPlate:2},desc:"날씨에 영향을 받지만 밤에도 전력을 공급합니다.",unlock:"electricity",kind:"power",power:0,gen:7},
+{id:"powerPole",name:"고압 전력 케이블 기둥",icon:"⚡",cat:"power",cost:85,materials:{wood:3,ironPlate:2,wire:4},desc:"발전기·변압기·다른 케이블 기둥을 연결해 14m 단위로 전력을 중계합니다. 9m 이내 설비를 전력망에 연결합니다.",unlock:"electricity",kind:"power",power:0,isPowerLink:true},
 {id:"coalgen",name:"석탄 화력 발전소",icon:"♨️",cat:"power",cost:520,materials:{ironPlate:6,stone:10},desc:"석탄을 태워 안정적으로 대량의 전력을 생산합니다.",unlock:"metallurgy",kind:"power",power:0,gen:18},
 {id:"pump",name:"정수 펌프",icon:"💧",cat:"resource",cost:150,materials:{wood:7,stone:5},desc:"수원지에서 물을 끌어올립니다. 물 타일 위에 설치하세요.",unlock:null,kind:"pump",power:1},
 {id:"minerIron",name:"철광석 채굴기",icon:"⛏️",cat:"resource",cost:180,materials:{wood:8,stone:5,ironOre:2},desc:"철 광맥에서 철광석을 자동 채굴합니다.",unlock:null,kind:"miner",resource:"ironOre",power:2},
@@ -829,7 +840,7 @@ function takeItems(items,ownerID="MULTI_ITEM_CONSUMPTION",custodyOwnerForItem=nu
  }
  syncLegacyInventory(S);markDirty();return returnDetails?details:true;
 }
-function buildingMoneyCost(b){const discounted=["storage","warehouse"].includes(b.id)&&S.skills?.unlockedSkillIDs?.includes("BUFFER_ENGINEER");return discounted?Math.max(0,Math.floor(b.cost*.95)):b.cost}
+function buildingMoneyCost(b){const def=buildingDef(b?.id),bufferBuilding=["storage","warehouse"].includes(b?.id)||def?.kind==="storage"||/(warehouse|buffer)/i.test(String(b?.id||""));const multiplier=bufferBuilding?calculateSkillBonuses(S.skills).bufferMoneyCostMultiplier:1;return Math.max(0,Math.floor((Number(b?.cost)||0)*multiplier))}
 function canAfford(b){const hasMachineItem=!!b.catalogItemId&&availableItemCount(S,b.catalogItemId)>=1;const hasBuildMaterials=Object.keys(b.materials||{}).length>0&&hasItems(b.materials);return S.money>=buildingMoneyCost(b)&&(b.catalogItemId?hasMachineItem||hasBuildMaterials:hasItems(b.materials))}
 function unlockOk(b){return !b.unlock||S.research.includes(b.unlock)}
 function buildingDef(id){return BUILDINGS.find(b=>b.id===id)}
@@ -1253,8 +1264,17 @@ function renderMachineDetails(){
   const fluidSourceNode=b.type==="fluidPump"?tileNode(b.x,b.y):null;
   const fluidDeviceInfo=b.type==="fluidTank"?'<div class="machine-buffer"><span>탱크 저장량</span><b>'+(b.fluidType?(RESOURCE[b.fluidType]?.name||b.fluidType):"빈 탱크")+' · '+nonNegativeFluid(b.fluidAmount).toFixed(1)+' / '+nonNegativeFluid(b.fluidCapacityL??d?.fluidCapacityL??500).toFixed(0)+' L</b></div>':b.type==="fluidPump"?'<div class="machine-buffer"><span>펌프 공급 상태</span><b>'+(b.fluidStatus||"대기")+' · '+(fluidSourceNode?.type==="water"?"물":fluidSourceNode?.type==="oil"?"원유":"수원 없음")+' · 최대 '+fmt(b.fluidRateLps??d?.fluidRateLps??8)+' L/s · 전력 '+Math.round(powerRatioForBuilding(b,currentPower())*100)+'%</b></div>':b.type==="fluidValve"?'<div class="machine-buffer"><span>밸브 상태</span><b>'+(b.valveOpen===false?"닫힘 · 흐름 차단":"열림 · 흐름 허용")+'</b></div>':b.type==="fluidPipe"?'<div class="machine-buffer"><span>파이프 유량 한도</span><b>'+FLUID_PIPE_FLOW_LPS+' L/s</b></div>':"";
   const fluidValveControl=b.type==="fluidValve"?'<button class="action-button secondary" id="machine-fluid-valve">'+(b.valveOpen===false?"밸브 열기":"밸브 닫기")+'</button>':"";
+ const activeSkillBonuses=calculateSkillBonuses(S.skills);
+ const materialRows=Object.entries(b.inputMeta||{}).map(([itemID,meta])=>({itemID,meta:meta&&typeof meta==="object"?meta:{}}));
+ const materialAnalysisMarkup=activeSkillBonuses.hasMaterialAnalyst?'<section class="catalog-machine-recipe"><strong>MATERIAL ANALYST · 원료 기여 분석</strong>'+
+  (materialRows.length?materialRows.map(row=>'<div class="machine-buffer"><span>'+(RESOURCE[row.itemID]?.name||row.itemID)+'</span><b>Q '+Math.round(Number(row.meta.quality)||0)+' · P '+Math.round(Number(row.meta.purity)||0)+' · '+(row.meta.synthetic?"합성":"비합성")+'</b></div>').join(""):'<small>아직 입력 버퍼에 원료가 없습니다.</small>')+
+  (b.activeMeta?'<div class="machine-buffer"><span>진행 중인 원료 평균</span><b>Q '+Math.round(Number(b.activeMeta.quality)||0)+' · P '+Math.round(Number(b.activeMeta.purity)||0)+' · '+(b.activeMeta.synthetic?"합성":"비합성")+'</b></div>':"")+'</section>':"";
+ const sensorDiagnosticsMarkup=activeSkillBonuses.hasProcessControl&&b.sensorDiagnostics?'<section class="catalog-machine-recipe"><strong>PROCESS CONTROL · 공정 센서</strong><div class="machine-buffer"><span>온도</span><b>'+Number(b.sensorDiagnostics.temperature||0).toFixed(1)+' / '+Number(b.sensorDiagnostics.targetTemperature||0).toFixed(1)+' °C</b></div><div class="machine-buffer"><span>압력</span><b>'+Number(b.sensorDiagnostics.pressure||0).toFixed(2)+' / '+Number(b.sensorDiagnostics.targetPressure||0).toFixed(2)+' MPa</b></div><div class="machine-buffer"><span>전력·내구도</span><b>'+Math.round(Number(b.sensorDiagnostics.powerRatio||0)*100)+'% · '+Math.round(Number(b.sensorDiagnostics.condition||0))+'%</b></div></section>':"";
+ const failureDiagnosticsMarkup=activeSkillBonuses.hasFaultDiagnostics&&b.failureDiagnostics?'<section class="catalog-machine-recipe"><strong>FAULT DIAGNOSTICS · 고장 위험 분석</strong><div class="machine-buffer"><span>설비 계열</span><b>'+(({THERMAL:"열처리",PRESSURE:"압력",FLUID:"유체",LOGISTICS:"물류",REACTOR:"반응기",GENERAL:"일반"})[b.failureDiagnostics.profileClass]||"일반")+'</b></div>'+Object.entries(b.failureDiagnostics.risks||{}).filter(([key])=>["temperature","pressure","powerInstability","wear","load"].includes(key)).map(([key,value])=>'<div class="machine-buffer"><span>'+({temperature:"온도 위험",pressure:"압력 위험",powerInstability:"전력 불안정",wear:"마모",load:"부하"}[key])+'</span><b>'+Math.round(clamp(Number(value)||0,0,1)*100)+'%</b></div>').join("")+'<small>현재 틱 추정 고장 확률 '+(Number(b.failureDiagnostics.tickProbability||0)*100).toFixed(5)+'% · 위험 원인을 숨기지 않고 표시합니다.</small></section>':"";
+ const crystalLatticeMarkup=activeSkillBonuses.hasCrystalLattice&&(RESOURCE[b.output?.id]?.kind==="doronium"||RESOURCE[b.activeMeta?.itemID]?.kind==="doronium")?'<section class="catalog-machine-recipe"><strong>CRYSTAL LATTICE · 결정 검사</strong><div class="machine-buffer"><span>표준 도로늄 카탈로그</span><b>Manifest v'+DORONIUM_CATALOG_VERSION+'</b></div><small>제품 ID·품질·순도·합성 여부를 기준으로 검사합니다. 이 레시피에 결정 격자 원본 데이터가 연결되기 전까지 격자 구조 자체의 수치는 표시하지 않습니다.</small></section>':"";
+ const deepExtractionMarkup=activeSkillBonuses.deepExtractionWarningDepthMeters&&S.player.layer==="mine"&&Number(S.player.mineLevel)>0?'<div class="machine-buffer"><span>심층 채굴 감시</span><b>220m 이상 구역 위험·정비 알림 강화</b></div>':"";
 
- el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+warehouseMarkup+palletMarkup+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+fluidValveControl+'</div>';
+ el.innerHTML='<div class="inspector-title"><span class="build-icon">'+(d?.icon||"⚙️")+'</span><div><strong>'+(d?.name||b.type)+'</strong><small>'+status+' · 방향 '+DIRS[b.dir||1].name+' · 내구도 '+Math.round(b.condition||100)+'%</small></div></div>'+operatingCard+recipeSelect+copyControl+filterControl+logisticsInfo+automationControl+climateMarkup+liftControl+fluidDeviceInfo+fluidNetworkInfo+recipeDetail+warehouseMarkup+palletMarkup+'<div class="machine-buffer"><span>투입 버퍼</span><b>'+input+'</b></div><div class="machine-buffer"><span>출력 버퍼</span><b>'+output+'</b></div>'+fusionInfo+fusionDiagnosticMarkup+powerStorageInfo+materialAnalysisMarkup+sensorDiagnosticsMarkup+failureDiagnosticsMarkup+crystalLatticeMarkup+deepExtractionMarkup+(d?.kind==="variant"||b.type==="variantLab"?'<div class="machine-buffer"><span>결정 레시피</span><b>'+(RESOURCE[b.variant||"doronium_blue"]?.name||b.variant)+'</b></div>':"")+'<div class="machine-controls"><button class="action-button" id="machine-collect" '+(!b.output?"disabled":"")+'>출력 회수</button><button class="action-button secondary" id="machine-supply">창고에서 투입</button><button class="action-button secondary" id="machine-rotate">방향 회전</button><button class="action-button danger" id="machine-remove">해체</button>'+(b.type==="variantLab"?'<button class="action-button secondary" id="machine-recipe">결정 레시피 변경</button>':"")+(b.type==="fusion"&&!S.fusionJob?'<button class="action-button gold-button" id="machine-fusion">퓨전 시작</button>':"")+(b.type==="fusion"&&S.fusionJob?.inputCustody==="reserved"?'<button class="action-button secondary" id="machine-fusion-cancel">퓨전 중단 · 원료 반환</button>':"")+(b.type==="core"?'<button class="action-button gold-button" id="machine-core">인피니티 설치</button>':"")+repairControl+fluidValveControl+'</div>';
  $("machine-collect").onclick=()=>collectOutput(b);
   el.querySelectorAll("[data-warehouse-withdraw]").forEach(button=>button.addEventListener("click",()=>{
    const itemID=button.dataset.warehouseWithdraw,qty=warehouseItemCount(S,warehouseID,itemID);
@@ -2466,7 +2486,7 @@ function advanceMachineMaintenance(b,dt){
  if(!job)return false;
  const validity=validateMaintenanceJob(job);
  if(!validity.valid){b.status="MAINTENANCE_ERROR";b.maintenanceError=validity.errors.join(",");return false}
- const progress=advanceMaintenanceJob(job,dt);
+ const progress=advanceMaintenanceJob(job,dt*calculateSkillBonuses(S.skills).maintenanceRecoveryMultiplier);
  b.status=progress.completed?"MAINTENANCE_READY":"MAINTENANCE";
  if(!progress.completed){return true}
  const runtimeBefore=structuredClone(S.runtime);
@@ -2519,15 +2539,24 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  const environment=advanceMachineEnvironment(b,r,dt,ratio);
  if(!power.canProgress){b.status="PAUSED_POWER";return}
  if(!environment.safe){b.status="COOLING";return}
- const wear=applyMachineWear(b,r,dt,ratio);
+ const skillBonuses=calculateSkillBonuses(S.skills);
+ const wear=applyMachineWear(b,r,dt*skillBonuses.toolWearMultiplier,ratio);
  if(wear.broken){b.status="BROKEN";b.activeFailureReason="CONDITION_DEPLETED";return}
  if(wear.maintenanceRecommended)b.maintenanceRecommended=true;
  b.progress+=dt*power.progressMultiplier*wear.progressMultiplier;
  b.status=power.status;
  advanceFailureExposure(b,dt,true);
+ const failureProfile=resolveMachineFailureProfile(MACHINE_FAILURE_PROFILE,{type:b.type,kind:buildingDef(b.type)?.kind});
+ const risks=calculateFailureRisks({profile:failureProfile,temperature:b.temp,targetTemperature:environment.targetTemperature,safeTemperatureMin:environment.tempMin,safeTemperatureMax:environment.tempMax,pressure:b.pressure,targetPressure:environment.targetPressure,safePressureMin:environment.pressureMin,safePressureMax:environment.pressureMax,powerRatio:ratio,condition:b.condition,actualLoad:ratio,nominalLoad:1});
+ if(skillBonuses.hasProcessControl){
+  b.sensorDiagnostics={temperature:Number(b.temp)||0,targetTemperature:environment.targetTemperature,pressure:Number(b.pressure)||0,targetPressure:environment.targetPressure,powerRatio:clamp(ratio,0,1),condition:clamp(Number(b.condition??100),0,100),tick:S.tick};
+ }
+ if(skillBonuses.hasFaultDiagnostics){
+  const hazard=calculateFailureHazard(failureProfile,risks,dt);
+  b.failureDiagnostics={profileClass:failureProfile.profileClass,risks:{...risks},tickProbability:hazard.tickProbability,valid:hazard.valid!==false,tick:S.tick};
+ }
  if(Array.isArray(failureCandidates)){
-  const risks=calculateFailureRisks({profile:MACHINE_FAILURE_PROFILE,temperature:b.temp,targetTemperature:environment.targetTemperature,safeTemperatureMin:environment.tempMin,safeTemperatureMax:environment.tempMax,pressure:b.pressure,targetPressure:environment.targetPressure,safePressureMin:environment.pressureMin,safePressureMax:environment.pressureMax,powerRatio:ratio,condition:b.condition,actualLoad:ratio,nominalLoad:1});
-  failureCandidates.push({machineID:String(b.uid||b.type),deltaSeconds:dt,risks,profile:MACHINE_FAILURE_PROFILE});
+  failureCandidates.push({machineID:String(b.uid||b.type),deltaSeconds:dt,risks,profile:failureProfile});
  }
  if(b.progress<r.time)return;
  const id=b.type==="variantLab"?b.variant||"doronium_blue":r.output;
@@ -2545,12 +2574,21 @@ function logisticsDirection(b,item){
   return passed?passDirection:rejectDirection;
  }
  if(b.type==="catalog_distributor"){
-  const choices=[0,1,2,3].map(offset=>((b.dir||1)+((b.distributionCursor||0)+offset))%4);
-  const route=choices.find(dir=>{
-   const vector=DIRS[dir],next=buildingAt(b.x+vector.x,b.y+vector.y);
-   return !!next&&(isBeltType(next.type)||["storage","warehouse","market","catalog_shipping_center","catalog_quality_checker","catalog_auto_quality_checker"].includes(next.type)||["machine","reactor","variantLab"].includes(buildingDef(next.type)?.kind));
+  const route=findConveyorSinkRoute({
+   source:b,directions:DIRS,
+   getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??Number(b.floor||0)),
+   isBelt:isBeltType,
+   isSink:target=>["storage","warehouse","market","catalog_shipping_center","catalog_quality_checker",
+    "catalog_auto_quality_checker","catalog_shipping_palletizer","catalog_packaging_station"].includes(target.type)||
+    ["machine","reactor","variant","variantLab","miner","doriFarm"].includes(buildingDef(target.type)?.kind),
+   cursor:Number.isInteger(b.distributionCursor)?b.distributionCursor:(Number(b.dir)||1)
   });
-  if(route!==undefined){b.distributionCursor=((choices.indexOf(route)+1)%4);return route}
+  if(route){
+   b.distributionCursor=(route.direction+1)%DIRS.length;
+   b.distributionLastSinkUID=route.sinkUID;
+   b.distributionRouteLength=route.distance;
+   return route.direction;
+  }
  }
  return Number.isInteger(b.outputDir)?b.outputDir:(b.dir||1);
 }
@@ -2722,6 +2760,7 @@ function tickFluids(dt,power){
  return result;
 }
 function tickMergerBuffers(){
+ let released=0;
  for(const building of S.buildings){
   if(building.type!=="catalog_merger")continue;
   const before=Array.isArray(building.mergeQueue)?building.mergeQueue:[];
@@ -2732,16 +2771,60 @@ function tickMergerBuffers(){
   if(!next.entry)continue;
   const item=next.entry.payload,uid=String(building.uid||building.type);
   const fromOwner="MERGER_QUEUE:"+uid,toOwner="MACHINE_OUTPUT:"+uid;
-  if(!canRecordCustodyTransfer(S.runtime,{itemID:item.id,quantity:item.qty,fromOwner,toOwner}))continue;
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:item.id,quantity:item.qty,fromOwner,toOwner})){
+   return {ok:false,reason:"MERGER_RELEASE_PREFLIGHT_FAILED",machineUID:uid};
+  }
   const output={...item,meta:{...(item.meta||{})},stackID:item.stackID||("MERGE-"+uid+"-"+String(S.tick))};
   const event=recordCustody(item.id,item.qty,fromOwner,toOwner,"MERGER_RELEASE",item.meta||{},item.meta?.sourceStackIDs||[]);
-  if(!event)continue;
+  if(!event)return {ok:false,reason:"MERGER_RELEASE_CUSTODY_FAILED",machineUID:uid};
   building.mergeQueue=next.queue;
   building.output=output;
   building.outputDir=Number.isInteger(building.mergerOutputDir)?building.mergerOutputDir:((Number(building.dir)||1)%4);
   building.status="MERGING";
-  markDirty();
+  released++;markDirty();
  }
+ return {ok:true,released};
+}
+function tickFactoryLogistics(dt){
+ const hasMergerRelease=S.buildings.some(building=>building.type==="catalog_merger"&&!building.output&&Array.isArray(building.mergeQueue)&&building.mergeQueue.length>0);
+ if(!hasMergerRelease){
+  const moved=tickBelts(dt);
+  return moved;
+ }
+ const batch=runOwnershipBatchAtomically({
+  snapshot:()=>({
+   buildings:structuredClone(S.buildings),runtime:structuredClone(S.runtime),
+   inventory:structuredClone(S.inventory),meta:structuredClone(S.meta),
+   warehouseStorage:structuredClone(S.warehouseStorage||createWarehouseStorageState()),
+   mineElevatorBuffers:structuredClone(S.mineElevatorBuffers||{}),
+   stats:structuredClone(S.stats),logs:structuredClone(S.logs||[]),money:S.money
+  }),
+  restore:before=>{
+   S.buildings=before.buildings;S.runtime=before.runtime;S.inventory=before.inventory;S.meta=before.meta;
+   S.warehouseStorage=before.warehouseStorage;S.mineElevatorBuffers=before.mineElevatorBuffers;
+   S.stats=before.stats;S.logs=before.logs;S.money=before.money;
+   if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   markSceneDirty();
+  },
+  execute:()=>{
+   const merger=tickMergerBuffers();
+   if(!merger.ok)return merger;
+   const moved=tickBelts(dt);
+   if(moved.blocked||moved.integrityError)return {ok:false,reason:"CONVEYOR_BATCH_BLOCKED",moved};
+   return {ok:true,merger,moved};
+  }
+ });
+ if(!batch.ok){
+  S.runtime.custodyTransferIntegrityError=true;
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   if(!E2E_MODE)toast("합류기와 컨베이어의 소유권 이동을 함께 되돌렸습니다.","warn");
+  }
+  console.error("Factory logistics transaction rolled back.",batch.reason,batch.error||"");
+  markDirty();
+  return {blocked:true,integrityError:true,rolledBack:!!batch.rolledBack};
+ }
+ return batch.result?.moved||{beltMoves:0,outputMoves:0,transfers:[],deadlockResolutions:0};
 }
 function resolveFactoryLogisticsOwnership(target,item,source){
  const type=String(target?.type||""),uid=String(target?.uid||type);
@@ -2765,8 +2848,43 @@ function resolveFactoryLogisticsOwnership(target,item,source){
  return {fromOwner,toOwner,custodyRecorded,reason};
 }
 function tickBelts(dt){
- // Audit once at the simulation boundary; every transfer below uses the
- // constant-time preflight against this verified journal for this tick.
+ // Avoid cloning authoritative state on every 0.1s tick while cargo is only
+ // accumulating its conveyor timer. Start a transaction only when a transfer
+ // can actually be attempted, or when a fully occupied cycle needs recovery.
+ const hasPayload=S.buildings.some(building=>isBeltType(building.type)?!!building.item:!!building.output);
+ if(!hasPayload)return {beltMoves:0,outputMoves:0,transfers:[],deadlockResolutions:0};
+ const cyclesBefore=detectConveyorDeadlockCycles({
+  buildings:S.buildings,getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
+  isBelt:isBeltType,directions:DIRS
+ });
+ const transferReady=S.buildings.some(building=>{
+  if(isBeltType(building.type)){
+   if(!building.item)return false;
+   const speed=Math.max(.1,Number(building.conveyorSpeed)||Number(buildingDef(building.type)?.conveyorSpeed)||1);
+   const nextTimer=Math.max(0,Number(building.moveTimer)||0)+Math.max(0,Number(dt)||0)*speed;
+   if(nextTimer+1e-9<0.75)return false;
+   const direction=DIRS[((Number(building.dir)||0)%DIRS.length+DIRS.length)%DIRS.length];
+   const target=buildingAt(building.x+direction.x,building.y+direction.y,Math.max(0,Math.floor(Number(building.floor)||0)));
+   if(!target)return false;
+   return !isBeltType(target.type)||!target.item;
+  }
+  if(!building.output)return false;
+  const requested=building.type==="catalog_distributor"?logisticsDirection(building,building.output):undefined;
+  const selected=Number.isInteger(requested)?requested:(Number.isInteger(building.outputDir)?building.outputDir:(Number(building.dir)||0));
+  const direction=DIRS[((selected%DIRS.length)+DIRS.length)%DIRS.length];
+  const target=buildingAt(building.x+direction.x,building.y+direction.y,Math.max(0,Math.floor(Number(building.floor)||0)));
+  if(!target)return false;
+  return !isBeltType(target.type)||!target.item;
+ });
+ if(!transferReady&&!cyclesBefore.length){
+  for(const building of S.buildings){
+   if(!isBeltType(building.type)||!building.item)continue;
+   const speed=Math.max(.1,Number(building.conveyorSpeed)||Number(buildingDef(building.type)?.conveyorSpeed)||1);
+   building.moveTimer=Math.min(0.75,Math.max(0,Number(building.moveTimer)||0)+Math.max(0,Number(dt)||0)*speed);
+  }
+  return {beltMoves:0,outputMoves:0,transfers:[],deadlockResolutions:0};
+ }
+ // Validate the bounded custody journal once at the simulation boundary.
  const audit=validateCustodyLedger(S.runtime);
  const ledger=S.runtime?.custodyLedger;
  if(!audit.valid||!ledger||!Number.isSafeInteger(ledger.nextEventID)||ledger.nextEventID>=Number.MAX_SAFE_INTEGER-Math.max(1,S.buildings.length*2)){
@@ -2777,41 +2895,153 @@ function tickBelts(dt){
   }
   return {beltMoves:0,outputMoves:0,transfers:[],blocked:true};
  }
- const canTransfer=({item,fromOwner,toOwner})=>canRecordCustodyTransfer(S.runtime,{
-  itemID:item?.id,quantity:item?.qty,fromOwner,toOwner,journalKnownValid:true
- });
- const acceptItem=(target,item,source)=>{
-  const route=resolveFactoryLogisticsOwnership(target,item,source);
-  if(!canRecordCustodyTransfer(S.runtime,{
-   itemID:item?.id,quantity:item?.qty,fromOwner:route.fromOwner,toOwner:route.toOwner,journalKnownValid:true
-  }))return false;
-  const accepted=acceptFactoryLogisticsItem(target,item,source);
-  return accepted?route:false;
- };
- const moved=transferConveyorItems({
-  buildings:S.buildings,
-  getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
-  isBelt:isBeltType,
-  directions:DIRS,
-  deltaSeconds:dt,
-  getBeltSpeed:b=>Number(b.conveyorSpeed)||Number(buildingDef(b.type)?.conveyorSpeed)||1,
-  getOutputDirection:(source,item)=>source.type==="catalog_distributor"?logisticsDirection(source,item):undefined,
-  canTransfer,
-  acceptItem
- });
- for(const transfer of moved.transfers||[]){
-  if(transfer.custodyRecorded)continue;
-  if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,transfer.meta||{},transfer.sourceStackIDs||[])){
-   console.error("Committed conveyor transfer is missing a custody event.",transfer);
-   S.runtime.custodyTransferIntegrityError=true;
-   markDirty();
-   return {...moved,integrityError:true};
+ const batch=runOwnershipBatchAtomically({
+  // Conveyor acceptance can touch belts, machine buffers, warehouse stacks,
+  // mine-elevator buffers, player inventory, money, statistics and the journal.
+  // Snapshot those authoritative owners together so one late journal failure
+  // cannot leave an earlier sink credited while its source item is restored.
+  snapshot:()=>({
+   buildings:structuredClone(S.buildings),
+   runtime:structuredClone(S.runtime),
+   inventory:structuredClone(S.inventory),
+   meta:structuredClone(S.meta),
+   warehouseStorage:structuredClone(S.warehouseStorage||createWarehouseStorageState()),
+   mineElevatorBuffers:structuredClone(S.mineElevatorBuffers||{}),
+   stats:structuredClone(S.stats),
+   logs:structuredClone(S.logs||[]),
+   money:S.money
+  }),
+  restore:before=>{
+   S.buildings=before.buildings;S.runtime=before.runtime;
+   S.inventory=before.inventory;S.meta=before.meta;
+   S.warehouseStorage=before.warehouseStorage;
+   S.mineElevatorBuffers=before.mineElevatorBuffers;
+   S.stats=before.stats;S.logs=before.logs;S.money=before.money;
+   if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   markSceneDirty();
+  },
+  execute:()=>{
+   const canTransfer=({item,fromOwner,toOwner})=>canRecordCustodyTransfer(S.runtime,{
+    itemID:item?.id,quantity:item?.qty,fromOwner,toOwner,journalKnownValid:true
+   });
+   const acceptItem=(target,item,source)=>{
+    const route=resolveFactoryLogisticsOwnership(target,item,source);
+    if(!canRecordCustodyTransfer(S.runtime,{
+     itemID:item?.id,quantity:item?.qty,fromOwner:route.fromOwner,toOwner:route.toOwner,journalKnownValid:true
+    }))return false;
+    const accepted=acceptFactoryLogisticsItem(target,item,source);
+    return accepted?route:false;
+   };
+   const moved=transferConveyorItems({
+    buildings:S.buildings,
+    getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
+    isBelt:isBeltType,
+    directions:DIRS,
+    deltaSeconds:dt,
+    getBeltSpeed:b=>Number(b.conveyorSpeed)||Number(buildingDef(b.type)?.conveyorSpeed)||1,
+    getOutputDirection:(source,item)=>source.type==="catalog_distributor"?logisticsDirection(source,item):undefined,
+    canTransfer,
+    acceptItem
+   });
+   for(const transfer of moved.transfers||[]){
+    if(transfer.custodyRecorded)continue;
+    if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,transfer.meta||{},transfer.sourceStackIDs||[])){
+     return {ok:false,reason:"CUSTODY_COMMIT_FAILED",moved,failedTransfer:transfer};
+    }
+   }
+   // A completely occupied directed loop cannot advance one segment at a time.
+   // Rotate the whole loop simultaneously and commit every owner edge in the
+   // same batch transaction so the ring moves without cloning or losing cargo.
+   const cycles=detectConveyorDeadlockCycles({
+    buildings:S.buildings,getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
+    isBelt:isBeltType,directions:DIRS
+   });
+   let deadlockResolutions=0;
+   for(const cycle of cycles){
+    const byUID=new Map(S.buildings.map(building=>[String(building.uid),building]));
+    const moves=cycle.beltUIDs.map(uid=>{
+     const source=byUID.get(uid),target=byUID.get(cycle.nextByUID[uid]);
+     return source&&target&&source.item?{
+      source,target,item:structuredClone(source.item),
+      transfer:{itemID:source.item.id,quantity:source.item.qty,fromOwner:"BELT:"+uid,
+       toOwner:"BELT:"+String(target.uid),reason:"CONVEYOR_DEADLOCK_RECOVERY",
+       meta:source.item.meta||{},sourceStackIDs:source.item.meta?.sourceStackIDs||[]}
+     }:null;
+    });
+    if(moves.some(move=>!move))continue;
+    if(!moves.every(move=>canTransfer({
+     item:{id:move.transfer.itemID,qty:move.transfer.quantity},
+     fromOwner:move.transfer.fromOwner,toOwner:move.transfer.toOwner
+    }))){
+     for(const move of moves){move.source.status="PAUSED_DEADLOCK";move.source.deadlockID=cycle.id}
+     continue;
+    }
+    for(const move of moves){move.source.item=null;move.source.deadlockID=null;move.source.deadlockTicks=0}
+    for(const move of moves){move.target.item=move.item;move.target.moveTimer=0;move.target.status="RUNNING";move.target.deadlockID=null}
+    for(const move of moves){
+     if(!recordCustody(move.transfer.itemID,move.transfer.quantity,move.transfer.fromOwner,move.transfer.toOwner,
+       move.transfer.reason,move.transfer.meta,move.transfer.sourceStackIDs)){
+      return {ok:false,reason:"DEADLOCK_RECOVERY_CUSTODY_FAILED",moved,failedTransfer:move.transfer};
+     }
+    }
+    deadlockResolutions++;
+   }
+   if(moved.beltMoves||moved.outputMoves||deadlockResolutions)markDirty();
+   return {ok:true,moved:{...moved,deadlockResolutions}};
   }
+ });
+ if(!batch.ok){
+  console.error("Conveyor ownership batch rolled back.",batch.reason,batch.error||"",batch.failedTransfer||"");
+  S.runtime.custodyTransferIntegrityError=true;
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   if(!E2E_MODE)toast("물류 소유권 검증에 실패해 이번 이동 묶음을 모두 되돌렸습니다.","warn");
+  }
+  markDirty();
+  return {...(batch.moved||{}),blocked:true,integrityError:true,rolledBack:!!batch.rolledBack};
  }
- if(moved.beltMoves||moved.outputMoves)markDirty();
- return moved;
+ return batch.result?.moved||{beltMoves:0,outputMoves:0,transfers:[]};
 }
 
+function advanceFactoryDeliverySettlements(tick){
+ const ready=(S.deliveryLedger||[]).some(shipment=>shipment?.status==="IN_TRANSIT"&&Number(shipment.arrivalTick)<=Number(tick));
+ if(!ready)return [];
+ const batch=runOwnershipBatchAtomically({
+  snapshot:()=>({
+   runtime:structuredClone(S.runtime),deliveryLedger:structuredClone(S.deliveryLedger||[]),
+   money:S.money,stats:structuredClone(S.stats),logs:structuredClone(S.logs||[])
+  }),
+  restore:before=>{
+   S.runtime=before.runtime;S.deliveryLedger=before.deliveryLedger;
+   S.money=before.money;S.stats=before.stats;S.logs=before.logs;
+  },
+  execute:()=>{
+   const completed=advanceDeliveryShipments(S,tick);
+   for(const shipment of completed){
+    for(const [itemID,quantity] of Object.entries(shipment.cargo||{})){
+     if(!recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),
+       shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST",
+       "DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},
+       shipment.cargoMeta?.[itemID]?.sourceStackIDs||[])){
+      return {ok:false,reason:"DELIVERY_SETTLEMENT_CUSTODY_FAILED",claimId:shipment.claimId,itemID};
+     }
+    }
+   }
+   return {ok:true,completed};
+  }
+ });
+ if(!batch.ok){
+  S.runtime.custodyTransferIntegrityError=true;
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   if(!E2E_MODE)toast("배송 정산의 소유권 기록에 실패해 보상과 운송 상태를 함께 되돌렸습니다.","warn");
+  }
+  console.error("Delivery settlement transaction rolled back.",batch.reason,batch.error||"");
+  markDirty();
+  return [];
+ }
+ return batch.result?.completed||[];
+}
 function tick(dt){
  if(S.paused||S.victory)return;
  const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[]};
@@ -2823,8 +3053,8 @@ function tick(dt){
   FAILURE_CHECK(){for(const candidate of context.failureCandidates){const machine=S.buildings.find(row=>String(row.uid||row.type)===candidate.machineID);if(!machine)continue;machine.tick=S.tick;const hazard=calculateFailureHazard(candidate.profile,candidate.risks,candidate.deltaSeconds);const event=rollMachineFailure(S.runtime,machine,candidate.profile,hazard);if(event)context.pendingFailures.push(event)}},
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
-  CONVEYOR_TRANSFER(){tickMergerBuffers();tickBelts(dt)},
-  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  CONVEYOR_TRANSFER(){tickFactoryLogistics(dt)},
+  METRICS(){const completedDeliveries=advanceFactoryDeliverySettlements(S.tick);for(const shipment of completedDeliveries){const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
 }
@@ -3287,6 +3517,7 @@ function hydrateState(input){markSceneDirty();const incoming=input&&typeof input
  }
  syncLegacyInventory(S);
  const doroniumMigration=migrateDoroniumSave(S);
+ S.doroniumCatalogVersion=Math.max(0,Math.floor(Number(S.doroniumCatalogVersion)||0),DORONIUM_CATALOG_VERSION);
  if(doroniumMigration.migrated)syncLegacyInventory(S);
  if(doroniumMigration.unmappedIDs?.length)console.warn("[Doronium save compatibility] Unmapped IDs were preserved:",doroniumMigration.unmappedIDs);
  if(S.fusionJob&&Number(S.fusionJob.manifestVersion||0)<2){
@@ -3812,7 +4043,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   },
   audit:()=>({
    music:{tier:resolveFactoryMusicTier(S.research),tierCount:FACTORY_MUSIC_THEMES.length,tracksPerTier:FACTORY_MUSIC_TRACKS_PER_TIER,totalTracks:FACTORY_MUSIC_THEMES.length*FACTORY_MUSIC_TRACKS_PER_TIER,trackSeconds:FACTORY_MUSIC_TRACK_SECONDS,crossfadeSeconds:FACTORY_MUSIC_CROSSFADE_SECONDS},
-   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialStarterPlotCount:INDUSTRIAL_STARTER_PLOTS.length,industrialStarterLayoutVersion:S.industrial?.starterLayoutVersion||0,industrialFloorCount:Number(S.industrial?.unlockedFloors)||1,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogLegacySurvivalItemsPresent:["bread","steak","treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","oldAxe","woodAxe","ironAxe","steelAxe","doroniumAxe","woodShovel","ironShovel","steelShovel","doroniumShovel"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogIndustrialCoreItemsPresent:["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
+   dataValidation:DATA_VALIDATION,catalogValidation:CATALOG_VALIDATION,industrialWorldEnabled:!!S.industrialWorldEnabled,industrialGridSize:INDUSTRIAL_GRID_SIZE,industrialOwnedPlotCount:S.industrial?.ownedPlots?.length||0,industrialStarterPlotCount:INDUSTRIAL_STARTER_PLOTS.length,industrialStarterLayoutVersion:S.industrial?.starterLayoutVersion||0,industrialFloorCount:Number(S.industrial?.unlockedFloors)||1,industrialNodeTypes:Object.values(S.nodes||{}).map(node=>node.type).sort(),catalogItemCount:Object.keys(CATALOG_ITEMS).length,catalogRecipeCount:Object.keys(CATALOG_RECIPES).length,catalogLegacySurvivalItemsPresent:["bread","steak","treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","oldAxe","woodAxe","ironAxe","steelAxe","doroniumAxe","woodShovel","ironShovel","steelShovel","doroniumShovel"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogIndustrialCoreItemsPresent:["doriFur","doriMeat","enchantedDoriMeat","doronium_normal","infinity","pack1_doronium_normal","pack2_doronium_normal","pack3_doronium_normal"].filter(id=>Object.prototype.hasOwnProperty.call(CATALOG_ITEMS,id)),catalogMachineCount:CATALOG_MACHINES.length,catalogMachineIDs:CATALOG_MACHINES.map(machine=>machine.itemId),batteryBuildingTypes:BUILDINGS.filter(definition=>!!definition.batteryStorage).map(definition=>definition.id),runtimeValidation:validateRuntimeState(S),custodyValidation:validateCustodyLedger(S.runtime),custodyEventCount:S.runtime.custodyLedger?.totalEventCount||0,failureProfileValidation:validateFailureProfile(MACHINE_FAILURE_PROFILE),failureEventCount:S.runtime.failureEvents?.length||0,saveSchemaVersion:SAVE_SCHEMA_VERSION,runtimeSchemaVersion:S.runtime.schemaVersion,doroniumManifestVersion:DORONIUM_CATALOG_VERSION,canonicalDoroniumIDs:[...VARIANTS],canonicalDoroniumCatalogValid:VARIANTS.length===15&&new Set(VARIANTS).size===15&&VARIANTS.every(id=>!!RESOURCE[id]&&!!CATALOG_ITEMS[id]&&!!DORONIUM_CRYSTAL_MODEL_SHAPES[id]&&(id==="doronium_normal"||!!VARIANT_RECIPES[id])),powerPoleDefinitionPresent:BUILDINGS.some(definition=>definition.id==="powerPole"&&definition.isPowerLink===true),machineFailureProfileClasses:Object.fromEntries([{id:"THERMAL",type:"catalog_electric_furnace",kind:"machine"},{id:"PRESSURE",type:"catalog_ultra_compressor",kind:"machine"},{id:"FLUID",type:"fluidPump",kind:"utility"},{id:"LOGISTICS",type:"catalog_merger",kind:"logistics"},{id:"REACTOR",type:"fusion",kind:"reactor"}].map(sample=>[sample.id,resolveMachineFailureProfile(MACHINE_FAILURE_PROFILE,sample).profileClass])),skillTreeValidation:validateSkillTree(),skillStateValidation:validateSkillState(S.skills),skillNodeCount:SKILL_NODES.length,skillGroupCount:SKILL_GROUPS.length,resourceCount:Object.keys(RESOURCE).length,
    variantCount:VARIANTS.length,
    uniqueVariants:new Set(VARIANTS).size,
    uniqueCrystalModels:DORONIUM_CRYSTAL_MODELS.filter(id=>id!=="infinity").length,
@@ -3891,6 +4122,23 @@ move:(dx,dy)=>movePlayer(dx,dy),
   activateSaveSlot,
   setMoneyForSaveSlotTest(value){S.money=Math.max(0,Math.floor(Number(value)||0));markDirty();return saveLocal()},
   startDeliveryContractForTest:(id,routeId="standard",insured=false)=>startDeliveryContract(String(id),String(routeId),!!insured),
+  deliverySettlementAtomicTest(){
+   const previous=structuredClone(S);
+   try{
+    S=freshState();S.runtime=createRuntimeState();S.money=100;
+    const claimID="factory-delivery:"+String(S.seed)+":coal-relay";
+    S.deliveryLedger=[{claimId:claimID,contractId:"coal-relay",status:"IN_TRANSIT",routeId:"safe",
+     riskChance:0,riskRoll:0,insured:false,departTick:0,arrivalTick:0,
+     cargo:{coal:12},cargoMeta:{coal:{quality:94,purity:93,synthetic:false,sourceStackIDs:["DELIVERY-TEST"]}},reward:160}];
+    S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"coal",quantity:1,
+     fromOwner:"SHIPMENT:OLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
+    S.runtime.custodyLedger.nextEventID=1;
+    const completed=advanceFactoryDeliverySettlements(S.tick);
+    return {completed:completed.length,status:S.deliveryLedger[0]?.status,money:S.money,
+     delivered:S.stats.delivered||0,integrityError:!!S.runtime.custodyTransferIntegrityError,
+     custodyEvents:S.runtime.custodyLedger.events.length};
+   }finally{S=previous;markSceneDirty();renderAll()}
+  },
   advanceTicksForTest(count){const steps=Math.max(0,Math.min(5000,Math.floor(Number(count)||0)));for(let i=0;i<steps;i++)tick(STEP);renderAll();return S.tick},
   saveNowForTest:()=>saveLocal(),
   saveMigrationTest(){

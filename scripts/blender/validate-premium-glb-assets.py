@@ -14,6 +14,21 @@ EXPECTED = [
     "doronium-crystal-premium.glb",
     "dori-meat-premium.glb",
     "factory-press-premium.glb",
+    "factory-conveyor-premium.glb",
+    "factory-conveyor-premium-lod1.glb",
+    "factory-conveyor-premium-lod2.glb",
+    "factory-pump-premium.glb",
+    "factory-pump-premium-lod1.glb",
+    "factory-pump-premium-lod2.glb",
+    "factory-generator-premium.glb",
+    "factory-generator-premium-lod1.glb",
+    "factory-generator-premium-lod2.glb",
+    "factory-warehouse-premium.glb",
+    "factory-warehouse-premium-lod1.glb",
+    "factory-warehouse-premium-lod2.glb",
+    "factory-furnace-premium.glb",
+    "factory-furnace-premium-lod1.glb",
+    "factory-furnace-premium-lod2.glb",
     "boat-premium.glb",
     "coin-premium.glb",
 ] + [
@@ -129,6 +144,23 @@ def main():
             results.append(validate(path))
         except Exception as exc:
             failures.append(f"{name}: {exc}")
+
+    # Each machine's LOD chain must become progressively lighter in triangle count.
+    for stem in ("factory-conveyor-premium", "factory-pump-premium", "factory-generator-premium",
+                 "factory-warehouse-premium", "factory-furnace-premium"):
+        by_name = {row["name"]: row for row in results}
+        base = by_name.get(stem + ".glb")
+        lod1 = by_name.get(stem + "-lod1.glb")
+        lod2 = by_name.get(stem + "-lod2.glb")
+        if not base or not lod1 or not lod2:
+            failures.append(stem + ": incomplete LOD chain")
+            continue
+        if not (base["triangles"] > lod1["triangles"] > lod2["triangles"] >= 50):
+            failures.append(
+                stem + ": invalid LOD triangle progression "
+                + str((base["triangles"], lod1["triangles"], lod2["triangles"]))
+            )
+
     for result in results:
         print(
             "[GLB PASS] {name}: {nodes} nodes, {meshes} meshes, "

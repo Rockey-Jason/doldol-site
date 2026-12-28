@@ -83,3 +83,26 @@ test("Sample Efficiency reduces only explicitly eligible ResearchData and never 
   {circuit:20}
  );
 });
+
+
+test("every skill node exposes its active gameplay contract",()=>{
+ const all=SKILL_NODES.map(row=>row.id);
+ const state={...createSkillState(),totalEarned:15,availablePoints:15,claimIDs:["START"],unlockedSkillIDs:[]};
+ for(const id of all)if(!state.unlockedSkillIDs.includes(id))state.unlockedSkillIDs.push(id);
+ state.totalSpent=15;state.availablePoints=0;
+ const bonuses=calculateSkillBonuses(state);
+ assert.equal(bonuses.scannerRangeMultiplier,1.1);
+ assert.equal(bonuses.miningSpeedMultiplier,1.1);
+ assert.equal(bonuses.toolWearMultiplier,.9);
+ assert.equal(bonuses.byproductProbabilityBonus,.02);
+ assert.equal(bonuses.deepExtractionWarningDepthMeters,220);
+ assert.equal(bonuses.maintenanceRecoveryMultiplier,1.1);
+ assert.equal(bonuses.recipeQualityModifier,2);
+ for(const key of [
+  "hasGeologicalReadout","hasSafePathfinder","hasArchiveSpecialist","hasProcessControl",
+  "hasFaultDiagnostics","hasConveyorPlanner","hasBlueprintTechnician","hasFlowOptimization",
+  "hasMaterialAnalyst","hasCrystalLattice","hasInfinitySafety"
+ ])assert.equal(bonuses[key],true,key);
+ assert.equal(bonuses.bufferMoneyCostMultiplier,.95);
+ assert.equal(bonuses.allowedResearchSampleMultiplier,.95);
+});

@@ -1,6 +1,6 @@
 # Doronium Factory — Save Compatibility & Recovery Report
 
-- 점검일: 2026-11-29
+- 점검일: 2026-12-28
 - 현재 게임 키: `doronium_factory_infinite_industry_local_v1`
 - 계정별 로컬 키: `doronium_factory_infinite_industry_local_v1_<Supabase user id>`
 - 클라우드 키: `doronium_factory_infinite_industry_v1`
@@ -66,7 +66,7 @@
 - New envelope schema is **5** and the game version marker is `v5.0-final-integration`.
 - Runtime schema is **5**. It retains the existing deterministic failure PRNG/event state and adds a bounded custody journal with monotonic event IDs and a 512-event retained-history limit.
 - The save key, per-account suffix, Supabase `dori_cloud_storage` table and storage key, and `worldVersion` are unchanged.
-- Legacy Doronium identifier migration is performed within the loaded save state as described above. The alias remap does not assert that the whole current item/recipe catalog matches the B9 canonical manifest.
+- Legacy Doronium identifier migration is performed within the loaded save state as described above. The alias remap now targets the code-level Doronium Manifest v1; full owner approval against the original B9 source file and real account data is still pending.
 - CI proof on final code commit: [Doronium validation #46267464389](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389) and [Phase 5 systems/persistence tests #46267464360](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464360), both successful.
 - Browser screenshots are in [artifact 15312905648](https://github.com/Rockey-Jason/doldol-site/actions/runs/46267464389/artifacts/15312905648).
 
@@ -85,3 +85,30 @@ The load-time migration reports unknown `doronium_*` identifiers remaining after
 - Slot inspection is read-only. A future-schema slot remains protected and cannot be silently rewritten. Empty slots are not initialized until gameplay is saved.
 - Node tests cover key compatibility and safe slot listing. The browser regression test creates distinct progress in slots 1 and 2, switches between them, and checks that each restores independently.
 - The feature changes the application storage-key set but does not alter the Supabase table schema or existing slot-1 key. Production cross-device use still requires live-account verification.
+
+
+## 2026-12-28 — Doronium canonical manifest v1
+
+The runtime now freezes exactly these 15 current Fusion/catalog identities:
+
+1. doronium_normal
+2. doronium_yellow
+3. doronium_ultra
+4. doronium_blue
+5. doronium_red
+6. doronium_iron
+7. doronium_orange
+8. doronium_slightly_rusted
+9. doronium_rusted
+10. doronium_translucent
+11. doronium_thermal_crystal
+12. doronium_cold_crystal
+13. doronium_black
+14. doronium_special_edition
+15. doronium_limited_edition
+
+Known safe aliases migrate to the corresponding canonical item ID: doronium_thermal → doronium_thermal_crystal; doronium_cold → doronium_cold_crystal; doronium_clear → doronium_translucent; doronium_special / specialDoronium → doronium_special_edition; doronium_limited / limitedDoronium → doronium_limited_edition.
+
+The historical IDs doronium_crystal, doronium_resonant, doronium_prismatic and doronium_void have no approved one-to-one target. They remain intact as archive-only items, are excluded from current Fusion inputs and continue to appear in unmapped/archive diagnostics. No attempt is made to infer what they meant.
+
+Manifest version 1 is separate from the save envelope version: the save schema remains v5. Migration runs in memory at load, is idempotent, and covers inventory/meta/stat maps, ItemStacks, reservations, physics cargo, custody events, machine buffers/queues, warehouse, pallet and shipment records. Tests exercise representative structures and verify that unknown IDs are unchanged. The automated suite does not open or rewrite the user's real cloud/local save.

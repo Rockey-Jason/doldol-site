@@ -507,6 +507,130 @@ def make_factory_press(out_dir):
     return coll
 
 
+
+def export_collection_lod(coll, root, filepath, detail_level):
+    """Export a deterministic mesh LOD by removing non-silhouette assembly parts."""
+    omitted = {
+        0: (),
+        1: ("Fastener", "Rivet", "Control_Button", "Belt_Rib", "Status_Lamp", "Gauge_Tick"),
+        2: ("Fastener", "Rivet", "Control_Button", "Belt_Rib", "Status_Lamp", "Gauge_Tick",
+            "Small_Panel", "Screen_Label", "Pipe_Clamp", "Guard_Bolt", "Trim_Stripe",
+            "Vent_Slat", "Handrail", "Warning_Decal", "Side_Rail", "Roller",
+            "Wall_Rib", "Warning_Stripe"),
+    }.get(detail_level)
+    if omitted is None:
+        raise ValueError("unsupported factory LOD level: " + str(detail_level))
+    bpy.ops.object.select_all(action="DESELECT")
+    selected_count = 0
+    for obj in coll.objects:
+        keep = obj == root or not any(token in obj.name for token in omitted)
+        obj.select_set(keep)
+        selected_count += 1 if keep else 0
+    if selected_count < 3:
+        raise RuntimeError("LOD removed too much of the machine silhouette: " + str(filepath))
+    bpy.context.view_layer.objects.active = root
+    filepath.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(filepath), export_format="GLB",
+        use_selection=True, export_apply=True
+    )
+    bpy.ops.object.select_all(action="DESELECT")
+    if not filepath.exists() or filepath.stat().st_size < 2048:
+        raise RuntimeError("Factory LOD export failed: " + str(filepath))
+
+
+def export_factory_lod_set(coll, root, out_dir, asset_name):
+    export_collection(coll, root, out_dir / (asset_name + ".glb"))
+    export_collection_lod(coll, root, out_dir / (asset_name + "-lod1.glb"), 1)
+    export_collection_lod(coll, root, out_dir / (asset_name + "-lod2.glb"), 2)
+
+
+def make_factory_machine_asset(out_dir, kind):
+    """Author a reusable factory machine from named Blender meshes and export LOD0/1/2."""
+    labels = {
+        "conveyor": ("Container_Conveyor", "Conveyor"),
+        "pump": ("Industrial_Fluid_Pump", "Pump"),
+        "generator": ("Power_Generator", "Generator"),
+        "warehouse": ("Factory_Warehouse", "Warehouse"),
+        "furnace": ("Industrial_Furnace", "Furnace"),
+    }
+    if kind not in labels:
+        raise ValueError("unknown factory asset kind: " + str(kind))
+    collection_name, prefix = labels[kind]
+    coll = collection("Doronium_" + collection_name)
+    root = empty_root(prefix + "_Root", coll)
+    navy = make_material(prefix + " | enamel navy", (0.035, 0.12, 0.18), metallic=0.62, roughness=0.32, coat=0.35)
+    blue = make_material(prefix + " | cobalt enamel", (0.06, 0.31, 0.44), metallic=0.48, roughness=0.3, coat=0.4)
+    steel = make_material(prefix + " | stainless steel", (0.55, 0.68, 0.72), metallic=0.88, roughness=0.24)
+    dark = make_material(prefix + " | graphite", (0.025, 0.045, 0.055), metallic=0.52, roughness=0.4)
+    amber = make_material(prefix + " | safety amber", (0.98, 0.62, 0.05), metallic=0.2, roughness=0.38)
+    glow = make_material(prefix + " | status cyan", (0.04, 0.68, 0.82), metallic=0.24, roughness=0.18,
+                         emission=(0.02, 0.38, 0.5), emission_strength=0.4)
+
+    add_cube(prefix + "_Foundation", coll, navy, (0, 0, 0.12), (1.35, 1.05, 0.20), 0.065)
+    add_cube(prefix + "_Service_Panel", coll, blue, (0, -0.535, 0.55), (0.56, 0.045, 0.58), 0.035)
+    add_cube(prefix + "_Screen", coll, dark, (0.0, -0.565, 0.70), (0.30, 0.015, 0.13), 0.018)
+    add_cube(prefix + "_Small_Panel", coll, glow, (0.0, -0.577, 0.70), (0.22, 0.006, 0.07), 0.008)
+    for index, material in enumerate((amber, glow, dark)):
+        add_uv(prefix + "_Control_Button_%02d" % index, coll, material,
+               (-0.18 + index * 0.18, -0.58, 0.48), (0.025, 0.014, 0.025), 16, 10)
+
+    if kind == "conveyor":
+        add_cube(prefix + "_Belt_Frame", coll, dark, (0, 0.02, 0.35), (1.55, 0.58, 0.22), 0.045)
+        add_cube(prefix + "_Belt_Surface", coll, navy, (0, 0.02, 0.48), (1.45, 0.50, 0.055), 0.02)
+        for index in range(9):
+            x = -0.64 + index * 0.16
+            add_cube(prefix + "_Belt_Rib_%02d" % index, coll, steel, (x, 0.02, 0.512),
+                     (0.018, 0.44, 0.009), 0.003)
+        for x in (-0.72, 0.72):
+            add_cylinder(prefix + "_Roller_" + str(x), coll, steel, (x, 0.02, 0.35), 0.09, 0.62, 32, 0.008, (math.pi / 2, 0, 0))
+        for side in (-1, 1):
+            add_cube(prefix + "_Side_Rail_" + str(side), coll, amber, (0, side * 0.30, 0.56), (1.48, 0.035, 0.10), 0.012)
+    elif kind == "pump":
+        add_cylinder(prefix + "_Pump_Housing", coll, blue, (0, 0.06, 0.68), 0.34, 0.58, 48, 0.025)
+        add_cylinder(prefix + "_Impeller_Cover", coll, steel, (0, -0.245, 0.68), 0.25, 0.06, 48, 0.012, (math.pi / 2, 0, 0))
+        add_cylinder(prefix + "_Suction_Flange", coll, amber, (-0.42, 0.06, 0.54), 0.16, 0.24, 32, 0.012, (0, math.pi / 2, 0))
+        add_cylinder(prefix + "_Discharge_Flange", coll, steel, (0.02, 0.06, 1.05), 0.14, 0.26, 32, 0.012)
+        add_curve(prefix + "_Pipe_Run", coll, steel, [(-0.53, 0.06, 0.54), (-0.70, 0.06, 0.54), (-0.70, 0.06, 0.82)], 0.055, 12)
+        add_cylinder(prefix + "_Motor", coll, navy, (0.40, 0.06, 0.68), 0.20, 0.54, 32, 0.012, (0, math.pi / 2, 0))
+        for index in range(6):
+            add_cube(prefix + "_Vent_Slat_%02d" % index, coll, steel,
+                     (0.40, -0.15, 0.54 + index * 0.055), (0.32, 0.018, 0.012), 0.004)
+    elif kind == "generator":
+        add_cube(prefix + "_Enclosure", coll, blue, (0, 0.08, 0.68), (0.90, 0.70, 0.90), 0.075)
+        add_cube(prefix + "_Alternator_Cover", coll, navy, (0, 0.08, 1.16), (0.62, 0.56, 0.16), 0.045)
+        add_cylinder(prefix + "_Rotor", coll, steel, (0, 0.08, 1.32), 0.16, 0.23, 48, 0.016)
+        add_cylinder(prefix + "_Exhaust", coll, dark, (0.30, 0.25, 1.38), 0.075, 0.48, 24, 0.01)
+        add_cone(prefix + "_Exhaust_Cap", coll, steel, (0.30, 0.25, 1.64), 0.11, 0.13, 0.06, 24, bevel=0.008)
+        for index in range(4):
+            add_cube(prefix + "_Vent_Slat_%02d" % index, coll, steel,
+                     (-0.47, -0.10, 0.48 + index * 0.13), (0.018, 0.34, 0.055), 0.008)
+    elif kind == "warehouse":
+        add_cube(prefix + "_Building_Body", coll, blue, (0, 0.02, 0.72), (1.42, 1.0, 1.25), 0.045)
+        add_cube(prefix + "_Roof", coll, navy, (0, 0.02, 1.38), (1.52, 1.12, 0.13), 0.035)
+        add_cube(prefix + "_Loading_Door", coll, dark, (0, -0.515, 0.62), (0.55, 0.035, 0.94), 0.025)
+        for side in (-1, 1):
+            add_cube(prefix + "_Warning_Stripe_" + str(side), coll, amber, (side * 0.47, -0.54, 0.62), (0.055, 0.014, 0.84), 0.008)
+        for index in range(4):
+            add_cube(prefix + "_Wall_Rib_%02d" % index, coll, steel,
+                     (-0.60 + index * 0.40, -0.52, 0.78), (0.018, 0.014, 0.80), 0.004)
+    else:  # furnace
+        add_cube(prefix + "_Thermal_Chamber", coll, dark, (0, 0.10, 0.78), (1.0, 0.82, 1.18), 0.085)
+        add_cube(prefix + "_Hot_Door_Frame", coll, steel, (0, -0.335, 0.76), (0.66, 0.045, 0.70), 0.035)
+        add_cube(prefix + "_Hot_Door_Glass", coll, glow, (0, -0.365, 0.76), (0.46, 0.018, 0.46), 0.025)
+        add_cylinder(prefix + "_Exhaust_Stack", coll, steel, (0.34, 0.22, 1.50), 0.10, 0.44, 24, 0.012)
+        add_cube(prefix + "_Heat_Shield", coll, amber, (-0.54, 0.10, 0.72), (0.055, 0.62, 0.92), 0.012)
+        for index in range(6):
+            add_cube(prefix + "_Vent_Slat_%02d" % index, coll, steel,
+                     (0.0, -0.42, 1.14 - index * 0.13), (0.30, 0.018, 0.018), 0.004)
+
+    for obj in list(coll.objects):
+        if obj != root:
+            parent_keep_transform(obj, root)
+    asset_name = "factory-" + kind + "-premium"
+    export_factory_lod_set(coll, root, out_dir, asset_name)
+    return coll
+
 def make_boat(out_dir):
     coll = collection("Dori_Sailer_Boat")
     root = empty_root("Boat_Root", coll)
@@ -784,6 +908,13 @@ def main():
     make_crystal(out_dir)
     make_dori_meat(out_dir)
     make_factory_press(out_dir)
+    make_factory_machine_asset(out_dir, "conveyor")
+    make_factory_machine_asset(out_dir, "pump")
+    make_factory_machine_asset(out_dir, "generator")
+    make_factory_machine_asset(out_dir, "warehouse")
+    make_factory_machine_asset(out_dir, "furnace")
+    # Save a factory-only editable source scene before adding unrelated Dori universe assets.
+    bpy.ops.wm.save_as_mainfile(filepath=str(preview_dir / "Doronium_Factory_Assets_Source.blend"))
     make_boat(out_dir)
     make_coin(out_dir)
     for kind in ["king", "queen", "rook", "bishop", "knight", "pawn"]:

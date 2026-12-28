@@ -39,9 +39,10 @@ export function canRecordCustodyTransfer(runtime,{
 
 export function recordCustodyTransfer(runtime,{
   itemID,quantity,fromOwner,toOwner,reason="TRANSFER",tick=0,
-  sourceStackIDs=[],quality=null,purity=null,synthetic=false
+  sourceStackIDs=[],quality=null,purity=null,synthetic=false,journalKnownValid=false
 }={}){
   const ledger=ensureCustodyLedger(runtime);
+  if(journalKnownValid!==true&&!validateCustodyLedger(runtime).valid)return null;
   const qty=Number(quantity),id=String(itemID||""),from=String(fromOwner||""),to=String(toOwner||"");
   if(!id||!Number.isSafeInteger(qty)||qty<=0||!from||!to||from===to)return null;
   const sequence=ledger.nextEventID;
