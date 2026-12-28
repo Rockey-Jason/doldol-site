@@ -1,0 +1,63 @@
+name: Dori News Isolated SMTP Test
+
+on:
+  push:
+    branches:
+      - test/dori-news-email-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install email runner dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Resolve and mask the repository owner's test address
+        env:
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFile } from "node:fs/promises";
+
+          const endpoint = `https://api.github.com/users/${process.env.REPOSITORY_OWNER}`;
+          const response = await fetch(endpoint, {
+            headers: {
+              Accept: "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28"
+            }
+          });
+
+          if (!response.ok) {
+            throw new Error(`GitHub profile lookup failed: HTTP ${response.status}`);
+          }
+
+          const profile = await response.json();
+          const recipient = String(profile.email || "").trim();
+
+          if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)) {
+            throw new Error("GitHub profile has no public contact email; refusing to guess a test recipient.");
+          }
+
+          console.log(`::add-mask::${recipient}`);
+          await appendFile(process.env.GITHUB_ENV, `TEST_EMAIL=${recipient}\\n`);
+          console.log("One test recipient was resolved and masked; no member-wide send will run.");
+          NODE
+
+      - name: Send isolated test through the production Dori News mailer
+        run: node send-news.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          DORI_SITE_BASE_URL: ${{ vars.DORI_SITE_BASE_URL }}
