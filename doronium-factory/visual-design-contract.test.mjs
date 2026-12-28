@@ -53,6 +53,12 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
   assert.match(css, /overscroll-behavior:contain/);
   assert.match(css, /@media \(pointer:coarse\) and \(orientation:landscape\)/,
     "Short landscape phones need a separately sized menu sheet");
+  assert.match(css, /\.toast-stack \.toast:not\(:last-child\)/,
+    "Only the latest phone notification should be visible at once");
+  assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 112px\)/,
+    "Phone notifications must sit above movement and action controls");
+  assert.match(css, /:has\(\.control-column\.panel-open\)/,
+    "Mission/tutorial overlays should pause while the navigation panel is open");
 });
 
 test("machine-state presentation remains tied to real simulation status", async () => {
