@@ -1301,6 +1301,21 @@ try {
   const mobileDroppedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
   assert.equal(mobileDroppedCargo.visible, false, "Cargo controls must hide after dropping the crate");
   assert.equal(mobileDroppedCargo.carriedBodyId, null, "Mobile drop must release the carried slot");
+  const mobileToastLayout = await mobile.evaluate(() => {
+    const stack = document.querySelector("#toast-stack");
+    const visible = [...stack.children].filter(el => getComputedStyle(el).display !== "none");
+    const stackRect = stack.getBoundingClientRect();
+    const movementRect = document.querySelector(".move-pad").getBoundingClientRect();
+    const actionRect = document.querySelector(".adventure-actions").getBoundingClientRect();
+    return { visibleToasts: visible.length, bottom: stackRect.bottom,
+      movementTop: movementRect.top, actionTop: actionRect.top };
+  });
+  assert.ok(mobileToastLayout.visibleToasts <= 1,
+    "The mobile HUD must not stack multiple toast cards over the gameplay screen");
+  assert.ok(mobileToastLayout.bottom <= mobileToastLayout.movementTop + 2,
+    "Mobile notifications must end above the movement controls");
+  assert.ok(mobileToastLayout.bottom <= mobileToastLayout.actionTop + 2,
+    "Mobile notifications must end above contextual action controls");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");
