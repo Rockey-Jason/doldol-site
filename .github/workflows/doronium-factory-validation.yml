@@ -242,6 +242,12 @@ jobs:
           grep -q 'height:100dvh!important' doronium-factory/factory.css
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
+          grep -q 'mobile-ux.css?v=2' doronium-factory/index.html
+          grep -q 'doldol-site-pwa-v121-doronium-main-campaign-20261229' sw.js
+          grep -q 'doronium-factory/factory.js?v=139' sw.js
+          grep -q 'doronium-factory/factory.css?v=43' sw.js
+          grep -q 'doronium-factory/industrial-visual-upgrade.css?v=5' sw.js
+          grep -q 'doronium-factory/mobile-ux.css?v=2' sw.js
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
