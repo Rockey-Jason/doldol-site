@@ -262,6 +262,21 @@ const QUESTS=[
 {id:"q11",chapter:6,title:"인피니티 퓨전 완성",desc:"7단계 퓨전 공정을 완료해 인피니티 도로늄을 제작하세요.",reward:25000,check:s=>(s.inventory.infinity||0)>=1||s.fusionDone,progress:s=>s.fusionDone?1:0,max:1,orbit:"“인피니티 도로늄이 완성되었습니다. 마지막으로 산업단지를 확장해 대형 생산 체계를 완성하세요.”"},
 {id:"q12",chapter:7,title:"위대한 산업단지 완성",desc:"인피니티 퓨전을 완료하고 공장 부지를 12칸 이상 확보해 대형 생산 시설을 확장하세요.",reward:100000,check:s=>s.fusionDone===true&&(s.industrial?.ownedPlots?.length||0)>=12,progress:s=>(s.fusionDone?1:0)+Math.min(1,Math.floor((s.industrial?.ownedPlots?.length||0)/12)),max:2,orbit:"“THE GREAT FACTORY COMPLETE. 원료 확보부터 연구·생산·확장까지 모든 캠페인 목표를 달성했습니다.”"}
 ];
+function migrateMainCampaignProgress(state,incoming){
+ state.campaign??={};
+ if(Number(incoming.campaign?.mainCampaignVersion||0)<2){
+  const previousQuestIndex=Math.min(QUESTS.length,Math.max(0,Math.floor(Number(state.questIndex)||0)));
+  state.questIndex=previousQuestIndex;
+  if(previousQuestIndex>=4&&previousQuestIndex<QUESTS.length&&Number(state.stats?.sold||0)<1)state.questIndex=3;
+  state.campaign.mainCampaignVersion=2;
+  if(previousQuestIndex>=2||incoming.campaign?.doroniumTutorialEnchantedCollected||Number(state.inventory?.enchantedDoriMeat||0)>0)state.campaign.firstEnchantedIngredientCollected=true;
+  state.campaign.doroniumTutorialVersion=1;
+  state.campaign.doroniumTutorialComplete=true;
+ }else if(incoming.campaign?.doroniumTutorialEnchantedCollected||Number(state.inventory?.enchantedDoriMeat||0)>0){
+  state.campaign.firstEnchantedIngredientCollected=true;
+ }
+ return state;
+}
 function hasBuilding(s,id){return s.buildings.some(b=>b.type===id)}
 function isBeltType(type){return type==="belt"||type==="beltAdaptive"||type==="catalog_maglev_conveyor"||Object.prototype.hasOwnProperty.call(INDUSTRIAL_BELT_BUILDINGS,type)}
 function surfaceKey(x,y){return x+","+y}
@@ -865,7 +880,7 @@ function questCheck(){
  toast("임무 완료 · "+q.title+"  +"+fmt(q.reward)+" D");
  $("orbit-dialogue").textContent=q.orbit;playTone(720,.18,"triangle");markDirty();
  $("active-mission-hud")?.classList.remove("mission-hud-visible");
- if(finalMission){S.victory=true;showModal("DORONIUM FACTORY · INFINITE INDUSTRY",' <div class="ending-visual">♾️</div><h3>인피니티 공장이 완성되었습니다.</h3><p>부지 확장부터 생산·전력·물류·포장·퓨전까지 모든 핵심 산업 목표를 달성했습니다. 이제 원하는 방식으로 공장을 계속 확장하세요.</p>',[{label:"공장 계속 운영",cls:"gold",action:closeModal}]);}
+ if(finalMission){S.campaign.mainCampaignCompleted=true;S.victory=true;showModal("DORONIUM FACTORY · INFINITE INDUSTRY",' <div class="ending-visual">♾️</div><h3>인피니티 공장이 완성되었습니다.</h3><p>부지 확장부터 생산·전력·물류·포장·퓨전까지 모든 핵심 산업 목표를 달성했습니다. 이제 원하는 방식으로 공장을 계속 확장하세요.</p>',[{label:"공장 계속 운영",cls:"gold",action:closeModal}]);}
  renderMissions();renderHud();renderQuickObjectives();
  if(!finalMission)setTimeout(()=>notifyNewMission(getQuest()),650);
 }
@@ -3209,14 +3224,7 @@ function renderQuickObjectives(){
 function renderAll(){renderHud();renderBuildList();renderFactory();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
 function hydrateState(input){markSceneDirty();const incoming=input&&typeof input==="object"?input:{},base=freshState(incoming.seed),industrialWorldMigration=![1,2].includes(Number(incoming.industrial?.version||0)),migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5,expandMine=Number(incoming.worldVersion||0)<WORLD_GENERATION_VERSION;
  S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,pallets:Array.isArray(incoming.pallets)?incoming.pallets:[],blueprints:Array.isArray(incoming.blueprints)?incoming.blueprints:[],selectedBlueprintID:typeof incoming.selectedBlueprintID==="string"?incoming.selectedBlueprintID:null,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
- if(Number(incoming.campaign?.mainCampaignVersion||0)<2){
-  const previousQuestIndex=Math.min(QUESTS.length,Math.max(0,Math.floor(Number(S.questIndex)||0)));
-  S.questIndex=previousQuestIndex;
-  if(previousQuestIndex>=4&&previousQuestIndex<QUESTS.length&&Number(S.stats.sold||0)<1)S.questIndex=3;
-  S.campaign.mainCampaignVersion=2;
-  if(previousQuestIndex>=2||incoming.campaign?.doroniumTutorialEnchantedCollected||Number(S.inventory.enchantedDoriMeat||0)>0)S.campaign.firstEnchantedIngredientCollected=true;
-  S.campaign.doroniumTutorialVersion=1;S.campaign.doroniumTutorialComplete=true;
- }else if(incoming.campaign?.doroniumTutorialEnchantedCollected||Number(S.inventory.enchantedDoriMeat||0)>0){S.campaign.firstEnchantedIngredientCollected=true;}
+ migrateMainCampaignProgress(S,incoming);
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);ensureWarehouseStorageState(S);const meatTreeMigration=ensureMeatTreeProductionState(S.nodes,S.seconds);if(meatTreeMigration.changed)markDirty();
  const retiredLegacyItemIDs=["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst","bread","steak","woodSword","ironSword","steelSword","titaniumSword","obsidianSword","doroniumSword","woodAxe","ironAxe","steelAxe","doroniumAxe","oldAxe","woodShovel","ironShovel","steelShovel","doroniumShovel","bow","woodArrow","ironArrow","doroniumArrow","ironHelmet","titaniumHelmet","doroniumHelmet","ironChestplate","titaniumChestplate","doroniumChestplate","ironLeggings","titaniumLeggings","doroniumLeggings","ironBoots","titaniumBoots","doroniumBoots","woodShield","ironShield","titaniumShield","doroniumShield"];
@@ -3409,6 +3417,17 @@ if(E2E_MODE){
   },
   sorterRuleMatches:(payload,rule)=>matchesSorterRule(payload,rule,RESOURCE[payload?.id]),
   campaignSnapshot:()=>({missionCount:QUESTS.length,chapterCount:CAMPAIGN_CHAPTERS.length,completed:Math.min(QUESTS.length,S.questIndex),activeMissionId:getQuest()?.id||null,activeChapter:getQuest()?.chapter??null,mainCampaignVersion:S.campaign?.mainCampaignVersion||0}),
+  campaignMigrationTest:()=>{
+   const notYetSold={questIndex:4,stats:{sold:0},inventory:{},campaign:{doroniumTutorialVersion:1,dororiumLegacyMarker:true,doroniumTutorialEnchantedCollected:true}};
+   const alreadySold={questIndex:4,stats:{sold:1},inventory:{},campaign:{doroniumTutorialVersion:1}};
+   const starterProgress={questIndex:2,stats:{sold:0},inventory:{},campaign:{doroniumTutorialVersion:1,doroniumTutorialEnchantedCollected:true}};
+   const completed={questIndex:QUESTS.length,stats:{sold:4},inventory:{},campaign:{doroniumTutorialVersion:1}};
+   migrateMainCampaignProgress(notYetSold,notYetSold);
+   migrateMainCampaignProgress(alreadySold,alreadySold);
+   migrateMainCampaignProgress(starterProgress,starterProgress);
+   migrateMainCampaignProgress(completed,completed);
+   return {notYetSoldQuestIndex:notYetSold.questIndex,alreadySoldQuestIndex:alreadySold.questIndex,starterQuestIndex:starterProgress.questIndex,starterIngredientPreserved:starterProgress.campaign.firstEnchantedIngredientCollected===true,completedQuestIndex:completed.questIndex,versions:[notYetSold,alreadySold,starterProgress,completed].map(state=>state.campaign.mainCampaignVersion)};
+  },
   snapshot:()=>structuredClone(S),
   musicStatus:()=>factoryMusic.getState(),
   backend:world3d.backend,
