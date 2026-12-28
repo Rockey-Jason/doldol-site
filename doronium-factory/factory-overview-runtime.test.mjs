@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MERGER_QUEUE_CAPACITY, normalizeSorterRule, matchesSorterRule,
-  enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, analyzeFactoryOverview, detectConveyorDeadlockCycles
+  enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, analyzeFactoryOverview, detectConveyorDeadlockCycles, findConveyorSinkRoute
 } from "./factory-overview-runtime.js";
 
 test("sorter rules combine item identity, category and quality/purity thresholds", () => {
@@ -192,4 +192,45 @@ test("an empty conveyor slot prevents a false deadlock classification",()=>{
  const byCell=new Map(belts.map(row=>[row.x+","+row.y,row]));
  const cycles=detectConveyorDeadlockCycles({buildings:belts,getBuildingAt:(x,y)=>byCell.get(x+","+y),isBelt:type=>type==="belt",directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]});
  assert.equal(cycles.length,0);
+});
+
+
+test("distributor routing chooses the shortest directed path to a real sink",()=>{
+ const source={uid:"D",type:"catalog_distributor",x:0,y:0,dir:0,floor:0};
+ const buildings=[
+  source,
+  {uid:"dead-end",type:"belt",x:0,y:-1,dir:0},
+  {uid:"cycle-a",type:"belt",x:1,y:0,dir:1},
+  {uid:"cycle-b",type:"belt",x:2,y:0,dir:3},
+  {uid:"valid-a",type:"belt",x:-1,y:0,dir:2},
+  {uid:"valid-b",type:"belt",x:-1,y:1,dir:1},
+  {uid:"warehouse",type:"warehouse",x:0,y:1}
+ ];
+ const byCell=new Map(buildings.map(row=>[row.x+","+row.y,row]));
+ const route=findConveyorSinkRoute({
+  source,directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],
+  getBuildingAt:(x,y)=>byCell.get(x+","+y),
+  isBelt:type=>type==="belt",
+  isSink:row=>["warehouse","storage","market","catalog_shipping_center"].includes(row.type),
+  cursor:0
+ });
+ assert.ok(route);
+ assert.equal(route.direction,3);
+ assert.equal(route.sinkUID,"warehouse");
+ assert.deepEqual(route.pathUIDs,["D","valid-a","valid-b","warehouse"]);
+ assert.equal(route.distance,3);
+});
+
+test("distributor route planning terminates safely when every downstream belt is a closed loop",()=>{
+ const source={uid:"D",type:"catalog_distributor",x:0,y:0,dir:0};
+ const buildings=[
+  source,
+  {uid:"A",type:"belt",x:0,y:-1,dir:1},
+  {uid:"B",type:"belt",x:1,y:-1,dir:2},
+  {uid:"C",type:"belt",x:1,y:0,dir:3}
+ ];
+ const byCell=new Map(buildings.map(row=>[row.x+","+row.y,row]));
+ const route=findConveyorSinkRoute({source,directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],
+  getBuildingAt:(x,y)=>byCell.get(x+","+y),isBelt:type=>type==="belt",isSink:()=>false});
+ assert.equal(route,null);
 });
