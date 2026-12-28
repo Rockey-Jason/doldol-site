@@ -333,7 +333,8 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 81, "The industrial build list must exclude retired planetary facilities and include the two new research-free starter Doronium stations");
+  assert.equal(audit.buildingCount, 82, "The industrial build list must include the pallet plus both research-free starter Doronium stations and exclude retired planetary facilities");
+  assert.equal(await desktop.locator('#build-list [data-build="pallet"]').count(), 1, "The new physical pallet must be visible as a real buildable logistics facility");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
@@ -349,7 +350,7 @@ try {
   assert.equal(audit.skillGroupCount, 5, "The skill tree must contain five specialization groups");
   assert.equal(audit.skillTreeValidation.valid, true, "All skill prerequisites and tiers must validate");
   assert.equal(audit.skillStateValidation.valid, true, "Skill points and unlocked nodes must validate");
-  assert.equal(audit.buildingCount, 81, "The new industrial build list must exclude retired planetary facilities and include the two starter Doronium stations");
+  assert.equal(audit.buildingCount, 82, "The industrial build list must include the pallet plus both starter Doronium stations and exclude retired planetary facilities");
   assert.equal(audit.worldWidth, 192, "The world must be expanded to 192 tiles wide");
   assert.equal(audit.industrialWorldEnabled, true, "The new industrial world mode must be active");
   assert.equal(audit.industrialGridSize, 8, "The factory estate must expose an 8 by 8 purchasable plot grid");
@@ -503,16 +504,32 @@ try {
   const reliability = await desktop.evaluate(() => window.__doroniumFactoryTest.machineReliabilityTest());
   assert.equal(reliability.failed.status, "PAUSED_FAILURE", "A deterministic failure must halt a machine");
   assert.equal(reliability.failed.activeMetaPreserved, true, "A failure must preserve committed process inputs");
-  assert.equal(reliability.repaired, true, "A damaged machine must be repairable by paying the service cost");
-  assert.equal(reliability.repairedStatus, "IDLE", "Repair must clear the failure lock");
-  assert.equal(reliability.repairedCondition, 100, "Repair must restore machine condition to 100 percent");
-  assert.equal(reliability.activeMetaPreserved, true, "Repair must preserve the interrupted recipe and its committed inputs");
+  assert.equal(reliability.repairStarted, true, "A damaged machine must start a real maintenance job after reserving spare parts");
+  assert.equal(reliability.startedStatus, "IN_PROGRESS", "Maintenance must begin in a persisted in-progress state");
+  assert.ok(reliability.startedDuration > 0, "Maintenance must consume actual in-game time");
+  assert.equal(reliability.startedMaterialCount, 4, "The standard machine maintenance plan must reserve all four spare parts");
+  assert.equal(reliability.reservedOwnershipValid, true, "Reserved maintenance parts must reconcile in the dedicated owner domain");
+  assert.equal(reliability.reservedQuantity, 2, "Two steel-free iron plates must be held by the maintenance buffer");
+  assert.equal(reliability.reservedBearing, 1, "The maintenance buffer must reserve a bearing");
+  assert.equal(reliability.completed, true, "Maintenance must finish after the full simulated work duration");
+  assert.equal(reliability.repairedStatus, "IDLE", "Completed maintenance must clear the failure lock");
+  assert.equal(reliability.repairedCondition, 100, "Completed maintenance must restore machine condition to 100 percent");
+  assert.equal(reliability.activeMetaPreserved, true, "Maintenance must preserve the interrupted recipe and its committed inputs");
+  assert.equal(reliability.inventoryIronPlate, 0, "Maintenance must consume the reserved iron plates exactly once");
+  assert.equal(reliability.inventoryBearing, 0, "Maintenance must consume the reserved bearing exactly once");
+  assert.equal(reliability.inventoryWire, 0, "Maintenance must consume the reserved wire exactly once");
+  assert.equal(reliability.consumedPartQuantity, 4, "Maintenance part consumption must be recorded with exact quantities");
+  assert.equal(reliability.consumedPartEvents, 3, "Each distinct maintenance material must have a custody event");
+  assert.equal(reliability.custodyValid, true, "Maintenance must keep the custody ledger valid");
+  assert.equal(reliability.ownershipValid, true, "Maintenance must reconcile global item ownership after consuming the parts");
+  assert.equal(reliability.finalMaintenanceBufferQuantity, 0, "No maintenance parts may remain reserved after repair");
+  assert.equal(reliability.failureEventRepaired, true, "The original failure event must be marked as repaired");
   const custody = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyLedgerTest());
   assert.equal(custody.validation.valid, true, "The live machine custody event journal must validate");
   for (const reason of ["RESOURCE_ACQUISITION","INVENTORY_TRANSFER_OR_CONSUMPTION","RECIPE_CONSUMPTION","PRODUCTION_OUTPUT","SYSTEM_CREDIT"]) {
     assert.ok(custody.events.some(event => event.reason === reason), "Custody journal must include " + reason);
   }
-  assert.ok(custody.events.some(event => event.fromOwner.startsWith("BUILDING_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
+  assert.ok(custody.events.some(event => event.fromOwner.startsWith("MACHINE_OUTPUT:") && event.toOwner === "INVENTORY"), "Collected machine output must transfer ownership back to inventory");
   await openPanel(desktop, "research");
   assert.equal(await desktop.locator("[data-skill]").count(), 20, "All twenty specialization nodes must be visible");
   await desktop.locator('[data-skill="FIELD_SURVEYOR"]').click();
@@ -579,7 +596,11 @@ try {
   await desktop.keyboard.down("w");
   assert.ok((await desktop.evaluate(() => window.__doroniumFactoryTest.heldKeys())).includes("w"),
     "A real browser W keydown must enter the movement input state");
-  await desktop.waitForTimeout(350);
+  await desktop.waitForFunction(
+    startZ => window.__doroniumFactoryTest.motion().z < startZ - 0.001,
+    beforeKeyboardMove.z,
+    { timeout: 4000, polling: 50 }
+  );
   await desktop.keyboard.up("w");
   const afterKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   assert.ok(afterKeyboardMove.z < beforeKeyboardMove.z,
@@ -658,6 +679,133 @@ try {
   assert.equal(construction.purchasedPlotPlaced, true, "A conveyor must place immediately on a purchased factory plot without flattening or foundations");
   assert.equal(construction.outsideEstateBlocked, true, "Buildings outside the 8×8 factory grid must be rejected");
   assert.equal(construction.plotOwned, true, "A purchased plot must be persisted in the industrial state");
+  const legacyBlueprintDefaults = await desktop.evaluate(() => window.__doroniumFactoryTest.legacyBlueprintSaveDefaultsTest());
+  assert.equal(legacyBlueprintDefaults.palletsInitialized, true, "Legacy saves without pallet state must load with a safe empty pallet collection");
+  assert.equal(legacyBlueprintDefaults.blueprintsInitialized, true, "Legacy saves without blueprints must load with a safe empty blueprint collection");
+  assert.equal(legacyBlueprintDefaults.selectedBlueprintReset, true, "Legacy saves must not inherit a stale blueprint selection");
+
+  const blueprintSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.blueprintFlowSetupTest());
+  assert.equal(blueprintSetup.ready, true, "Blueprint integration fixture must construct two real pallet buildings in owned starter plots");
+  await openPanel(desktop, "build");
+  assert.equal(blueprintSetup.sourceCount, 2, "Blueprint capture must start from two actual built facilities");
+  assert.equal(blueprintSetup.technicianUnlocked, true, "The Blueprint Technician specialization must unlock the blueprint manager");
+  await desktop.locator("#blueprint-name").fill("E2E 적재 설비 배치");
+  await desktop.locator("#blueprint-save").click();
+  const savedBlueprint = await desktop.evaluate(() => window.__doroniumFactoryTest.blueprintFlowResultTest());
+  assert.equal(savedBlueprint.blueprintSaved, true, "The actual save button must create a persisted blueprint entry before placement");
+  assert.equal(savedBlueprint.blueprintValid, true, "The saved blueprint must pass schema validation immediately after save");
+  assert.equal(savedBlueprint.blueprintCount, 1, "The save button must add exactly one blueprint to the persistent collection");
+  const savedBlueprintID = savedBlueprint.selectedBlueprintID;
+  assert.ok(savedBlueprintID, "The test must read the real blueprint ID generated when the save button is pressed");
+  await desktop.locator("#blueprint-select").selectOption(savedBlueprintID);
+  await desktop.locator("#blueprint-place").click();
+  const blueprintResult = await desktop.evaluate(id => window.__doroniumFactoryTest.blueprintFlowResultTest(id), savedBlueprintID);
+  assert.equal(blueprintResult.blueprintSaved, true, "The actual blueprint save control must persist the selected factory layout");
+  assert.equal(blueprintResult.blueprintValid, true, "The saved blueprint must pass its schema and overlap validation");
+  assert.equal(blueprintResult.blueprintBuildingCount, 2, "The blueprint must retain both source buildings");
+  assert.equal(blueprintResult.blueprintWidth, 2, "The blueprint must preserve its horizontal footprint");
+  assert.equal(blueprintResult.blueprintHeight, 1, "The blueprint must preserve its vertical footprint");
+  assert.equal(blueprintResult.buildingCount, 4, "The actual placement control must create a second physical pair of pallet buildings");
+  assert.deepEqual(blueprintResult.destinationPositions, [[blueprintSetup.destinationX, blueprintSetup.destinationY], [blueprintSetup.destinationX + 1, blueprintSetup.destinationY]], "Blueprint placement must preserve relative coordinates at the selected destination");
+  assert.equal(blueprintResult.settingsPreserved, true, "Blueprint placement must preserve each machine's direction and configuration");
+  assert.equal(blueprintResult.woodRemaining, 76, "Blueprint placement must consume exact construction wood only after preflight succeeds");
+  assert.equal(blueprintResult.ironPlateRemaining, 6, "Blueprint placement must consume exact construction plates only after preflight succeeds");
+  assert.equal(blueprintResult.moneyRemaining, 9780, "Blueprint placement must charge only the four actual facility costs");
+  assert.equal(blueprintResult.custodyValid, true, "Blueprint construction must preserve custody history");
+  assert.equal(blueprintResult.ownershipValid, true, "Blueprint construction must preserve global item ownership");
+
+  const sampleEfficiency = await desktop.evaluate(() => window.__doroniumFactoryTest.researchSampleEfficiencyTest());
+  assert.equal(sampleEfficiency.started, true, "Sample Efficiency must allow eligible automation research to start");
+  assert.deepEqual(sampleEfficiency.requirements, { circuit: 19, ironPlate: 24 }, "The eligible ResearchData must apply the capped 5% integer sample reduction");
+  assert.equal(sampleEfficiency.circuitRemaining, 1, "Research must consume the reduced 19 circuit samples, not the original 20");
+  assert.equal(sampleEfficiency.ironPlateRemaining, 1, "Research must consume the reduced 24 plate samples, not the original 25");
+  assert.equal(sampleEfficiency.moneySpent, 7600, "Sample Efficiency must not discount research money cost");
+  assert.equal(sampleEfficiency.custodyValid, true, "Reduced sample consumption must preserve item custody accounting");
+
+  const palletFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.palletCargoFlowTest());
+  assert.equal(palletFlow.picked, true, "A player must be able to pick up a cargo crate for pallet loading");
+  assert.equal(palletFlow.loaded, true, "Carried physical cargo must load onto an installed pallet");
+  assert.equal(palletFlow.loadedCount, 1, "The pallet must own the transferred cargo as one stack");
+  assert.equal(palletFlow.loadedQuantity, 5, "Pallet loading must preserve the complete cargo quantity");
+  assert.equal(palletFlow.loadedStage, 2, "Pallet loading must preserve the three-stage packaging metadata");
+  assert.equal(palletFlow.afterLoadValid, true, "Pallet ownership must reconcile immediately after loading");
+  assert.equal(palletFlow.unloaded, true, "An empty-handed player must unload the top pallet stack into a physical crate");
+  assert.equal(palletFlow.remainingPalletStacks, 0, "Unloading must remove the stack from the pallet exactly once");
+  assert.equal(palletFlow.cargoRestored, true, "Pallet unloading must create a new physical cargo body");
+  assert.equal(palletFlow.cargoQuantity, 5, "Pallet unloading must preserve cargo quantity");
+  assert.equal(palletFlow.cargoQuality, 97, "Pallet unloading must preserve cargo quality");
+  assert.equal(palletFlow.cargoPurity, 96, "Pallet unloading must preserve cargo purity");
+  assert.equal(palletFlow.cargoPackageStage, 2, "Pallet unloading must preserve packaging stage");
+  assert.equal(palletFlow.custodyValid, true, "Both pallet transfers must be recorded in the custody journal");
+  assert.equal(palletFlow.ownershipValid, true, "Pallet loading and unloading must reconcile global item ownership");
+  assert.equal(palletFlow.palletOwnerQuantity, 0, "No cargo may remain owned by the pallet after unload");
+  assert.equal(palletFlow.groundDropQuantity, 5, "Unloaded cargo must be owned by the physical crate in the world");
+
+  const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
+  assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
+  assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
+  assert.equal(cargoFlow.picked, true, "The player must be able to pick up the physical crate");
+  assert.equal(cargoFlow.rotated, true, "A carried crate must support quarter-turn rotation");
+  assert.equal(cargoFlow.dropped, true, "The carried crate must support a stable drop action");
+  assert.equal(cargoFlow.thrown, true, "The carried crate must support an impulse-driven throw");
+  assert.ok(cargoFlow.throwSpeed > 0, "Throwing a crate must apply a real velocity impulse");
+  assert.equal(cargoFlow.inserted, true, "The carried crate must insert into an adjacent warehouse");
+  assert.equal(cargoFlow.warehouseBeforeWithdrawal, 3, "The physical cargo insertion must credit warehouse stock exactly once");
+  assert.equal(cargoFlow.withdrawn, true, "The warehouse must support an atomic partial withdrawal back to inventory");
+  assert.equal(cargoFlow.warehouseWithdrawalRecorded, true, "The warehouse withdrawal must append a custody event for the exact quantity");
+  assert.equal(cargoFlow.physicsBackend, "rapier-3d", "Desktop production, pickup and delivery must use the real Rapier 3D backend");
+  assert.equal(cargoFlow.remainingBodies, 0, "Transferred cargo must no longer exist as a world crate");
+  assert.equal(cargoFlow.carriedBodyId, null, "A successful warehouse transfer must clear the carried slot");
+  assert.equal(cargoFlow.inventoryIronPlate, 2, "The atomic warehouse withdrawal must credit exactly two units to inventory");
+  assert.equal(cargoFlow.warehouseIronPlate, 1, "The partial warehouse withdrawal must leave the remaining unit in warehouse stock");
+  assert.ok(cargoFlow.warehouseUsed > 0, "A warehouse deposit must consume persistent warehouse capacity");
+  assert.equal(cargoFlow.quality, 96, "The physical transport loop must preserve item quality");
+  assert.equal(cargoFlow.purity, 95, "The physical transport loop must preserve item purity");
+  assert.equal(cargoFlow.cargoValid, true, "The cargo physics state must remain valid");
+  assert.equal(cargoFlow.custodyValid, true, "The cargo journey must be recorded by the custody journal");
+  assert.equal(cargoFlow.ownershipValid, true, "The final cargo ownership snapshot must reconcile");
+  assert.equal(cargoFlow.ownershipQuantities.WAREHOUSE_STORAGE.ironPlate, 1, "The remaining iron plate must reside in the independent warehouse ownership domain");
+  assert.equal(cargoFlow.ownershipQuantities.INVENTORY.ironPlate, 2, "The withdrawn iron plates must reside in the independent inventory ownership domain");
+
+  const cargoStacking = await desktop.evaluate(() => window.__doroniumFactoryTest.rapierCargoStackingTest());
+  assert.equal(cargoStacking.ready, true, "The real Rapier engine must initialize for the 3D stacking regression");
+  assert.equal(cargoStacking.backend, "rapier-3d", "Cargo stacking must run on Rapier, not the fallback solver");
+  assert.equal(cargoStacking.stacked, true, "A dropped cargo crate must physically support a second crate without interpenetration");
+  assert.equal(cargoStacking.settled, true, "Stacked crates must settle rather than jitter indefinitely");
+  assert.equal(cargoStacking.wallBlocked, true, "A dropped crate must collide with and remain outside a fixed factory wall collider");
+  assert.equal(cargoStacking.valid, true, "The stacked and wall-contact cargo physics state must remain valid");
+
+  const custodyAtomic = await desktop.evaluate(() => window.__doroniumFactoryTest.custodyAtomicTransferTest());
+  assert.equal(custodyAtomic.add.rejected, true, "Inventory credit must fail closed when the custody journal is corrupt");
+  assert.equal(custodyAtomic.add.count, 0, "A rejected inventory credit must not add aggregate quantity");
+  assert.equal(custodyAtomic.add.stacks, 0, "A rejected inventory credit must not create physical ItemStacks");
+  assert.equal(custodyAtomic.take.seeded, true, "The valid seed inventory transfer must succeed");
+  assert.equal(custodyAtomic.take.rejected, true, "Inventory consumption must reject a corrupt custody journal before reservation commit");
+  assert.equal(custodyAtomic.take.countAfter, custodyAtomic.take.countBefore, "A rejected inventory debit must preserve the original quantity");
+  assert.equal(custodyAtomic.take.stackTotal, custodyAtomic.take.countBefore, "A rejected inventory debit must preserve physical stack quantity");
+  assert.equal(custodyAtomic.output.collected, true, "Output collection must fail closed when inventory ownership cannot be recorded");
+  assert.equal(custodyAtomic.output.stillBuffered, true, "A failed output collection must preserve the machine output buffer");
+  assert.equal(custodyAtomic.output.inventory, 0, "A failed output collection must not duplicate inventory");
+  assert.equal(custodyAtomic.supplyRollback.rejected, true, "Machine supply must reject a corrupt custody journal");
+  assert.equal(custodyAtomic.supplyRollback.warehouseUnchanged, true, "A failed multi-warehouse supply must restore warehouse stock");
+  assert.equal(custodyAtomic.supplyRollback.machineInputTotal, 0, "A failed multi-warehouse supply must not partially fill machine buffers");
+  assert.equal(custodyAtomic.supplyRollback.inventoryTotal, 0, "A failed multi-warehouse supply must not create duplicate inventory");
+  assert.equal(custodyAtomic.recipeRollback.rejected, true, "Recipe consumption must reject a corrupt custody journal before consuming ingredients");
+  assert.equal(custodyAtomic.recipeRollback.inventoryAfter, custodyAtomic.recipeRollback.inventoryBefore, "Failed recipe consumption must preserve inventory ingredients");
+  assert.equal(custodyAtomic.recipeRollback.bufferAfter, custodyAtomic.recipeRollback.bufferBefore, "Failed recipe consumption must preserve machine input buffers");
+
+  const warehouseFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.warehouseStorageFlowTest());
+  assert.equal(warehouseFlow.firstStage.first, true, "Storage must accept cargo into its own owner domain");
+  assert.equal(warehouseFlow.firstStage.rejectedReason, "WAREHOUSE_FULL", "Storage must reject deposits beyond its capacity without partial writes");
+  assert.equal(warehouseFlow.firstStage.panelVisible, true, "The selected storage building must display its own stock panel");
+  assert.equal(warehouseFlow.firstStage.rowVisible, true, "Stored stock must expose a working withdrawal action");
+  assert.equal(warehouseFlow.firstStage.manuallyWithdrawn, true, "The stock panel must withdraw stored items to inventory");
+  assert.equal(warehouseFlow.firstStage.metadataPreserved, true, "Manual warehouse withdrawal must preserve stack metadata and lineage");
+  assert.equal(warehouseFlow.supply.supplied, true, "Machine supply must draw required ingredients from warehouse storage");
+  assert.ok(Object.values(warehouseFlow.supply.warehouseAfter).every(value => value === 0), "Machine input transfer must debit the warehouse stock");
+  assert.ok(Object.values(warehouseFlow.supply.inventory).every(value => value === 0), "Warehouse-fed machine inputs must not remain duplicated in player inventory");
+  assert.equal(warehouseFlow.supply.ownershipValid, true, "Warehouse-to-machine transfers must reconcile across owner domains");
+  assert.equal(warehouseFlow.supply.custodyValid, true, "Warehouse-to-machine transfers must be recorded in the custody journal");
 
   await openPanel(desktop, "build");
 
@@ -710,6 +858,7 @@ try {
       seconds: result.state.seconds,
       produced: result.state.stats.produced.ironPlate || 0,
       inventory: result.state.inventory.ironPlate || 0,
+      warehouse: result.state.warehouseStorage?.warehouses?.["test-storage"]?.stacks?.filter(stack => stack.itemID === "ironPlate").reduce((sum, stack) => sum + stack.quantity, 0) || 0,
       beltOccupied: result.state.buildings.some(b => b.type === "belt" && !!b.item),
       ledger: window.__doroniumFactoryTest.ledger()
     };
@@ -717,13 +866,18 @@ try {
   assert.equal(soak.ticks, 36000, "A virtual hour must execute exactly 36,000 fixed 0.1-second ticks");
   assert.ok(soak.seconds >= 8 * 3600 + 3600 - 0.001, "Simulation clock must advance by one virtual hour");
   assert.ok(soak.produced > 0, "Smelter must produce during the one-hour soak");
-  assert.ok(soak.inventory > 0, "Conveyor must route finished plates into storage");
+  assert.ok(soak.warehouse > 0, "Conveyor must route finished plates into the independent warehouse stock ledger");
+  assert.equal(soak.inventory, 0, "Conveyor warehouse deposits must not duplicate finished plates into player inventory");
   assert.equal(soak.ledger.oreBalance, 50000, "Ore + in-process and finished-plate equivalent must be conserved");
   assert.equal(soak.ledger.coalBalance, 30000, "Coal + in-process and finished-plate equivalent must be conserved");
 
   const fusionSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.prepareFusionTest());
   assert.ok(fusionSetup.power.gen >= 5000 && fusionSetup.power.ratio >= 0.8, "Fusion test rig must have at least 5 MW generation");
   assert.equal(fusionSetup.readiness.passed, true, "The Fusion test rig must pass the transformer, battery, sensor and cooling interlocks: " + fusionSetup.readiness.failures.join(" / "));
+  assert.equal(fusionSetup.stock.doronium_normal, 40, "A partial first variant must be sourced from player inventory");
+  assert.equal(fusionSetup.warehouseStock.doronium_normal, 60, "The remaining first-variant quantity must be sourced from warehouse stock");
+  assert.ok(Object.entries(fusionSetup.warehouseStock).filter(([id]) => id !== "doronium_normal").every(([,value]) => value === 100), "The other fourteen eligible Doronium variants must begin in independent warehouse stock");
+  assert.ok(Object.entries(fusionSetup.stock).filter(([id]) => id !== "doronium_normal").every(([,value]) => value === 0), "Only the first variant may be pre-loaded in player inventory");
   await openPanel(desktop, "factory");
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
@@ -731,7 +885,11 @@ try {
   assert.equal(fusionReserved.job.inputCustody, "reserved", "Starting Fusion must reserve inputs instead of immediately consuming them");
   assert.equal(fusionReserved.activeReservations, 15, "Every one of the 15 variant inputs must receive one reservation");
   assert.equal(fusionReserved.valid, true, "Fusion reservations must preserve runtime invariants");
-  assert.ok(Object.values(fusionReserved.stock).every(value => value === 100), "Reserved inputs must remain visible in warehouse totals");
+  assert.ok(Object.values(fusionReserved.stock).every(value => value === 100), "Warehouse-sourced inputs must move into reserved inventory stacks");
+  assert.ok(Object.values(fusionReserved.warehouseStock).every(value => value === 0), "Only the required 100 units per variant may be withdrawn from warehouse stock");
+  assert.equal(fusionReserved.warehouseValid, true, "Fusion input sourcing must preserve warehouse ledger invariants");
+  assert.equal(fusionReserved.custodyValid, true, "Every fusion warehouse withdrawal must be represented in the custody journal");
+  assert.equal(fusionReserved.ownershipValid, true, "The combined ownership snapshot must reconcile after input reservation");
   assert.ok(Object.values(fusionReserved.available).every(value => value === 0), "Reserved inputs must not be spendable elsewhere");
   assert.equal(await desktop.evaluate(() => window.__doroniumFactoryTest.attemptSpendFusionInput()), false, "Other transactions must not spend a reserved Fusion input");
 
@@ -740,7 +898,8 @@ try {
   assert.equal(fusionCancelled.job, null, "The player must be able to cancel an active Fusion job");
   assert.equal(fusionCancelled.activeReservations, 0, "Manual cancellation must release all 15 input reservations");
   assert.equal(fusionCancelled.valid, true, "Manually cancelled Fusion state must remain valid");
-  assert.ok(Object.values(fusionCancelled.available).every(value => value === 100), "Manual cancellation must return all 1,500 inputs");
+  assert.ok(Object.values(fusionCancelled.available).every(value => value === 100), "Manual cancellation must release all 1,500 inputs back to available inventory");
+  assert.ok(Object.values(fusionCancelled.warehouseStock).every(value => value === 0), "Cancelled inputs remain in inventory and must not be duplicated back into storage");
 
   await desktop.locator("#machine-fusion").click();
   await desktop.locator('[data-modal-action="1"]').click();
@@ -824,6 +983,17 @@ try {
   assert.equal(restoredSave.inventory.ironOre, saveProbe.ironOre, "Inventory quantities must survive a full page reload");
   const restoredRuntime = await savePage.evaluate(() => window.__doroniumFactoryTest.audit().runtimeValidation);
   assert.equal(restoredRuntime.valid, true, "Restored item stacks and reservations must pass runtime validation");
+  const restoredCargo = restoredSave.runtime?.physics?.bodies?.find(body => body.id === saveProbe.cargoID);
+  assert.ok(restoredCargo, "Physical cargo crate identity must survive a full page reload");
+  assert.equal(restoredCargo.itemID, "ironPlate", "Cargo item identity must survive a full page reload");
+  assert.equal(restoredCargo.quantity, 2, "Cargo quantity must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.quality, 97, "Cargo quality metadata must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.purity, 96, "Cargo purity metadata must survive a full page reload");
+  assert.equal(restoredCargo.payload.meta.synthetic, false, "Cargo provenance must survive a full page reload");
+  const cargoSaveAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.cargoAudit());
+  assert.equal(cargoSaveAudit.valid, true, "Restored physical cargo must pass the physics runtime validator");
+  const ownershipSaveAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.ownershipAudit());
+  assert.equal(ownershipSaveAudit.valid, true, "The post-reload ownership snapshot must reconcile");
   const slotRoundTrip = await savePage.evaluate(async () => {
     const api = window.__doroniumFactoryTest;
     const select = document.querySelector("#save-slot-select");
@@ -860,6 +1030,16 @@ try {
   assert.equal(dispatched.inventory.coal, deliveryBefore.inventory.coal - 12, "Dispatch must reserve and consume the contract cargo");
   assert.equal(dispatched.inventory.wood, deliveryBefore.inventory.wood - 2, "Dispatch must consume the crate packaging material");
   assert.equal(dispatched.money, deliveryBefore.money, "Contract payment must wait until delivery");
+  const deliveryClaimID = dispatched.deliveryLedger[0].claimId;
+  const dispatchEvents = dispatched.runtime.custodyLedger.events;
+  assert.ok(dispatchEvents.some(event => event.itemID === "coal" && event.fromOwner === "INVENTORY" && event.toOwner === "SHIPMENT:" + deliveryClaimID),
+    "Cargo must move from inventory into the shipment ownership domain");
+  assert.ok(dispatchEvents.some(event => event.itemID === "wood" && event.fromOwner === "INVENTORY" && event.toOwner === "DELIVERY_PACKAGING:" + deliveryClaimID),
+    "Packaging materials must be accounted separately from delivered cargo");
+  const transitAudit = await savePage.evaluate(() => window.__doroniumFactoryTest.ownershipAudit());
+  assert.equal(transitAudit.valid, true, "Dispatch must leave a valid cross-domain ownership snapshot");
+  assert.equal(transitAudit.snapshot.domains.IN_TRANSIT.reduce((sum,row)=>sum+row.quantity,0), 12,
+    "Only actual shipment cargo belongs in the in-transit ownership domain");
   assert.ok(await savePage.evaluate(() => window.__doroniumFactoryTest.saveNowForTest()), "The in-transit shipment must save immediately");
   await savePage.reload({ waitUntil: "domcontentloaded" });
   await savePage.waitForFunction(() => !!window.__doroniumFactoryTest, { timeout: 45000 });
@@ -870,6 +1050,8 @@ try {
   await savePage.evaluate(() => window.__doroniumFactoryTest.advanceTicksForTest(140));
   const delivered = await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot());
   assert.equal(delivered.deliveryLedger[0]?.status, "DELIVERED", "The shipment must resolve when its saved arrival tick is reached");
+  assert.ok(delivered.runtime.custodyLedger.events.some(event => event.itemID === "coal" && event.fromOwner === "SHIPMENT:" + deliveryClaimID && event.toOwner === "DELIVERY_DELIVERED"),
+    "Delivery completion must close the shipment ownership transfer into a settlement sink");
   assert.equal(delivered.money, deliveryBefore.money + 160, "The contract reward must arrive with the cargo");
   assert.equal(delivered.stats.delivered, 12, "Delivery progress must update the saved production record");
   const duplicateDelivery = await savePage.evaluate(() => window.__doroniumFactoryTest.startDeliveryContractForTest("coal-relay"));
@@ -1024,6 +1206,29 @@ try {
   });
   assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
     "Touch movement control must move the engineer from the current spawn position");
+  const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
+  assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
+  assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", `Mobile cargo must initialize the Rapier rigid-body backend; loader error: ${cargoTouchSetup.physicsStatus?.error || "none"}`);
+  assert.equal(cargoTouchSetup.visible, true, "Contextual cargo actions must appear when a crate is carried on a phone");
+  assert.equal(await mobile.locator("#cargo-drop-button").isVisible(), true, "Mobile drop control must be visible while carrying");
+  assert.equal(await mobile.locator("#cargo-throw-button").isVisible(), true, "Mobile throw control must be visible while carrying");
+  assert.equal(await mobile.locator("#cargo-rotate-button").isVisible(), true, "Mobile rotate control must be visible while carrying");
+  await mobile.locator("#cargo-rotate-button").click();
+  const mobileRotatedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.ok(Math.abs(mobileRotatedCargo.angleY - Math.PI / 2) < 1e-8, "Mobile rotate control must rotate the carried crate by 90 degrees");
+  await mobile.locator("#cargo-throw-button").click();
+  const mobileThrownCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.equal(mobileThrownCargo.visible, false, "Cargo controls must hide after throwing the crate");
+  assert.equal(mobileThrownCargo.carriedBodyId, null, "Throwing on mobile must release the carried slot");
+  assert.ok(Math.hypot(mobileThrownCargo.velocity?.x || 0, mobileThrownCargo.velocity?.y || 0, mobileThrownCargo.velocity?.z || 0) > 0,
+    "Mobile throw must apply a physical impulse");
+  const cargoRepick = await mobile.evaluate(() => window.__doroniumFactoryTest.repickCargoTouchControlsTest());
+  assert.equal(cargoRepick.picked, true, "The test must be able to pick the thrown crate back up");
+  assert.equal(cargoRepick.visible, true, "Contextual mobile controls must return after repicking");
+  await mobile.locator("#cargo-drop-button").click();
+  const mobileDroppedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
+  assert.equal(mobileDroppedCargo.visible, false, "Cargo controls must hide after dropping the crate");
+  assert.equal(mobileDroppedCargo.carriedBodyId, null, "Mobile drop must release the carried slot");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");
