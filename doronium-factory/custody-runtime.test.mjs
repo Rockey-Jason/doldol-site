@@ -73,3 +73,15 @@ test("future custody journal schema is rejected without changing event history",
  assert.throws(()=>ensureCustodyLedger(runtime),/CUSTODY_SCHEMA_NEWER_THAN_RUNTIME/);
  assert.deepEqual(runtime,before);
 });
+
+
+test("custody writer rejects a corrupt journal instead of appending another event",()=>{
+ const runtime={custodyLedger:createCustodyLedger()};
+ recordCustodyTransfer(runtime,{itemID:"stone",quantity:1,fromOwner:"WORLD",toOwner:"INVENTORY"});
+ runtime.custodyLedger.events[0].toOwner="";
+ runtime.custodyLedger.nextEventID=1;
+ const before=structuredClone(runtime.custodyLedger);
+ assert.equal(recordCustodyTransfer(runtime,{itemID:"coal",quantity:5,fromOwner:"SHIPMENT:C1",toOwner:"DELIVERY_DELIVERED"}),null);
+ assert.deepEqual(runtime.custodyLedger,before);
+ assert.equal(validateCustodyLedger(runtime).valid,false);
+});
