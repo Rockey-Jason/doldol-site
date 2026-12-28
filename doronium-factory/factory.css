@@ -1041,3 +1041,81 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
 .blueprint-manager-controls button:disabled{opacity:.42;filter:saturate(.35);cursor:not-allowed}
 .blueprint-manager-help{color:#91aebb;font-size:8px;line-height:1.6}
 @media(max-width:520px){.blueprint-manager-controls{grid-template-columns:1fr}.blueprint-manager-controls button{width:100%}}
+
+
+/* 3D factory title panorama with a block-built, Minecraft-inspired menu */
+.main-menu-backdrop{
+  background-image:
+    linear-gradient(90deg,rgba(3,10,18,.86) 0%,rgba(4,15,25,.52) 42%,rgba(4,15,25,.18) 78%,rgba(4,15,25,.24) 100%),
+    linear-gradient(0deg,rgba(2,8,14,.82) 0%,transparent 42%,rgba(4,14,23,.18) 100%),
+    url("./cover.svg");
+  background-size:100% 100%,100% 100%,cover;
+  background-position:center,center,center 55%;
+  background-repeat:no-repeat;
+  transform:none;
+  animation:none;
+}
+.factory-title-scene-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;filter:saturate(1.08) contrast(1.035)}
+.main-menu-actions{
+  border:2px solid rgba(200,218,211,.72);
+  border-radius:3px;
+  background:
+    linear-gradient(145deg,rgba(31,50,62,.96),rgba(9,22,34,.97)),
+    repeating-linear-gradient(0deg,transparent 0 7px,rgba(255,255,255,.025) 7px 8px);
+  box-shadow:0 0 0 3px rgba(6,15,23,.92),0 13px 0 rgba(3,10,16,.82),0 30px 75px rgba(0,0,0,.6),inset 0 2px rgba(255,255,255,.13);
+  backdrop-filter:blur(11px);
+}
+.main-menu-actions-heading{padding:0 2px 11px;border-bottom:2px solid rgba(172,191,189,.2)}
+.main-menu-action{
+  min-height:70px;
+  border:2px solid #78919a;
+  border-radius:2px;
+  background:
+    linear-gradient(180deg,rgba(86,112,122,.5),rgba(23,46,61,.94) 44%,rgba(13,31,45,.98)),
+    repeating-linear-gradient(90deg,transparent 0 15px,rgba(255,255,255,.025) 15px 16px);
+  box-shadow:0 4px 0 #07131c,inset 0 2px rgba(255,255,255,.15),inset 0 -3px rgba(0,0,0,.25);
+  transition:transform .12s ease,border-color .12s ease,filter .12s ease,box-shadow .12s ease;
+}
+.main-menu-action:hover:not(:disabled){
+  transform:translateY(-1px);
+  border-color:#e4d5a8;
+  filter:brightness(1.13);
+  box-shadow:0 5px 0 #07131c,0 0 0 1px rgba(236,215,161,.28),0 0 23px rgba(102,220,224,.14),inset 0 2px rgba(255,255,255,.2);
+}
+.main-menu-action:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #07131c,inset 0 2px rgba(0,0,0,.22)}
+.main-menu-action-primary{
+  border-color:#d9bf83;
+  background:linear-gradient(180deg,rgba(145,118,69,.85),rgba(68,58,41,.96) 48%,rgba(36,39,39,.99));
+  box-shadow:0 4px 0 #171a1a,inset 0 2px rgba(255,255,255,.18),inset 0 -3px rgba(0,0,0,.2);
+}
+.main-menu-action-index{border:2px solid #809ba2;border-radius:1px;background:rgba(3,14,22,.48);box-shadow:inset 0 2px rgba(255,255,255,.1)}
+.main-menu-action-primary .main-menu-action-index{border-color:#ead39d;background:rgba(26,20,10,.3)}
+.main-menu-brand-mark{border-radius:2px;border-width:2px;box-shadow:0 4px 0 #06131c,0 0 20px rgba(89,214,213,.2)}
+.main-menu-header{background:linear-gradient(180deg,rgba(3,12,21,.82),rgba(3,12,21,.18))}
+.main-menu-exit{border-top:2px solid rgba(255,255,255,.12)}
+.main-menu-hero h1{font-family:"HancomMalrangmalrang",sans-serif;letter-spacing:-2px;text-shadow:4px 5px 0 rgba(2,10,16,.78),0 12px 45px rgba(0,0,0,.7)}
+.main-menu-hero h1 span{text-shadow:3px 4px 0 rgba(3,18,25,.9),0 0 34px rgba(74,214,212,.34)}
+@media(max-width:850px){
+  .main-menu-layout{grid-template-columns:minmax(0,1fr);align-content:center;gap:18px;padding:20px clamp(18px,5vw,42px)}
+  .main-menu-hero{max-width:680px;padding-bottom:0}
+  .main-menu-hero h1{font-size:clamp(42px,9vw,76px);margin-top:10px}
+  .main-menu-divider{margin:15px 0 10px}
+  .main-menu-hero p{max-width:610px;font-size:12px;line-height:1.65}
+  .main-menu-feature-row{margin-top:11px}
+  .main-menu-actions{width:min(560px,100%);margin:0 auto;padding:13px}
+  .main-menu-action{min-height:58px}
+  .main-menu-header{height:58px}
+  .main-menu-footer{padding-top:8px;padding-bottom:8px}
+}
+@media(max-height:650px) and (min-width:851px){
+  .main-menu-layout{padding-top:14px;padding-bottom:14px;gap:26px}
+  .main-menu-hero h1{font-size:clamp(48px,7vw,78px);margin-top:10px}
+  .main-menu-divider{margin:14px 0 10px}
+  .main-menu-feature-row{margin-top:13px}
+  .main-menu-actions{padding:13px}
+  .main-menu-action{min-height:57px;margin-top:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .main-menu-backdrop{animation:none}
+  .main-menu-action{transition:none}
+}
