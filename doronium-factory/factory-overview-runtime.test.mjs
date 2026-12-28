@@ -202,9 +202,9 @@ test("distributor routing chooses the shortest directed path to a real sink",()=
   {uid:"dead-end",type:"belt",x:0,y:-1,dir:0},
   {uid:"cycle-a",type:"belt",x:1,y:0,dir:1},
   {uid:"cycle-b",type:"belt",x:2,y:0,dir:3},
-  {uid:"valid-a",type:"belt",x:-1,y:0,dir:2},
-  {uid:"valid-b",type:"belt",x:-1,y:1,dir:1},
-  {uid:"warehouse",type:"warehouse",x:0,y:1}
+  {uid:"valid-a",type:"belt",x:-1,y:0,dir:3},
+  {uid:"valid-b",type:"belt",x:-2,y:0,dir:3},
+  {uid:"warehouse",type:"warehouse",x:-3,y:0}
  ];
  const byCell=new Map(buildings.map(row=>[row.x+","+row.y,row]));
  const route=findConveyorSinkRoute({
