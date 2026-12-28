@@ -27,7 +27,7 @@ This is the prioritized current issue register. Detailed evidence lives in `PROJ
 1. Complete authored 3D asset coverage and visual hierarchy review.
 2. Complete story/campaign presentation, lore archive, audio/music asset coverage and sound mixing.
 3. Keyboard/screen-reader/focus/high-contrast/reduced-motion and localized long-text review for all screens.
-4. Academy learning progress is local-browser only; account/cloud sync is not implemented.
+4. Main-campaign progression uses the existing game save path; migration, cross-device cloud conflict behavior and reward idempotency still require exact-commit regression evidence.
 5. Physical Android/iOS and low-end PC UX/performance evidence is missing.
 
 ## Release-only verification
