@@ -3003,6 +3003,45 @@ function tickBelts(dt){
  return batch.result?.moved||{beltMoves:0,outputMoves:0,transfers:[]};
 }
 
+function advanceFactoryDeliverySettlements(tick){
+ const ready=(S.deliveryLedger||[]).some(shipment=>shipment?.status==="IN_TRANSIT"&&Number(shipment.arrivalTick)<=Number(tick));
+ if(!ready)return [];
+ const batch=runOwnershipBatchAtomically({
+  snapshot:()=>({
+   runtime:structuredClone(S.runtime),deliveryLedger:structuredClone(S.deliveryLedger||[]),
+   money:S.money,stats:structuredClone(S.stats),logs:structuredClone(S.logs||[])
+  }),
+  restore:before=>{
+   S.runtime=before.runtime;S.deliveryLedger=before.deliveryLedger;
+   S.money=before.money;S.stats=before.stats;S.logs=before.logs;
+  },
+  execute:()=>{
+   const completed=advanceDeliveryShipments(S,tick);
+   for(const shipment of completed){
+    for(const [itemID,quantity] of Object.entries(shipment.cargo||{})){
+     if(!recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),
+       shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST",
+       "DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},
+       shipment.cargoMeta?.[itemID]?.sourceStackIDs||[])){
+      return {ok:false,reason:"DELIVERY_SETTLEMENT_CUSTODY_FAILED",claimId:shipment.claimId,itemID};
+     }
+    }
+   }
+   return {ok:true,completed};
+  }
+ });
+ if(!batch.ok){
+  S.runtime.custodyTransferIntegrityError=true;
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   if(!E2E_MODE)toast("배송 정산의 소유권 기록에 실패해 보상과 운송 상태를 함께 되돌렸습니다.","warn");
+  }
+  console.error("Delivery settlement transaction rolled back.",batch.reason,batch.error||"");
+  markDirty();
+  return [];
+ }
+ return batch.result?.completed||[];
+}
 function tick(dt){
  if(S.paused||S.victory)return;
  const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[]};
@@ -3015,7 +3054,7 @@ function tick(dt){
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
   CONVEYOR_TRANSFER(){tickFactoryLogistics(dt)},
-  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  METRICS(){const completedDeliveries=advanceFactoryDeliverySettlements(S.tick);for(const shipment of completedDeliveries){const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
 }
