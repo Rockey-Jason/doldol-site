@@ -187,6 +187,11 @@
   #game-root.industrial-skin.mobile-hud-expanded .active-mission-hud{
     top:calc(env(safe-area-inset-top) + 132px)!important;
   }
+
+  #game-root.industrial-skin:has(.doronium-tutorial:not([hidden])) .active-mission-hud{
+    display:none!important;
+  }
+
   #game-root.industrial-skin .doronium-tutorial{
     top:calc(env(safe-area-inset-top) + 54px)!important;
     left:max(8px,env(safe-area-inset-left))!important;
