@@ -168,7 +168,7 @@ export function resolveFluidNetworks({
     let stock=tankStock+produced,delivered=0,minimumPressure=Infinity,maximumPressure=0;
     const pipeRemaining=new Map(nodes.filter(node=>node.type==="fluidPipe").map(node=>[String(node.uid),FLUID_PIPE_FLOW_LPS*dt]));
     const sourceCandidates=[
-      ...activeSources.map(row=>({uid:String(row.pump.uid),pressureKPa:row.pressureKPa,kind:"PUMP"})),
+      ...activeSources.filter(row=>row.drawnLiters>1e-9).map(row=>({uid:String(row.pump.uid),pressureKPa:row.pressureKPa,kind:"PUMP"})),
       ...storedByTank.filter(row=>row.fluidID===fluidID&&row.amount>1e-9).map(row=>({uid:String(row.tank.uid),pressureKPa:row.pressureKPa,kind:"TANK"}))
     ];
     for(const row of demandRows){
