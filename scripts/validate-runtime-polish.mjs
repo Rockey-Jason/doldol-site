@@ -14,6 +14,8 @@ const factoryCss = fs.readFileSync("doronium-factory/factory.css", "utf8");
 const factoryIndex = fs.readFileSync("doronium-factory/index.html", "utf8");
 const factoryWorld = fs.readFileSync("doronium-factory/world3d.js", "utf8");
 const factoryModels = fs.readFileSync("doronium-factory/industrial-machine-models.js", "utf8");
+const gamepage = fs.readFileSync("gamepage.html", "utf8");
+const factoryTitleScene = fs.readFileSync("doronium-factory/title-scene.js", "utf8");
 const homeCss = fs.readFileSync("css/home.css", "utf8");
 const serviceWorker = fs.readFileSync("sw.js", "utf8");
 
@@ -34,6 +36,27 @@ const cacheName = serviceWorker.match(/const CACHE_NAME = "([^"]+)";/)?.[1];
 assert.ok(cacheName && cacheName.includes("home"), "The app shell must declare a versioned homepage cache.");
 assert.ok(serviceWorker.includes('scopedUrl("css/home.css?v=' + homeStylesheetVersion + '")'),
   "The service worker must cache the exact homepage stylesheet version.");
+
+// Doronium Factory has one public entry point: its game profile inside the game directory.
+assert.ok(!home.includes('href="./doronium-factory/"') &&
+  !home.includes('class="메뉴카드 도로늄공장카드"'),
+  "The main portal must not keep a standalone Doronium Factory shortcut.");
+assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
+  gamepage.includes('href="./doronium-factory/"') &&
+  gamepage.includes('도로늄 공장'),
+  "The game directory must expose the Doronium Factory profile and a real entry link.");
+assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
+  factoryIndex.includes('href="./factory.css?v=41"') &&
+  factoryIndex.includes('src="./factory.js?v=138"'),
+  "The title-menu canvas host and its versioned runtime assets must be present.");
+assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
+  factoryTitleScene.includes("new THREE.WebGLRenderer") &&
+  factoryTitleScene.includes("world.rotation.y += delta * 0.036") &&
+  factoryTitleScene.includes("dispose()"),
+  "The menu must create, slowly rotate and dispose its dedicated 3D factory showcase.");
+assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
+  serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
+  "The service worker must cache the 3D factory title scene and its visual fallback.");
 
 // Execute the real shared frame module with small DOM-compatible test doubles.
 const executableFrameSource = frameSource.replace(/\bexport\s+(?=function\s)/g, "");
@@ -197,13 +220,13 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=33"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=41"'),
   "The updated factory stylesheet must use a fresh cache version.");
 assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes("transform:none!important"),
   "Mobile factory layout must use the native device viewport without rotating the app shell.");
 assert.ok(!factoryCss.includes("transform:rotate(90deg)!important"),
   "Mobile portrait layout must not rotate the viewport-sized app shell.");
-assert.ok(factory.includes('machine-presentation.js?v=1') &&
+assert.ok(factory.includes('machine-presentation.js?v=3') &&
   factory.includes("resolveMachinePresentation"),
   "The machine inspector must use the shared, presentation-only machine status policy.");
 assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
@@ -211,7 +234,7 @@ assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
-assert.ok(factory.includes('world3d.js?v=45') &&
+assert.ok(factory.includes('world3d.js?v=47') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");
@@ -222,7 +245,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=121"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=138"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&

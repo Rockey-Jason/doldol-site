@@ -45,6 +45,16 @@ test("fluid-network error statuses are not presented as idle", () => {
   assert.equal(resolveMachinePresentation({ status: "MIXED_FLUID" }).signal, "fault");
 });
 
+test("warehouse stored, capacity and ledger error states have distinct signals", () => {
+  const stored = resolveMachinePresentation({ status: "STORED" });
+  const full = resolveMachinePresentation({ status: "STORAGE_FULL" });
+  const error = resolveMachinePresentation({ status: "STORAGE_ERROR" });
+  assert.equal(stored.signal, "complete");
+  assert.equal(stored.label, "보관 완료");
+  assert.equal(full.signal, "warning");
+  assert.equal(error.signal, "fault");
+});
+
 test("completed states use a steady green completion signal", () => {
   assert.equal(resolveMachinePresentation({ status: "QUALITY_PASS" }).signal, "complete");
   assert.equal(resolveMachinePresentation({ status: "SHIPPED" }).signal, "complete");
@@ -67,4 +77,18 @@ test("signal intensities remain bounded and reduced motion is steady", () => {
       getMachineSignalIntensity(signal, 999, true)
     );
   }
+});
+
+
+test("maintenance, ready-to-commit and maintenance error states are explicit",()=>{
+ const maintenance=resolveMachinePresentation({status:"MAINTENANCE",condition:35});
+ const ready=resolveMachinePresentation({status:"MAINTENANCE_READY",condition:35});
+ const error=resolveMachinePresentation({status:"MAINTENANCE_ERROR",condition:35});
+ assert.equal(maintenance.signal,"warning");
+ assert.match(maintenance.label,/정비 진행/);
+ assert.equal(ready.signal,"warning");
+ assert.match(ready.label,/정비 마무리/);
+ assert.equal(error.signal,"fault");
+ assert.match(error.label,/정비 오류/);
+ assert.equal(maintenance.operating,false);
 });

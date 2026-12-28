@@ -6,7 +6,7 @@ const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("industrial visual layer is loaded after the base and academy styles", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.css\?v=41/);
   assert.match(html, /academy\.css\?v=1/);
   assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
@@ -16,7 +16,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=33/);
+  assert.match(html, /factory\.css\?v=41/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
@@ -44,8 +44,8 @@ test("machine-state presentation remains tied to real simulation status", async 
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
-  assert.match(html, /factory\.css\?v=33/);
-  assert.match(html, /factory\.js\?v=121/);
+  assert.match(html, /factory\.css\?v=41/);
+  assert.match(html, /factory\.js\?v=138/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -123,7 +123,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=45/);
+  assert.match(factory, /world3d\.js\?v=47/);
   assert.match(html, /industrial-target-hint/);
 });
 
@@ -137,4 +137,18 @@ test("industrial scene adds visible transport lane markings and the premium meat
   assert.match(models, /addRing\(THREE, root, gold, \[0, 2\.8, 0\], 14\.2/);
   assert.match(models, /segmented collector rails/);
   assert.match(models, /0x72d9e5/);
+});
+
+
+test("the title menu uses a rotating 3D factory showcase and squared block-style controls", async () => {
+  const html = await read("./index.html");
+  const factory = await read("./factory.js");
+  const css = await read("./factory.css");
+  const titleScene = await read("./title-scene.js");
+  assert.match(html, /id="main-menu-backdrop"/);
+  assert.match(factory, /import\("\.\/title-scene\.js\?v=1"\)/);
+  assert.match(css, /\.main-menu-action\{[\s\S]*?border-radius:2px/);
+  assert.match(titleScene, /new THREE\.WebGLRenderer/);
+  assert.match(titleScene, /world\.rotation\.y \+= delta \* 0\.036/);
+  assert.match(titleScene, /dispose\(\)/);
 });

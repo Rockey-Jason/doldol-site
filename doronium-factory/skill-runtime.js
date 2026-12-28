@@ -101,6 +101,23 @@ export function calculateSkillBonuses(state){
   hasInfinitySafety:has("INFINITY_SAFETY")
  };
 }
+/**
+ * Applies the Sample Efficiency skill only to ResearchData explicitly marked
+ * as eligible. Integer item requirements round upward so the discount never
+ * exceeds the advertised 5%; each eligible resource still requires at least 1.
+ */
+export function calculateResearchSampleRequirements(need,skillState,researchData={}){
+ const source=need&&typeof need==="object"&&!Array.isArray(need)?need:{};
+ const eligible=researchData?.sampleReductionAllowed===true;
+ const multiplier=eligible?calculateSkillBonuses(skillState).allowedResearchSampleMultiplier:1;
+ return Object.fromEntries(Object.entries(source).map(([itemID,raw])=>{
+  const quantity=Math.max(0,Math.floor(Number(raw)||0));
+  if(!Number.isSafeInteger(quantity)||quantity<=0)return null;
+  const adjusted=eligible?Math.max(1,Math.ceil(quantity*multiplier)):quantity;
+  return [String(itemID),adjusted];
+ }).filter(Boolean));
+}
+
 export function validateSkillState(state,nodes=SKILL_NODES){
  const s=normalizeSkillState(state),errors=[],ids=new Set(nodes.map(node=>node.id));
  if(s.unlockedSkillIDs.some(id=>!ids.has(id)))errors.push("unknown-unlocked-skill");
