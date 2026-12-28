@@ -305,7 +305,7 @@
     flex:0 0 58px!important;
     height:58px!important;
     min-height:58px!important;
-    grid-template-columns:repeat(7,minmax(0,1fr))!important;
+    grid-template-columns:repeat(6,minmax(0,1fr))!important;
     overflow:hidden!important;
   }
   #game-root.industrial-skin .main-tab{
