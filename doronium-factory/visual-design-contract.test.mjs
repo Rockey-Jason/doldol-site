@@ -58,7 +58,7 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
   assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 112px\)/,
     "Phone notifications must sit above movement and action controls");
   assert.match(css, /:has\(\.control-column\.panel-open\)/,
-    "Mission/tutorial overlays should pause while the navigation panel is open");
+    "The active mission overlay should pause while the navigation panel is open");
   assert.doesNotMatch(css, /doronium-tutorial/,
     "The retired startup tutorial must not leave mobile-only overlay styles");
 });
