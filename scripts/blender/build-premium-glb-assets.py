@@ -515,7 +515,8 @@ def export_collection_lod(coll, root, filepath, detail_level):
         1: ("Fastener", "Rivet", "Control_Button", "Belt_Rib", "Status_Lamp", "Gauge_Tick"),
         2: ("Fastener", "Rivet", "Control_Button", "Belt_Rib", "Status_Lamp", "Gauge_Tick",
             "Small_Panel", "Screen_Label", "Pipe_Clamp", "Guard_Bolt", "Trim_Stripe",
-            "Vent_Slat", "Handrail", "Warning_Decal"),
+            "Vent_Slat", "Handrail", "Warning_Decal", "Side_Rail", "Roller",
+            "Wall_Rib", "Warning_Stripe"),
     }.get(detail_level)
     if omitted is None:
         raise ValueError("unsupported factory LOD level: " + str(detail_level))
