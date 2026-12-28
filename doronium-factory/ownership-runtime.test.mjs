@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, runOwnershipBatchAtomically } from "./ownership-runtime.js";
+import { recordCustodyTransfer } from "./custody-runtime.js";
 
 test("snapshots every declared item ownership domain with item totals", () => {
   const state={
@@ -270,4 +271,40 @@ test("maintenance spare parts are audited in an independent owner domain",()=>{
  assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.ironPlate,2);
  assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.bearing,1);
  assert.equal(validateOwnershipSnapshot(snap).valid,true);
+});
+
+
+test("logistics batch rolls back every prior move and custody event when a later commit fails",()=>{
+  const runtime={custodyLedger:{schemaVersion:1,nextEventID:1,totalEventCount:0,events:[]}};
+  let state={beltA:"ironPlate",beltB:null,marketRevenue:0,logs:[]};
+  const result=runOwnershipBatchAtomically({
+    snapshot:()=>({state:structuredClone(state),runtime:structuredClone(runtime)}),
+    restore:before=>{state=before.state;Object.assign(runtime,before.runtime)},
+    execute:()=>{
+      state.beltA=null;state.beltB="ironPlate";state.marketRevenue+=50;
+      recordCustodyTransfer(runtime,{itemID:"ironPlate",quantity:1,fromOwner:"BELT:A",toOwner:"BELT:B",tick:2});
+      state.beltB=null;state.marketRevenue+=75;
+      return {ok:false,reason:"SECOND_TRANSFER_CUSTODY_FAILED"};
+    }
+  });
+  assert.equal(result.ok,false);
+  assert.equal(result.rolledBack,true);
+  assert.equal(result.reason,"SECOND_TRANSFER_CUSTODY_FAILED");
+  assert.deepEqual(state,{beltA:"ironPlate",beltB:null,marketRevenue:0,logs:[]});
+  assert.equal(runtime.custodyLedger.events.length,0);
+  assert.equal(runtime.custodyLedger.nextEventID,1);
+});
+
+test("logistics batch restores state when a transfer callback throws",()=>{
+  let state={source:3,destination:0};
+  const result=runOwnershipBatchAtomically({
+    snapshot:()=>structuredClone(state),
+    restore:before=>{state=before},
+    execute:()=>{state.source=0;throw new Error("receiver crashed")}
+  });
+  assert.equal(result.ok,false);
+  assert.equal(result.rolledBack,true);
+  assert.equal(result.reason,"BATCH_EXECUTION_FAILED");
+  assert.match(result.error,/receiver crashed/);
+  assert.deepEqual(state,{source:3,destination:0});
 });
