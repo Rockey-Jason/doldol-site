@@ -297,3 +297,67 @@ export function detectConveyorDeadlockCycles({buildings=[],getBuildingAt,isBelt,
   }
   return cycles.sort((a,b)=>a.id.localeCompare(b.id));
 }
+
+
+/**
+ * Plan a deterministic shortest route from a distributor through directed
+ * conveyor belts to a real downstream sink. Cycles and dead ends are ignored.
+ */
+export function findConveyorSinkRoute({
+  source,
+  directions = [],
+  getBuildingAt,
+  isBelt = () => false,
+  isSink = () => false,
+  cursor = 0
+} = {}) {
+  if (!source || !Array.isArray(directions) || !directions.length ||
+      typeof getBuildingAt !== "function" || typeof isBelt !== "function" ||
+      typeof isSink !== "function") return null;
+  const count = directions.length;
+  const start = ((Math.floor(finite(cursor)) % count) + count) % count;
+  const order = Array.from({ length: count }, (_, offset) => (start + offset) % count);
+  const candidates = [];
+  for (let priority = 0; priority < order.length; priority++) {
+    const firstDirection = order[priority];
+    const vector = directions[firstDirection];
+    const first = getBuildingAt(
+      Math.floor(finite(source.x)) + finite(vector.x),
+      Math.floor(finite(source.y)) + finite(vector.y),
+      Math.max(0, Math.floor(finite(source.floor)))
+    );
+    if (!first) continue;
+    if (isSink(first)) {
+      candidates.push({ direction: firstDirection, sinkUID: String(first.uid ?? first.type), pathUIDs: [String(source.uid ?? source.type), String(first.uid ?? first.type)], distance: 1, priority });
+      continue;
+    }
+    if (!isBelt(first.type)) continue;
+    const queue = [{ belt: first, path: [String(source.uid ?? source.type), String(first.uid ?? first.type)] }];
+    const visited = new Set([String(first.uid ?? first.type)]);
+    for (let cursorIndex = 0; cursorIndex < queue.length; cursorIndex++) {
+      const current = queue[cursorIndex];
+      const belt = current.belt;
+      const index = ((Math.floor(finite(belt.dir)) % count) + count) % count;
+      const nextDirection = directions[index];
+      const next = getBuildingAt(
+        Math.floor(finite(belt.x)) + finite(nextDirection.x),
+        Math.floor(finite(belt.y)) + finite(nextDirection.y),
+        Math.max(0, Math.floor(finite(belt.floor)))
+      );
+      if (!next) continue;
+      const nextUID = String(next.uid ?? next.type);
+      const nextPath = [...current.path, nextUID];
+      if (isSink(next)) {
+        candidates.push({ direction: firstDirection, sinkUID: nextUID, pathUIDs: nextPath, distance: nextPath.length - 1, priority });
+        break;
+      }
+      if (!isBelt(next.type) || visited.has(nextUID)) continue;
+      visited.add(nextUID);
+      queue.push({ belt: next, path: nextPath });
+    }
+  }
+  candidates.sort((a, b) => a.distance - b.distance || a.priority - b.priority || a.sinkUID.localeCompare(b.sinkUID));
+  if (!candidates.length) return null;
+  const { priority, ...route } = candidates[0];
+  return route;
+}
