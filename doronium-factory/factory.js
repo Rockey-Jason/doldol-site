@@ -2760,6 +2760,7 @@ function tickFluids(dt,power){
  return result;
 }
 function tickMergerBuffers(){
+ let released=0;
  for(const building of S.buildings){
   if(building.type!=="catalog_merger")continue;
   const before=Array.isArray(building.mergeQueue)?building.mergeQueue:[];
@@ -2770,16 +2771,60 @@ function tickMergerBuffers(){
   if(!next.entry)continue;
   const item=next.entry.payload,uid=String(building.uid||building.type);
   const fromOwner="MERGER_QUEUE:"+uid,toOwner="MACHINE_OUTPUT:"+uid;
-  if(!canRecordCustodyTransfer(S.runtime,{itemID:item.id,quantity:item.qty,fromOwner,toOwner}))continue;
+  if(!canRecordCustodyTransfer(S.runtime,{itemID:item.id,quantity:item.qty,fromOwner,toOwner})){
+   return {ok:false,reason:"MERGER_RELEASE_PREFLIGHT_FAILED",machineUID:uid};
+  }
   const output={...item,meta:{...(item.meta||{})},stackID:item.stackID||("MERGE-"+uid+"-"+String(S.tick))};
   const event=recordCustody(item.id,item.qty,fromOwner,toOwner,"MERGER_RELEASE",item.meta||{},item.meta?.sourceStackIDs||[]);
-  if(!event)continue;
+  if(!event)return {ok:false,reason:"MERGER_RELEASE_CUSTODY_FAILED",machineUID:uid};
   building.mergeQueue=next.queue;
   building.output=output;
   building.outputDir=Number.isInteger(building.mergerOutputDir)?building.mergerOutputDir:((Number(building.dir)||1)%4);
   building.status="MERGING";
-  markDirty();
+  released++;markDirty();
  }
+ return {ok:true,released};
+}
+function tickFactoryLogistics(dt){
+ const hasMergerRelease=S.buildings.some(building=>building.type==="catalog_merger"&&!building.output&&Array.isArray(building.mergeQueue)&&building.mergeQueue.length>0);
+ if(!hasMergerRelease){
+  const moved=tickBelts(dt);
+  return moved;
+ }
+ const batch=runOwnershipBatchAtomically({
+  snapshot:()=>({
+   buildings:structuredClone(S.buildings),runtime:structuredClone(S.runtime),
+   inventory:structuredClone(S.inventory),meta:structuredClone(S.meta),
+   warehouseStorage:structuredClone(S.warehouseStorage||createWarehouseStorageState()),
+   mineElevatorBuffers:structuredClone(S.mineElevatorBuffers||{}),
+   stats:structuredClone(S.stats),logs:structuredClone(S.logs||[]),money:S.money
+  }),
+  restore:before=>{
+   S.buildings=before.buildings;S.runtime=before.runtime;S.inventory=before.inventory;S.meta=before.meta;
+   S.warehouseStorage=before.warehouseStorage;S.mineElevatorBuffers=before.mineElevatorBuffers;
+   S.stats=before.stats;S.logs=before.logs;S.money=before.money;
+   if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   markSceneDirty();
+  },
+  execute:()=>{
+   const merger=tickMergerBuffers();
+   if(!merger.ok)return merger;
+   const moved=tickBelts(dt);
+   if(moved.blocked||moved.integrityError)return {ok:false,reason:"CONVEYOR_BATCH_BLOCKED",moved};
+   return {ok:true,merger,moved};
+  }
+ });
+ if(!batch.ok){
+  S.runtime.custodyTransferIntegrityError=true;
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   if(!E2E_MODE)toast("합류기와 컨베이어의 소유권 이동을 함께 되돌렸습니다.","warn");
+  }
+  console.error("Factory logistics transaction rolled back.",batch.reason,batch.error||"");
+  markDirty();
+  return {blocked:true,integrityError:true,rolledBack:!!batch.rolledBack};
+ }
+ return batch.result?.moved||{beltMoves:0,outputMoves:0,transfers:[],deadlockResolutions:0};
 }
 function resolveFactoryLogisticsOwnership(target,item,source){
  const type=String(target?.type||""),uid=String(target?.uid||type);
@@ -2969,7 +3014,7 @@ function tick(dt){
   FAILURE_CHECK(){for(const candidate of context.failureCandidates){const machine=S.buildings.find(row=>String(row.uid||row.type)===candidate.machineID);if(!machine)continue;machine.tick=S.tick;const hazard=calculateFailureHazard(candidate.profile,candidate.risks,candidate.deltaSeconds);const event=rollMachineFailure(S.runtime,machine,candidate.profile,hazard);if(event)context.pendingFailures.push(event)}},
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){/* keep tick-start allocation; never apply battery discharge twice */},
-  CONVEYOR_TRANSFER(){tickMergerBuffers();tickBelts(dt)},
+  CONVEYOR_TRANSFER(){tickFactoryLogistics(dt)},
   METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  });
