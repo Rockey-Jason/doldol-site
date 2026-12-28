@@ -256,3 +256,44 @@ export function analyzeFactoryOverview({
   };
   return { summary, nodes, edges, bottlenecks: uniqueBottlenecks.slice(0, 12) };
 }
+
+
+/**
+ * Finds fully occupied directed conveyor loops. A loop is safely rotatable:
+ * every destination is owned by another segment in the same closed cycle.
+ */
+export function detectConveyorDeadlockCycles({buildings=[],getBuildingAt,isBelt,directions=[]}={}){
+  if(!Array.isArray(buildings)||typeof getBuildingAt!=="function"||typeof isBelt!=="function"||!Array.isArray(directions)||!directions.length)return [];
+  const occupied=new Map(buildings.filter(row=>row&&isBelt(row.type)&&row.item).map(row=>[String(row.uid),row]));
+  const nextByUID=new Map();
+  for(const belt of occupied.values()){
+    const index=((Math.floor(finite(belt.dir))%directions.length)+directions.length)%directions.length;
+    const direction=directions[index],target=getBuildingAt(finite(belt.x)+finite(direction.x),finite(belt.y)+finite(direction.y),Math.max(0,Math.floor(finite(belt.floor))));
+    if(target&&isBelt(target.type)&&target.item&&occupied.has(String(target.uid)))nextByUID.set(String(belt.uid),String(target.uid));
+  }
+  const visited=new Set(),cycles=[],cycleKeys=new Set();
+  for(const start of [...nextByUID.keys()].sort()){
+    if(visited.has(start))continue;
+    const path=[],positions=new Map();let current=start;
+    while(nextByUID.has(current)&&!visited.has(current)){
+      if(positions.has(current)){
+        const cycle=path.slice(positions.get(current));
+        if(cycle.length>1&&cycle.every(uid=>occupied.has(uid)&&nextByUID.has(uid))){
+          const key=[...cycle].sort().join("|");
+          if(!cycleKeys.has(key)){
+            cycleKeys.add(key);
+            cycles.push({
+              id:"BELT-LOOP-"+cycle.map(uid=>uid.replace(/[^a-zA-Z0-9_-]/g,"_")).sort().join("-"),
+              beltUIDs:cycle,
+              nextByUID:Object.fromEntries(cycle.map(uid=>[uid,nextByUID.get(uid)]))
+            });
+          }
+        }
+        break;
+      }
+      positions.set(current,path.length);path.push(current);current=nextByUID.get(current);
+    }
+    for(const uid of path)visited.add(uid);
+  }
+  return cycles.sort((a,b)=>a.id.localeCompare(b.id));
+}
