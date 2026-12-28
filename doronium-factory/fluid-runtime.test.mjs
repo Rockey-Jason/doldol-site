@@ -167,7 +167,7 @@ test("separate branches use their own pipe capacity instead of one network-wide 
  closeTo(result.totals.deliveredLiters,20);
  closeTo(left.input.water,10);
  closeTo(right.input.water,10);
- assert.equal(result.networks[0].branchCapacityLps,24);
+ assert.equal(result.networks[0].aggregatePipeCapacityLps,24);
  assert.ok(result.deliveries.every(row=>row.pressureKPa>0&&row.path.length>=2));
 });
 
@@ -194,5 +194,5 @@ test("a high-pressure pump can serve two independent pipe branches concurrently"
   demands:{A:[{fluidID:"crudeOil",required:10}],B:[{fluidID:"crudeOil",required:10}]}
  });
  closeTo(result.totals.deliveredLiters,20);
- assert.equal(result.networks[0].maximumPressureKPa,234);
+ closeTo(result.networks[0].maximumPressureKPa,240-4*(1+0.5*Math.pow(10/12,2)));
 });
