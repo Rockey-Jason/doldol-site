@@ -213,6 +213,9 @@ jobs:
           grep -q 'const CAMPAIGN_CHAPTERS' doronium-factory/factory.js
           grep -q 'firstDoroniumCampaignFlowTest(){' doronium-factory/factory.js
           grep -q 'campaignSnapshot' doronium-factory/factory.js
+          grep -q 'function migrateMainCampaignProgress' doronium-factory/factory.js
+          grep -q 'campaignMigrationTest' doronium-factory/factory.js
+          grep -q 'campaignMigrationTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'id="campaign-progress-bar"' doronium-factory/index.html
           grep -q 'data-panel="mission"' doronium-factory/index.html
           ! grep -q 'id="doronium-tutorial"' doronium-factory/index.html
