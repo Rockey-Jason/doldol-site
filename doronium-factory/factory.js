@@ -18,7 +18,7 @@ import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, adva
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, runOwnershipBatchAtomically } from "./ownership-runtime.js?v=4";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
@@ -2765,8 +2765,7 @@ function resolveFactoryLogisticsOwnership(target,item,source){
  return {fromOwner,toOwner,custodyRecorded,reason};
 }
 function tickBelts(dt){
- // Audit once at the simulation boundary; every transfer below uses the
- // constant-time preflight against this verified journal for this tick.
+ // Validate the bounded custody journal once at the simulation boundary.
  const audit=validateCustodyLedger(S.runtime);
  const ledger=S.runtime?.custodyLedger;
  if(!audit.valid||!ledger||!Number.isSafeInteger(ledger.nextEventID)||ledger.nextEventID>=Number.MAX_SAFE_INTEGER-Math.max(1,S.buildings.length*2)){
@@ -2777,39 +2776,75 @@ function tickBelts(dt){
   }
   return {beltMoves:0,outputMoves:0,transfers:[],blocked:true};
  }
- const canTransfer=({item,fromOwner,toOwner})=>canRecordCustodyTransfer(S.runtime,{
-  itemID:item?.id,quantity:item?.qty,fromOwner,toOwner,journalKnownValid:true
- });
- const acceptItem=(target,item,source)=>{
-  const route=resolveFactoryLogisticsOwnership(target,item,source);
-  if(!canRecordCustodyTransfer(S.runtime,{
-   itemID:item?.id,quantity:item?.qty,fromOwner:route.fromOwner,toOwner:route.toOwner,journalKnownValid:true
-  }))return false;
-  const accepted=acceptFactoryLogisticsItem(target,item,source);
-  return accepted?route:false;
- };
- const moved=transferConveyorItems({
-  buildings:S.buildings,
-  getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
-  isBelt:isBeltType,
-  directions:DIRS,
-  deltaSeconds:dt,
-  getBeltSpeed:b=>Number(b.conveyorSpeed)||Number(buildingDef(b.type)?.conveyorSpeed)||1,
-  getOutputDirection:(source,item)=>source.type==="catalog_distributor"?logisticsDirection(source,item):undefined,
-  canTransfer,
-  acceptItem
- });
- for(const transfer of moved.transfers||[]){
-  if(transfer.custodyRecorded)continue;
-  if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,transfer.meta||{},transfer.sourceStackIDs||[])){
-   console.error("Committed conveyor transfer is missing a custody event.",transfer);
-   S.runtime.custodyTransferIntegrityError=true;
-   markDirty();
-   return {...moved,integrityError:true};
+ const batch=runOwnershipBatchAtomically({
+  // Conveyor acceptance can touch belts, machine buffers, warehouse stacks,
+  // mine-elevator buffers, player inventory, money, statistics and the journal.
+  // Snapshot those authoritative owners together so one late journal failure
+  // cannot leave an earlier sink credited while its source item is restored.
+  snapshot:()=>({
+   buildings:structuredClone(S.buildings),
+   runtime:structuredClone(S.runtime),
+   inventory:structuredClone(S.inventory),
+   meta:structuredClone(S.meta),
+   warehouseStorage:structuredClone(S.warehouseStorage||createWarehouseStorageState()),
+   mineElevatorBuffers:structuredClone(S.mineElevatorBuffers||{}),
+   stats:structuredClone(S.stats),
+   logs:structuredClone(S.logs||[]),
+   money:S.money
+  }),
+  restore:before=>{
+   S.buildings=before.buildings;S.runtime=before.runtime;
+   S.inventory=before.inventory;S.meta=before.meta;
+   S.warehouseStorage=before.warehouseStorage;
+   S.mineElevatorBuffers=before.mineElevatorBuffers;
+   S.stats=before.stats;S.logs=before.logs;S.money=before.money;
+   if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   markSceneDirty();
+  },
+  execute:()=>{
+   const canTransfer=({item,fromOwner,toOwner})=>canRecordCustodyTransfer(S.runtime,{
+    itemID:item?.id,quantity:item?.qty,fromOwner,toOwner,journalKnownValid:true
+   });
+   const acceptItem=(target,item,source)=>{
+    const route=resolveFactoryLogisticsOwnership(target,item,source);
+    if(!canRecordCustodyTransfer(S.runtime,{
+     itemID:item?.id,quantity:item?.qty,fromOwner:route.fromOwner,toOwner:route.toOwner,journalKnownValid:true
+    }))return false;
+    const accepted=acceptFactoryLogisticsItem(target,item,source);
+    return accepted?route:false;
+   };
+   const moved=transferConveyorItems({
+    buildings:S.buildings,
+    getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
+    isBelt:isBeltType,
+    directions:DIRS,
+    deltaSeconds:dt,
+    getBeltSpeed:b=>Number(b.conveyorSpeed)||Number(buildingDef(b.type)?.conveyorSpeed)||1,
+    getOutputDirection:(source,item)=>source.type==="catalog_distributor"?logisticsDirection(source,item):undefined,
+    canTransfer,
+    acceptItem
+   });
+   for(const transfer of moved.transfers||[]){
+    if(transfer.custodyRecorded)continue;
+    if(!recordCustody(transfer.itemID,transfer.quantity,transfer.fromOwner,transfer.toOwner,transfer.reason,transfer.meta||{},transfer.sourceStackIDs||[])){
+     return {ok:false,reason:"CUSTODY_COMMIT_FAILED",moved,failedTransfer:transfer};
+    }
+   }
+   if(moved.beltMoves||moved.outputMoves)markDirty();
+   return {ok:true,moved};
   }
+ });
+ if(!batch.ok){
+  console.error("Conveyor ownership batch rolled back.",batch.reason,batch.error||"",batch.failedTransfer||"");
+  S.runtime.custodyTransferIntegrityError=true;
+  if(!S.runtime.custodyTransferBlockedAt||S.tick-S.runtime.custodyTransferBlockedAt>=50){
+   S.runtime.custodyTransferBlockedAt=S.tick;
+   if(!E2E_MODE)toast("물류 소유권 검증에 실패해 이번 이동 묶음을 모두 되돌렸습니다.","warn");
+  }
+  markDirty();
+  return {...(batch.moved||{}),blocked:true,integrityError:true,rolledBack:!!batch.rolledBack};
  }
- if(moved.beltMoves||moved.outputMoves)markDirty();
- return moved;
+ return batch.result?.moved||{beltMoves:0,outputMoves:0,transfers:[]};
 }
 
 function tick(dt){
