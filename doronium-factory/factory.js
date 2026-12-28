@@ -23,7 +23,7 @@ import { createWarehouseStorageState, ensureWarehouseStorageState, depositWareho
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
 import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
-import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview, detectConveyorDeadlockCycles } from "./factory-overview-runtime.js?v=2";
+import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview, detectConveyorDeadlockCycles, findConveyorSinkRoute } from "./factory-overview-runtime.js?v=3";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
 import { createFactoryMusicController, resolveFactoryMusicTier, FACTORY_MUSIC_THEMES, FACTORY_MUSIC_TRACKS_PER_TIER, FACTORY_MUSIC_TRACK_SECONDS, FACTORY_MUSIC_CROSSFADE_SECONDS } from "./music-runtime.js?v=2";
@@ -2574,12 +2574,21 @@ function logisticsDirection(b,item){
   return passed?passDirection:rejectDirection;
  }
  if(b.type==="catalog_distributor"){
-  const choices=[0,1,2,3].map(offset=>((b.dir||1)+((b.distributionCursor||0)+offset))%4);
-  const route=choices.find(dir=>{
-   const vector=DIRS[dir],next=buildingAt(b.x+vector.x,b.y+vector.y);
-   return !!next&&(isBeltType(next.type)||["storage","warehouse","market","catalog_shipping_center","catalog_quality_checker","catalog_auto_quality_checker"].includes(next.type)||["machine","reactor","variantLab"].includes(buildingDef(next.type)?.kind));
+  const route=findConveyorSinkRoute({
+   source:b,directions:DIRS,
+   getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??Number(b.floor||0)),
+   isBelt:isBeltType,
+   isSink:target=>["storage","warehouse","market","catalog_shipping_center","catalog_quality_checker",
+    "catalog_auto_quality_checker","catalog_shipping_palletizer","catalog_packaging_station"].includes(target.type)||
+    ["machine","reactor","variant","variantLab","miner","doriFarm"].includes(buildingDef(target.type)?.kind),
+   cursor:Number.isInteger(b.distributionCursor)?b.distributionCursor:(Number(b.dir)||1)
   });
-  if(route!==undefined){b.distributionCursor=((choices.indexOf(route)+1)%4);return route}
+  if(route){
+   b.distributionCursor=(route.direction+1)%DIRS.length;
+   b.distributionLastSinkUID=route.sinkUID;
+   b.distributionRouteLength=route.distance;
+   return route.direction;
+  }
  }
  return Number.isInteger(b.outputDir)?b.outputDir:(b.dir||1);
 }
