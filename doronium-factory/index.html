@@ -7,7 +7,7 @@
 <meta name="description" content="8×8 대형 공장 부지를 확장하고, 벽과 상호작용 가능한 정문이 있는 3D 도로늄 자동화 공장을 운영하세요.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="./factory.css?v=33">
+<link rel="stylesheet" href="./factory.css?v=40">
 <link rel="stylesheet" href="./story-cinematic-3d.css?v=1">
 <link rel="stylesheet" href="./academy.css?v=1">
 <link rel="stylesheet" href="./industrial-visual-upgrade.css?v=4">
@@ -101,6 +101,12 @@
           <div class="adventure-actions">
             <button type="button" id="action-button" title="조준한 자원 채집 또는 시설 사용" aria-label="조준한 대상 사용">⌖ <span>상호작용</span></button>
             <button type="button" id="jump-button" title="점프">↟ <span>점프</span></button>
+            <div class="cargo-action-controls" id="cargo-action-controls" hidden aria-label="화물 상자 조작">
+              <span class="cargo-action-status" id="cargo-action-status" aria-live="polite">화물 운반 중</span>
+              <button type="button" id="cargo-drop-button" title="화물 상자 내려놓기 (Z)" aria-label="화물 상자 내려놓기">▣ <span>내려놓기</span></button>
+              <button type="button" id="cargo-throw-button" title="화물 상자 던지기 (Q)" aria-label="화물 상자 던지기">➤ <span>던지기</span></button>
+              <button type="button" id="cargo-rotate-button" title="화물 상자 90도 회전 (R)" aria-label="화물 상자 90도 회전">↻ <span>회전</span></button>
+            </div>
           </div>
           <div class="move-pad" aria-label="캐릭터 이동"><button type="button" data-move="0,-1" aria-label="앞으로">▲</button><div><button type="button" data-move="-1,0" aria-label="왼쪽">◀</button><button type="button" data-move="0,1" aria-label="뒤로">▼</button><button type="button" data-move="1,0" aria-label="오른쪽">▶</button></div></div>
         </div><div class="world-help" id="world-help"><b>조작</b><span>WASD 이동</span><span>좌클릭 드래그 이동 · 우클릭/Shift 회전</span><span>휠 확대/축소</span><span>구매한 부지에 설비 배치</span></div>
@@ -114,7 +120,7 @@
       <nav class="main-tabs" id="main-tabs"><button class="main-tab active" data-panel="build"><span>▦</span>건설</button><button class="main-tab" data-panel="factory"><span>◫</span>운영</button><button class="main-tab" data-panel="inventory"><span>▤</span>창고</button><button class="main-tab" data-panel="catalog"><span>⌘</span>도감·제작</button><button class="main-tab" data-panel="research"><span>⌬</span>연구</button><button class="main-tab" data-panel="mission"><span>✧</span>임무</button><button class="main-tab" data-panel="academy"><span>⌂</span>아카데미</button></nav>
       <section class="panel-view active" id="panel-build"><div class="panel-heading"><div><div class="section-kicker">CONSTRUCTION NETWORK</div><h2>시설 건설</h2><p>해금한 정육면체 부지에 생산·물류 설비를 배치하세요.</p></div><span class="panel-count" id="build-count">0 / 64</span></div>
         
-      <div class="build-category" id="build-category"><button class="category-chip active" data-cat="all">전체</button><button class="category-chip" data-cat="resource">자원</button><button class="category-chip" data-cat="power">전력</button><button class="category-chip" data-cat="process">가공</button><button class="category-chip" data-cat="logistics">물류</button><button class="category-chip" data-cat="advanced">첨단</button></div><div class="build-list" id="build-list"></div><div class="build-inspector" id="build-inspector"><div class="inspector-empty"><span>⌖</span><strong>건설 설비를 선택하세요</strong><p>시설을 선택하면 비용과 기능을 확인할 수 있습니다.</p></div></div></section>
+      <div class="build-category" id="build-category"><button class="category-chip active" data-cat="all">전체</button><button class="category-chip" data-cat="resource">자원</button><button class="category-chip" data-cat="power">전력</button><button class="category-chip" data-cat="process">가공</button><button class="category-chip" data-cat="logistics">물류</button><button class="category-chip" data-cat="advanced">첨단</button></div><section id="blueprint-manager" class="blueprint-manager" aria-label="공장 설계도 관리"></section><div class="build-list" id="build-list"></div><div class="build-inspector" id="build-inspector"><div class="inspector-empty"><span>⌖</span><strong>건설 설비를 선택하세요</strong><p>시설을 선택하면 비용과 기능을 확인할 수 있습니다.</p></div></div></section>
       <section class="panel-view" id="panel-factory">
         <div class="panel-heading"><div><div class="section-kicker">FACTORY CONTROL ROOM</div><h2>공장 관제실</h2><p>전력·생산·물류와 병목을 실제 시뮬레이션 상태로 감시합니다.</p></div><span class="live-pill"><i></i> LIVE</span></div>
         <div class="operation-cards" id="operation-cards"></div>
@@ -255,7 +261,7 @@
   </div>
 </section>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=121"></script>
+<script type="module" src="./factory.js?v=137"></script>
 <script type="module" src="./academy.js?v=1"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
