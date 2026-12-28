@@ -498,3 +498,56 @@
   #game-root.industrial-skin .active-mission-hud,
   #game-root.industrial-skin .doronium-tutorial{animation:none!important;transition:none!important}
 }
+
+
+/* Final phone polish: suppress stale overlays and keep toast notices above controls. */
+@media (max-width:760px), (pointer:coarse) {
+  #game-root.industrial-skin:has(.control-column.panel-open) .active-mission-hud,
+  #game-root.industrial-skin:has(.control-column.panel-open) .doronium-tutorial,
+  #game-root.industrial-skin:has(.control-column.panel-open) .meat-tree-status,
+  #game-root.industrial-skin:has(.control-column.panel-open) .toast-stack{
+    display:none!important;
+  }
+  .toast-stack{
+    position:fixed!important;
+    z-index:30!important;
+    top:auto!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:calc(env(safe-area-inset-bottom) + 112px)!important;
+    transform:translateX(-50%)!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:0!important;
+    width:min(320px,calc(100vw - 24px))!important;
+    max-width:calc(100vw - 24px)!important;
+    max-height:54px!important;
+    overflow:hidden!important;
+    pointer-events:none!important;
+  }
+  .toast-stack .toast:not(:last-child){display:none!important}
+  .toast-stack .toast{
+    display:-webkit-box!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    max-width:100%!important;
+    max-height:2.7em!important;
+    margin:0!important;
+    padding:8px 11px!important;
+    border-radius:10px!important;
+    font-size:9px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow:hidden!important;
+    overflow-wrap:anywhere!important;
+    text-align:center!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .toast-stack{
+    bottom:calc(env(safe-area-inset-bottom) + 205px)!important;
+  }
+  #game-root.industrial-skin .main-tab{font-size:8px!important}
+  #game-root.industrial-skin #panel-mission .chapter-chip{font-size:9px!important}
+  #game-root.industrial-skin #panel-mission .mission-head strong{font-size:11px!important}
+  #game-root.industrial-skin #panel-mission .mission-card p{font-size:10px!important}
+  #game-root.industrial-skin #panel-mission .mission-reward{font-size:10px!important}
+}
