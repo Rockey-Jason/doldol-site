@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SKILL_NODES,createSkillState,normalizeSkillState,awardSkillPoints,unlockSkill,skillNodeStatus,calculateSkillBonuses,validateSkillTree,validateSkillState} from "./skill-runtime.js";
+import {SKILL_NODES,createSkillState,normalizeSkillState,awardSkillPoints,unlockSkill,skillNodeStatus,calculateSkillBonuses,calculateResearchSampleRequirements,validateSkillTree,validateSkillState} from "./skill-runtime.js";
 
 test("canonical skill tree contains five valid specializations and twenty ordered nodes",()=>{
  const v=validateSkillTree();
@@ -52,4 +52,34 @@ test("normalization preserves old saves and produces a valid initial skill ledge
  const resumed=normalizeSkillState({...initial,unlockedSkillIDs:["FIELD_SURVEYOR"],totalEarned:2,availablePoints:1,totalSpent:1});
  assert.equal(resumed.availablePoints,1);
  assert.equal(validateSkillState(resumed).valid,true);
+});
+
+
+test("Sample Efficiency reduces only explicitly eligible ResearchData and never rounds below 1",()=>{
+ let state=createSkillState();
+ state=unlockSkill(state,"SAMPLE_EFFICIENCY").state;
+ assert.deepEqual(
+  calculateResearchSampleRequirements(
+   {circuit:20,ironPlate:25,doronium_ultra:2},
+   state,
+   {sampleReductionAllowed:true}
+  ),
+  {circuit:19,ironPlate:24,doronium_ultra:2}
+ );
+ assert.deepEqual(
+  calculateResearchSampleRequirements(
+   {circuit:20,ironPlate:25},
+   state,
+   {sampleReductionAllowed:false}
+  ),
+  {circuit:20,ironPlate:25}
+ );
+ assert.deepEqual(
+  calculateResearchSampleRequirements(
+   {circuit:20},
+   createSkillState(),
+   {sampleReductionAllowed:true}
+  ),
+  {circuit:20}
+ );
 });
