@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateFailureProfile,calculateFailureRisks,calculateFailureHazard,nextFailureRandom,rollMachineFailure,advanceFailureExposure} from "./failure-runtime.js";
+import {validateFailureProfile,calculateFailureRisks,calculateFailureHazard,nextFailureRandom,rollMachineFailure,advanceFailureExposure, resolveMachineFailureProfile } from "./failure-runtime.js";
 
 const profile={baseFailureProbability:.01,referenceDurationSec:260,weights:{temperature:1,pressure:1,powerInstability:1,wear:1,load:1},loadRiskRange:{optimalRatio:1,criticalRatio:2},gradeDistribution:{minor:.3,major:.45,critical:.25},outcomes:{minor:{progressLossSeconds:1},major:{progressLossSeconds:5},critical:{progressLossSeconds:10}}};
 const risks={temperature:0,pressure:0,powerInstability:0,wear:0,load:0};
@@ -68,4 +68,35 @@ test("failure roll emits one unique persisted event with configured grade",()=>{
  assert.ok(["minor","major","critical"].includes(event.grade));
  assert.equal(runtime.failureEvents.length,1);
  assert.equal(rollMachineFailure(runtime,{uid:"machine-7"},certain,{valid:false,tickProbability:1}),null);
+});
+
+
+test("machine-class failure profiles weight their actual operating risks",()=>{
+ const base={
+  baseFailureProbability:.002,referenceDurationSec:3600,
+  loadRiskRange:{optimalRatio:1,criticalRatio:1.8},
+  weights:{temperature:1.8,pressure:1.8,powerInstability:1.2,wear:1.6,load:.6},
+  gradeDistribution:{minor:.65,major:.27,critical:.08},
+  outcomes:{
+   minor:{conditionLoss:6,progressLossSeconds:1,forceShutdown:true},
+   major:{conditionLoss:20,progressLossSeconds:4,forceShutdown:true},
+   critical:{conditionLoss:48,progressLossSeconds:10,forceShutdown:true}
+  }
+ };
+ const thermal=resolveMachineFailureProfile(base,{type:"catalog_electric_furnace",kind:"machine"});
+ const pressure=resolveMachineFailureProfile(base,{type:"catalog_ultra_compressor",kind:"machine"});
+ const fluid=resolveMachineFailureProfile(base,{type:"fluidPump",kind:"utility"});
+ const logistics=resolveMachineFailureProfile(base,{type:"catalog_merger",kind:"logistics"});
+ const reactor=resolveMachineFailureProfile(base,{type:"fusion",kind:"reactor"});
+ assert.equal(thermal.profileClass,"THERMAL");
+ assert.equal(pressure.profileClass,"PRESSURE");
+ assert.equal(fluid.profileClass,"FLUID");
+ assert.equal(logistics.profileClass,"LOGISTICS");
+ assert.equal(reactor.profileClass,"REACTOR");
+ assert.ok(thermal.weights.temperature>base.weights.temperature);
+ assert.ok(pressure.weights.pressure>base.weights.pressure);
+ assert.ok(fluid.weights.powerInstability>base.weights.powerInstability);
+ assert.ok(logistics.weights.wear>base.weights.wear);
+ assert.ok(reactor.outcomes.critical.conditionLoss>base.outcomes.critical.conditionLoss);
+ for(const profile of [thermal,pressure,fluid,logistics,reactor])assert.equal(validateFailureProfile(profile).valid,true);
 });
