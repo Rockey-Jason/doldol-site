@@ -277,6 +277,26 @@ function notifyNewMission(q){
 }
 let storySceneIndex=0;
 let storyCinematic3D=null;
+let factoryTitleScene=null;
+let factoryTitleScenePromise=null;
+function syncFactoryTitleScene(visible){
+ if(!visible){
+  if(factoryTitleScene){factoryTitleScene.dispose?.();factoryTitleScene=null;}
+  return;
+ }
+ if(factoryTitleScene||factoryTitleScenePromise)return;
+ const host=$("main-menu-backdrop");
+ if(!host)return;
+ factoryTitleScenePromise=import("./title-scene.js?v=1")
+  .then(({createFactoryTitleScene})=>createFactoryTitleScene(host))
+  .then(scene=>{
+   if(!scene)return;
+   if($("main-menu")?.hidden){scene.dispose?.();return;}
+   factoryTitleScene=scene;
+  })
+  .catch(error=>console.warn("Factory title showcase failed; the artwork fallback remains active.",error))
+  .finally(()=>{factoryTitleScenePromise=null;});
+}
 const DORONIUM_PROLOGUE=[
  {art:1,icon:"🏭",eyebrow:"THE FACTORY AWAKENS",title:"버려진 생산 기지가 다시 깨어났습니다",text:"오랫동안 멈춰 있던 산업 단지가 새로운 운영자를 기다리고 있었습니다. 설비와 전력망을 다시 연결하면 도로늄 생산을 시작할 수 있습니다.",speaker:"산업 기록",line:"“시설을 복구하고 생산 라인을 연결하세요. 이곳을 가장 정교한 공장으로 만들어 봅시다.”"},
  {art:2,icon:"🐕",eyebrow:"DORI · THE ORIGINAL SOURCE",title:"돌이가 공장의 첫 생산 파트너가 되었습니다",text:"돌이는 공장 부지 한쪽에서 사람들을 기다리고 있었습니다. 돌이에게서 얻는 특별한 털은 도로늄을 만드는 데 필요한 핵심 원료입니다.",speaker:"운영 매뉴얼",line:"돌이에게 인사하면 돌이 털을 얻을 수 있습니다. 털은 창고에 쌓이고 생산 공정에서 사용됩니다."},
@@ -364,6 +384,7 @@ function showMainMenu(options={}){
  document.documentElement.classList.remove("factory-pointer-locked");
  if(document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
  $("main-menu").hidden=false;
+ syncFactoryTitleScene(true);
  $("story-intro").hidden=true;
  storyCinematic3D?.setVisible(false);
  updateMainMenu();
@@ -392,6 +413,7 @@ function showStoryIntro(action="new"){
  pendingStoryAction=action;
  gameSessionStarted=false;clearAdventureInput();
  $("main-menu").hidden=true;
+ syncFactoryTitleScene(false);
  const el=$("story-intro");if(el){el.hidden=false;el.style.display=""}
  storySceneIndex=0;renderPrologueScene();
  $("story-start-button").hidden=false;
@@ -413,6 +435,7 @@ function advancePrologue(){
 function startGameSession(options={}){
  requestMobileLandscapeMode();
  $("main-menu").hidden=true;$("story-intro").hidden=true;
+ syncFactoryTitleScene(false);
  gameSessionStarted=true;
  factoryMusic.start(resolveFactoryMusicTier(S.research));
  syncMobileLandscapeGate();
