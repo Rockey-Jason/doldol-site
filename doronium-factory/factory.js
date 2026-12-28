@@ -4122,6 +4122,23 @@ move:(dx,dy)=>movePlayer(dx,dy),
   activateSaveSlot,
   setMoneyForSaveSlotTest(value){S.money=Math.max(0,Math.floor(Number(value)||0));markDirty();return saveLocal()},
   startDeliveryContractForTest:(id,routeId="standard",insured=false)=>startDeliveryContract(String(id),String(routeId),!!insured),
+  deliverySettlementAtomicTest(){
+   const previous=structuredClone(S);
+   try{
+    S=freshState();S.runtime=createRuntimeState();S.money=100;
+    const claimID="factory-delivery:"+String(S.seed)+":coal-relay";
+    S.deliveryLedger=[{claimId:claimID,contractId:"coal-relay",status:"IN_TRANSIT",routeId:"safe",
+     riskChance:0,riskRoll:0,insured:false,departTick:0,arrivalTick:0,
+     cargo:{coal:12},cargoMeta:{coal:{quality:94,purity:93,synthetic:false,sourceStackIDs:["DELIVERY-TEST"]}},reward:160}];
+    S.runtime.custodyLedger.events.push({eventID:"MOVE-999",tick:0,itemID:"coal",quantity:1,
+     fromOwner:"SHIPMENT:OLD",toOwner:"",sourceStackIDs:[],reason:"TAMPER"});
+    S.runtime.custodyLedger.nextEventID=1;
+    const completed=advanceFactoryDeliverySettlements(S.tick);
+    return {completed:completed.length,status:S.deliveryLedger[0]?.status,money:S.money,
+     delivered:S.stats.delivered||0,integrityError:!!S.runtime.custodyTransferIntegrityError,
+     custodyEvents:S.runtime.custodyLedger.events.length};
+   }finally{S=previous;markSceneDirty();renderAll()}
+  },
   advanceTicksForTest(count){const steps=Math.max(0,Math.min(5000,Math.floor(Number(count)||0)));for(let i=0;i<steps;i++)tick(STEP);renderAll();return S.tick},
   saveNowForTest:()=>saveLocal(),
   saveMigrationTest(){
