@@ -44,7 +44,7 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
     "The dedicated phone layout must load after every existing presentation layer");
   assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/,
     "The expanded mobile status strip must fit all four resource metrics");
-  assert.match(css, /\.adventure-hud \\.move-pad[\s\S]*\.adventure-hud \\.adventure-actions/,
+  assert.ok(css.includes(".adventure-hud .move-pad") && css.includes(".adventure-hud .adventure-actions"),
     "Movement and action controls must have dedicated layout zones");
   assert.match(css, /bottom:max\(104px,calc\(env\(safe-area-inset-bottom\) \+ 100px\)\)/,
     "The mission sheet must leave a safe area for the lower-corner touch controls");
