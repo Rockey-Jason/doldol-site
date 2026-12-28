@@ -288,6 +288,7 @@ export function resolveFactoryPower({buildings=[],getDefinition=()=>null,seconds
   const hubs=[],consumers=[];let totalGenerationKW=0;
   for(const building of buildings){
     const d=getDefinition(building.type);if(!d)continue;
+    if(d.isPowerLink||building.type==="powerPole"){hubs.push({kind:"cable",building});continue}
     const generation=d.generation||({solar:"solar",wind:"wind",coalgen:"coal"}[building.type]);
     if(["solar","wind","coal","doronium"].includes(generation)){
       const gen=generation==="solar"?(Number(d.gen)||8)*sun*(weather==="Storm"?.45:weather==="Rain"?.72:1)
