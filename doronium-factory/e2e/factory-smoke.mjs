@@ -274,8 +274,10 @@ try {
   assert.equal(await desktop.locator('[data-panel="academy"]').count(), 0, "The separate Academy tab must be removed");
   assert.equal(await desktop.locator("#panel-academy, #academy-root, #doronium-tutorial, #doronium-tutorial-reopen").count(), 0,
     "The separate Academy and startup tutorial interfaces must not be mounted");
-  assert.equal(await desktop.locator("#campaign-progress-bar").isVisible(), true,
-    "The campaign panel must display the aggregate completion bar");
+  assert.equal(await desktop.locator(".campaign-progress-track").isVisible(), true,
+    "The campaign panel must display the aggregate completion track at zero progress");
+  assert.equal(await desktop.locator("#campaign-progress-label").isVisible(), true,
+    "The campaign panel must display the overall completion label");
   assert.equal(await desktop.locator("#mission-list .mission-card").count(), 12,
     "The campaign panel must render all twelve real missions");
   assert.equal(await desktop.locator("#story-chapters .chapter-chip").count(), 8,
