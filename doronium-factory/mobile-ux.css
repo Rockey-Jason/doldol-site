@@ -1,0 +1,557 @@
+/* Doronium Factory — phone-first HUD and mission layout.
+   Additive presentation layer only: preserves existing game controls, runtime and saves. */
+@media (max-width:760px), (pointer:coarse) {
+  #game-root.industrial-skin .topbar{
+    position:absolute!important;
+    z-index:16!important;
+    top:max(7px,env(safe-area-inset-top))!important;
+    left:max(8px,env(safe-area-inset-left))!important;
+    right:max(8px,env(safe-area-inset-right))!important;
+    width:auto!important;
+    height:0!important;
+    min-height:0!important;
+    padding:0!important;
+    border:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    backdrop-filter:none!important;
+    pointer-events:none!important;
+  }
+  #game-root.industrial-skin .top-resource-strip{display:none!important}
+  #game-root.industrial-skin .game-toolbar{
+    position:absolute!important;
+    z-index:20!important;
+    top:max(7px,env(safe-area-inset-top))!important;
+    left:max(8px,env(safe-area-inset-left))!important;
+    right:max(8px,env(safe-area-inset-right))!important;
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:6px!important;
+    min-width:0!important;
+    width:auto!important;
+    pointer-events:none!important;
+  }
+  #game-root.industrial-skin .game-toolbar>*,
+  #game-root.industrial-skin .game-toolbar button{pointer-events:auto}
+  #game-root.industrial-skin #game-menu-toggle{
+    flex:0 0 42px!important;
+    width:42px!important;
+    min-width:42px!important;
+    height:40px!important;
+    min-height:40px!important;
+    padding:0!important;
+    justify-content:center!important;
+    border-radius:11px!important;
+  }
+  #game-root.industrial-skin #game-menu-toggle span{display:none!important}
+  #game-root.industrial-skin .tool-hotbar{
+    flex:0 0 42px!important;
+    width:42px!important;
+    height:40px!important;
+    min-width:42px!important;
+    padding:4px!important;
+    justify-content:center!important;
+    border-radius:11px!important;
+  }
+  #game-root.industrial-skin .tool-slot{
+    width:31px!important;
+    height:30px!important;
+    flex:0 0 31px!important;
+  }
+  #game-root.industrial-skin #equipped-tool-label{display:none!important}
+  #game-root.industrial-skin .game-toolbar-right{
+    display:flex!important;
+    flex:0 1 auto!important;
+    justify-content:flex-end!important;
+    align-items:center!important;
+    gap:5px!important;
+    min-width:0!important;
+  }
+  #game-root.industrial-skin .game-toolbar-right .game-tool-button{
+    display:flex!important;
+    flex:0 0 38px!important;
+    width:38px!important;
+    min-width:38px!important;
+    height:40px!important;
+    min-height:40px!important;
+    padding:0!important;
+    justify-content:center!important;
+    border-radius:11px!important;
+  }
+  #game-root.industrial-skin .game-toolbar-right .game-tool-button span{display:none!important}
+  #game-root.industrial-skin #mobile-hud-toggle{display:flex!important}
+  #game-root.industrial-skin #fullscreen-button{display:none!important}
+
+  /* Information is hidden during play; expand it in a separate row on demand. */
+  #game-root.industrial-skin.mobile-hud-expanded .topbar{
+    height:auto!important;
+    min-height:0!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .top-resource-strip{
+    position:absolute!important;
+    z-index:18!important;
+    top:calc(env(safe-area-inset-top) + 49px)!important;
+    left:0!important;
+    right:0!important;
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:4px!important;
+    width:auto!important;
+    max-width:none!important;
+    padding:5px!important;
+    border:1px solid rgba(133,174,190,.3)!important;
+    border-radius:11px!important;
+    background:rgba(7,24,37,.94)!important;
+    box-shadow:0 8px 22px rgba(0,0,0,.24)!important;
+    backdrop-filter:blur(14px)!important;
+    pointer-events:auto!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .top-resource-strip .top-stat,
+  #game-root.industrial-skin.mobile-hud-expanded .top-resource-strip .top-stat:nth-child(n+3){
+    display:flex!important;
+    min-width:0!important;
+    gap:4px!important;
+    padding:5px 4px!important;
+    justify-content:center!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .top-resource-strip .stat-icon{
+    width:20px!important;
+    height:20px!important;
+    flex:0 0 20px!important;
+    font-size:10px!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .top-resource-strip .top-stat small{font-size:6px!important;line-height:1.1}
+  #game-root.industrial-skin.mobile-hud-expanded .top-resource-strip .top-stat strong{font-size:8px!important;line-height:1.15}
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .world-clock,
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .world-coordinate{
+    display:flex!important;
+    top:auto!important;
+    bottom:calc(env(safe-area-inset-bottom) + 148px)!important;
+    min-height:29px!important;
+    padding:6px 8px!important;
+    font-size:8px!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .world-clock{right:8px!important}
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .world-coordinate{left:8px!important}
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .adventure-hud .view-switcher{
+    display:flex!important;
+    top:calc(env(safe-area-inset-top) + 91px)!important;
+    right:8px!important;
+    left:auto!important;
+    transform:none!important;
+    gap:3px!important;
+    padding:3px!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .adventure-hud .view-switcher button{
+    min-height:31px!important;
+    padding:6px 8px!important;
+    font-size:8px!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .world-frame .adventure-hud .target-label{
+    display:block!important;
+    bottom:calc(env(safe-area-inset-bottom) + 145px)!important;
+  }
+  #game-root.industrial-skin .mobile-hud-toggle[aria-pressed="true"]{
+    border-color:#79d9d5!important;
+    background:linear-gradient(145deg,#174958,#0a293a)!important;
+    color:#f2ffff!important;
+  }
+
+  /* The current objective stays small and out of the touch-control area. */
+  #game-root.industrial-skin .active-mission-hud{
+    top:calc(env(safe-area-inset-top) + 54px)!important;
+    left:max(8px,env(safe-area-inset-left))!important;
+    right:auto!important;
+    bottom:auto!important;
+    width:min(190px,calc(100vw - 16px))!important;
+    max-width:190px!important;
+    padding:8px 10px!important;
+    border-radius:11px!important;
+    z-index:9!important;
+  }
+  #game-root.industrial-skin .active-mission-hud small{font-size:6px!important;letter-spacing:1px!important}
+  #game-root.industrial-skin .active-mission-hud strong{
+    margin:4px 0 3px!important;
+    font-size:10px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+  #game-root.industrial-skin .active-mission-hud span{
+    font-size:8px!important;
+    line-height:1.4!important;
+    overflow-wrap:anywhere!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .active-mission-hud{
+    top:calc(env(safe-area-inset-top) + 132px)!important;
+  }
+
+  #game-root.industrial-skin:has(.doronium-tutorial:not([hidden])) .active-mission-hud{
+    display:none!important;
+  }
+
+  #game-root.industrial-skin .doronium-tutorial{
+    top:calc(env(safe-area-inset-top) + 54px)!important;
+    left:max(8px,env(safe-area-inset-left))!important;
+    right:auto!important;
+    bottom:auto!important;
+    width:min(270px,calc(100vw - 16px))!important;
+    max-width:calc(100vw - 16px)!important;
+    z-index:11!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .doronium-tutorial{
+    top:calc(env(safe-area-inset-top) + 132px)!important;
+  }
+  #game-root.industrial-skin .doronium-tutorial-card{
+    padding:10px 11px!important;
+    border-radius:12px!important;
+  }
+  #game-root.industrial-skin .doronium-tutorial-copy strong{font-size:10px!important;line-height:1.4!important}
+  #game-root.industrial-skin .doronium-tutorial-copy p{font-size:8px!important;line-height:1.45!important}
+  #game-root.industrial-skin .doronium-tutorial-actions button{
+    min-height:36px!important;
+    padding:7px 10px!important;
+    font-size:9px!important;
+  }
+  #game-root.industrial-skin .meat-tree-status{
+    width:min(190px,calc(100vw - 24px))!important;
+    padding:7px 9px 6px!important;
+    border-radius:10px!important;
+  }
+  #game-root.industrial-skin .meat-tree-status-copy strong{font-size:10px!important}
+  #game-root.industrial-skin .meat-tree-status-copy span{font-size:8px!important}
+
+  /* Keep movement and actions in separate, predictable lower-corner zones. */
+  #game-root.industrial-skin .adventure-hud{pointer-events:none!important}
+  #game-root.industrial-skin .adventure-hud .move-pad{
+    display:flex!important;
+    left:max(10px,env(safe-area-inset-left))!important;
+    right:auto!important;
+    bottom:max(10px,env(safe-area-inset-bottom))!important;
+    gap:4px!important;
+    z-index:8!important;
+    pointer-events:auto!important;
+  }
+  #game-root.industrial-skin .adventure-hud .move-pad>div{gap:4px!important}
+  #game-root.industrial-skin .adventure-hud .move-pad button{
+    width:42px!important;
+    height:42px!important;
+    min-width:42px!important;
+    min-height:42px!important;
+    border-radius:12px!important;
+    font-size:15px!important;
+    touch-action:none!important;
+  }
+  #game-root.industrial-skin .adventure-hud .adventure-actions{
+    right:max(10px,env(safe-area-inset-right))!important;
+    left:auto!important;
+    bottom:max(10px,env(safe-area-inset-bottom))!important;
+    display:flex!important;
+    flex-wrap:wrap!important;
+    align-items:flex-end!important;
+    justify-content:flex-end!important;
+    gap:6px!important;
+    width:auto!important;
+    max-width:48%!important;
+    z-index:9!important;
+    pointer-events:auto!important;
+  }
+  #game-root.industrial-skin .adventure-hud .adventure-actions>button,
+  #game-root.industrial-skin .adventure-hud .cargo-action-controls button{
+    flex:0 0 46px!important;
+    width:46px!important;
+    min-width:46px!important;
+    min-height:46px!important;
+    height:46px!important;
+    padding:0!important;
+    border-radius:13px!important;
+    font-size:17px!important;
+    touch-action:manipulation!important;
+  }
+  #game-root.industrial-skin .adventure-hud .adventure-actions button span{display:none!important}
+  #game-root.industrial-skin .cargo-action-controls{
+    display:flex!important;
+    flex-wrap:wrap!important;
+    justify-content:flex-end!important;
+    gap:5px!important;
+    max-width:100%!important;
+  }
+  #game-root.industrial-skin .cargo-action-controls[hidden]{display:none!important}
+  #game-root.industrial-skin .cargo-action-status{
+    flex:1 0 100%!important;
+    text-align:right!important;
+    font-size:8px!important;
+  }
+  #game-root.industrial-skin .adventure-hud .target-label{
+    left:50%!important;
+    right:auto!important;
+    bottom:calc(env(safe-area-inset-bottom) + 140px)!important;
+    width:max-content!important;
+    max-width:calc(100vw - 150px)!important;
+    transform:translateX(-50%)!important;
+    padding:6px 9px!important;
+    font-size:8px!important;
+    white-space:normal!important;
+    text-align:center!important;
+  }
+
+  /* Compact bottom-sheet menu: enough room to read, without covering the controls. */
+  #game-root.industrial-skin .control-column{
+    top:auto!important;
+    left:max(8px,env(safe-area-inset-left))!important;
+    right:max(8px,env(safe-area-inset-right))!important;
+    bottom:max(104px,calc(env(safe-area-inset-bottom) + 100px))!important;
+    width:auto!important;
+    max-width:none!important;
+    height:min(68dvh,620px)!important;
+    max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 92px)!important;
+    min-height:260px!important;
+    border-radius:16px!important;
+    overflow:hidden!important;
+    z-index:32!important;
+  }
+  #game-root.industrial-skin .control-column.panel-open{
+    display:flex!important;
+    flex-direction:column!important;
+  }
+  #game-root.industrial-skin .panel-popover-head{
+    flex:0 0 46px!important;
+    min-height:46px!important;
+    padding:7px 12px!important;
+  }
+  #game-root.industrial-skin #panel-close{
+    width:36px!important;
+    height:36px!important;
+    min-width:36px!important;
+    min-height:36px!important;
+    font-size:21px!important;
+  }
+  #game-root.industrial-skin .main-tabs{
+    flex:0 0 58px!important;
+    height:58px!important;
+    min-height:58px!important;
+    grid-template-columns:repeat(7,minmax(0,1fr))!important;
+    overflow:hidden!important;
+  }
+  #game-root.industrial-skin .main-tab{
+    min-width:0!important;
+    min-height:54px!important;
+    padding:3px 1px!important;
+    gap:3px!important;
+    font-size:7px!important;
+    line-height:1.15!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    text-align:center!important;
+  }
+  #game-root.industrial-skin .main-tab>span{font-size:14px!important;line-height:1!important}
+  #game-root.industrial-skin .panel-view{
+    flex:1 1 auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    padding:13px 12px calc(18px + env(safe-area-inset-bottom))!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  #game-root.industrial-skin .panel-heading{gap:8px!important;margin-bottom:12px!important}
+  #game-root.industrial-skin .panel-heading h2{font-size:16px!important}
+  #game-root.industrial-skin .panel-heading p{font-size:9px!important;line-height:1.45!important}
+
+  /* Mission panel: active objective first, readable cards, horizontal chapter rail. */
+  #game-root.industrial-skin #panel-mission{padding-top:12px!important}
+  #game-root.industrial-skin #panel-mission .orbit-message{
+    gap:9px!important;
+    padding:10px!important;
+    margin-bottom:11px!important;
+    border-radius:12px!important;
+  }
+  #game-root.industrial-skin #panel-mission .orbit-avatar{
+    width:32px!important;
+    height:32px!important;
+    flex:0 0 32px!important;
+    font-size:16px!important;
+  }
+  #game-root.industrial-skin #panel-mission .orbit-message strong{font-size:9px!important}
+  #game-root.industrial-skin #panel-mission .orbit-message p{
+    margin-top:4px!important;
+    font-size:9px!important;
+    line-height:1.5!important;
+    overflow-wrap:anywhere!important;
+  }
+  #game-root.industrial-skin #panel-mission .story-chapters{
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    gap:6px!important;
+    margin:0 -1px 11px!important;
+    padding:2px 1px 7px!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    overscroll-behavior-x:contain!important;
+    scrollbar-width:thin!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  #game-root.industrial-skin #panel-mission .chapter-chip{
+    flex:0 0 auto!important;
+    min-width:max-content!important;
+    min-height:31px!important;
+    padding:7px 9px!important;
+    border-radius:8px!important;
+    font-size:8px!important;
+    white-space:nowrap!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-list{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:9px!important;
+    min-width:0!important;
+    width:100%!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-card{
+    order:0;
+    min-width:0!important;
+    width:100%!important;
+    padding:11px 12px!important;
+    border-radius:12px!important;
+    scroll-margin-top:10px!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-card:has(.mission-progress){
+    order:-1;
+    border-color:#c29a50!important;
+    box-shadow:0 0 0 1px rgba(194,154,80,.22),0 7px 18px rgba(30,48,53,.08)!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-head{
+    display:flex!important;
+    align-items:flex-start!important;
+    flex-wrap:wrap!important;
+    gap:6px 8px!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-head strong{
+    flex:1 1 180px!important;
+    min-width:0!important;
+    font-size:10px!important;
+    line-height:1.4!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-head span{
+    flex:0 0 auto!important;
+    font-size:8px!important;
+    white-space:nowrap!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-card p{
+    margin:7px 0!important;
+    font-size:9px!important;
+    line-height:1.55!important;
+    overflow-wrap:anywhere!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-reward{
+    margin-top:7px!important;
+    font-size:9px!important;
+    line-height:1.4!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-progress{
+    height:5px!important;
+    margin-top:9px!important;
+    border-radius:99px!important;
+    overflow:hidden!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-progress i{height:100%!important;border-radius:inherit!important}
+}
+
+@media (max-width:420px) {
+  #game-root.industrial-skin .game-toolbar{gap:4px!important}
+  #game-root.industrial-skin #game-menu-toggle{flex-basis:38px!important;width:38px!important;min-width:38px!important}
+  #game-root.industrial-skin .tool-hotbar{flex-basis:38px!important;width:38px!important;min-width:38px!important}
+  #game-root.industrial-skin .game-toolbar-right{gap:4px!important}
+  #game-root.industrial-skin .game-toolbar-right .game-tool-button{
+    flex-basis:35px!important;width:35px!important;min-width:35px!important;
+  }
+  #game-root.industrial-skin .adventure-hud .adventure-actions{max-width:46%!important}
+  #game-root.industrial-skin .adventure-hud .adventure-actions>button,
+  #game-root.industrial-skin .adventure-hud .cargo-action-controls button{
+    flex-basis:44px!important;width:44px!important;min-width:44px!important;min-height:44px!important;height:44px!important;
+  }
+  #game-root.industrial-skin #panel-mission .mission-head strong{flex-basis:145px!important}
+}
+
+@media (pointer:coarse) and (orientation:landscape) and (max-height:560px) {
+  #game-root.industrial-skin .control-column{
+    height:min(64dvh,300px)!important;
+    min-height:220px!important;
+    bottom:max(96px,calc(env(safe-area-inset-bottom) + 90px))!important;
+  }
+  #game-root.industrial-skin .main-tabs{flex-basis:52px!important;height:52px!important;min-height:52px!important}
+  #game-root.industrial-skin .main-tab{min-height:49px!important}
+  #game-root.industrial-skin .panel-view{padding:9px 11px calc(12px + env(safe-area-inset-bottom))!important}
+  #game-root.industrial-skin .active-mission-hud,
+  #game-root.industrial-skin .doronium-tutorial{max-width:230px!important}
+  #game-root.industrial-skin .adventure-hud .move-pad{bottom:max(7px,env(safe-area-inset-bottom))!important}
+  #game-root.industrial-skin .adventure-hud .move-pad button{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important}
+  #game-root.industrial-skin .adventure-hud .adventure-actions{bottom:max(7px,env(safe-area-inset-bottom))!important}
+  #game-root.industrial-skin .adventure-hud .adventure-actions>button,
+  #game-root.industrial-skin .adventure-hud .cargo-action-controls button{
+    width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  #game-root.industrial-skin .control-column.panel-open,
+  #game-root.industrial-skin .active-mission-hud,
+  #game-root.industrial-skin .doronium-tutorial{animation:none!important;transition:none!important}
+}
+
+
+/* Final phone polish: suppress stale overlays and keep toast notices above controls. */
+@media (max-width:760px), (pointer:coarse) {
+  #game-root.industrial-skin:has(.control-column.panel-open) .active-mission-hud,
+  #game-root.industrial-skin:has(.control-column.panel-open) .doronium-tutorial,
+  #game-root.industrial-skin:has(.control-column.panel-open) .meat-tree-status,
+  #game-root.industrial-skin:has(.control-column.panel-open) .toast-stack{
+    display:none!important;
+  }
+  .toast-stack{
+    position:fixed!important;
+    z-index:30!important;
+    top:auto!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:calc(env(safe-area-inset-bottom) + 112px)!important;
+    transform:translateX(-50%)!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:0!important;
+    width:min(320px,calc(100vw - 24px))!important;
+    max-width:calc(100vw - 24px)!important;
+    max-height:54px!important;
+    overflow:hidden!important;
+    pointer-events:none!important;
+  }
+  .toast-stack .toast:not(:last-child){display:none!important}
+  .toast-stack .toast{
+    display:-webkit-box!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    max-width:100%!important;
+    margin:0!important;
+    padding:8px 11px!important;
+    border-radius:10px!important;
+    font-size:9px!important;
+    line-height:1.35!important;
+    white-space:normal!important;
+    overflow:hidden!important;
+    overflow-wrap:anywhere!important;
+    text-align:center!important;
+  }
+  #game-root.industrial-skin.mobile-hud-expanded .toast-stack{
+    bottom:calc(env(safe-area-inset-bottom) + 205px)!important;
+  }
+  #game-root.industrial-skin .main-tab{font-size:8px!important}
+  #game-root.industrial-skin #panel-mission .chapter-chip{font-size:9px!important}
+  #game-root.industrial-skin #panel-mission .mission-head strong{font-size:11px!important}
+  #game-root.industrial-skin #panel-mission .mission-card p{font-size:10px!important}
+  #game-root.industrial-skin #panel-mission .mission-reward{font-size:10px!important}
+}

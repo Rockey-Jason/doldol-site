@@ -37,6 +37,32 @@ test("mobile gameplay requests native landscape lock and provides a safe fallbac
   assert.match(css, /@media\(orientation:landscape\) and \(max-height:560px\) and \(pointer:coarse\)/);
 });
 
+test("phone HUD and mission UI stay compact, separated and scrollable", async () => {
+  const html = await read("./index.html");
+  const css = await read("./mobile-ux.css");
+  assert.match(html, /meat-tree-production\.css\?v=2[\s\S]*mobile-ux\.css\?v=1/,
+    "The dedicated phone layout must load after every existing presentation layer");
+  assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/,
+    "The expanded mobile status strip must fit all four resource metrics");
+  assert.ok(css.includes(".adventure-hud .move-pad") && css.includes(".adventure-hud .adventure-actions"),
+    "Movement and action controls must have dedicated layout zones");
+  assert.match(css, /bottom:max\(104px,calc\(env\(safe-area-inset-bottom\) \+ 100px\)\)/,
+    "The mission sheet must leave a safe area for the lower-corner touch controls");
+  assert.match(css, /#panel-mission[\s\S]*mission-card:has\(\.mission-progress\)/,
+    "The current mission must be visually prioritized in the mobile mission list");
+  assert.match(css, /overscroll-behavior:contain/);
+  assert.match(css, /@media \(pointer:coarse\) and \(orientation:landscape\)/,
+    "Short landscape phones need a separately sized menu sheet");
+  assert.match(css, /\.toast-stack \.toast:not\(:last-child\)/,
+    "Only the latest phone notification should be visible at once");
+  assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 112px\)/,
+    "Phone notifications must sit above movement and action controls");
+  assert.match(css, /:has\(\.control-column\.panel-open\)/,
+    "Mission/tutorial overlays should pause while the navigation panel is open");
+  assert.match(css, /:has\(\.doronium-tutorial:not\(\[hidden\]\)\) \.active-mission-hud/,
+    "The active mission banner must not overlap the startup guide");
+});
+
 test("machine-state presentation remains tied to real simulation status", async () => {
   const html = await read("./index.html");
   const factory = await read("./factory.js");

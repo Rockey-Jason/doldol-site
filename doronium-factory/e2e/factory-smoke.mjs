@@ -1168,6 +1168,34 @@ try {
   await mobile.locator("#mobile-hud-toggle").click();
   assert.equal(await mobile.locator("#game-root").evaluate(el => el.classList.contains("mobile-hud-expanded")), false,
     "The status toggle must collapse the mobile HUD again");
+  const mobileControls = await mobile.evaluate(() => {
+    const bounds = selector => {
+      const element = document.querySelector(selector);
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
+    };
+    return {
+      menu: bounds("#game-menu-toggle"),
+      hotbar: bounds(".tool-hotbar"),
+      expansion: bounds("#factory-expansion-open"),
+      info: bounds("#mobile-hud-toggle"),
+      settings: bounds("#game-settings-open"),
+      movement: bounds(".move-pad"),
+      actions: bounds(".adventure-actions")
+    };
+  });
+  assert.ok(mobileControls.menu.right <= mobileControls.hotbar.left + 2,
+    "The mobile menu button and tool slot must occupy separate tap targets");
+  assert.ok(mobileControls.hotbar.right <= mobileControls.expansion.left + 2,
+    "The tool slot must not collide with the right-side action buttons");
+  assert.ok(mobileControls.expansion.right <= mobileControls.info.left + 2,
+    "The plot and information buttons must have independent hit areas");
+  assert.ok(mobileControls.info.right <= mobileControls.settings.left + 2,
+    "The information and settings buttons must not overlap");
+  assert.ok(mobileControls.movement.right < mobileControls.actions.left,
+    "The movement pad and contextual action controls must stay in separate lower-corner zones");
+  assert.ok(mobileControls.menu.top >= -1 && mobileControls.settings.bottom <= 844,
+    "The phone toolbar must stay inside the portrait viewport");
   await mobile.locator("#game-menu-toggle").click();
   const mobilePanel = await mobile.locator("#control-column").evaluate(el => {
     const rect = el.getBoundingClientRect();
@@ -1184,6 +1212,50 @@ try {
     "Mobile game menu must not force the viewport wider");
   assert.ok(mobilePanel.tabScrollWidth <= mobilePanel.tabClientWidth + 2,
     "All seven mobile navigation tabs must fit without stretching the panel");
+  const menuClearance = await mobile.locator("#control-column").evaluate(el => {
+    const panel = el.getBoundingClientRect();
+    const movement = document.querySelector(".move-pad").getBoundingClientRect();
+    const actions = document.querySelector(".adventure-actions").getBoundingClientRect();
+    return { panelBottom: panel.bottom, movementTop: movement.top, actionsTop: actions.top };
+  });
+  assert.ok(menuClearance.panelBottom <= menuClearance.movementTop + 2,
+    "The bottom-sheet menu must stop above the movement pad");
+  assert.ok(menuClearance.panelBottom <= menuClearance.actionsTop + 2,
+    "The bottom-sheet menu must stop above contextual action buttons");
+  await mobile.locator('[data-panel="mission"]').click();
+  await mobile.locator("#panel-mission").waitFor({ state: "visible" });
+  const missionPanelMetrics = await mobile.locator("#panel-mission").evaluate(el => {
+    const panel = el.getBoundingClientRect();
+    const list = el.querySelector("#mission-list");
+    const cards = [...list.querySelectorAll(".mission-card")];
+    const active = list.querySelector(".mission-card:has(.mission-progress)");
+    const first = cards[0];
+    const activeRect = active?.getBoundingClientRect();
+    const firstRect = first?.getBoundingClientRect();
+    return {
+      panelWidth: panel.width,
+      panelClientHeight: el.clientHeight,
+      panelScrollHeight: el.scrollHeight,
+      panelOverflowY: getComputedStyle(el).overflowY,
+      listWidth: list.getBoundingClientRect().width,
+      listClientHeight: list.clientHeight,
+      listScrollHeight: list.scrollHeight,
+      cards: cards.length,
+      activeFirst: !!activeRect && !!firstRect && activeRect.top <= firstRect.top + 1,
+      activeCardRight: activeRect?.right ?? 0,
+      listRight: list.getBoundingClientRect().right
+    };
+  });
+  assert.ok(missionPanelMetrics.cards > 0, "The mission panel must render the campaign mission list");
+  assert.ok(missionPanelMetrics.activeFirst,
+    "The current mission must be surfaced before completed and locked missions");
+  assert.ok(missionPanelMetrics.activeCardRight <= missionPanelMetrics.listRight + 1,
+    "Mission cards must stay within the scrollable mission panel width");
+  assert.equal(missionPanelMetrics.panelOverflowY, "auto",
+    "The mission panel must own its vertical scroll area");
+  assert.ok(missionPanelMetrics.panelScrollHeight > missionPanelMetrics.panelClientHeight,
+    "The complete campaign must scroll inside the compact mission panel");
+  await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-mission-panel.png"), fullPage: true });
   await mobile.locator("#panel-close").click();
   const moveChoice = await mobile.evaluate(() => {
     const api = window.__doroniumFactoryTest;
@@ -1229,6 +1301,21 @@ try {
   const mobileDroppedCargo = await mobile.evaluate(() => window.__doroniumFactoryTest.cargoTouchControlsState());
   assert.equal(mobileDroppedCargo.visible, false, "Cargo controls must hide after dropping the crate");
   assert.equal(mobileDroppedCargo.carriedBodyId, null, "Mobile drop must release the carried slot");
+  const mobileToastLayout = await mobile.evaluate(() => {
+    const stack = document.querySelector("#toast-stack");
+    const visible = [...stack.children].filter(el => getComputedStyle(el).display !== "none");
+    const stackRect = stack.getBoundingClientRect();
+    const movementRect = document.querySelector(".move-pad").getBoundingClientRect();
+    const actionRect = document.querySelector(".adventure-actions").getBoundingClientRect();
+    return { visibleToasts: visible.length, bottom: stackRect.bottom,
+      movementTop: movementRect.top, actionTop: actionRect.top };
+  });
+  assert.ok(mobileToastLayout.visibleToasts <= 1,
+    "The mobile HUD must not stack multiple toast cards over the gameplay screen");
+  assert.ok(mobileToastLayout.bottom <= mobileToastLayout.movementTop + 2,
+    "Mobile notifications must end above the movement controls");
+  assert.ok(mobileToastLayout.bottom <= mobileToastLayout.actionTop + 2,
+    "Mobile notifications must end above contextual action controls");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-emulation.png"), fullPage: true });
 
   assert.deepEqual(failures, [], "No uncaught browser JavaScript errors are allowed");
