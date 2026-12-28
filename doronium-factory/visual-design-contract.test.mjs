@@ -37,6 +37,23 @@ test("mobile gameplay requests native landscape lock and provides a safe fallbac
   assert.match(css, /@media\(orientation:landscape\) and \(max-height:560px\) and \(pointer:coarse\)/);
 });
 
+test("phone HUD and mission UI stay compact, separated and scrollable", async () => {
+  const html = await read("./index.html");
+  const css = await read("./mobile-ux.css");
+  assert.match(html, /meat-tree-production\.css\?v=2[\s\S]*mobile-ux\.css\?v=1/,
+    "The dedicated phone layout must load after every existing presentation layer");
+  assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/,
+    "The expanded mobile status strip must fit all four resource metrics");
+  assert.match(css, /movement pad and contextual action controls/);
+  assert.match(css, /bottom:max\(104px,calc\(env\(safe-area-inset-bottom\) \+ 100px\)\)/,
+    "The mission sheet must leave a safe area for the lower-corner touch controls");
+  assert.match(css, /#panel-mission[\s\S]*mission-card:has\(\.mission-progress\)/,
+    "The current mission must be visually prioritized in the mobile mission list");
+  assert.match(css, /overscroll-behavior:contain/);
+  assert.match(css, /@media \(pointer:coarse\) and \(orientation:landscape\)/,
+    "Short landscape phones need a separately sized menu sheet");
+});
+
 test("machine-state presentation remains tied to real simulation status", async () => {
   const html = await read("./index.html");
   const factory = await read("./factory.js");
