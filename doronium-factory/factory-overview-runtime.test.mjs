@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MERGER_QUEUE_CAPACITY, normalizeSorterRule, matchesSorterRule,
-  enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, analyzeFactoryOverview
+  enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, analyzeFactoryOverview, detectConveyorDeadlockCycles
 } from "./factory-overview-runtime.js";
 
 test("sorter rules combine item identity, category and quality/purity thresholds", () => {
@@ -161,4 +161,35 @@ test("factory overview identifies a full merger input queue as downstream backpr
   });
   assert.equal(result.summary.blockedLinks,1);
   assert.ok(result.bottlenecks.some(issue=>issue.code==="BACKPRESSURE"&&issue.uid==="belt-a"));
+});
+
+
+test("fully occupied conveyor rings are detected in deterministic cycle order",()=>{
+ const belts=[
+  {uid:"A",type:"belt",x:0,y:0,dir:1,item:{id:"wood",qty:1}},
+  {uid:"B",type:"belt",x:1,y:0,dir:2,item:{id:"stone",qty:1}},
+  {uid:"C",type:"belt",x:1,y:1,dir:3,item:{id:"ironOre",qty:1}},
+  {uid:"D",type:"belt",x:0,y:1,dir:0,item:{id:"coal",qty:1}}
+ ];
+ const byCell=new Map(belts.map(row=>[row.x+","+row.y,row]));
+ const cycles=detectConveyorDeadlockCycles({
+  buildings:belts,getBuildingAt:(x,y)=>byCell.get(x+","+y),
+  isBelt:type=>type==="belt",
+  directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]
+ });
+ assert.equal(cycles.length,1);
+ assert.deepEqual(cycles[0].beltUIDs,["A","B","C","D"]);
+ assert.deepEqual(cycles[0].nextByUID,{A:"B",B:"C",C:"D",D:"A"});
+});
+
+test("an empty conveyor slot prevents a false deadlock classification",()=>{
+ const belts=[
+  {uid:"A",type:"belt",x:0,y:0,dir:1,item:{id:"wood",qty:1}},
+  {uid:"B",type:"belt",x:1,y:0,dir:2,item:{id:"stone",qty:1}},
+  {uid:"C",type:"belt",x:1,y:1,dir:3,item:{id:"ironOre",qty:1}},
+  {uid:"D",type:"belt",x:0,y:1,dir:0,item:null}
+ ];
+ const byCell=new Map(belts.map(row=>[row.x+","+row.y,row]));
+ const cycles=detectConveyorDeadlockCycles({buildings:belts,getBuildingAt:(x,y)=>byCell.get(x+","+y),isBelt:type=>type==="belt",directions:[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}]});
+ assert.equal(cycles.length,0);
 });
