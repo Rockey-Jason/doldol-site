@@ -211,7 +211,7 @@ jobs:
           grep -q 'function enterMine' doronium-factory/factory.js
           grep -q 'function notifyNewMission' doronium-factory/factory.js
           grep -q 'const CAMPAIGN_CHAPTERS' doronium-factory/factory.js
-          grep -q 'function firstDoroniumCampaignFlowTest' doronium-factory/factory.js
+          grep -q 'firstDoroniumCampaignFlowTest(){' doronium-factory/factory.js
           grep -q 'campaignSnapshot' doronium-factory/factory.js
           grep -q 'id="campaign-progress-bar"' doronium-factory/index.html
           grep -q 'data-panel="mission"' doronium-factory/index.html
