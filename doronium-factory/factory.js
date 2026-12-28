@@ -11,7 +11,7 @@ import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commi
 import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, calculateResearchSampleRequirements, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=2";
 import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs, inspectFusionInputAvailability } from "./fusion-runtime.js?v=1";
-import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=5";
+import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, DORONIUM_MANIFEST_VERSION, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=6";
 import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
@@ -94,16 +94,25 @@ const RESOURCE={
  wire:{name:"구리 전선",icon:"〰️",price:18,kind:"part"},circuit:{name:"산업 회로",icon:"▦",price:95,kind:"part"},
  doriMeat:{name:"돌이 고기",icon:"🍖",price:55,kind:"special"},doriFur:{name:"돌이 털",icon:"🧶",price:80,kind:"special"},
  doronium_normal:{name:"일반 도로늄",icon:"🔷",price:900,kind:"doronium"},
+ doronium_yellow:{name:"황다도로늄",icon:"🟡",price:4200,kind:"doronium"},
+ doronium_ultra:{name:"울트라 도로늄",icon:"💠",price:9800,kind:"doronium"},
  doronium_blue:{name:"블루 도로늄",icon:"🟦",price:1400,kind:"doronium"},
  doronium_red:{name:"레드 도로늄",icon:"🟥",price:1500,kind:"doronium"},
  doronium_iron:{name:"아이언 도로늄",icon:"⚙️",price:1600,kind:"doronium"},
  doronium_orange:{name:"오렌지 도로늄",icon:"🟠",price:1700,kind:"doronium"},
- doronium_thermal:{name:"써멀 크리스탈",icon:"🔥",price:1900,kind:"doronium"},
- doronium_cold:{name:"콜드 크리스탈",icon:"❄️",price:1900,kind:"doronium"},
+ doronium_slightly_rusted:{name:"약간 녹슨 도로늄",icon:"🟤",price:1350,kind:"doronium"},
+ doronium_rusted:{name:"녹슨 도로늄",icon:"🟫",price:1100,kind:"doronium"},
+ doronium_translucent:{name:"반투명 도로늄",icon:"💎",price:2200,kind:"doronium"},
+ doronium_thermal_crystal:{name:"열 도로늄 결정체",icon:"🔥",price:2600,kind:"doronium"},
+ doronium_cold_crystal:{name:"냉 도로늄 결정체",icon:"❄️",price:2600,kind:"doronium"},
+ doronium_thermal:{name:"써멀 크리스탈 · 보관 호환 별칭",icon:"🔥",price:1900,kind:"doronium"},
+ doronium_cold:{name:"콜드 크리스탈 · 보관 호환 별칭",icon:"❄️",price:1900,kind:"doronium"},
  doronium_black:{name:"블랙 도로늄",icon:"⚫",price:2400,kind:"doronium"},
  doronium_clear:{name:"투명 도로늄",icon:"💎",price:2600,kind:"doronium"},
- doronium_special:{name:"스페셜 도로늄",icon:"✨",price:3200,kind:"doronium"},
- doronium_limited:{name:"리미티드 도로늄",icon:"🌟",price:5000,kind:"doronium"},
+ doronium_special_edition:{name:"도로늄 스페셜 에디션",icon:"🌟",price:18000,kind:"doronium"},
+ doronium_limited_edition:{name:"도로늄 리미티드 에디션",icon:"👑",price:30000,kind:"doronium"},
+ doronium_special:{name:"스페셜 도로늄 · 보관 호환 별칭",icon:"✨",price:3200,kind:"doronium"},
+ doronium_limited:{name:"리미티드 도로늄 · 보관 호환 별칭",icon:"💎",price:5000,kind:"doronium"},
  doronium_crystal:{name:"크리스탈 도로늄",icon:"🔮",price:3800,kind:"doronium"},
  doronium_resonant:{name:"공명 도로늄",icon:"🪄",price:4200,kind:"doronium"},
  doronium_prismatic:{name:"프리즈매틱 도로늄",icon:"🌈",price:4800,kind:"doronium"},
@@ -111,6 +120,7 @@ const RESOURCE={
  infinity:{name:"인피니티 도로늄",icon:"💠",price:1000000,kind:"final"}
 };
 const VARIANTS=[...CANONICAL_DORONIUM_IDS];
+const DORONIUM_CATALOG_VERSION=DORONIUM_MANIFEST_VERSION;
 const BUILDINGS=[
 {id:"belt",name:"기본 컨베이어 벨트",icon:"➜",cat:"logistics",cost:12,materials:{wood:1},desc:"구매한 공장 부지에 설치하는 표준 물류 벨트입니다. X 키로 방향을 바꾸세요.",unlock:null,kind:"belt",power:0,conveyorType:"straight",conveyorSpeed:1,conveyorCapacity:4},
 {id:"beltAdaptive",name:"경사 대응 컨베이어",icon:"〰️",cat:"logistics",cost:55,materials:{wood:2,ironPlate:1},desc:"구매한 공장 부지의 높이 차에 대응하는 경사형 물류 벨트입니다.",unlock:"logistics",kind:"belt",power:0,conveyorType:"inclined",conveyorSpeed:.9,conveyorCapacity:4},
@@ -119,6 +129,7 @@ const BUILDINGS=[
 {id:"pallet",name:"산업용 적재 팔레트",icon:"🪵",cat:"logistics",cost:55,materials:{wood:6,ironPlate:1},desc:"물리 화물 상자를 최대 8스택·5,000개까지 적재합니다. 화물을 들고 팔레트에 다가가 E를 누르면 적재하고, 빈손으로 E를 누르면 맨 위 화물을 하역합니다.",unlock:"logistics",kind:"pallet",power:0},
 {id:"solar",name:"태양광 발전기",icon:"☀️",cat:"power",cost:140,materials:{wood:8,stone:4,copperOre:2},desc:"낮에 전력을 생산합니다. 밤에는 발전량이 감소합니다.",unlock:null,kind:"power",power:0,gen:8},
 {id:"wind",name:"풍력 발전기",icon:"🌬️",cat:"power",cost:280,materials:{wood:10,stone:8,ironPlate:2},desc:"날씨에 영향을 받지만 밤에도 전력을 공급합니다.",unlock:"electricity",kind:"power",power:0,gen:7},
+{id:"powerPole",name:"고압 전력 케이블 기둥",icon:"⚡",cat:"power",cost:85,materials:{wood:3,ironPlate:2,wire:4},desc:"발전기·변압기·다른 케이블 기둥을 연결해 14m 단위로 전력을 중계합니다. 9m 이내 설비를 전력망에 연결합니다.",unlock:"electricity",kind:"power",power:0,isPowerLink:true},
 {id:"coalgen",name:"석탄 화력 발전소",icon:"♨️",cat:"power",cost:520,materials:{ironPlate:6,stone:10},desc:"석탄을 태워 안정적으로 대량의 전력을 생산합니다.",unlock:"metallurgy",kind:"power",power:0,gen:18},
 {id:"pump",name:"정수 펌프",icon:"💧",cat:"resource",cost:150,materials:{wood:7,stone:5},desc:"수원지에서 물을 끌어올립니다. 물 타일 위에 설치하세요.",unlock:null,kind:"pump",power:1},
 {id:"minerIron",name:"철광석 채굴기",icon:"⛏️",cat:"resource",cost:180,materials:{wood:8,stone:5,ironOre:2},desc:"철 광맥에서 철광석을 자동 채굴합니다.",unlock:null,kind:"miner",resource:"ironOre",power:2},
