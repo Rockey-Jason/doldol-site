@@ -333,11 +333,17 @@ try {
   assert.equal(audit.catalogMachineCount, 52, "All 52 machine designs, including two industrial battery tiers, must be registered in the encyclopedia");
    assert.ok(audit.catalogMachineIDs.includes("machine_energy_battery") && audit.catalogMachineIDs.includes("machine_large_energy_battery"), "Both rechargeable battery designs must be included in the catalogue");
    assert.ok(audit.batteryBuildingTypes.includes("catalog_energy_battery") && audit.batteryBuildingTypes.includes("catalog_large_energy_battery"), "Both battery tiers must be installable power-network hubs");
-  assert.equal(audit.buildingCount, 82, "The industrial build list must include the pallet plus both research-free starter Doronium stations and exclude retired planetary facilities");
+  assert.equal(audit.buildingCount, 83, "The industrial build list must include the pallet, starter Doronium stations and the new power relay while excluding retired planetary facilities");
   assert.equal(await desktop.locator('#build-list [data-build="pallet"]').count(), 1, "The new physical pallet must be visible as a real buildable logistics facility");
   assert.equal(audit.runtimeValidation.valid, true, "Initial item stacks and reservations must validate");
   assert.equal(audit.custodyValidation.valid, true, "The persistent custody event journal must validate");
   assert.equal(audit.failureProfileValidation.valid, true, "The live machine failure profile must validate");
+  assert.equal(audit.doroniumManifestVersion, 1, "The canonical Doronium catalog manifest must be versioned");
+  assert.equal(audit.canonicalDoroniumIDs.length, 15, "Exactly 15 current Doronium variants must be used by Fusion");
+  assert.equal(audit.canonicalDoroniumCatalogValid, true, "Every canonical Doronium ID must resolve to a resource, recipe and crystal model");
+  assert.equal(audit.powerPoleDefinitionPresent, true, "The build list must contain non-generating power relay poles");
+  assert.deepEqual(audit.machineFailureProfileClasses,{THERMAL:"THERMAL",PRESSURE:"PRESSURE",FLUID:"FLUID",LOGISTICS:"LOGISTICS",REACTOR:"REACTOR"},
+    "The game must classify the five machine-specific failure families");
   assert.equal(audit.saveSchemaVersion, 5, "Phase 5 must use save schema version 5");
   assert.equal(audit.runtimeSchemaVersion, 5, "Phase 5 must use runtime schema version 5");
   assert.equal(audit.variantCount, 15, "15 canonical Doronium variants must be present");
