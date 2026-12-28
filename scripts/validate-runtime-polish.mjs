@@ -46,7 +46,7 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   gamepage.includes('도로늄 공장'),
   "The game directory must expose the Doronium Factory profile and a real entry link.");
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
-  factoryIndex.includes('href="./factory.css?v=42"') &&
+  factoryIndex.includes('href="./factory.css?v=43"') &&
   factoryIndex.includes('src="./factory.js?v=139"'),
   "The title-menu canvas host and its versioned runtime assets must be present.");
 assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
@@ -220,7 +220,7 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=42"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=43"'),
   "The updated factory stylesheet must use a fresh cache version.");
 assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes("transform:none!important"),
   "Mobile factory layout must use the native device viewport without rotating the app shell.");
