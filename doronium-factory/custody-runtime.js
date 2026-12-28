@@ -10,11 +10,31 @@ export function ensureCustodyLedger(runtime){
   if(!runtime || typeof runtime !== "object") throw new TypeError("Runtime state is required");
   if(!runtime.custodyLedger || typeof runtime.custodyLedger !== "object") runtime.custodyLedger=createCustodyLedger();
   const ledger=runtime.custodyLedger;
+  const declaredSchemaVersion=ledger.schemaVersion;
+  if(declaredSchemaVersion!==undefined&&declaredSchemaVersion!==null&&
+     Number.isFinite(Number(declaredSchemaVersion))&&Number(declaredSchemaVersion)>1){
+    throw new Error("CUSTODY_SCHEMA_NEWER_THAN_RUNTIME");
+  }
   ledger.schemaVersion=1;
   if(!Array.isArray(ledger.events)) ledger.events=[];
   ledger.nextEventID=Math.max(1,Math.floor(Number(ledger.nextEventID)||1));
   ledger.totalEventCount=Math.max(ledger.events.length,Math.floor(Number(ledger.totalEventCount)||0));
   return ledger;
+}
+
+export function canRecordCustodyTransfer(runtime,{
+  itemID,quantity,fromOwner,toOwner,journalKnownValid=false
+}={}){
+  if(!runtime||typeof runtime!=="object")return false;
+  const ledger=ensureCustodyLedger(runtime);
+  const qty=Number(quantity),id=String(itemID||""),from=String(fromOwner||""),to=String(toOwner||"");
+  if(!id||!Number.isSafeInteger(qty)||qty<=0||!from||!to||from===to)return false;
+  if(!Number.isSafeInteger(ledger.nextEventID)||ledger.nextEventID<1||ledger.nextEventID>=Number.MAX_SAFE_INTEGER)return false;
+  if(!Number.isSafeInteger(ledger.totalEventCount)||ledger.totalEventCount<0)return false;
+  if(!Array.isArray(ledger.events)||ledger.events.length>CUSTODY_EVENT_LIMIT)return false;
+  // Hot simulation loops validate the journal once at their boundary, then
+  // may use this constant-time structural check for each preflighted transfer.
+  return journalKnownValid===true||validateCustodyLedger(runtime).valid;
 }
 
 export function recordCustodyTransfer(runtime,{
