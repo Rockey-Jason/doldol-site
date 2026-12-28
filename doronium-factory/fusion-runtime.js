@@ -50,13 +50,109 @@ export function validateFusionReservations(state, itemIDs, reservationIDs) {
     && itemIDs.every(id => seenItems.has(id));
 }
 
+export function inspectFusionInputAvailability(state, itemIDs) {
+  if (!validManifest(itemIDs)) return { validManifest: false, rows: [], ready: false };
+  const runtime = ensureItemStacks(state);
+  const reservedByStack = new Map();
+  for (const reservation of Object.values(runtime.reservations || {})) {
+    if (reservation?.status !== "reserved") continue;
+    for (const allocation of reservation.allocations || []) {
+      const id = String(allocation?.stackID || "");
+      const qty = Number(allocation?.quantity) || 0;
+      if (id && qty > 0) reservedByStack.set(id, (reservedByStack.get(id) || 0) + qty);
+    }
+  }
+  const inventoryStacks = Array.isArray(runtime.itemStacks) ? runtime.itemStacks : [];
+  const activeWarehouseIDs = new Set((Array.isArray(state?.buildings) ? state.buildings : [])
+    .filter(building => building && ["storage","warehouse"].includes(building.type))
+    .map(building => String(building.uid || building.type)));
+  const allWarehouseRows = Object.entries(state?.warehouseStorage?.warehouses || {});
+  const warehouseRows = Array.isArray(state?.buildings)
+    ? allWarehouseRows.filter(([warehouseID]) => activeWarehouseIDs.has(warehouseID))
+    : allWarehouseRows;
+  const rows = itemIDs.map(itemID => {
+    const row = {
+      itemID, inventoryAvailable: 0, warehouseAvailable: 0, totalAvailable: 0,
+      eligibleQuantity: 0, inventoryEligibleQuantity: 0, warehouseEligibleQuantity: 0,
+      lowQualityQuantity: 0, lowPurityQuantity: 0,
+      syntheticQuantity: 0, averageQuality: null, averagePurity: null,
+      warehouseIDs: []
+    };
+    let qualityWeighted = 0, purityWeighted = 0, metadataQuantity = 0;
+    const inspect = (qty, qualityValue, purityValue, synthetic, source) => {
+      const amount = Math.max(0, Math.floor(Number(qty) || 0));
+      if (!amount) return;
+      const quality = Math.max(0, Math.min(100, Number.isFinite(Number(qualityValue)) ? Number(qualityValue) : 90));
+      const purity = Math.max(0, Math.min(100, Number.isFinite(Number(purityValue)) ? Number(purityValue) : 90));
+      const isSynthetic = synthetic === true;
+      row.totalAvailable += amount;
+      qualityWeighted += quality * amount;
+      purityWeighted += purity * amount;
+      metadataQuantity += amount;
+      if (quality < 90) row.lowQualityQuantity += amount;
+      if (purity < 90) row.lowPurityQuantity += amount;
+      if (isSynthetic) row.syntheticQuantity += amount;
+      if (quality >= 90 && purity >= 90 && !isSynthetic) {
+        row.eligibleQuantity += amount;
+        if (source?.kind === "inventory") row.inventoryEligibleQuantity += amount;
+        if (source?.kind === "warehouse") row.warehouseEligibleQuantity += amount;
+      }
+      if (source?.kind === "inventory") row.inventoryAvailable += amount;
+      if (source?.kind === "warehouse") {
+        row.warehouseAvailable += amount;
+        if (!row.warehouseIDs.includes(source.warehouseID)) row.warehouseIDs.push(source.warehouseID);
+      }
+    };
+    for (const stack of inventoryStacks) {
+      if (stack?.itemID !== itemID) continue;
+      const quantity = Math.max(0, Math.floor(Number(stack.quantity) || 0));
+      const reserved = Math.min(quantity, Math.max(0, Math.floor(reservedByStack.get(String(stack.runtimeID || "")) || 0)));
+      inspect(quantity - reserved, stack.quality, stack.purity, stack.synthetic, { kind: "inventory" });
+    }
+    for (const [warehouseID, warehouse] of warehouseRows) {
+      for (const stack of Array.isArray(warehouse?.stacks) ? warehouse.stacks : []) {
+        if (stack?.itemID !== itemID) continue;
+        inspect(stack.quantity, stack.quality, stack.purity, stack.synthetic, { kind: "warehouse", warehouseID });
+      }
+    }
+    row.averageQuality = metadataQuantity ? qualityWeighted / metadataQuantity : null;
+    row.averagePurity = metadataQuantity ? purityWeighted / metadataQuantity : null;
+    row.warehouseIDs.sort();
+    row.ready = row.eligibleQuantity >= FUSION_INPUT_COUNT;
+    return row;
+  });
+  return {
+    validManifest: true,
+    rows,
+    ready: rows.every(row => row.ready),
+    requiredPerVariant: FUSION_INPUT_COUNT,
+    totalRequired: FUSION_INPUT_COUNT * FUSION_VARIANT_COUNT,
+    totalEligible: rows.reduce((sum, row) => sum + row.eligibleQuantity, 0)
+  };
+}
+
 export function reserveFusionInputs(state, itemIDs) {
   if (!validManifest(itemIDs)) {
     return { ok: false, reason: "INVALID_INPUT_MANIFEST", reservationIDs: [] };
   }
 
   const requirements = Object.fromEntries(itemIDs.map(id => [id, FUSION_INPUT_COUNT]));
-  const reservationIDs = reserveItemBatch(state, requirements, FUSION_RESERVATION_OWNER);
+  const runtime = ensureItemStacks(state);
+  const originalOrder = [...runtime.itemStacks];
+  const manifest = new Set(itemIDs);
+  // Reserve eligible natural stacks first. A low-grade stack earlier in the
+  // inventory must not cause rejection when sufficient eligible stock exists.
+  runtime.itemStacks = [...originalOrder].sort((a, b) => {
+    const eligible = stack => manifest.has(stack?.itemID) && Number(stack?.quality) >= 90
+      && Number(stack?.purity) >= 90 && stack?.synthetic !== true ? 0 : 1;
+    return eligible(a) - eligible(b);
+  });
+  let reservationIDs;
+  try {
+    reservationIDs = reserveItemBatch(state, requirements, FUSION_RESERVATION_OWNER);
+  } finally {
+    runtime.itemStacks = originalOrder;
+  }
   if (!reservationIDs || reservationIDs.length !== FUSION_VARIANT_COUNT) {
     return { ok: false, reason: "INSUFFICIENT_OR_RESERVED_INPUTS", reservationIDs: [] };
   }
