@@ -262,6 +262,15 @@ try {
   assert.equal(campaign.chapterCount, 8, "The unified main campaign must contain eight chapters");
   assert.equal(campaign.activeMissionId, "q1", "A new game must start with the first resource acquisition mission");
   assert.equal(campaign.mainCampaignVersion, 2, "The new campaign schema version must be active");
+  const campaignMigration = await desktop.evaluate(() => window.__doroniumFactoryTest.campaignMigrationTest());
+  assert.deepEqual(campaignMigration, {
+    notYetSoldQuestIndex: 3,
+    alreadySoldQuestIndex: 4,
+    starterQuestIndex: 2,
+    starterIngredientPreserved: true,
+    completedQuestIndex: 12,
+    versions: [2, 2, 2, 2]
+  }, "Legacy campaign progress must migrate without replaying completed production or losing the first-sale gate");
   assert.equal(await desktop.locator('[data-panel="academy"]').count(), 0, "The separate Academy tab must be removed");
   assert.equal(await desktop.locator("#panel-academy, #academy-root, #doronium-tutorial, #doronium-tutorial-reopen").count(), 0,
     "The separate Academy and startup tutorial interfaces must not be mounted");
