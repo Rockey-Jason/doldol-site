@@ -766,6 +766,23 @@ a:focus-visible {
 <meta name="twitter:title" content="돌이게임 | 돌이사이트">
 <meta name="twitter:description" content="돌이사이트에서 즐길 수 있는 다양한 돌이 게임과 게임 콘텐츠를 만나보세요.">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"돌이게임 | 돌이사이트","description":"돌이사이트에서 즐길 수 있는 다양한 돌이 게임과 게임 콘텐츠를 만나보세요.","url":"https://rockey-jason.github.io/doldol-site/gamepage.html","inLanguage":"ko-KR","isPartOf":{"@type":"WebSite","name":"돌이사이트","url":"https://rockey-jason.github.io/doldol-site/"}}</script>
+
+<style id="dori-game-profile-styles">
+.game-profile-panel{margin:26px auto 0;max-width:920px;padding:20px;border:1px solid rgba(118,211,226,.34);border-radius:18px;background:linear-gradient(145deg,rgba(9,34,52,.96),rgba(10,19,48,.94));box-shadow:0 18px 52px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06);text-align:left;animation:informationChange .35s ease both}
+.game-profile-panel[hidden]{display:none!important}
+.game-profile-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:13px;border-bottom:1px solid rgba(147,203,218,.15)}
+.game-profile-heading>div{display:grid;gap:4px}.game-profile-heading>div>span{color:#78cbd7;font:700 9px Arial,sans-serif;letter-spacing:2px}.game-profile-heading h3{margin:0;color:#f4fbff;font-size:23px;letter-spacing:-.5px}.game-profile-heading small{color:#c9b477;font:700 8px Arial,sans-serif;letter-spacing:2.4px}
+.game-profile-live{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid rgba(100,220,175,.28);border-radius:4px;background:rgba(45,133,105,.15);color:#9df0cd;font:700 9px Arial,sans-serif;letter-spacing:1px;white-space:nowrap}.game-profile-live i{width:6px;height:6px;border-radius:50%;background:#73e6b4;box-shadow:0 0 11px #73e6b4}
+.game-profile-main{display:grid;grid-template-columns:minmax(220px,.92fr) minmax(0,1.08fr);gap:18px;align-items:center;padding-top:17px}
+.game-profile-art{overflow:hidden;min-height:160px;border:1px solid rgba(115,204,218,.26);background:#081b2d}.game-profile-art img{display:block;width:100%;height:100%;min-height:160px;object-fit:cover}
+.game-profile-copy p{margin:0;color:#c0d3e5;font-size:13px;line-height:1.8}
+.game-profile-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.game-profile-tags span{padding:6px 8px;border:1px solid rgba(127,188,209,.2);background:rgba(52,97,125,.2);color:#b7e4ed;font-size:10px}
+.game-profile-controls{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:12px;color:#a9bed0;font-size:10px}.game-profile-controls span{display:inline-flex;align-items:center;gap:5px}.game-profile-controls b{display:grid;place-items:center;min-width:19px;height:19px;border:1px solid rgba(212,190,132,.45);background:rgba(128,101,47,.2);color:#f3d99b;font:700 9px Arial,sans-serif}
+.game-profile-launch{display:inline-flex;align-items:center;justify-content:center;gap:18px;min-height:43px;margin-top:15px;padding:10px 17px;border:2px solid #c8ad72;border-radius:4px;background:linear-gradient(180deg,#b18a43,#77582b);box-shadow:0 4px 0 #362918;color:#fff7df;text-decoration:none;font-size:13px;font-weight:700;transition:transform .18s,filter .18s}.game-profile-launch:hover{filter:brightness(1.13);transform:translateY(-2px)}.game-profile-launch:active{transform:translateY(2px);box-shadow:0 1px 0 #362918}
+.game-profile-meta{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:17px;padding-top:12px;border-top:1px solid rgba(147,203,218,.15);color:#829eb1;font-size:9px}.game-profile-meta span{display:inline-flex;gap:7px}.game-profile-meta b{color:#d8e9ef;font-weight:400}
+@media(max-width:650px){.game-profile-panel{padding:14px;margin-top:19px}.game-profile-main{grid-template-columns:1fr;gap:12px}.game-profile-art,.game-profile-art img{min-height:145px}.game-profile-heading h3{font-size:20px}.game-profile-meta{gap:8px 14px}}
+</style>
+
 </head>
 
 <body>
@@ -830,6 +847,23 @@ a:focus-visible {
       <p id="게임설명">
         Stockfish AI와 대결하며 레이팅을 올리는 체스 게임입니다.
       </p>
+      <section class="game-profile-panel" id="도로늄게임프로필" hidden aria-labelledby="도로늄프로필제목">
+        <header class="game-profile-heading">
+          <div><span>GAME PROFILE · ROCKEY INDUSTRIES</span><h3 id="도로늄프로필제목">도로늄 공장</h3><small>INFINITE INDUSTRY</small></div>
+          <span class="game-profile-live"><i></i> PLAYABLE</span>
+        </header>
+        <div class="game-profile-main">
+          <div class="game-profile-art"><img src="./doronium-factory/cover.svg" alt="도로늄 공장의 3D 산업단지 전경" loading="lazy" decoding="async"></div>
+          <div class="game-profile-copy">
+            <p>돌이 털과 돌이고기를 수집해 첫 도로늄을 생산하고, 기계와 컨베이어를 연결해 나만의 대형 산업단지를 운영하세요.</p>
+            <div class="game-profile-tags"><span>3D 공장 건설</span><span>자동 생산·물류</span><span>물리 화물 운반</span><span>연구·확장</span></div>
+            <div class="game-profile-controls"><span><b>E</b> 집기·상호작용</span><span><b>R</b> 회전</span><span><b>Z</b> 내려놓기</span><span><b>Q</b> 던지기</span></div>
+            <a class="game-profile-launch" href="./doronium-factory/" aria-label="도로늄 공장 게임에 입장">공장으로 이동 <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <footer class="game-profile-meta"><span>플랫폼 <b>PC · 모바일 웹</b></span><span>장르 <b>3D 산업 시뮬레이션</b></span><span>저장 <b>로컬 · 계정 동기화</b></span></footer>
+      </section>
+
 
     </section>
 
@@ -929,10 +963,10 @@ document.addEventListener("DOMContentLoaded", () => {
     {
       이름: "도로늄 공장",
       장르: "공장 시뮬레이션",
-      상태: "🟠 개발중",
-      설명: "광물을 채굴하고 자동 공장을 만들어 도로늄을 생산하는 게임입니다.",
-      이미지: "https://i.postimg.cc/rp1XX0mS/1000005291.jpg",
-      링크: "#"
+      상태: "🟢 플레이 가능 · 3D FACTORY",
+      설명: "돌이 털과 돌이고기를 모아 도로늄을 생산하고, 3D 공장 설비를 배치해 자동화·저장·포장·출하하는 산업 시뮬레이션입니다. 실물 화물 상자를 직접 집고, 회전하고, 던져 운반할 수 있습니다.",
+      이미지: "./doronium-factory/cover.svg",
+      링크: "./doronium-factory/"
     },
     {
       이름: "돌이 RPG",
@@ -946,6 +980,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const 캐러셀 = document.getElementById("캐러셀");
   const 게임정보 = document.getElementById("게임정보");
+  const 도로늄프로필 = document.getElementById("도로늄게임프로필");
   const 시작버튼 = document.getElementById("시작");
   const 왼쪽버튼 = document.getElementById("왼쪽");
   const 오른쪽버튼 = document.getElementById("오른쪽");
@@ -1056,6 +1091,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("상태").textContent = 게임.상태;
     document.getElementById("번호").textContent =
       `${현재게임 + 1} / ${게임목록.length}`;
+    const 도로늄선택됨 = 게임.이름 === "도로늄 공장";
+    if (도로늄프로필) 도로늄프로필.hidden = !도로늄선택됨;
+    시작버튼.textContent = 도로늄선택됨 ? "공장 입장 ↗" : "게임 시작";
 
     게임정보.classList.remove("change");
 
