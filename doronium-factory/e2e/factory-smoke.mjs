@@ -1064,6 +1064,14 @@ try {
   assert.equal(duplicateDelivery.reason, "ALREADY_DISPATCHED", "A completed claim cannot be dispatched or paid twice");
   assert.equal((await savePage.evaluate(() => window.__doroniumFactoryTest.snapshot())).money, delivered.money,
     "Duplicate delivery attempts must not create another payout");
+
+  const rejectedSettlement = await savePage.evaluate(() => window.__doroniumFactoryTest.deliverySettlementAtomicTest());
+  assert.equal(rejectedSettlement.completed, 0, "A delivery without a valid custody commit must not settle");
+  assert.equal(rejectedSettlement.status, "IN_TRANSIT", "Failed delivery ownership commit must restore the shipment state");
+  assert.equal(rejectedSettlement.money, 100, "Failed delivery ownership commit must roll back the reward");
+  assert.equal(rejectedSettlement.delivered, 0, "Failed delivery ownership commit must roll back delivery statistics");
+  assert.equal(rejectedSettlement.integrityError, true, "The failed settlement must surface a custody integrity warning");
+  assert.equal(rejectedSettlement.custodyEvents, 1, "Failed delivery settlement must retain only the pre-existing tampered event");
   await saveContext.close();
 
   const mouseContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
