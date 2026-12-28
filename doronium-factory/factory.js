@@ -3418,7 +3418,7 @@ if(E2E_MODE){
   sorterRuleMatches:(payload,rule)=>matchesSorterRule(payload,rule,RESOURCE[payload?.id]),
   campaignSnapshot:()=>({missionCount:QUESTS.length,chapterCount:CAMPAIGN_CHAPTERS.length,completed:Math.min(QUESTS.length,S.questIndex),activeMissionId:getQuest()?.id||null,activeChapter:getQuest()?.chapter??null,mainCampaignVersion:S.campaign?.mainCampaignVersion||0}),
   campaignMigrationTest:()=>{
-   const notYetSold={questIndex:4,stats:{sold:0},inventory:{},campaign:{doroniumTutorialVersion:1,dororiumLegacyMarker:true,doroniumTutorialEnchantedCollected:true}};
+   const notYetSold={questIndex:4,stats:{sold:0},inventory:{},campaign:{doroniumTutorialVersion:1,doroniumTutorialEnchantedCollected:true}};
    const alreadySold={questIndex:4,stats:{sold:1},inventory:{},campaign:{doroniumTutorialVersion:1}};
    const starterProgress={questIndex:2,stats:{sold:0},inventory:{},campaign:{doroniumTutorialVersion:1,doroniumTutorialEnchantedCollected:true}};
    const completed={questIndex:QUESTS.length,stats:{sold:4},inventory:{},campaign:{doroniumTutorialVersion:1}};
