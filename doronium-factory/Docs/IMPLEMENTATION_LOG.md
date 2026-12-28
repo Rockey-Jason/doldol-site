@@ -210,3 +210,16 @@ Phase 5 is the last of the five planned stages and the current game deployment s
 - Added a compact glass HUD with live ground stock, warehouse stock and next-production timer; the strategy view also shows the tree's ground stock count.
 - Added unit and Playwright regression coverage for schedule boundaries, capacity, stable identity/position, save serialization, 3D pickup presence, manual collection, automated output buffering and runtime validity.
 - The pickup model is original procedural Three.js geometry authored in this repository. Existing production/packaging GLBs remain hand-authored; no unavailable/paid 3D generation plugin was represented as used.
+
+
+## 2026-12-28 — Integrated systems completion pass (branch under validation)
+
+1. **Conveyor owner transactions** — all belt and machine-output transfers for a simulation tick share an authority snapshot; any custody journal rejection or exception rolls back the whole movement batch. The idle path avoids cloning the state.
+2. **Distributor and deadlock routing** — a distributor searches directed downstream belts for a real sink; occupied closed belt cycles rotate simultaneously and every owner edge is recorded in the same batch.
+3. **Doronium manifest** — freeze 15 code-level canonical IDs, keep known aliases idempotently migrated and preserve four unresolved historical identities as archive-only. Keep save envelope v5.
+4. **Power and fluid** — power relays extend the current hub graph; fluid networks model branch-specific pipe capacity, source pressure, path loss and minimum consumer pressure.
+5. **Failure and skills** — machine family risk profiles are applied during runtime; wear, maintenance speed, sensor/fault diagnostics and material inspection now use skill state.
+6. **Blender source pipeline** — five industrial model families are authored with editable source .blend and three GLB LOD tiers; validator checks strictly decreasing triangle counts.
+7. **Physical device acceptance** — add a repeatable Windows PC / Samsung Galaxy test protocol. Physical evidence remains pending.
+
+This branch is not considered release-complete until Node/static validation, Blender export validation and the full Playwright WebGL regression pass. Windows/Galaxy hardware verification is a separate manual gate.
