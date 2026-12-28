@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+<title id="title">Doronium Factory — Infinite Industry</title>
+<desc id="desc">A wide isometric view of a block-built industrial factory with a glowing blue Doronium crystal, production halls, silos, conveyors and chimneys.</desc>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#173d57"/><stop offset=".57" stop-color="#10283b"/><stop offset="1" stop-color="#081722"/></linearGradient>
+  <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#38596a"/><stop offset="1" stop-color="#142d3d"/></linearGradient>
+  <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#6e8e9d"/><stop offset="1" stop-color="#2b4d61"/></linearGradient>
+  <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#a7c0c7"/><stop offset="1" stop-color="#557384"/></linearGradient>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#f3d28a"/><stop offset="1" stop-color="#9f743e"/></linearGradient>
+  <linearGradient id="crystal" x2="1" y2="1"><stop stop-color="#e5ffff"/><stop offset=".35" stop-color="#75e9e6"/><stop offset=".72" stop-color="#2687ad"/><stop offset="1" stop-color="#1a3e68"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="15"/></filter>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#86d5e0" stroke-opacity=".09"/></pattern>
+</defs>
+<rect width="960" height="520" fill="url(#sky)"/>
+<rect width="960" height="520" fill="url(#grid)"/>
+<g fill="#a3e5ee" opacity=".55"><circle cx="90" cy="84" r="2"/><circle cx="245" cy="52" r="1.5"/><circle cx="690" cy="65" r="2"/><circle cx="835" cy="122" r="1.5"/><circle cx="574" cy="37" r="1"/></g>
+<path d="M0 355L480 250 960 355V520H0Z" fill="#142b3b"/>
+<path d="M0 355L480 250 960 355 480 470Z" fill="url(#floor)" stroke="#8ccbd1" stroke-opacity=".28" stroke-width="3"/>
+<path d="M0 355L480 470V520L0 405Z" fill="#0a1a25"/><path d="M960 355L480 470V520L960 405Z" fill="#0b202d"/>
+<path d="M110 360L480 280 850 360 480 445Z" fill="none" stroke="#d4b878" stroke-opacity=".56" stroke-width="3" stroke-dasharray="18 13"/>
+<!-- Main block factory -->
+<g stroke="#102535" stroke-width="5" stroke-linejoin="miter">
+  <path d="M220 240L452 187 612 230 378 291Z" fill="url(#roof)"/>
+  <path d="M220 240L378 291V408L220 354Z" fill="url(#wall)"/>
+  <path d="M378 291L612 230V353L378 408Z" fill="#315568"/>
+  <path d="M245 237L452 192 584 226 378 278Z" fill="#7898a4"/>
+  <path d="M258 246L376 276V290L258 260Z" fill="#c4d6d8" stroke="none"/>
+  <path d="M398 281L590 231V250L398 300Z" fill="#1c3547" stroke="none"/>
+  <path d="M398 312L590 263V340L398 390Z" fill="#31596c"/>
+  <g fill="#9fe6e8" stroke="#193e53" stroke-width="4">
+    <path d="M409 319L433 313V359L409 366Z"/><path d="M451 308L475 302V347L451 353Z"/><path d="M493 297L517 291V336L493 342Z"/><path d="M535 286L559 280V325L535 331Z"/>
+    <path d="M248 278L271 286V332L248 324Z"/><path d="M292 292L315 300V346L292 338Z"/><path d="M336 306L359 314V360L336 352Z"/>
+  </g>
+  <path d="M220 354L378 408L378 427L220 372Z" fill="#1c3749"/>
+  <path d="M378 408L612 353V371L378 427Z" fill="#1a3446"/>
+  <path d="M286 369L344 389V432L286 412Z" fill="#142c3c"/><path d="M344 389L371 398V441L344 432Z" fill="#567c8d"/>
+</g>
+<!-- Core tower -->
+<g stroke="#173246" stroke-width="6" stroke-linejoin="miter">
+  <path d="M484 102L565 84 625 104 543 126Z" fill="#9fb9bf"/>
+  <path d="M484 102L543 126V274L484 251Z" fill="#426c7e"/>
+  <path d="M543 126L625 104V250L543 274Z" fill="#24495e"/>
+  <path d="M505 126L543 138V253L505 239Z" fill="#18384b" stroke="#80dce0"/>
+  <path d="M556 134L603 121V239L556 252Z" fill="#102c41" stroke="#6ecbd7"/>
+  <path d="M510 177L543 189V222L510 210Z" fill="url(#crystal)" stroke="#d5ffff" stroke-width="3"/>
+  <path d="M561 177L596 167V205L561 215Z" fill="#79e4e3" opacity=".78" stroke="#c8ffff" stroke-width="2"/>
+  <path d="M524 86L543 43L561 83L543 98Z" fill="#6b8d9b"/>
+  <path d="M543 43L579 54L561 83Z" fill="#b1c8cb"/>
+</g>
+<ellipse cx="545" cy="202" rx="83" ry="103" fill="#56d9e5" opacity=".24" filter="url(#glow)"/>
+<path d="M543 139L571 180L543 228L517 180Z" fill="url(#crystal)" stroke="#e2ffff" stroke-width="4"/>
+<path d="M543 139L543 228L517 180Z" fill="#d4ffff" opacity=".55"/>
+<!-- Silo cluster -->
+<g stroke="#1b3648" stroke-width="5">
+  <path d="M122 244L156 232L190 245V345L156 359L122 346Z" fill="#648493"/>
+  <path d="M122 244L156 257L190 245L156 232Z" fill="#c0d2d1"/>
+  <path d="M122 270L156 283L190 270" fill="none" stroke="#d7b97c" stroke-width="5"/>
+  <path d="M173 221L204 210L234 222V331L204 343L173 331Z" fill="#3e6275"/>
+  <path d="M173 221L204 234L234 222L204 210Z" fill="#a7bec2"/>
+  <path d="M173 248L204 260L234 248" fill="none" stroke="#d7b97c" stroke-width="5"/>
+</g>
+<!-- Chimneys -->
+<g stroke="#1b3548" stroke-width="5">
+  <path d="M679 175L717 165V315L679 325Z" fill="#547789"/>
+  <path d="M670 170L716 157L727 167L680 181Z" fill="#a8c2c4"/>
+  <path d="M683 222L714 213" stroke="#d5b675" stroke-width="9"/>
+  <path d="M736 205L766 197V320L736 329Z" fill="#36576c"/>
+  <path d="M729 200L766 190L777 199L739 210Z" fill="#a8c2c4"/>
+</g>
+<g fill="#b5e3e7" opacity=".17"><path d="M689 150Q664 126 688 99Q705 78 690 57Q735 92 715 121Q708 137 689 150Z"/><path d="M749 183Q729 165 748 145Q765 127 752 111Q790 142 775 164Q767 176 749 183Z"/></g>
+<!-- Belt and cargo boxes -->
+<g stroke="#162e3f" stroke-width="4" stroke-linejoin="miter">
+  <path d="M360 405L632 340L696 365L419 434Z" fill="#304d5b"/>
+  <path d="M378 397L633 337" stroke="#d9b979" stroke-width="5"/>
+  <path d="M418 434L696 365V382L419 451Z" fill="#142b3c"/>
+  <g fill="#b78b4b"><path d="M438 390L463 384L480 391L454 398Z"/><path d="M504 374L530 367L547 375L520 382Z"/><path d="M573 357L599 351L616 358L590 365Z"/></g>
+  <g fill="#44bed0" stroke="#d5ffff" stroke-width="2"><path d="M461 361L483 356L499 364L476 370Z"/><path d="M461 361V382L476 390V370Z" fill="#24788d"/><path d="M476 370L499 364V383L476 390Z" fill="#319bb0"/></g>
+</g>
+<!-- Side warehouse and crane -->
+<g stroke="#193549" stroke-width="5">
+  <path d="M666 293L762 268L826 293L727 321Z" fill="#8aa6b0"/>
+  <path d="M666 293L727 321V383L666 355Z" fill="#365c70"/>
+  <path d="M727 321L826 293V356L727 383Z" fill="#294a5e"/>
+  <path d="M682 306L719 321V353L682 337Z" fill="#a2e2e4"/>
+  <path d="M738 329L806 310V347L738 366Z" fill="#193749"/>
+  <path d="M742 334L800 319V341L742 356Z" fill="#65c9d3"/>
+</g>
+<g stroke="#d6b77b" stroke-width="7" stroke-linecap="square" fill="none">
+  <path d="M821 165V294M821 166L879 180V197M821 166L782 178"/>
+  <path d="M879 180V239M868 239H890M879 239L879 267"/>
+</g>
+<!-- Lights and rails -->
+<g stroke="#d5bb7c" stroke-width="4"><path d="M94 324V369M94 324L112 320"/><path d="M865 311V348M865 311L884 306"/></g>
+<g fill="#ffe5a4"><circle cx="112" cy="319" r="6"/><circle cx="884" cy="305" r="6"/><circle cx="618" cy="279" r="5"/></g>
+<path d="M136 432L480 510L836 430" fill="none" stroke="#dfbf7c" stroke-opacity=".56" stroke-width="4" stroke-dasharray="14 12"/>
+<g font-family="Arial,sans-serif" text-anchor="middle"><text x="480" y="36" fill="#a8e9e9" font-size="12" letter-spacing="7">ROCKEY INDUSTRIES</text><text x="480" y="492" fill="#e1d09f" font-size="17" font-weight="700" letter-spacing="6">DORONIUM FACTORY</text></g>
+</svg>
