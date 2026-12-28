@@ -23,7 +23,7 @@ import { createWarehouseStorageState, ensureWarehouseStorageState, depositWareho
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
 import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
-import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
+import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview, detectConveyorDeadlockCycles } from "./factory-overview-runtime.js?v=2";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
 import { createDoroniumStoryCinematic } from "./story-cinematic-3d.js?v=1";
 import { createFactoryMusicController, resolveFactoryMusicTier, FACTORY_MUSIC_THEMES, FACTORY_MUSIC_TRACKS_PER_TIER, FACTORY_MUSIC_TRACK_SECONDS, FACTORY_MUSIC_CROSSFADE_SECONDS } from "./music-runtime.js?v=2";
@@ -2841,8 +2841,45 @@ function tickBelts(dt){
      return {ok:false,reason:"CUSTODY_COMMIT_FAILED",moved,failedTransfer:transfer};
     }
    }
-   if(moved.beltMoves||moved.outputMoves)markDirty();
-   return {ok:true,moved};
+   // A completely occupied directed loop cannot advance one segment at a time.
+   // Rotate the whole loop simultaneously and commit every owner edge in the
+   // same batch transaction so the ring moves without cloning or losing cargo.
+   const cycles=detectConveyorDeadlockCycles({
+    buildings:S.buildings,getBuildingAt:(x,y,floor)=>buildingAt(x,y,floor??activeFactoryFloor()),
+    isBelt:isBeltType,directions:DIRS
+   });
+   let deadlockResolutions=0;
+   for(const cycle of cycles){
+    const byUID=new Map(S.buildings.map(building=>[String(building.uid),building]));
+    const moves=cycle.beltUIDs.map(uid=>{
+     const source=byUID.get(uid),target=byUID.get(cycle.nextByUID[uid]);
+     return source&&target&&source.item?{
+      source,target,item:structuredClone(source.item),
+      transfer:{itemID:source.item.id,quantity:source.item.qty,fromOwner:"BELT:"+uid,
+       toOwner:"BELT:"+String(target.uid),reason:"CONVEYOR_DEADLOCK_RECOVERY",
+       meta:source.item.meta||{},sourceStackIDs:source.item.meta?.sourceStackIDs||[]}
+     }:null;
+    });
+    if(moves.some(move=>!move))continue;
+    if(!moves.every(move=>canTransfer({
+     item:{id:move.transfer.itemID,qty:move.transfer.quantity},
+     fromOwner:move.transfer.fromOwner,toOwner:move.transfer.toOwner
+    }))){
+     for(const move of moves){move.source.status="PAUSED_DEADLOCK";move.source.deadlockID=cycle.id}
+     continue;
+    }
+    for(const move of moves){move.source.item=null;move.source.deadlockID=null;move.source.deadlockTicks=0}
+    for(const move of moves){move.target.item=move.item;move.target.moveTimer=0;move.target.status="RUNNING";move.target.deadlockID=null}
+    for(const move of moves){
+     if(!recordCustody(move.transfer.itemID,move.transfer.quantity,move.transfer.fromOwner,move.transfer.toOwner,
+       move.transfer.reason,move.transfer.meta,move.transfer.sourceStackIDs)){
+      return {ok:false,reason:"DEADLOCK_RECOVERY_CUSTODY_FAILED",moved,failedTransfer:move.transfer};
+     }
+    }
+    deadlockResolutions++;
+   }
+   if(moved.beltMoves||moved.outputMoves||deadlockResolutions)markDirty();
+   return {ok:true,moved:{...moved,deadlockResolutions}};
   }
  });
  if(!batch.ok){
