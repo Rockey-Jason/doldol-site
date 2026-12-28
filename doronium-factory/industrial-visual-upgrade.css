@@ -342,7 +342,7 @@
 }
 #game-root.industrial-skin .main-tabs{
   height:66px;
-  grid-template-columns:repeat(7,minmax(0,1fr));
+  grid-template-columns:repeat(6,minmax(0,1fr));
   border-bottom-color:rgba(122,163,183,.20);
   background:linear-gradient(180deg,#102a3b,#0b2030);
 }
