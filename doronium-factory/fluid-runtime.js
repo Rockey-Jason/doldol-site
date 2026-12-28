@@ -143,7 +143,7 @@ export function resolveFluidNetworks({
       }
     }
     consumersForNetwork.sort((a,b)=>a.priority-b.priority||compareUID(a.consumer,b.consumer)||a.fluidID.localeCompare(b.fluidID));
-    const baseSummary={id,pipeCount,tankCount:tanks.length,pumpCount:pumps.length,valveCount:network.valves.length,consumerCount:new Set(consumersForNetwork.map(x=>x.consumer.uid)).size,fluidID:fluidTypes.length===1?fluidTypes[0]:null,producedLiters:0,deliveredLiters:0,storedLiters:storedByTank.reduce((sum,x)=>sum+x.amount,0),overflowLiters:0,flowCapacityLps:pipeCount>0?FLUID_PIPE_FLOW_LPS:0,branchCapacityLps:pipeCount*FLUID_PIPE_FLOW_LPS,minimumPressureKPa:null,maximumPressureKPa:null,status:"IDLE"};
+    const baseSummary={id,pipeCount,tankCount:tanks.length,pumpCount:pumps.length,valveCount:network.valves.length,consumerCount:new Set(consumersForNetwork.map(x=>x.consumer.uid)).size,fluidID:fluidTypes.length===1?fluidTypes[0]:null,producedLiters:0,deliveredLiters:0,storedLiters:storedByTank.reduce((sum,x)=>sum+x.amount,0),overflowLiters:0,flowCapacityLps:pipeCount>0?FLUID_PIPE_FLOW_LPS:0,aggregatePipeCapacityLps:pipeCount*FLUID_PIPE_FLOW_LPS,minimumPressureKPa:null,maximumPressureKPa:null,status:"IDLE"};
     if(pipeCount===0){baseSummary.status="PIPE_REQUIRED";summaries.push(baseSummary);continue}
     if(unknownTankFluid){baseSummary.status="UNKNOWN_TANK_FLUID";summaries.push(baseSummary);continue}
     if(fluidTypes.length>1){baseSummary.status="MIXED_FLUID";summaries.push(baseSummary);continue}
