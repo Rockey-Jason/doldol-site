@@ -8,13 +8,13 @@ import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
-import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, calculateResearchSampleRequirements, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=2";
+import { SKILL_NODES, SKILL_GROUPS, createSkillState, normalizeSkillState, awardSkillPoints, unlockSkill, skillNodeStatus, calculateSkillBonuses, calculateResearchSampleRequirements, validateSkillTree, validateSkillState } from "./skill-runtime.js?v=3";
 import { createSaveEnvelope, decodeSave, inspectSaveSlots, SAVE_SLOT_COUNT, readBestSave, restoreSaveCandidate, saveSlotKey, validateSaveEnvelope, writeSaveEnvelope } from "./save-store.js?v=3";
 import { reserveFusionInputs, validateFusionReservations, releaseFusionInputs, commitFusionInputs, inspectFusionInputAvailability } from "./fusion-runtime.js?v=1";
 import { resolveFactoryPower, transferConveyorItems, migrateDoroniumSave, CANONICAL_DORONIUM_IDS, DORONIUM_MANIFEST_VERSION, FUSION_STAGES, evaluateFusionReadiness } from "./factory-systems.js?v=6";
-import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=1";
+import { resolveFluidNetworks, isFluidResource, FLUID_PIPE_FLOW_LPS } from "./fluid-runtime.js?v=2";
 import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, deliveryContractStatus, deliveryInsurancePremium, startDeliveryShipment } from "./delivery-runtime.js?v=2";
-import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
+import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile, resolveMachineFailureProfile } from "./failure-runtime.js?v=3";
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
@@ -840,7 +840,7 @@ function takeItems(items,ownerID="MULTI_ITEM_CONSUMPTION",custodyOwnerForItem=nu
  }
  syncLegacyInventory(S);markDirty();return returnDetails?details:true;
 }
-function buildingMoneyCost(b){const discounted=["storage","warehouse"].includes(b.id)&&S.skills?.unlockedSkillIDs?.includes("BUFFER_ENGINEER");return discounted?Math.max(0,Math.floor(b.cost*.95)):b.cost}
+function buildingMoneyCost(b){const def=buildingDef(b?.id),bufferBuilding=["storage","warehouse"].includes(b?.id)||def?.kind==="storage"||/(warehouse|buffer)/i.test(String(b?.id||""));const multiplier=bufferBuilding?calculateSkillBonuses(S.skills).bufferMoneyCostMultiplier:1;return Math.max(0,Math.floor((Number(b?.cost)||0)*multiplier))}
 function canAfford(b){const hasMachineItem=!!b.catalogItemId&&availableItemCount(S,b.catalogItemId)>=1;const hasBuildMaterials=Object.keys(b.materials||{}).length>0&&hasItems(b.materials);return S.money>=buildingMoneyCost(b)&&(b.catalogItemId?hasMachineItem||hasBuildMaterials:hasItems(b.materials))}
 function unlockOk(b){return !b.unlock||S.research.includes(b.unlock)}
 function buildingDef(id){return BUILDINGS.find(b=>b.id===id)}
@@ -2477,7 +2477,7 @@ function advanceMachineMaintenance(b,dt){
  if(!job)return false;
  const validity=validateMaintenanceJob(job);
  if(!validity.valid){b.status="MAINTENANCE_ERROR";b.maintenanceError=validity.errors.join(",");return false}
- const progress=advanceMaintenanceJob(job,dt);
+ const progress=advanceMaintenanceJob(job,dt*calculateSkillBonuses(S.skills).maintenanceRecoveryMultiplier);
  b.status=progress.completed?"MAINTENANCE_READY":"MAINTENANCE";
  if(!progress.completed){return true}
  const runtimeBefore=structuredClone(S.runtime);
@@ -2530,15 +2530,24 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  const environment=advanceMachineEnvironment(b,r,dt,ratio);
  if(!power.canProgress){b.status="PAUSED_POWER";return}
  if(!environment.safe){b.status="COOLING";return}
- const wear=applyMachineWear(b,r,dt,ratio);
+ const skillBonuses=calculateSkillBonuses(S.skills);
+ const wear=applyMachineWear(b,r,dt*skillBonuses.toolWearMultiplier,ratio);
  if(wear.broken){b.status="BROKEN";b.activeFailureReason="CONDITION_DEPLETED";return}
  if(wear.maintenanceRecommended)b.maintenanceRecommended=true;
  b.progress+=dt*power.progressMultiplier*wear.progressMultiplier;
  b.status=power.status;
  advanceFailureExposure(b,dt,true);
+ const failureProfile=resolveMachineFailureProfile(MACHINE_FAILURE_PROFILE,{type:b.type,kind:buildingDef(b.type)?.kind});
+ const risks=calculateFailureRisks({profile:failureProfile,temperature:b.temp,targetTemperature:environment.targetTemperature,safeTemperatureMin:environment.tempMin,safeTemperatureMax:environment.tempMax,pressure:b.pressure,targetPressure:environment.targetPressure,safePressureMin:environment.pressureMin,safePressureMax:environment.pressureMax,powerRatio:ratio,condition:b.condition,actualLoad:ratio,nominalLoad:1});
+ if(skillBonuses.hasProcessControl){
+  b.sensorDiagnostics={temperature:Number(b.temp)||0,targetTemperature:environment.targetTemperature,pressure:Number(b.pressure)||0,targetPressure:environment.targetPressure,powerRatio:clamp(ratio,0,1),condition:clamp(Number(b.condition??100),0,100),tick:S.tick};
+ }
+ if(skillBonuses.hasFaultDiagnostics){
+  const hazard=calculateFailureHazard(failureProfile,risks,dt);
+  b.failureDiagnostics={profileClass:failureProfile.profileClass,risks:{...risks},tickProbability:hazard.tickProbability,valid:hazard.valid!==false,tick:S.tick};
+ }
  if(Array.isArray(failureCandidates)){
-  const risks=calculateFailureRisks({profile:MACHINE_FAILURE_PROFILE,temperature:b.temp,targetTemperature:environment.targetTemperature,safeTemperatureMin:environment.tempMin,safeTemperatureMax:environment.tempMax,pressure:b.pressure,targetPressure:environment.targetPressure,safePressureMin:environment.pressureMin,safePressureMax:environment.pressureMax,powerRatio:ratio,condition:b.condition,actualLoad:ratio,nominalLoad:1});
-  failureCandidates.push({machineID:String(b.uid||b.type),deltaSeconds:dt,risks,profile:MACHINE_FAILURE_PROFILE});
+  failureCandidates.push({machineID:String(b.uid||b.type),deltaSeconds:dt,risks,profile:failureProfile});
  }
  if(b.progress<r.time)return;
  const id=b.type==="variantLab"?b.variant||"doronium_blue":r.output;
@@ -3370,6 +3379,7 @@ function hydrateState(input){markSceneDirty();const incoming=input&&typeof input
  }
  syncLegacyInventory(S);
  const doroniumMigration=migrateDoroniumSave(S);
+ S.doroniumCatalogVersion=Math.max(0,Math.floor(Number(S.doroniumCatalogVersion)||0),DORONIUM_CATALOG_VERSION);
  if(doroniumMigration.migrated)syncLegacyInventory(S);
  if(doroniumMigration.unmappedIDs?.length)console.warn("[Doronium save compatibility] Unmapped IDs were preserved:",doroniumMigration.unmappedIDs);
  if(S.fusionJob&&Number(S.fusionJob.manifestVersion||0)<2){
