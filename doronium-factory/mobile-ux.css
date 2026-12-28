@@ -188,33 +188,6 @@
     top:calc(env(safe-area-inset-top) + 132px)!important;
   }
 
-  #game-root.industrial-skin:has(.doronium-tutorial:not([hidden])) .active-mission-hud{
-    display:none!important;
-  }
-
-  #game-root.industrial-skin .doronium-tutorial{
-    top:calc(env(safe-area-inset-top) + 54px)!important;
-    left:max(8px,env(safe-area-inset-left))!important;
-    right:auto!important;
-    bottom:auto!important;
-    width:min(270px,calc(100vw - 16px))!important;
-    max-width:calc(100vw - 16px)!important;
-    z-index:11!important;
-  }
-  #game-root.industrial-skin.mobile-hud-expanded .doronium-tutorial{
-    top:calc(env(safe-area-inset-top) + 132px)!important;
-  }
-  #game-root.industrial-skin .doronium-tutorial-card{
-    padding:10px 11px!important;
-    border-radius:12px!important;
-  }
-  #game-root.industrial-skin .doronium-tutorial-copy strong{font-size:10px!important;line-height:1.4!important}
-  #game-root.industrial-skin .doronium-tutorial-copy p{font-size:8px!important;line-height:1.45!important}
-  #game-root.industrial-skin .doronium-tutorial-actions button{
-    min-height:36px!important;
-    padding:7px 10px!important;
-    font-size:9px!important;
-  }
   #game-root.industrial-skin .meat-tree-status{
     width:min(190px,calc(100vw - 24px))!important;
     padding:7px 9px 6px!important;
@@ -487,8 +460,6 @@
   #game-root.industrial-skin .main-tabs{flex-basis:52px!important;height:52px!important;min-height:52px!important}
   #game-root.industrial-skin .main-tab{min-height:49px!important}
   #game-root.industrial-skin .panel-view{padding:9px 11px calc(12px + env(safe-area-inset-bottom))!important}
-  #game-root.industrial-skin .active-mission-hud,
-  #game-root.industrial-skin .doronium-tutorial{max-width:230px!important}
   #game-root.industrial-skin .adventure-hud .move-pad{bottom:max(7px,env(safe-area-inset-bottom))!important}
   #game-root.industrial-skin .adventure-hud .move-pad button{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important}
   #game-root.industrial-skin .adventure-hud .adventure-actions{bottom:max(7px,env(safe-area-inset-bottom))!important}
@@ -499,16 +470,12 @@
 }
 
 @media (prefers-reduced-motion:reduce) {
-  #game-root.industrial-skin .control-column.panel-open,
-  #game-root.industrial-skin .active-mission-hud,
-  #game-root.industrial-skin .doronium-tutorial{animation:none!important;transition:none!important}
 }
 
 
 /* Final phone polish: suppress stale overlays and keep toast notices above controls. */
 @media (max-width:760px), (pointer:coarse) {
   #game-root.industrial-skin:has(.control-column.panel-open) .active-mission-hud,
-  #game-root.industrial-skin:has(.control-column.panel-open) .doronium-tutorial,
   #game-root.industrial-skin:has(.control-column.panel-open) .meat-tree-status,
   #game-root.industrial-skin:has(.control-column.panel-open) .toast-stack{
     display:none!important;
