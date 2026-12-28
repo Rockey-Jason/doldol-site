@@ -59,6 +59,8 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
     "Phone notifications must sit above movement and action controls");
   assert.match(css, /:has\(\.control-column\.panel-open\)/,
     "Mission/tutorial overlays should pause while the navigation panel is open");
+  assert.match(css, /:has\(\.doronium-tutorial:not\(\[hidden\]\)\) \.active-mission-hud/,
+    "The active mission banner must not overlap the startup guide");
 });
 
 test("machine-state presentation remains tied to real simulation status", async () => {
