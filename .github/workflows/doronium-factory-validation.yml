@@ -79,7 +79,6 @@ jobs:
           node --test doronium-factory/premium-asset-models.test.mjs
           node --test doronium-factory/story-cinematic-3d.test.mjs
           node --test doronium-factory/catalog.test.mjs doronium-factory/simulation-core.test.mjs doronium-factory/fusion-runtime.test.mjs doronium-factory/game-data-validation.test.mjs doronium-factory/production-runtime.test.mjs doronium-factory/failure-runtime.test.mjs doronium-factory/custody-runtime.test.mjs doronium-factory/factory-systems.test.mjs doronium-factory/factory-overview-runtime.test.mjs doronium-factory/skill-runtime.test.mjs doronium-factory/save-store.test.mjs doronium-factory/delivery-runtime.test.mjs
-          node --test doronium-factory/academy-core.test.mjs
           node --test doronium-factory/terrain-system.test.mjs
           node --test doronium-factory/fluid-runtime.test.mjs
           node --check doronium-factory/physics-runtime.js
@@ -116,9 +115,6 @@ jobs:
           node --test doronium-factory/visual-design-contract.test.mjs
           node --test doronium-factory/industrial-assets.test.mjs
           node --check doronium-factory/terrain-system.js
-          node --check doronium-factory/academy-core.js
-          node --check doronium-factory/academy.js
-          node --check doronium-factory/academy-core.test.mjs
           node --check doronium-factory/e2e/factory-smoke.mjs
           node --check doronium-factory/fluid-runtime.js
           node --check doronium-factory/fluid-runtime.test.mjs
@@ -134,10 +130,6 @@ jobs:
           test -s doronium-factory/industrial-layout.js
           test -s doronium-factory/industrial-layout.test.mjs
           test -s doronium-factory/index.html
-          test -s doronium-factory/academy.css
-          test -s doronium-factory/academy.js
-          test -s doronium-factory/academy-core.js
-          test -s doronium-factory/academy-core.test.mjs
           test -s doronium-factory/assets/story/storyboard.svg
           grep -q 'id="main-menu"' doronium-factory/index.html
           grep -q 'id="continue-game-button"' doronium-factory/index.html
@@ -218,15 +210,23 @@ jobs:
           grep -q 'function harvestMineDeposit' doronium-factory/factory.js
           grep -q 'function enterMine' doronium-factory/factory.js
           grep -q 'function notifyNewMission' doronium-factory/factory.js
+          grep -q 'const CAMPAIGN_CHAPTERS' doronium-factory/factory.js
+          grep -q 'firstDoroniumCampaignFlowTest(){' doronium-factory/factory.js
+          grep -q 'campaignSnapshot' doronium-factory/factory.js
+          grep -q 'function migrateMainCampaignProgress' doronium-factory/factory.js
+          grep -q 'campaignMigrationTest' doronium-factory/factory.js
+          grep -q 'campaignMigrationTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'id="campaign-progress-bar"' doronium-factory/index.html
+          grep -q 'data-panel="mission"' doronium-factory/index.html
+          ! grep -q 'id="doronium-tutorial"' doronium-factory/index.html
+          ! grep -q 'id="panel-academy"' doronium-factory/index.html
+          grep -q 'firstDoroniumCampaignFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'campaignSnapshot' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'function renderCatalog' doronium-factory/factory.js
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=138' doronium-factory/index.html
-          grep -q 'id="doronium-tutorial"' doronium-factory/index.html
-          grep -q 'DORONIUM_TUTORIAL_STEPS' doronium-factory/factory.js
-          grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/factory.js
-          grep -q 'doroniumTutorialProductionFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'factory.js?v=139' doronium-factory/index.html
           grep -q 'meat-tree-production.css?v=2' doronium-factory/index.html
           grep -q 'meat-tree-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'advanceMeatTreeProductionInGame' doronium-factory/factory.js
@@ -237,11 +237,17 @@ jobs:
           grep -q 'meatTreeDropFlowTest' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'Native mouse clicks are enabled' doronium-factory/factory.js
           grep -q 'title-scene.js' doronium-factory/factory.js
-          grep -q 'factory.css?v=41' doronium-factory/index.html
+          grep -q 'factory.css?v=43' doronium-factory/index.html
           grep -q 'transform:none!important' doronium-factory/factory.css
           grep -q 'height:100dvh!important' doronium-factory/factory.css
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
-          grep -q 'industrial-visual-upgrade.css?v=4' doronium-factory/index.html
+          grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
+          grep -q 'mobile-ux.css?v=2' doronium-factory/index.html
+          grep -q 'doldol-site-pwa-v121-home-doronium-main-campaign-20261229' sw.js
+          grep -q 'doronium-factory/factory.js?v=139' sw.js
+          grep -q 'doronium-factory/factory.css?v=43' sw.js
+          grep -q 'doronium-factory/industrial-visual-upgrade.css?v=5' sw.js
+          grep -q 'doronium-factory/mobile-ux.css?v=2' sw.js
           grep -q 'performance-runtime.js?v=1' doronium-factory/world3d.js
           grep -q 'getRenderIntervalMs' doronium-factory/factory.js
           grep -q 'setupMergerBackpressureTest' doronium-factory/e2e/factory-smoke.mjs
@@ -252,9 +258,6 @@ jobs:
           grep -q 'CATALOG_RECIPES' doronium-factory/factory.js
           grep -q 'export function regionAt' doronium-factory/terrain-system.js
           grep -q 'id="panel-catalog"' doronium-factory/index.html
-          grep -q 'id="panel-academy"' doronium-factory/index.html
-          grep -q 'id="academy-root"' doronium-factory/index.html
-          grep -q 'ACADEMY_LESSONS' doronium-factory/academy-core.js
           grep -q 'id="story-scene-title"' doronium-factory/index.html
           grep -q 'story-start-button' doronium-factory/index.html
           ! grep -q 'id="mission-alert"' doronium-factory/index.html

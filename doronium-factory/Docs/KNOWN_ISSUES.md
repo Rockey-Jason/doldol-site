@@ -8,7 +8,7 @@ This is the prioritized current issue register. Detailed evidence lives in `PROJ
 2. **World-size/coordinate conflict.** Current world is 192×160 tiles; the referenced target is 2048m×2048m. No verified lossless conversion exists. Preserve current world and saves.
 3. **Doronium identity conflict.** Several legacy IDs are mapped; unknown IDs (including `doronium_crystal`, `doronium_resonant`, `doronium_prismatic`, `doronium_void`) are intentionally reported and preserved. Do not guess mappings or bulk-rewrite saves.
 4. **Power/Fusion unit mismatch.** Confirm canonical unit conversion, energy accounting, and stage demand before changing generators or fusion balance.
-5. **Campaign/reward structure mismatch.** Confirm chapter/act order, unique rewards and soundtrack/asset requirements before rewriting progression.
+5. **Campaign/reward migration.** The new main-campaign version retains the twelve legacy quest indexes and adds the first-sale gate to mission 4. Existing-save migration and reward idempotency must pass the release workflow before merge.
 
 ## P1 — Correctness and system-completion gates
 
@@ -27,7 +27,7 @@ This is the prioritized current issue register. Detailed evidence lives in `PROJ
 1. Complete authored 3D asset coverage and visual hierarchy review.
 2. Complete story/campaign presentation, lore archive, audio/music asset coverage and sound mixing.
 3. Keyboard/screen-reader/focus/high-contrast/reduced-motion and localized long-text review for all screens.
-4. Academy learning progress is local-browser only; account/cloud sync is not implemented.
+4. Main-campaign progression uses the existing game save path; migration, cross-device cloud conflict behavior and reward idempotency still require exact-commit regression evidence.
 5. Physical Android/iOS and low-end PC UX/performance evidence is missing.
 
 ## Release-only verification

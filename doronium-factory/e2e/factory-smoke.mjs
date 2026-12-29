@@ -186,7 +186,7 @@ try {
   assert.ok(objectiveLayout.width <= 200, "The active objective panel must be substantially narrower");
   assert.ok(objectiveLayout.left <= 14 && objectiveLayout.top < 90,
     "The active objective panel must stay in the upper-left corner");
-  const firstDoronium = await desktop.evaluate(() => window.__doroniumFactoryTest.doroniumTutorialProductionFlowTest());
+  const firstDoronium = await desktop.evaluate(() => window.__doroniumFactoryTest.firstDoroniumCampaignFlowTest());
   assert.equal(firstDoronium.fur, 0, "The real enchantment recipe must consume the naturally collected Dori fur");
   assert.equal(firstDoronium.meat, 0, "The real enchantment recipe must consume the naturally collected meat-tree drop");
   assert.equal(firstDoronium.enchanted, 0, "The real starter press must consume the enchanted Dori meat");
@@ -197,8 +197,8 @@ try {
   assert.equal(firstDoronium.builtPress, true, "The tutorial must build the first Doronium press on a starter plot");
   assert.equal(firstDoronium.benchPower, 0, "The first material-processing station must not require electricity");
   assert.equal(firstDoronium.pressPower, 0, "The first Doronium compression station must not require electricity");
-  assert.equal(firstDoronium.tutorialEnchantedCollected, true, "The tutorial must remember that the enchanted ingredient was collected even after the press consumes it");
-  assert.equal(firstDoronium.tutorialComplete, true, "Collecting the first Doronium must finish the dedicated tutorial");
+  assert.equal(firstDoronium.firstEnchantedCollected, true, "The unified campaign must remember that the enchanted ingredient was collected even after the press consumes it");
+  assert.equal(firstDoronium.campaignQuestIndex, 3, "Completing the real starter production chain must advance the unified campaign through its first three missions");
   assert.equal(firstDoronium.runtimeValid, true, "The first Doronium chain must preserve inventory and custody invariants");
   assert.equal(firstDoronium.custodyValid, true, "The first Doronium chain must preserve the custody ledger");
   await desktop.screenshot({ path: path.join(artifactDir, "doronium-desktop-initial.png"), fullPage: true });
@@ -256,63 +256,32 @@ try {
     "Selecting the merger in the overview must open its live queue inspector");
   assert.equal(await desktop.evaluate(() => window.__doroniumFactoryTest.restoreMergerBackpressureTest()), true,
     "Factory logistics regression must restore the exact original world, resources and save state");
-  await openPanel(desktop, "academy");
-  // Industrial Academy: curriculum, quiz persistence, BOM, capacity and layout tools.
-  await openPanel(desktop, "academy");
-  await desktop.locator("#academy-root").waitFor({ state: "visible" });
-  const academyLessons = await desktop.evaluate(() => window.__doroniumAcademyTest.lessons());
-  assert.equal(academyLessons.length, 18, "Academy must provide all eighteen industrial learning stages");
-  assert.deepEqual([...new Set(academyLessons.map(lesson => lesson.phase))], [1, 2, 3, 4, 5, 6],
-    "Academy lessons must be organized into all six learning phases");
-  const academyInitial = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
-  assert.equal(academyInitial.total, 18, "Academy progress must track eighteen unique lessons");
-  assert.equal(academyInitial.capacity.taktMinutes, 3, "The 420-minute / 140-unit example must produce a 3-minute Takt time");
-  assert.equal(academyInitial.capacity.lineCapacity, 105, "The single assembly station must expose its real 105-unit bottleneck");
-  assert.equal(academyInitial.capacity.bottleneck.name, "조립", "Assembly must be diagnosed as the initial bottleneck");
-
-  await desktop.locator('[data-academy-step="5"]').click();
-  await desktop.locator('input[name="academy-answer"][value="1"]').check();
-  await desktop.locator("[data-academy-check]").click();
-  const academyCompleted = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
-  assert.equal(academyCompleted.completed, 1, "A correct lesson answer must update completion progress");
-  assert.equal(await desktop.evaluate(() =>
-    JSON.parse(localStorage.getItem("doronium_factory_academy_v1")).completed["stage-01"]), true,
-  "Academy progress must persist independently in its own versioned browser key");
-
-  await desktop.locator('[data-academy-phase="2"]').click();
-  await desktop.locator('[data-academy-tool="capacity"]').click();
-  const availableTimeInput = desktop.locator("[data-capacity-available]");
-  await availableTimeInput.fill("430");
-  assert.equal(await availableTimeInput.inputValue(), "430", "Capacity inputs must retain multi-digit edits");
-  assert.equal(await availableTimeInput.evaluate(element => element === document.activeElement), true,
-    "Live calculation updates must not replace the active capacity input");
-  await availableTimeInput.fill("420");
-  const assemblyParallelInput = desktop.locator('[data-station-parallel="1"]');
-  await assemblyParallelInput.fill("2");
-  assert.equal(await assemblyParallelInput.evaluate(element => element === document.activeElement), true,
-    "Changing parallel stations must preserve input focus while metrics update");
-  const academyImproved = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot());
-  assert.equal(academyImproved.capacity.lineCapacity, 210, "A second assembly station must raise line capacity to 210 units");
-  assert.equal(academyImproved.capacity.meetsDemand, true, "Parallel assembly must meet the 140-unit demand");
-
-  await desktop.locator('[data-academy-tool="bom"]').click();
-  await desktop.locator("[data-bom-batch]").fill("12");
-  const academyBom = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot().bom);
-  assert.equal(academyBom.lines.find(row => row.id === "side").total, 24,
-    "BOM quantities must recalculate from the edited batch size");
-  assert.equal(academyBom.totalParts, 84, "BOM total quantity must reflect all six component lines");
-
-  await desktop.locator('[data-academy-tool="layout"]').click();
-  const academyLayout = await desktop.evaluate(() => window.__doroniumAcademyTest.snapshot().layout);
-  assert.equal(academyLayout.valid, true, "The default floor plan must pass the educational layout gate");
-  assert.equal(academyLayout.score, 100, "The default floor plan must receive its expected baseline score");
-  const academySave = await desktop.evaluate(() => ({
-    key: window.__doroniumAcademyTest.snapshot().storageKey,
-    saved: !!localStorage.getItem("doronium_factory_academy_v1")
-  }));
-  assert.equal(academySave.key, "doronium_factory_academy_v1", "Academy storage must not overwrite the main game save key");
-  assert.equal(academySave.saved, true, "Academy progress and workshop state must be saved");
-
+  await openPanel(desktop, "mission");
+  const campaign = await desktop.evaluate(() => window.__doroniumFactoryTest.campaignSnapshot());
+  assert.equal(campaign.missionCount, 12, "The unified main campaign must contain twelve authoritative missions");
+  assert.equal(campaign.chapterCount, 8, "The unified main campaign must contain eight chapters");
+  assert.equal(campaign.activeMissionId, "q1", "A new game must start with the first resource acquisition mission");
+  assert.equal(campaign.mainCampaignVersion, 2, "The new campaign schema version must be active");
+  const campaignMigration = await desktop.evaluate(() => window.__doroniumFactoryTest.campaignMigrationTest());
+  assert.deepEqual(campaignMigration, {
+    notYetSoldQuestIndex: 3,
+    alreadySoldQuestIndex: 4,
+    starterQuestIndex: 2,
+    starterIngredientPreserved: true,
+    completedQuestIndex: 12,
+    versions: [2, 2, 2, 2]
+  }, "Legacy campaign progress must migrate without replaying completed production or losing the first-sale gate");
+  assert.equal(await desktop.locator('[data-panel="academy"]').count(), 0, "The separate Academy tab must be removed");
+  assert.equal(await desktop.locator("#panel-academy, #academy-root, #doronium-tutorial, #doronium-tutorial-reopen").count(), 0,
+    "The separate Academy and startup tutorial interfaces must not be mounted");
+  assert.equal(await desktop.locator(".campaign-progress-track").isVisible(), true,
+    "The campaign panel must display the aggregate completion track at zero progress");
+  assert.equal(await desktop.locator("#campaign-progress-label").isVisible(), true,
+    "The campaign panel must display the overall completion label");
+  assert.equal(await desktop.locator("#mission-list .mission-card").count(), 12,
+    "The campaign panel must render all twelve real missions");
+  assert.equal(await desktop.locator("#story-chapters .chapter-chip").count(), 8,
+    "The campaign panel must render all eight chapters");
   const perfBefore = await desktop.evaluate(() => window.__doroniumFactoryTest.inspect3D());
   assert.equal(perfBefore.terrainChunkCount, 1, "The fixed industrial estate must render as one shared ground platform");
   await desktop.waitForTimeout(600);
@@ -1246,7 +1215,7 @@ try {
       listRight: list.getBoundingClientRect().right
     };
   });
-  assert.ok(missionPanelMetrics.cards > 0, "The mission panel must render the campaign mission list");
+  assert.equal(missionPanelMetrics.cards, 12, "The mobile campaign must render all twelve main missions");
   assert.ok(missionPanelMetrics.activeFirst,
     "The current mission must be surfaced before completed and locked missions");
   assert.ok(missionPanelMetrics.activeCardRight <= missionPanelMetrics.listRight + 1,

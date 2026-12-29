@@ -46,8 +46,8 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   gamepage.includes('도로늄 공장'),
   "The game directory must expose the Doronium Factory profile and a real entry link.");
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
-  factoryIndex.includes('href="./factory.css?v=41"') &&
-  factoryIndex.includes('src="./factory.js?v=138"'),
+  factoryIndex.includes('href="./factory.css?v=43"') &&
+  factoryIndex.includes('src="./factory.js?v=139"'),
   "The title-menu canvas host and its versioned runtime assets must be present.");
 assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
   factoryTitleScene.includes("new THREE.WebGLRenderer") &&
@@ -57,6 +57,12 @@ assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
   "The service worker must cache the 3D factory title scene and its visual fallback.");
+assert.ok(serviceWorker.includes("doldol-site-pwa-v121-home-doronium-main-campaign-20261229") &&
+  serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=139")') &&
+  serviceWorker.includes('scopedUrl("doronium-factory/factory.css?v=43")') &&
+  serviceWorker.includes('scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5")') &&
+  serviceWorker.includes('scopedUrl("doronium-factory/mobile-ux.css?v=2")'),
+  "The PWA shell must cache the current unified campaign runtime and responsive styles.");
 
 // Execute the real shared frame module with small DOM-compatible test doubles.
 const executableFrameSource = frameSource.replace(/\bexport\s+(?=function\s)/g, "");
@@ -220,7 +226,7 @@ assert.ok(factoryCss.includes('font-weight:400;font-display:swap'),
   "The factory must load the regular Hancom font asset.");
 assert.ok(!factoryIndex.includes("fonts.googleapis.com/css2?family=Inter"),
   "The factory must not download its separate Inter/Noto font families.");
-assert.ok(factoryIndex.includes('href="./factory.css?v=41"'),
+assert.ok(factoryIndex.includes('href="./factory.css?v=43"'),
   "The updated factory stylesheet must use a fresh cache version.");
 assert.ok(factoryCss.includes("height:100dvh!important") && factoryCss.includes("transform:none!important"),
   "Mobile factory layout must use the native device viewport without rotating the app shell.");
@@ -245,7 +251,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=138"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=139"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&

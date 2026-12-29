@@ -4,11 +4,11 @@ import { readFile } from "node:fs/promises";
 
 const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 
-test("industrial visual layer is loaded after the base and academy styles", async () => {
+test("industrial visual layer is loaded after the base styles with Academy retired", async () => {
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=41/);
-  assert.match(html, /academy\.css\?v=1/);
-  assert.match(html, /industrial-visual-upgrade\.css\?v=4/);
+  assert.match(html, /factory\.css\?v=43/);
+  assert.doesNotMatch(html, /academy\.css|academy\.js|id="panel-academy"/);
+  assert.match(html, /industrial-visual-upgrade\.css\?v=5/);
   assert.match(html, /id="game-root" class="industrial-skin"/);
   assert.match(html, /id="industrial-target-hint"/);
 });
@@ -16,7 +16,7 @@ test("industrial visual layer is loaded after the base and academy styles", asyn
 test("phone layouts use native portrait and landscape viewports without transforming the app shell", async () => {
   const css = await read("./factory.css");
   const html = await read("./index.html");
-  assert.match(html, /factory\.css\?v=41/);
+  assert.match(html, /factory\.css\?v=43/);
   assert.match(css, /@media \(pointer:coarse\)/);
   assert.match(css, /height:100dvh!important/);
   assert.match(css, /transform:none!important/);
@@ -40,7 +40,7 @@ test("mobile gameplay requests native landscape lock and provides a safe fallbac
 test("phone HUD and mission UI stay compact, separated and scrollable", async () => {
   const html = await read("./index.html");
   const css = await read("./mobile-ux.css");
-  assert.match(html, /meat-tree-production\.css\?v=2[\s\S]*mobile-ux\.css\?v=1/,
+  assert.match(html, /meat-tree-production\.css\?v=2[\s\S]*mobile-ux\.css\?v=2/,
     "The dedicated phone layout must load after every existing presentation layer");
   assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/,
     "The expanded mobile status strip must fit all four resource metrics");
@@ -58,9 +58,9 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
   assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 112px\)/,
     "Phone notifications must sit above movement and action controls");
   assert.match(css, /:has\(\.control-column\.panel-open\)/,
-    "Mission/tutorial overlays should pause while the navigation panel is open");
-  assert.match(css, /:has\(\.doronium-tutorial:not\(\[hidden\]\)\) \.active-mission-hud/,
-    "The active mission banner must not overlap the startup guide");
+    "The active mission overlay should pause while the navigation panel is open");
+  assert.doesNotMatch(css, /doronium-tutorial/,
+    "The retired startup tutorial must not leave mobile-only overlay styles");
 });
 
 test("machine-state presentation remains tied to real simulation status", async () => {
@@ -70,8 +70,8 @@ test("machine-state presentation remains tied to real simulation status", async 
   const css = await read("./factory.css");
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
-  assert.match(html, /factory\.css\?v=41/);
-  assert.match(html, /factory\.js\?v=138/);
+  assert.match(html, /factory\.css\?v=43/);
+  assert.match(html, /factory\.js\?v=139/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -89,18 +89,18 @@ test("machine-state presentation remains tied to real simulation status", async 
   assert.match(machineModels, /catalog_doronium_fusion/);
 });
 
-test("the seven existing navigation panels fit the seven-column tab system", async () => {
+test("the six gameplay navigation panels fit the six-column tab system", async () => {
   const html = await read("./index.html");
   const nav = html.match(/<nav class="main-tabs"[^>]*>([\s\S]*?)<\/nav>/)?.[1] || "";
-  assert.equal((nav.match(/class="main-tab(?:\s|")/g) || []).length, 7);
-  for (const panel of ["build", "factory", "inventory", "catalog", "research", "mission", "academy"]) {
+  assert.equal((nav.match(/class="main-tab(?:\s|")/g) || []).length, 6);
+  for (const panel of ["build", "factory", "inventory", "catalog", "research", "mission"]) {
     assert.ok(nav.includes(`data-panel="${panel}"`), `missing navigation tab: ${panel}`);
   }
 });
 
 test("visual stylesheet includes accessible focus, responsive, reduced-motion and contextual wall hints", async () => {
   const css = await read("./industrial-visual-upgrade.css");
-  assert.match(css, /\.main-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(7,/s);
+  assert.match(css, /\.main-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(6,/s);
   assert.match(css, /@media\s*\(max-width:\s*760px\)/);
   assert.match(css, /@media\s*\(max-width:\s*420px\)/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
