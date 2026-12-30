@@ -21,7 +21,9 @@
 - Initial ownership: central four plots.
 - Expansion: one plot purchase per action, persisted in the industrial save state.
 - Construction: one machine/building per available owned plot cell; no surface flatten/foundation prerequisite.
-- Supplier and logistics destinations live in the surrounding service yard.
+- Dori, the Dori-meat tree, the sales shop, mine entrance and harbor are separate outdoor service sites south of the perimeter wall.
+- The outdoor apron is a bounded walkable service zone, not additional purchasable factory land; construction stays restricted to owned 8×8 parcels.
+- Legacy saves relocate the five fixed service nodes while retaining producer state, meat-drop identities, quality/purity and saved drop positions relative to the moved tree.
 - The mine remains a bounded industrial-material source, not a general survival progression loop.
 
 ## Dori resource rules

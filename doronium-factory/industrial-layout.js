@@ -27,6 +27,20 @@ export const INDUSTRIAL_PRODUCERS = Object.freeze({
   meatTree: Object.freeze({ id: "meatTree", label: "고기가 자라는 나무", output: "doriMeat", cooldownSeconds: 60, quality: 90, purity: 90 })
 });
 
+// Suppliers and service destinations live in the outdoor apron south of the wall.
+export const INDUSTRIAL_OUTDOOR_YARD = Object.freeze({
+  minXOffset: -1,
+  maxXOffset: 3, // exclusive, relative to the estate's east edge
+  depth: 26
+});
+export const INDUSTRIAL_OUTDOOR_SITES = Object.freeze({
+  dori: Object.freeze({ x: 43, z: 94 }),
+  meatTree: Object.freeze({ x: 52, z: 94 }),
+  salesShop: Object.freeze({ x: 61, z: 94 }),
+  mineEntrance: Object.freeze({ x: 70, z: 94 }),
+  harbor: Object.freeze({ x: 80, z: 94 })
+});
+
 export const INDUSTRIAL_CONVEYORS = Object.freeze({
   straight: Object.freeze({ id: "straight", label: "기본 컨테이너 벨트", speed: 1, capacity: 4, power: 0, shape: "straight" }),
   fast: Object.freeze({ id: "fast", label: "고속 컨테이너 벨트", speed: 1.8, capacity: 6, power: 1, shape: "straight" }),
@@ -85,9 +99,12 @@ export function isIndustrialPlotCellBlocked(industrial, worldX, worldZ, floor = 
 export function isIndustrialServiceRoadCell(industrial, worldX, worldZ) {
   const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
   const cellX = Math.floor(Number(worldX) + .5), cellZ = Math.floor(Number(worldZ) + .5);
+  const maxX = state.origin.x + INDUSTRIAL_ESTATE_TILE_SIZE - 1;
   const maxZ = state.origin.z + INDUSTRIAL_ESTATE_TILE_SIZE - 1;
-  return cellZ > maxZ && cellZ <= maxZ + INDUSTRIAL_GATE.outsideDepth &&
-    Math.abs(cellX - INDUSTRIAL_GATE.centerX) <= INDUSTRIAL_GATE.halfWidth + 2;
+  const yardMinX = state.origin.x + INDUSTRIAL_OUTDOOR_YARD.minXOffset;
+  const yardMaxXExclusive = state.origin.x + INDUSTRIAL_ESTATE_TILE_SIZE + INDUSTRIAL_OUTDOOR_YARD.maxXOffset;
+  return cellZ > maxZ && cellZ <= maxZ + INDUSTRIAL_OUTDOOR_YARD.depth &&
+    cellX >= yardMinX && cellX < yardMaxXExclusive && cellX <= maxX + INDUSTRIAL_OUTDOOR_YARD.maxXOffset;
 }
 export function isIndustrialMovementBlocked(industrial, fromX, fromZ, toX, toZ, floor = 0) {
   const state = industrial?.version === 2 && Array.isArray(industrial.ownedPlots) ? industrial : normalizeIndustrialState(industrial);
@@ -174,6 +191,47 @@ export function normalizeIndustrialState(value) {
     producers
   };
 }
+
+ // Relocate the original fixed service nodes outside the enclosed factory.
+ // Preserve all node fields and translate saved meat drops by the same delta.
+export function relocateIndustrialOutdoorSupplierNodes(nodes, seen = {}) {
+  if (!nodes || typeof nodes !== "object" || Array.isArray(nodes)) return { nodes, seen, changed: false, moved: [] };
+  const legacy = [
+    { type: "wildDori", from: { x: 48, z: 80 }, to: INDUSTRIAL_OUTDOOR_SITES.dori },
+    { type: "meatTree", from: { x: 56, z: 80 }, to: INDUSTRIAL_OUTDOOR_SITES.meatTree },
+    { type: "salesShop", from: { x: 72, z: 80 }, to: INDUSTRIAL_OUTDOOR_SITES.salesShop },
+    { type: "mineEntrance", from: { x: 80, z: 80 }, to: INDUSTRIAL_OUTDOOR_SITES.mineEntrance },
+    { type: "harbor", from: { x: 88, z: 80 }, to: INDUSTRIAL_OUTDOOR_SITES.harbor }
+  ];
+  const visibility = seen && typeof seen === "object" && !Array.isArray(seen) ? seen : {};
+  const moved = [];
+  for (const entry of legacy) {
+    const fromKey = entry.from.x + "," + entry.from.z;
+    const toKey = entry.to.x + "," + entry.to.z;
+    const node = nodes[fromKey];
+    if (!node || node.type !== entry.type || fromKey === toKey) continue;
+    // Never overwrite an unrelated saved node occupying the destination.
+    if (Object.prototype.hasOwnProperty.call(nodes, toKey) && nodes[toKey] !== node) continue;
+    const dx = entry.to.x - entry.from.x, dz = entry.to.z - entry.from.z;
+    if (entry.type === "meatTree" && Array.isArray(node.meatDrops)) {
+      node.meatDrops = node.meatDrops.map(drop => {
+        if (!drop || typeof drop !== "object") return drop;
+        return {
+          ...drop,
+          ...(Number.isFinite(Number(drop.x)) ? { x: Number(drop.x) + dx } : {}),
+          ...(Number.isFinite(Number(drop.z)) ? { z: Number(drop.z) + dz } : {})
+        };
+      });
+    }
+    delete nodes[fromKey];
+    nodes[toKey] = node;
+    if (visibility[fromKey]) visibility[toKey] = true;
+    delete visibility[fromKey];
+    moved.push({ type: entry.type, from: fromKey, to: toKey });
+  }
+  return { nodes, seen: visibility, changed: moved.length > 0, moved };
+}
+
 export function calculateIndustrialFloorPrice(nextFloorIndex, basePrice = 12000) {
   const floor = Math.max(1, Math.floor(Number(nextFloorIndex) || 1));
   return Math.ceil((Math.max(1, Number(basePrice) || 12000) + (floor - 1) * 14000) / 100) * 100;
