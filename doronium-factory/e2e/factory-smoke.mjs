@@ -175,7 +175,7 @@ try {
   assert.equal(treeHud.hiddenForOtherTarget, true, "The meat-tree status must hide when the crosshair targets another object");
   assert.match(treeHud.countText, /2 \/ 8/, "The billboard must show the actual ground-drop count");
   assert.match(treeHud.timerText, /30초/, "The billboard must show the next production countdown");
-  assert.deepEqual(treeHud.projectedAnchor, { x: 1792, y: 76, z: 2560 },
+  assert.deepEqual(treeHud.projectedAnchor, { x: 1664, y: 76, z: 3008 },
     "The billboard must anchor above the selected tree in world coordinates");
   assert.equal(await desktop.locator("#mission-alert, #world-alerts").count(), 0,
     "The factory must not mount the old notification overlays");

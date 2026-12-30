@@ -3636,15 +3636,16 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,originalPicker=world3d.pickTarget;
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
-    playerMotion={...playerMotion,x:56,z:80,y:0,path:[],moving:false};
-    const tree=S.nodes["56,80"],scheduled=tree.nextMeatDropAt;
+    const site=INDUSTRIAL_OUTDOOR_SITES.meatTree,siteKey=surfaceKey(site.x,site.z);
+    playerMotion={...playerMotion,x:site.x,z:site.z,y:0,path:[],moving:false};
+    const tree=S.nodes[siteKey],scheduled=tree.nextMeatDropAt;
     const early=advanceMeatTreeProductionInGame(scheduled-1);
     S.seconds=scheduled;
     const produced=advanceMeatTreeProductionInGame(S.seconds);
     drawWorld();
     const visual=world3d.inspect(),drop=tree.meatDrops[0];
     const savedTree=JSON.parse(JSON.stringify(tree));
-    const persisted=!!findMeatDropById({"56,80":savedTree},drop?.id);
+    const persisted=!!findMeatDropById({[siteKey]:savedTree},drop?.id);
     world3d.pickTarget=()=>({kind:"meatDrop",dropId:drop.id});
     playerMotion.x=drop.x+8;playerMotion.z=drop.z;S.player.x=playerMotion.x;S.player.y=playerMotion.z;
     adventureKeys.add("e");performAdventureAction();adventureKeys.delete("e");
@@ -3657,7 +3658,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const secondSchedule=tree.nextMeatDropAt;
     S.seconds=secondSchedule;
     const automatedSpawn=advanceMeatTreeProductionInGame(S.seconds);
-    const farm={uid:"E2E-DORI-HARVESTER",type:"doriFarm",x:56,y:80,progress:0,condition:100,status:"IDLE",input:{},output:null};
+    const farm={uid:"E2E-DORI-HARVESTER",type:"doriFarm",x:site.x,y:site.z,progress:0,condition:100,status:"IDLE",input:{},output:null};
     tickBuilding(farm,.1,{ratio:1});
     const automaticOutput=farm.output?.id==="doriMeat"&&farm.output?.qty===1;
     const automaticDropRemoved=!tree.meatDrops.some(item=>item.id===automatedSpawn.spawned[0]?.drop.id);
@@ -3671,21 +3672,21 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previousHud={hidden:root.hidden,style:root.getAttribute("style"),className:root.className,html:root.innerHTML};
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);
-    const tree=S.nodes["56,80"];
+    const site=INDUSTRIAL_OUTDOOR_SITES.meatTree,treeKey=surfaceKey(site.x,site.z),tree=S.nodes[treeKey];
     tree.meatDropCounter=1;
     tree.meatDrops=[
-     {id:"E2E-MEAT-1",itemID:"doriMeat",qty:1,x:56,z:80,createdAt:S.seconds,quality:90,purity:90,synthetic:false},
-     {id:"E2E-MEAT-2",itemID:"doriMeat",qty:1,x:56,z:80,createdAt:S.seconds,quality:90,purity:90,synthetic:false}
+     {id:"E2E-MEAT-1",itemID:"doriMeat",qty:1,x:site.x,z:site.z,createdAt:S.seconds,quality:90,purity:90,synthetic:false},
+     {id:"E2E-MEAT-2",itemID:"doriMeat",qty:1,x:site.x,z:site.z,createdAt:S.seconds,quality:90,purity:90,synthetic:false}
     ];
     tree.nextMeatDropAt=S.seconds+30;
     let projectedAnchor=null;
-    world3d.pickTarget=()=>({kind:"resource",type:"meatTree",x:56,z:80,distance:12});
+    world3d.pickTarget=()=>({kind:"resource",type:"meatTree",x:site.x,z:site.z,distance:12});
     world3d.projectWorldPoint=(x,y,z)=>{projectedAnchor={x,y,z};return {x:123,y:145};};
     updateAdventureHud();
     const aimedVisible=!root.hidden&&root.style.left==="123px"&&root.style.top==="145px";
     const countText=$("meat-tree-status-count").textContent;
     const timerText=$("meat-tree-status-next").textContent;
-    world3d.pickTarget=()=>({kind:"resource",type:"wood",x:48,z:80,distance:12});
+    world3d.pickTarget=()=>({kind:"resource",type:"wood",x:site.x,z:site.z,distance:12});
     updateAdventureHud();
     const hiddenForOtherTarget=root.hidden;
     return {aimedVisible,hiddenForOtherTarget,countText,timerText,projectedAnchor};
@@ -3702,12 +3703,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="pickaxe";
-    playerMotion={...playerMotion,x:56,z:80,path:[],moving:false};
+    const doriSite=INDUSTRIAL_OUTDOOR_SITES.dori,treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
+    playerMotion={...playerMotion,x:treeSite.x,z:treeSite.z,path:[],moving:false};
     const waterBefore=itemCount("water");
-    const doriNode=S.nodes["48,80"],treeNode=S.nodes["56,80"];
-    harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
+    const doriNode=S.nodes[surfaceKey(doriSite.x,doriSite.z)],treeNode=S.nodes[surfaceKey(treeSite.x,treeSite.z)];
+    harvestNode(doriSite.x,doriSite.z,doriNode);harvestNode(treeSite.x,treeSite.z,treeNode);
     const firstFur=itemCount("doriFur"),meatBeforeSpawn=itemCount("doriMeat");
-    harvestNode(48,80,doriNode);
+    harvestNode(doriSite.x,doriSite.z,doriNode);
     const repeatDoriBlocked=itemCount("doriFur")===firstFur;
     S.seconds=treeNode.nextMeatDropAt;
     const produced=advanceMeatTreeProductionInGame(S.seconds);
@@ -3716,7 +3718,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const dropID=treeNode.meatDrops[0]?.id||null;
     const collected=dropID?collectMeatDrop(dropID):false;
     const firstMeat=itemCount("doriMeat");
-    harvestNode(56,80,treeNode);
+    harvestNode(treeSite.x,treeSite.z,treeNode);
     return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
@@ -3724,10 +3726,11 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=S,previousSelected=selectedBuilding,previousBuild=selectedBuild,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
-    playerMotion={...playerMotion,x:48,z:80,y:0,path:[],moving:false};
-    const dori=S.nodes["48,80"],tree=S.nodes["56,80"];
-    if(dori?.type!=="wildDori"||tree?.type!=="meatTree")throw new Error("Starter Dori source nodes are missing");
-    harvestNode(48,80,dori);
+    const doriSite=INDUSTRIAL_OUTDOOR_SITES.dori,treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
+    playerMotion={...playerMotion,x:doriSite.x,z:doriSite.z,y:0,path:[],moving:false};
+    const dori=S.nodes[surfaceKey(doriSite.x,doriSite.z)],tree=S.nodes[surfaceKey(treeSite.x,treeSite.z)];
+    if(dori?.type!=="wildDori"||tree?.type!=="meatTree")throw new Error("Starter outdoor Dori source nodes are missing");
+    harvestNode(doriSite.x,doriSite.z,dori);
     S.seconds=Number(tree.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS;
     const spawn=advanceMeatTreeProductionInGame(S.seconds);
     const drop=tree.meatDrops?.[0];
@@ -3882,7 +3885,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
     const bridgePlaced=placeBuilding("catalog_wood_bridge",54,38),bridgeWalkable=isWalkable(54,38);
     const retiredForestCareActions=typeof useTreeGrowthItem==="undefined"&&typeof updateTreeGrowth==="undefined"&&!Object.keys(S.inventory).some(id=>["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id))&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].some(id=>RESOURCE[id]);
-    const meatTree=S.nodes["56,80"];
+    const meatTree=S.nodes[surfaceKey(INDUSTRIAL_OUTDOOR_SITES.meatTree.x,INDUSTRIAL_OUTDOOR_SITES.meatTree.z)];
     const meat=harvestIndustrialProducer(S.industrial,"meatTree",100);
     const meatTreeInteraction=meat.ok&&meat.item.id==="doriMeat"&&meat.item.synthetic===false&&meatTree.type==="meatTree";
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);
@@ -4012,9 +4015,10 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const moneyBefore=S.money,soldBefore=S.stats.sold;sellItems();
    const moneyAfterSale=S.money,soldAfterSale=S.stats.sold;
    S.player.layer="surface";S.activeTool="pickaxe";
-   const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(56,80)]=tree;
+   const treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
+   const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(treeSite.x,treeSite.z)]=tree;
    S.seconds=tree.nextMeatDropAt;advanceMeatTreeProductionInGame(S.seconds);
-   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:0,condition:100,status:"IDLE",output:null};tickBuilding(farm,1,{ratio:1});
+   const farm={uid:"test-dori-farm",type:"doriFarm",x:treeSite.x,y:treeSite.z,progress:0,condition:100,status:"IDLE",output:null};tickBuilding(farm,1,{ratio:1});
    S.nodes={};S.money=10000;S.research.push("logistics");
     const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");
