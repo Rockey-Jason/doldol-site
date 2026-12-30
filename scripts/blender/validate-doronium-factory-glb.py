@@ -37,7 +37,40 @@ def validate(root: Path,family: str):
     if not any(n.startswith(family+"_") for n in names): raise ValueError("family node prefix missing")
     moving=[n for n in names if "_ANIM_" in n]
     if not moving: raise ValueError("animated subassembly node names missing")
-    if not doc.get("animations"): raise ValueError("GLB animation clip missing")
+    animations=doc.get("animations",[])
+    if not animations: raise ValueError("GLB animation clip missing")
+    animation_tracks=0
+    for animation in animations:
+        samplers=animation.get("samplers",[])
+        channels=animation.get("channels",[])
+        if not channels: raise ValueError("animation has no target channels")
+        for channel in channels:
+            sampler_index=channel.get("sampler")
+            target=channel.get("target",{})
+            node_index=target.get("node")
+            path_name=target.get("path")
+            if not isinstance(sampler_index,int) or sampler_index>=len(samplers):
+                raise ValueError("animation channel references an invalid sampler")
+            if not isinstance(node_index,int) or node_index>=len(nodes):
+                raise ValueError("animation channel references an invalid node")
+            if path_name not in ("translation","rotation","scale"):
+                raise ValueError("unsupported Blender animation target path")
+            sampler=samplers[sampler_index]
+            input_index=sampler.get("input");output_index=sampler.get("output")
+            if not isinstance(input_index,int) or not isinstance(output_index,int):
+                raise ValueError("animation sampler is missing input/output accessors")
+            input_accessor=accessors[input_index];output_accessor=accessors[output_index]
+            expected_type="VEC4" if path_name=="rotation" else "VEC3"
+            if input_accessor.get("type")!="SCALAR" or input_accessor.get("componentType")!=5126:
+                raise ValueError("animation input must be float scalar keyframe times")
+            if output_accessor.get("type")!=expected_type or output_accessor.get("componentType")!=5126:
+                raise ValueError("animation output accessor has an incompatible transform type")
+            if output_accessor.get("count")!=input_accessor.get("count"):
+                raise ValueError("animation input and output keyframe counts differ")
+            if sampler.get("interpolation","LINEAR") not in ("LINEAR","STEP"):
+                raise ValueError("unsupported animation interpolation")
+            animation_tracks+=1
+    if animation_tracks<1: raise ValueError("GLB has no playable transform tracks")
     if len(materials)<4: raise ValueError("expected at least four PBR materials")
     vertices=triangles=0
     for mesh in meshes:
