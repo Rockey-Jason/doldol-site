@@ -61,3 +61,10 @@ The browser runner requires Playwright/Chromium; follow `doronium-factory/e2e/pa
 - **CI/deploy success:** not proof of every route, account, device or production scenario.
 
 A task is complete only when the exact relevant tests passed on the exact commit and all remaining manual gates are honestly labelled.
+
+## Current mobile interaction contract
+
+- Analog joystick: 360-degree pointer drag, variable-speed movement, and release-to-neutral in first-person, third-person, and strategy-map modes.
+- Screen orientation: factory-scoped PWA manifest requests landscape; session start, title-menu return, pageshow, focus, fullscreen and visibility resume retry native orientation locking. Manual rotation remains the fallback where browser APIs refuse locking.
+- Mobile menu: the ≡ panel uses the full available viewport height; movement/action controls are hidden while the panel is open.
+- Cache contracts: `factory.js?v=141`, `mobile-ux.css?v=3`, and the v123 service-worker shell are validated together.
