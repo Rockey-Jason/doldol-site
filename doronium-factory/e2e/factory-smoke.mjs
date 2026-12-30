@@ -85,7 +85,12 @@ try {
   }, { timeout: 45000 });
   assert.equal(await menuPage.locator("#main-menu-story-button").isVisible(), true,
     "The story replay option must appear after the first complete/skip");
-  await menuPage.locator("#main-menu-story-button").click();
+  const replayStoryBounds = await menuPage.locator("#main-menu-story-button").boundingBox();
+  assert.ok(replayStoryBounds, "The story replay control must have a real interactive hit area");
+  await menuPage.mouse.click(
+    replayStoryBounds.x + replayStoryBounds.width / 2,
+    replayStoryBounds.y + replayStoryBounds.height / 2
+  );
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "Replay must begin at the first illustrated scene");
