@@ -199,7 +199,7 @@ def build(f):
         gate=box(f+"_ANIM_merger_gate",(0,.4,1.35),(.15,.9,1.1),CYAN)
         animate(gate,"rotate"); panel(f)
     elif f=="distributor":
-        cyl(f+"_Turntable_Base",(0,0,1.05),1.3,.2,GRAPHITE)
+        cyl(f+"_Turntable_Base",(0,0,1.05),1.3,.2,DARK)
         table=cyl(f+"_ANIM_rotating_table",(0,0,1.2),1.08,.15,STEEL)
         animate(table,"rotate")
         for i in range(4):
@@ -237,13 +237,13 @@ def build(f):
             for j in range(4): box(f+"_Battery_Module",(x,-1.18,.8+j*.37),(.64,.07,.25),STEEL,.02)
             box(f+"_Charge_Level",(x,-1.24,2.12),(.48,.04,.09),CYAN,.01)
             cyl(f+"_Positive_Terminal",(x-.2,-.12,2.65),.09,.2,RED)
-            cyl(f+"_Negative_Terminal",(x+.2,-.12,2.65),.09,.2,GRAPHITE)
+            cyl(f+"_Negative_Terminal",(x+.2,-.12,2.65),.09,.2,DARK)
         pipe(f+"_Copper_Busbar",[(-1,.55,2.8),(0,.75,3),(1,.55,2.8)],.07,BRASS)
         rotor=cyl(f+"_ANIM_battery_cooling_fan",(0,.75,2.9),.32,.14,CYAN,"Z",32)
         animate(rotor,"rotate")
         panel(f)
     elif f=="fusion":
-        cyl(f+"_Containment_Base",(0,0,1),1.4,.25,GRAPHITE)
+        cyl(f+"_Containment_Base",(0,0,1),1.4,.25,DARK)
         cyl(f+"_Containment_Shell",(0,0,2.0),1.05,2.1,PAINT,"Z",64)
         cyl(f+"_Reinforced_Glass_Chamber",(0,0,2.0),.84,2.0,GLASS,"Z",64)
         core=cyl(f+"_ANIM_infinity_crystal_core",(0,0,2.0),.58,.95,CRYSTAL,"Z",8)
@@ -258,7 +258,7 @@ def build(f):
     elif f=="miner":
         box(f+"_Excavator_Chassis",(0,0,1.05),(3.6,2.7,1.1),PAINT,.12)
         for x in (-1.1,1.1):
-            for y in (-1,0,1): cyl(f+"_Tracked_Wheel",(x,y,.62),.22,.18,GRAPHITE,"X",24)
+            for y in (-1,0,1): cyl(f+"_Tracked_Wheel",(x,y,.62),.22,.18,DARK,"X",24)
         drill=cyl(f+"_ANIM_mining_drill",(0,-.3,1.65),.3,.95,BRASS,"Y",12)
         animate(drill,"rotate")
         pipe(f+"_Ore_Transfer_Chute",[(.85,.1,1.1),(1.3,.1,.9),(1.7,.1,.9)],.11,STEEL)
