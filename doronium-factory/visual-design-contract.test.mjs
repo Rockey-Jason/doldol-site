@@ -125,8 +125,8 @@ test("Phase 1 renderer uses a local studio environment and device-tiered shadow 
   assert.match(world, /THREE\.EquirectangularReflectionMapping/);
   assert.match(world, /scene\.environment=industrialEnvironmentTarget\.texture/);
   assert.match(world, /scene\.environmentIntensity=\.72/);
-  assert.match(world, /renderer\.toneMapping=THREE\.ACESFilmicToneMapping/);
-  assert.match(world, /renderer\.toneMappingExposure=1\.12/);
+  assert.match(world, /renderer\.toneMapping\s*=\s*THREE\.ACESFilmicToneMapping/);
+  assert.match(world, /renderer\.toneMappingExposure\s*=\s*1\.12/);
   assert.match(world, /sun\.shadow\.normalBias=\.035/);
   assert.match(world, /renderer\.shadowMap\.enabled=shadows/);
   assert.match(world, /const shadows=tier\.shadows&&deviceProfile\.highEndDevice/);
