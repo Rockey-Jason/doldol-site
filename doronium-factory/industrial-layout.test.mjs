@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS,
+  INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS,
   INDUSTRIAL_START_POSITION, INDUSTRIAL_CORE_PLOTS, INDUSTRIAL_CONVEYORS, createIndustrialState,
   normalizeIndustrialState, isIndustrialPlotInBounds, worldToIndustrialPlot, industrialPlotToWorld,
   industrialPlotCenterToWorld, isIndustrialPlotOwned, isIndustrialServiceRoadCell,
