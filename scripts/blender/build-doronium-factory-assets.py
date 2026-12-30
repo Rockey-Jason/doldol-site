@@ -39,8 +39,82 @@ TYPE_MAP = {
 FAMILIES = tuple(TYPE_MAP)
 MATS = {}
 ACTIVE = None
+TEXTURE_IMAGES = {}
 
-def mat(name, rgba, metal=0.0, rough=.5, emission=None, strength=0.0, transmission=0.0):
+def generated_surface_image(name, rgba, roughness, style, kind, size=128):
+    key=(name,style,kind,size)
+    if key in TEXTURE_IMAGES:
+        return TEXTURE_IMAGES[key]
+    pixels=[]
+    seed=sum(ord(char) for char in name)%997
+    def noise_at(px,py):
+        value=math.sin((px+seed*.37)*127.1+(py+seed*.19)*311.7)*43758.5453
+        return value-math.floor(value)
+    def height_at(px,py):
+        n=noise_at(px,py)
+        if style in ("steel","brass"):
+            return math.sin(py*1.7+n*.8)*.038+(n-.5)*.018
+        if style=="rubber":
+            return math.sin(px*math.tau/13+py*.12)*.055+(n-.5)*.026
+        if style=="paint":
+            return (n-.5)*.022+math.sin(px*.09+py*.05)*.007
+        if style=="ceramic":
+            return (n-.5)*.09+math.sin(px*.18)*.025
+        return (n-.5)*.04
+    for y in range(size):
+        for x in range(size):
+            n=noise_at(x,y)
+            h=height_at(x,y)
+            if style in ("steel","brass"):
+                grain=math.sin(y*1.65+n*.65)
+                factor=.88+n*.12+grain*.025
+            elif style=="rubber":
+                ridge=math.sin(x*math.tau/13+y*.12)
+                factor=.78+n*.12+ridge*.12
+            elif style=="paint":
+                factor=.93+n*.07+(.035 if n>.985 else 0)
+            elif style=="ceramic":
+                factor=.82+n*.18+math.sin(x*.11+y*.07)*.035
+            else:
+                factor=.86+n*.14+h*.45
+            if kind=="color":
+                pixels.extend((max(0,min(1,rgba[0]*factor)),max(0,min(1,rgba[1]*factor)),max(0,min(1,rgba[2]*factor)),1.0))
+            elif kind=="roughness":
+                rough=roughness+(n-.5)*.12+(h*.2)
+                pixels.extend((max(.04,min(1,rough)),)*3+(1.0,))
+            else:
+                dx=(height_at(x+1,y)-height_at(x-1,y))*2.0
+                dy=(height_at(x,y+1)-height_at(x,y-1))*2.0
+                nx,ny,nz=-dx,-dy,1.0
+                length=math.sqrt(nx*nx+ny*ny+nz*nz)
+                pixels.extend((nx/length*.5+.5,ny/length*.5+.5,nz/length*.5+.5,1.0))
+    image=bpy.data.images.new(name+" | "+kind,size,size,alpha=False,float_buffer=False)
+    image.pixels.foreach_set(pixels)
+    if kind!="color":
+        image.colorspace_settings.name="Non-Color"
+    image.pack()
+    TEXTURE_IMAGES[key]=image
+    return image
+
+def attach_pbr_surface_maps(material,rgba,roughness,style):
+    shader=material.node_tree.nodes.get("Principled BSDF")
+    nodes=material.node_tree.nodes
+    links=material.node_tree.links
+    color_image=generated_surface_image(material.name,rgba,roughness,style,"color")
+    rough_image=generated_surface_image(material.name,rgba,roughness,style,"roughness")
+    normal_image=generated_surface_image(material.name,rgba,roughness,style,"normal")
+    color_node=nodes.new("ShaderNodeTexImage");color_node.name=material.name+" | Albedo";color_node.image=color_image
+    rough_node=nodes.new("ShaderNodeTexImage");rough_node.name=material.name+" | Roughness";rough_node.image=rough_image
+    normal_node=nodes.new("ShaderNodeTexImage");normal_node.name=material.name+" | Normal";normal_node.image=normal_image
+    for node in (color_node,rough_node,normal_node):
+        node.interpolation="Linear";node.extension="REPEAT"
+    links.new(color_node.outputs["Color"],shader.inputs["Base Color"])
+    links.new(rough_node.outputs["Color"],shader.inputs["Roughness"])
+    normal_map=nodes.new("ShaderNodeNormalMap");normal_map.inputs["Strength"].default_value=.24 if style in ("steel","brass","rubber") else .14
+    links.new(normal_node.outputs["Color"],normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"],shader.inputs["Normal"])
+
+def mat(name, rgba, metal=0.0, rough=.5, emission=None, strength=0.0, transmission=0.0, texture_style=None):
     if name in MATS: return MATS[name]
     m = bpy.data.materials.new(name)
     m.diffuse_color = (*rgba, 1)
@@ -54,19 +128,21 @@ def mat(name, rgba, metal=0.0, rough=.5, emission=None, strength=0.0, transmissi
         socket = p.inputs.get("Emission Color") or p.inputs.get("Emission")
         if socket: socket.default_value = (*emission, 1)
         if "Emission Strength" in p.inputs: p.inputs["Emission Strength"].default_value = strength
+    if texture_style:
+        attach_pbr_surface_maps(m,rgba,rough,texture_style)
     MATS[name] = m
     return m
 
-STEEL=mat("DF PBR Brushed Steel",(0.48,.57,.61),.86,.27)
-PAINT=mat("DF PBR Navy Enamel",(.025,.085,.125),.62,.31)
-DARK=mat("DF PBR Graphite",(.035,.047,.055),.32,.62)
-RUBBER=mat("DF PBR Conveyor Rubber",(.012,.019,.022),.02,.91)
-BRASS=mat("DF PBR Safety Brass",(.82,.49,.12),.78,.24)
+STEEL=mat("DF PBR Brushed Steel",(0.48,.57,.61),.86,.27,texture_style="steel")
+PAINT=mat("DF PBR Navy Enamel",(.025,.085,.125),.62,.31,texture_style="paint")
+DARK=mat("DF PBR Graphite",(.035,.047,.055),.32,.62,texture_style="graphite")
+RUBBER=mat("DF PBR Conveyor Rubber",(.012,.019,.022),.02,.91,texture_style="rubber")
+BRASS=mat("DF PBR Safety Brass",(.82,.49,.12),.78,.24,texture_style="brass")
 GLASS=mat("DF PBR Reinforced Glass",(.28,.66,.76),.1,.13,transmission=.7)
 CYAN=mat("DF PBR Doronium Cyan",(.02,.38,.56),.22,.2,(.015,.55,.9),2.8)
 RED=mat("DF PBR Furnace Orange",(.7,.055,.012),.12,.25,(1,.12,.018),2.2)
 GREEN=mat("DF PBR Status Green",(.025,.34,.19),.12,.28,(.02,.62,.27),1.2)
-CERAMIC=mat("DF PBR Refractory Ceramic",(.31,.35,.37),.08,.84)
+CERAMIC=mat("DF PBR Refractory Ceramic",(.31,.35,.37),.08,.84,texture_style="ceramic")
 CRYSTAL=mat("DF PBR Infinity Crystal",(.035,.42,.65),.08,.13,(.02,.42,.95),3.8,.18)
 WHITE=mat("DF PBR Marking White",(.82,.88,.86),.12,.38)
 
