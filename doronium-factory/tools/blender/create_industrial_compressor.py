@@ -9,7 +9,6 @@ It does not modify gameplay data or existing scene collections.
 import bpy
 import math
 import os
-from mathutils import Vector
 
 ROOT = os.path.abspath(os.environ.get("DORONIUM_ASSET_OUTPUT", os.path.join(os.path.dirname(__file__), "../../assets/models/machines")))
 os.makedirs(ROOT, exist_ok=True)
@@ -142,9 +141,6 @@ piston.location.z = 5.0
 for frame, z in ((1, 4.82), (16, 5.28), (31, 4.82)):
     piston.location.z = z
     piston.keyframe_insert(data_path="location", frame=frame, group="Compression stroke")
-for fc in piston.animation_data.action.fcurves:
-    for key in fc.keyframe_points:
-        key.interpolation = "SINE"
 
 # Pipework: suction, discharge, relief and a blue illuminated process loop.
 pipe("Intake manifold", [(-1.5, -1.3, 2.2), (-2.0, -1.3, 2.2), (-2.0, -1.3, 3.1), (-1.3, -1.3, 3.1)], .11, STEEL)
