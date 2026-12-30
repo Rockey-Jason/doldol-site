@@ -136,6 +136,7 @@ jobs:
         env:
           DORONIUM_BASE_URL: http://127.0.0.1:8765/doronium-factory/
           ARTIFACT_DIR: ../../test-artifacts
+          DORONIUM_EXPECT_FACTORY_GLB: "1"
         run: npm test
 
       - name: Upload Doronium Factory browser validation evidence
