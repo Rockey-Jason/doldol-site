@@ -390,7 +390,46 @@ export function createWorld3D(canvas, getState) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2;
+  renderer.toneMappingExposure = 1.12;
+  renderer.info.autoReset = true;
+
+  // A lightweight procedural studio environment gives metal, glass and painted
+  // surfaces readable reflections without requiring a remote HDR download.
+  function createIndustrialStudioEnvironment(){
+    const canvas=document.createElement("canvas");
+    canvas.width=512;canvas.height=256;
+    const ctx=canvas.getContext("2d");
+    const sky=ctx.createLinearGradient(0,0,0,256);
+    sky.addColorStop(0,"#9eb9c8");
+    sky.addColorStop(.38,"#dce7e8");
+    sky.addColorStop(.62,"#657b83");
+    sky.addColorStop(1,"#172832");
+    ctx.fillStyle=sky;ctx.fillRect(0,0,512,256);
+    // Broad ceiling panels create soft, legible highlights on machined metal.
+    for(let i=0;i<7;i++){
+      const x=24+i*74;
+      const panel=ctx.createLinearGradient(x,42,x+42,82);
+      panel.addColorStop(0,"rgba(255,255,244,.12)");
+      panel.addColorStop(.5,"rgba(255,255,238,.96)");
+      panel.addColorStop(1,"rgba(255,255,244,.16)");
+      ctx.fillStyle=panel;ctx.fillRect(x,42,42,40);
+    }
+    ctx.fillStyle="rgba(75,111,125,.62)";
+    for(let i=0;i<5;i++)ctx.fillRect(i*116+12,142,78,8);
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.mapping=THREE.EquirectangularReflectionMapping;
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.generateMipmaps=true;
+    texture.minFilter=THREE.LinearMipmapLinearFilter;
+    const generator=new THREE.PMREMGenerator(renderer);
+    generator.compileEquirectangularShader();
+    const target=generator.fromEquirectangular(texture);
+    texture.dispose();generator.dispose();
+    return target;
+  }
+  const industrialEnvironmentTarget=createIndustrialStudioEnvironment();
+  scene.environment=industrialEnvironmentTarget.texture;
+  scene.environmentIntensity=.72;
 
   const mapCamera = new THREE.OrthographicCamera(-1250,1250,1050,-1050,1,7000);
   const gameCamera = new THREE.PerspectiveCamera(74,1,.1,1450);
@@ -430,11 +469,11 @@ export function createWorld3D(canvas, getState) {
   const hoverFill = new THREE.Mesh(new THREE.BoxGeometry(30,1,30),hoverFillMaterial);
   const hoverEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(30,2,30)),hoverEdgeMaterial);
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
-  const ambient = new THREE.HemisphereLight(0xe7f5ff,0x8b9d91,2.05); scene.add(ambient);
-  const sun = new THREE.DirectionalLight(0xfff3dc,3.05);
-  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?1024:512,deviceProfile.highEndDevice?512:256);
+  const ambient = new THREE.HemisphereLight(0xe7f5ff,0x52636a,1.55); scene.add(ambient);
+  const sun = new THREE.DirectionalLight(0xfff3dc,2.65);
+  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?1536:768,deviceProfile.highEndDevice?1536:512);
   sun.shadow.camera.left=-1100; sun.shadow.camera.right=1100; sun.shadow.camera.top=1100; sun.shadow.camera.bottom=-1100;
-  sun.shadow.bias=-0.00018; scene.add(sun);
+  sun.shadow.camera.near=1;sun.shadow.camera.far=2600;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.035;sun.shadow.radius=2; scene.add(sun);
 
   function applyPerformanceTier(tier){
     if(!tier)return;
@@ -451,7 +490,7 @@ export function createWorld3D(canvas, getState) {
     scene.fog.density=tier.fogDensity;
   }
 
-  const fill = new THREE.DirectionalLight(0xdceeff,1.05); fill.position.set(520,320,-560); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xdceeff,.78); fill.position.set(520,320,-560); scene.add(fill);
   const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.24});
   const mats = {
     steel:mat(0xb9c5c8,0.76,0.34), dark:mat(0x556168,0.46,0.48), trim:mat(0xe1e8e9,0.64,0.3),
