@@ -1958,6 +1958,10 @@ export function createWorld3D(canvas, getState) {
           proceduralFallback.visible=false;
           anim.glbRoot=instance;
           anim.glbAnimatedParts=instance.userData.factoryAnimatedParts||[];
+          anim.glbAnimationMixer=instance.userData.factoryAnimationMixer||null;
+          anim.glbAnimationActions=instance.userData.factoryAnimationActions||[];
+          anim.glbAnimationPlaying=false;
+          anim.glbLastAnimationAt=0;
           factoryVisualAudit.machineGlbLoadedInstances++;
         }).catch(error=>{
           if(buildEpoch!==factoryBuildEpoch||g.parent!==machineRoot)return;
@@ -2027,7 +2031,7 @@ export function createWorld3D(canvas, getState) {
     const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
     const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
     const animationRangeSquared=animationRange*animationRange;
-    if(!inMine&&!state.paused)machineRoot.children.forEach(g=>{
+    if(!inMine)machineRoot.children.forEach(g=>{
       const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
       if(dx*dx+dz*dz>animationRangeSquared)return;
       const a=g.userData||{},b=a.stateRef;if(!b)return;
@@ -2044,7 +2048,7 @@ export function createWorld3D(canvas, getState) {
           lens.scale.set(1.02*scale,1.12*scale,.72*scale);
         }
       }
-      const running=presentation.operating;
+      const running=presentation.operating&&!state.paused;
       // Cargo movement is core factory feedback, so it updates on every rendered
       // frame. Only secondary machine decoration is reduced on weaker devices.
       if(animateDecorations){
@@ -2057,16 +2061,32 @@ export function createWorld3D(canvas, getState) {
           for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4+i)*.7;else m.rotation.y=t*.8+i;}
           for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3+i)*.12);}
         }
-        for(const part of a.glbAnimatedParts||[]){
-          const object=part.object,role=part.role||"";
-          if(/rotor|roller|shaft|reel|drill|ring/.test(role)){
-            object.rotation.y=part.baseRotation.y+(running?t*1.45:0);
-          }else if(role.includes("gauge_needle")){
-            object.rotation.z=part.baseRotation.z+(running?Math.sin(t*1.7)*.24:0);
-          }else if(/piston|shutter|press|platform|crystal_core/.test(role)){
-            object.position.y=part.basePosition.y+(running?Math.sin(t*3.8)*.18:0);
-          }else{
-            object.rotation.y=part.baseRotation.y+(running?Math.sin(t*1.2)*.12:0);
+        if(a.glbAnimationMixer&&a.glbAnimationActions?.length){
+          const delta=a.glbLastAnimationAt?Math.max(0,Math.min(.1,(now-a.glbLastAnimationAt)/1000)):1/60;
+          a.glbLastAnimationAt=now;
+          if(running){
+            if(!a.glbAnimationPlaying){
+              for(const action of a.glbAnimationActions)action.reset().play();
+              a.glbAnimationPlaying=true;
+            }
+            a.glbAnimationMixer.update(delta);
+          }else if(a.glbAnimationPlaying){
+            for(const action of a.glbAnimationActions)action.stop();
+            a.glbAnimationMixer.setTime(0);
+            a.glbAnimationPlaying=false;
+          }
+        }else{
+          for(const part of a.glbAnimatedParts||[]){
+            const object=part.object,role=part.role||"";
+            if(/rotor|roller|shaft|reel|drill|ring/.test(role)){
+              object.rotation.y=part.baseRotation.y+(running?t*1.45:0);
+            }else if(role.includes("gauge_needle")){
+              object.rotation.z=part.baseRotation.z+(running?Math.sin(t*1.7)*.24:0);
+            }else if(/piston|shutter|press|platform|crystal_core/.test(role)){
+              object.position.y=part.basePosition.y+(running?Math.sin(t*3.8)*.18:0);
+            }else{
+              object.rotation.y=part.baseRotation.y+(running?Math.sin(t*1.2)*.12:0);
+            }
           }
         }
         if(a.orb){const p=running?1+Math.sin(t*2.2)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*p,v.y*p,v.z*p);}
