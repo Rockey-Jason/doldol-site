@@ -1,8 +1,8 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=47";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=48";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=3";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
-import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_START_POSITION, isIndustrialCellInsideEstate, isIndustrialServiceRoadCell, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=4";
+import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_START_POSITION, INDUSTRIAL_OUTDOOR_SITES, relocateIndustrialOutdoorSupplierNodes, isIndustrialCellInsideEstate, isIndustrialServiceRoadCell, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=5";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
 import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
@@ -551,16 +551,16 @@ function makeWorld(seed=827142){
  const put=(x,z,type,amount=1,extra={})=>{nodes[x+","+z]={type,amount,max:amount,cooldown:0,seed:(worldSeed^Math.imul(x+1,73856093)^Math.imul(z+1,19349663))>>>0,...extra};};
  // Fixed industrial estate: the old free-form wilderness is no longer generated.
  // New estates start inside six contiguous south-edge parcels beside the main gate.
- put(48,80,"wildDori",1,{hostile:false,roamSeed:.3,attackCooldown:0,producerId:"dori"});
- put(56,80,"meatTree",999999,{producerId:"meatTree",meatDrops:[],meatDropCounter:0,nextMeatDropAt:8*3600+MEAT_TREE_INITIAL_DROP_DELAY_SECONDS});
- put(72,80,"salesShop",1);
- put(80,80,"mineEntrance",1);
- put(88,80,"harbor",1);
+ put(INDUSTRIAL_OUTDOOR_SITES.dori.x,INDUSTRIAL_OUTDOOR_SITES.dori.z,"wildDori",1,{hostile:false,roamSeed:.3,attackCooldown:0,producerId:"dori"});
+ put(INDUSTRIAL_OUTDOOR_SITES.meatTree.x,INDUSTRIAL_OUTDOOR_SITES.meatTree.z,"meatTree",999999,{producerId:"meatTree",meatDrops:[],meatDropCounter:0,nextMeatDropAt:8*3600+MEAT_TREE_INITIAL_DROP_DELAY_SECONDS});
+ put(INDUSTRIAL_OUTDOOR_SITES.salesShop.x,INDUSTRIAL_OUTDOOR_SITES.salesShop.z,"salesShop",1);
+ put(INDUSTRIAL_OUTDOOR_SITES.mineEntrance.x,INDUSTRIAL_OUTDOOR_SITES.mineEntrance.z,"mineEntrance",1);
+ put(INDUSTRIAL_OUTDOOR_SITES.harbor.x,INDUSTRIAL_OUTDOOR_SITES.harbor.z,"harbor",1);
  return {nodes,sites:{},mineDeposits:makeMineDeposits(worldSeed)};
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,mainCampaignVersion:2,firstEnchantedIngredientCollected:false,mainCampaignCompleted:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),pallets:[],blueprints:[],selectedBlueprintID:null,money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:{"48,80":true,"56,80":true,"72,80":true,"80,80":true,"88,80":true},research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,mainCampaignVersion:2,firstEnchantedIngredientCollected:false,mainCampaignCompleted:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),pallets:[],blueprints:[],selectedBlueprintID:null,money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:Object.fromEntries(Object.values(INDUSTRIAL_OUTDOOR_SITES).map(({x,z})=>[x+","+z,true])),research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -3224,6 +3224,8 @@ function renderQuickObjectives(){
 function renderAll(){renderHud();renderBuildList();renderFactory();renderInventory();if(activePanel==="catalog")renderCatalog();renderResearch();renderMissions();renderQuickObjectives();drawWorld()}
 function hydrateState(input){markSceneDirty();const incoming=input&&typeof input==="object"?input:{},base=freshState(incoming.seed),industrialWorldMigration=![1,2].includes(Number(incoming.industrial?.version||0)),migrate=Number(incoming.worldVersion||0)<3,expandSurface=Number(incoming.worldVersion||0)<5,expandMine=Number(incoming.worldVersion||0)<WORLD_GENERATION_VERSION;
  S={...base,...incoming,worldVersion:WORLD_GENERATION_VERSION,seed:(Number(incoming.seed??base.seed)>>>0)||base.seed,player:industrialWorldMigration?{...base.player}:{...base.player,...incoming.player},industrialWorldEnabled:true,pallets:Array.isArray(incoming.pallets)?incoming.pallets:[],blueprints:Array.isArray(incoming.blueprints)?incoming.blueprints:[],selectedBlueprintID:typeof incoming.selectedBlueprintID==="string"?incoming.selectedBlueprintID:null,industrial:normalizeIndustrialState(incoming.industrial),inventory:{...base.inventory,...incoming.inventory},meta:{...incoming.meta},tools:{pickaxe:true},activeTool:"pickaxe",campaign:{...base.campaign,...incoming.campaign},flattened:industrialWorldMigration?{}:{...incoming.flattened},foundation:industrialWorldMigration?{}:{...incoming.foundation},mineDeposits:expandMine?{...base.mineDeposits,...(incoming.mineDeposits&&typeof incoming.mineDeposits==="object"?incoming.mineDeposits:{})}:(incoming.mineDeposits&&Object.keys(incoming.mineDeposits).length?incoming.mineDeposits:base.mineDeposits),buildings:industrialWorldMigration?[]:(Array.isArray(incoming.buildings)?incoming.buildings:[]),nodes:industrialWorldMigration?base.nodes:(migrate?base.nodes:(expandSurface?{...base.nodes,...(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:{})}:(incoming.nodes&&typeof incoming.nodes==="object"?incoming.nodes:base.nodes))),sites:{},mineElevatorBuffers:incoming.mineElevatorBuffers&&typeof incoming.mineElevatorBuffers==="object"?incoming.mineElevatorBuffers:{},seen:industrialWorldMigration?{...base.seen}:(incoming.seen||{}),research:Array.isArray(incoming.research)?incoming.research:[],stats:{...base.stats,...incoming.stats,gathered:{...base.stats.gathered,...incoming.stats?.gathered},built:{...base.stats.built,...incoming.stats?.built},produced:{...base.stats.produced,...incoming.stats?.produced}},deliveryClaims:Array.isArray(incoming.deliveryClaims)?incoming.deliveryClaims:[],deliveryLedger:Array.isArray(incoming.deliveryLedger)?incoming.deliveryLedger:[],settings:{...base.settings,...incoming.settings},skills:normalizeSkillState(incoming.skills),legacyFactoryArchive:incoming.legacyFactoryArchive||(industrialWorldMigration?{migratedAt:nowISO(),legacyBuildingCount:Array.isArray(incoming.buildings)?incoming.buildings.length:0,legacyWorldVersion:Number(incoming.worldVersion)||0}:null)};
+ const outdoorRelocation=relocateIndustrialOutdoorSupplierNodes(S.nodes,S.seen);
+ if(outdoorRelocation.changed){markSceneDirty();markVisibilityDirty();markDirty();}
  migrateMainCampaignProgress(S,incoming);
  if(!incoming.runtime)S.runtime=createRuntimeState();
  ensureItemStacks(S);ensureCustodyLedger(S.runtime);ensureWarehouseStorageState(S);const meatTreeMigration=ensureMeatTreeProductionState(S.nodes,S.seconds);if(meatTreeMigration.changed)markDirty();
@@ -3481,8 +3483,8 @@ if(E2E_MODE){
       const beforeOut=playerMotion.z;
       const afterOut=this.move3DKeys("w",1.25);
       const outward=afterOut.z>beforeOut+.5;
-      const outsideWallBlocked=!isAdventureCellFree(90,84,false);
-      const serviceRoadEndBlocked=!isAdventureCellFree(68,102,false);
+      const outsideWallBlocked=isIndustrialMovementBlocked(S.industrial,90,83,90,84);
+      const serviceRoadEndBlocked=!isAdventureCellFree(68,110,false);
       playerMotion={...playerMotion,x:68,z:84,yaw:0,path:[],moving:false};
       S.player.x=68;S.player.y=84;S.player.yaw=0;
       const beforeIn=playerMotion.z;
@@ -3634,15 +3636,16 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,originalPicker=world3d.pickTarget;
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
-    playerMotion={...playerMotion,x:56,z:80,y:0,path:[],moving:false};
-    const tree=S.nodes["56,80"],scheduled=tree.nextMeatDropAt;
+    const site=INDUSTRIAL_OUTDOOR_SITES.meatTree,siteKey=surfaceKey(site.x,site.z);
+    playerMotion={...playerMotion,x:site.x,z:site.z,y:0,path:[],moving:false};
+    const tree=S.nodes[siteKey],scheduled=tree.nextMeatDropAt;
     const early=advanceMeatTreeProductionInGame(scheduled-1);
     S.seconds=scheduled;
     const produced=advanceMeatTreeProductionInGame(S.seconds);
     drawWorld();
     const visual=world3d.inspect(),drop=tree.meatDrops[0];
     const savedTree=JSON.parse(JSON.stringify(tree));
-    const persisted=!!findMeatDropById({"56,80":savedTree},drop?.id);
+    const persisted=!!findMeatDropById({[siteKey]:savedTree},drop?.id);
     world3d.pickTarget=()=>({kind:"meatDrop",dropId:drop.id});
     playerMotion.x=drop.x+8;playerMotion.z=drop.z;S.player.x=playerMotion.x;S.player.y=playerMotion.z;
     adventureKeys.add("e");performAdventureAction();adventureKeys.delete("e");
@@ -3655,7 +3658,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const secondSchedule=tree.nextMeatDropAt;
     S.seconds=secondSchedule;
     const automatedSpawn=advanceMeatTreeProductionInGame(S.seconds);
-    const farm={uid:"E2E-DORI-HARVESTER",type:"doriFarm",x:56,y:80,progress:0,condition:100,status:"IDLE",input:{},output:null};
+    const farm={uid:"E2E-DORI-HARVESTER",type:"doriFarm",x:site.x,y:site.z,progress:0,condition:100,status:"IDLE",input:{},output:null};
     tickBuilding(farm,.1,{ratio:1});
     const automaticOutput=farm.output?.id==="doriMeat"&&farm.output?.qty===1;
     const automaticDropRemoved=!tree.meatDrops.some(item=>item.id===automatedSpawn.spawned[0]?.drop.id);
@@ -3669,21 +3672,21 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previousHud={hidden:root.hidden,style:root.getAttribute("style"),className:root.className,html:root.innerHTML};
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);
-    const tree=S.nodes["56,80"];
+    const site=INDUSTRIAL_OUTDOOR_SITES.meatTree,treeKey=surfaceKey(site.x,site.z),tree=S.nodes[treeKey];
     tree.meatDropCounter=1;
     tree.meatDrops=[
-     {id:"E2E-MEAT-1",itemID:"doriMeat",qty:1,x:56,z:80,createdAt:S.seconds,quality:90,purity:90,synthetic:false},
-     {id:"E2E-MEAT-2",itemID:"doriMeat",qty:1,x:56,z:80,createdAt:S.seconds,quality:90,purity:90,synthetic:false}
+     {id:"E2E-MEAT-1",itemID:"doriMeat",qty:1,x:site.x,z:site.z,createdAt:S.seconds,quality:90,purity:90,synthetic:false},
+     {id:"E2E-MEAT-2",itemID:"doriMeat",qty:1,x:site.x,z:site.z,createdAt:S.seconds,quality:90,purity:90,synthetic:false}
     ];
     tree.nextMeatDropAt=S.seconds+30;
     let projectedAnchor=null;
-    world3d.pickTarget=()=>({kind:"resource",type:"meatTree",x:56,z:80,distance:12});
+    world3d.pickTarget=()=>({kind:"resource",type:"meatTree",x:site.x,z:site.z,distance:12});
     world3d.projectWorldPoint=(x,y,z)=>{projectedAnchor={x,y,z};return {x:123,y:145};};
     updateAdventureHud();
     const aimedVisible=!root.hidden&&root.style.left==="123px"&&root.style.top==="145px";
     const countText=$("meat-tree-status-count").textContent;
     const timerText=$("meat-tree-status-next").textContent;
-    world3d.pickTarget=()=>({kind:"resource",type:"wood",x:48,z:80,distance:12});
+    world3d.pickTarget=()=>({kind:"resource",type:"wood",x:site.x,z:site.z,distance:12});
     updateAdventureHud();
     const hiddenForOtherTarget=root.hidden;
     return {aimedVisible,hiddenForOtherTarget,countText,timerText,projectedAnchor};
@@ -3700,12 +3703,13 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.activeTool="pickaxe";
-    playerMotion={...playerMotion,x:56,z:80,path:[],moving:false};
+    const doriSite=INDUSTRIAL_OUTDOOR_SITES.dori,treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
+    playerMotion={...playerMotion,x:treeSite.x,z:treeSite.z,path:[],moving:false};
     const waterBefore=itemCount("water");
-    const doriNode=S.nodes["48,80"],treeNode=S.nodes["56,80"];
-    harvestNode(48,80,doriNode);harvestNode(56,80,treeNode);
+    const doriNode=S.nodes[surfaceKey(doriSite.x,doriSite.z)],treeNode=S.nodes[surfaceKey(treeSite.x,treeSite.z)];
+    harvestNode(doriSite.x,doriSite.z,doriNode);harvestNode(treeSite.x,treeSite.z,treeNode);
     const firstFur=itemCount("doriFur"),meatBeforeSpawn=itemCount("doriMeat");
-    harvestNode(48,80,doriNode);
+    harvestNode(doriSite.x,doriSite.z,doriNode);
     const repeatDoriBlocked=itemCount("doriFur")===firstFur;
     S.seconds=treeNode.nextMeatDropAt;
     const produced=advanceMeatTreeProductionInGame(S.seconds);
@@ -3714,7 +3718,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const dropID=treeNode.meatDrops[0]?.id||null;
     const collected=dropID?collectMeatDrop(dropID):false;
     const firstMeat=itemCount("doriMeat");
-    harvestNode(56,80,treeNode);
+    harvestNode(treeSite.x,treeSite.z,treeNode);
     return {doriFur:firstFur,doriMeat:firstMeat,meatBeforeSpawn,spawned:produced.count,pickupMeshCount,collected,repeatDoriBlocked,repeatTreeBlocked:itemCount("doriMeat")===firstMeat,furSynthetic:synthetic(S,"doriFur"),meatSynthetic:synthetic(S,"doriMeat"),waterBefore,waterAfter:itemCount("water"),doriCooldown:S.industrial.producers.dori.cooldownUntil,meatCooldown:Math.max(0,treeNode.nextMeatDropAt-S.seconds)};
    }finally{S=previous;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
@@ -3722,10 +3726,11 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const previous=S,previousSelected=selectedBuilding,previousBuild=selectedBuild,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
    try{
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
-    playerMotion={...playerMotion,x:48,z:80,y:0,path:[],moving:false};
-    const dori=S.nodes["48,80"],tree=S.nodes["56,80"];
-    if(dori?.type!=="wildDori"||tree?.type!=="meatTree")throw new Error("Starter Dori source nodes are missing");
-    harvestNode(48,80,dori);
+    const doriSite=INDUSTRIAL_OUTDOOR_SITES.dori,treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
+    playerMotion={...playerMotion,x:doriSite.x,z:doriSite.z,y:0,path:[],moving:false};
+    const dori=S.nodes[surfaceKey(doriSite.x,doriSite.z)],tree=S.nodes[surfaceKey(treeSite.x,treeSite.z)];
+    if(dori?.type!=="wildDori"||tree?.type!=="meatTree")throw new Error("Starter outdoor Dori source nodes are missing");
+    harvestNode(doriSite.x,doriSite.z,dori);
     S.seconds=Number(tree.nextMeatDropAt)||S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS;
     const spawn=advanceMeatTreeProductionInGame(S.seconds);
     const drop=tree.meatDrops?.[0];
@@ -3880,7 +3885,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     addItem("machine_wood_bridge",1,{quality:100,purity:100,synthetic:false},false);markSceneDirty();
     const bridgePlaced=placeBuilding("catalog_wood_bridge",54,38),bridgeWalkable=isWalkable(54,38);
     const retiredForestCareActions=typeof useTreeGrowthItem==="undefined"&&typeof updateTreeGrowth==="undefined"&&!Object.keys(S.inventory).some(id=>["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id))&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].some(id=>RESOURCE[id]);
-    const meatTree=S.nodes["56,80"];
+    const meatTree=S.nodes[surfaceKey(INDUSTRIAL_OUTDOOR_SITES.meatTree.x,INDUSTRIAL_OUTDOOR_SITES.meatTree.z)];
     const meat=harvestIndustrialProducer(S.industrial,"meatTree",100);
     const meatTreeInteraction=meat.ok&&meat.item.id==="doriMeat"&&meat.item.synthetic===false&&meatTree.type==="meatTree";
     S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);
@@ -4010,9 +4015,10 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const moneyBefore=S.money,soldBefore=S.stats.sold;sellItems();
    const moneyAfterSale=S.money,soldAfterSale=S.stats.sold;
    S.player.layer="surface";S.activeTool="pickaxe";
-   const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(56,80)]=tree;
+   const treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
+   const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(treeSite.x,treeSite.z)]=tree;
    S.seconds=tree.nextMeatDropAt;advanceMeatTreeProductionInGame(S.seconds);
-   const farm={uid:"test-dori-farm",type:"doriFarm",x:56,y:80,progress:0,condition:100,status:"IDLE",output:null};tickBuilding(farm,1,{ratio:1});
+   const farm={uid:"test-dori-farm",type:"doriFarm",x:treeSite.x,y:treeSite.z,progress:0,condition:100,status:"IDLE",output:null};tickBuilding(farm,1,{ratio:1});
    S.nodes={};S.money=10000;S.research.push("logistics");
     const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");

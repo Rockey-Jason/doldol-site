@@ -1,7 +1,7 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
 import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
-import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=4";
+import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_OUTDOOR_YARD, INDUSTRIAL_OUTDOOR_SITES, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=5";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=3";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
 import { createPremiumEngineerModel, createPremiumDoriModel, createPremiumMeatTreeModel, createPremiumResourceItemModel, enhancePremiumMachineModel } from "./premium-asset-models.js?v=2";
@@ -1291,6 +1291,91 @@ export function createWorld3D(canvas, getState) {
     });
   }
 
+
+  function buildOutdoorSupplierYard(ox,oz,plotTiles,tileMeters){
+    const sites=INDUSTRIAL_OUTDOOR_SITES,estateTiles=INDUSTRIAL_ESTATE_TILE_SIZE;
+    const minX=ox+INDUSTRIAL_OUTDOOR_YARD.minXOffset;
+    const maxX=ox+estateTiles+INDUSTRIAL_OUTDOOR_YARD.maxXOffset;
+    const minZ=oz+estateTiles+.5,maxZ=oz+estateTiles+INDUSTRIAL_OUTDOOR_YARD.depth+.5;
+    const left=minX*tileMeters,right=maxX*tileMeters,north=minZ*tileMeters,south=maxZ*tileMeters;
+    const centerX=(left+right)/2,centerZ=(north+south)/2;
+    const asphalt=mat(0x718087,.12,.88),walkway=mat(0xc8d2d1,.18,.82);
+    const yellow=mat(0xe4b83c,.16,.68),white=mat(0xe8efeb,.08,.78);
+    const garden=mat(0x86a77b,.02,.98),gardenEdge=mat(0x516d58,.08,.94);
+    const concrete=mat(0xb8c4c5,.22,.78),dockDeck=mat(0x806f52,.34,.74);
+    const signFrame=mat(0x213c4e,.72,.34),signPost=mat(0x536a73,.68,.4);
+
+    // A paved external service apron runs beyond the south perimeter wall.
+    makeBox(worldRoot,centerX,-.24,centerZ,right-left,.48,south-north,asphalt,false);
+    // A wide pedestrian aisle and feeder paths make each outside point reachable.
+    const doriX=sites.dori.x*tileMeters,harborX=sites.harbor.x*tileMeters;
+    const approachZ=(sites.dori.z-3.1)*tileMeters;
+    makeBox(worldRoot,(doriX+harborX)/2,.08,approachZ,harborX-doriX+160,.16,8,walkway,false);
+    makeBox(worldRoot,(doriX+harborX)/2,.18,approachZ,(harborX-doriX+160)*.72,.08,.8,yellow,false);
+    for(const site of Object.values(sites)){
+      const x=site.x*tileMeters,z=site.z*tileMeters;
+      makeBox(worldRoot,x,.06,z-42,6,.12,92,walkway,false);
+      makeBox(worldRoot,x,.14,z-40,1.2,.08,70,white,false);
+    }
+
+    // Dori and the meat tree have distinct landscaped outdoor plots.
+    for(const site of [sites.dori,sites.meatTree]){
+      const x=site.x*tileMeters,z=site.z*tileMeters;
+      makeBox(worldRoot,x,.045,z,206,.09,198,garden,false);
+      for(const sx of [-105,105])for(const sz of [-96,96])makeCyl(worldRoot,x+sx,1.2,z+sz,1.8,2.4,gardenEdge,8);
+      makeBox(worldRoot,x,.13,z-98,190,.08,2.4,gardenEdge,false);
+      makeBox(worldRoot,x,.13,z+98,190,.08,2.4,gardenEdge,false);
+    }
+    // The shop, mine entrance and harbor each have a separate concrete work pad.
+    for(const site of [sites.salesShop,sites.mineEntrance,sites.harbor]){
+      const x=site.x*tileMeters,z=site.z*tileMeters;
+      makeBox(worldRoot,x,.06,z,150,.12,150,concrete,false);
+      for(const side of [-1,1])makeBox(worldRoot,x+side*69,.17,z,2.2,.08,132,yellow,false);
+    }
+
+    // The harbor is an outdoor waterfront with a short pier and shallow basin.
+    const harborXWorld=sites.harbor.x*tileMeters,harborZWorld=sites.harbor.z*tileMeters;
+    const waterMaterial=new THREE.MeshStandardMaterial({color:0x3d9fb5,metalness:.08,roughness:.24,transparent:true,opacity:.88});
+    const water=new THREE.Mesh(new THREE.PlaneGeometry(190,156),waterMaterial);
+    water.rotation.x=-Math.PI/2;water.position.set(harborXWorld+112,.035,harborZWorld+28);worldRoot.add(water);
+    makeBox(worldRoot,harborXWorld+70,.18,harborZWorld+25,112,.36,13,dockDeck,false);
+    for(const dx of [-44,44])makeCyl(worldRoot,harborXWorld+70+dx,2,harborZWorld+25,2.4,4,signPost,10);
+
+    const addSign=(site,title,subtitle,accent)=>{
+      const x=site.x*tileMeters,z=site.z*tileMeters,canvas=document.createElement("canvas");
+      canvas.width=512;canvas.height=224;
+      const ctx=canvas.getContext("2d");if(!ctx)return;
+      ctx.fillStyle="#10283a";ctx.fillRect(0,0,512,224);
+      ctx.strokeStyle="#d8b45d";ctx.lineWidth=9;ctx.strokeRect(10,10,492,204);
+      ctx.fillStyle="#8da8b8";ctx.fillRect(24,24,464,12);
+      ctx.fillStyle=accent;ctx.fillRect(24,38,8,142);
+      ctx.fillStyle="#eaf1f1";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.font='700 50px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';ctx.fillText(title,268,94,420);
+      ctx.fillStyle="#b8cbd2";ctx.font='600 23px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';ctx.fillText(subtitle,268,158,420);
+      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+      const board=new THREE.Mesh(new THREE.PlaneGeometry(78,34),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+      board.position.set(x,38,z-54);board.rotation.y=Math.PI;board.renderOrder=3;worldRoot.add(board);
+      for(const dx of [-34,34])makeCyl(worldRoot,x+dx,18,z-54,1.4,36,signPost,8);
+      makeBox(worldRoot,x,20,z-54,76,2.2,2.8,signFrame,false);
+    };
+    addSign(sites.dori,"돌이 원료 구역","DORI FUR · 털 채집","#79d7a6");
+    addSign(sites.meatTree,"돌이고기 재배 구역","BIO MATERIAL · 자동 생성","#a8d879");
+    addSign(sites.salesShop,"산업 판매소","MARKET · 자원 및 제품 판매","#e5c36b");
+    addSign(sites.mineEntrance,"광산 입구","MINE · 지하 광맥 채굴","#d6b46b");
+    addSign(sites.harbor,"항구 출하장","HARBOR · 포장 도로늄 출하","#67c9dd");
+
+    // Subtle yard lamps guide the approach without expensive animated geometry.
+    for(const site of Object.values(sites)){
+      const x=site.x*tileMeters,z=site.z*tileMeters;
+      for(const side of [-1,1]){
+        const lampX=x+side*74,lampZ=z-74;
+        makeCyl(worldRoot,lampX,12,lampZ,1.5,24,signPost,8);
+        makeBox(worldRoot,lampX,25,lampZ,8,2,8,yellow,false);
+        if(highEndDevice){const light=new THREE.PointLight(0xffe8b6,.26,72,2);light.position.set(lampX,25,lampZ);worldRoot.add(light);}
+      }
+    }
+  }
+
   function buildIndustrialEstate(state){
     const ox=Number(state.industrial?.origin?.x??INDUSTRIAL_ORIGIN.x),oz=Number(state.industrial?.origin?.z??INDUSTRIAL_ORIGIN.z);
     const size=INDUSTRIAL_GRID_SIZE,plotTiles=INDUSTRIAL_PLOT_TILE_SIZE,tileMeters=INDUSTRIAL_TILE_METERS;
@@ -1447,6 +1532,7 @@ export function createWorld3D(canvas, getState) {
     for(let z=south+18;z<=south+395;z+=44)roadPaint.push(gateX,.66,z,gateX,.66,z+18);
     const roadPaintGeometry=new THREE.BufferGeometry();roadPaintGeometry.setAttribute("position",new THREE.Float32BufferAttribute(roadPaint,3));
     worldRoot.add(new THREE.LineSegments(roadPaintGeometry,new THREE.LineBasicMaterial({color:0xf5cd47,transparent:true,opacity:.96})));
+    buildOutdoorSupplierYard(ox,oz,plotTiles,tileMeters);
 
     // Perimeter beacons and yard lamps are kept batched and device-aware.
     for(const [x,z] of [[west+8,north+8],[east-8,north+8],[west+8,south-8],[east-8,south-8]]){

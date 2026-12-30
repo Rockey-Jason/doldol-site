@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS,
+  INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS,
   INDUSTRIAL_START_POSITION, INDUSTRIAL_CORE_PLOTS, INDUSTRIAL_CONVEYORS, createIndustrialState,
   normalizeIndustrialState, isIndustrialPlotInBounds, worldToIndustrialPlot, industrialPlotToWorld,
   industrialPlotCenterToWorld, isIndustrialPlotOwned, isIndustrialServiceRoadCell,
   calculateIndustrialPlotPrice, purchaseIndustrialPlot, calculateIndustrialFloorPrice, purchaseIndustrialFloor,
   canBuildOnIndustrialPlot, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor,
-  harvestIndustrialProducer
+  harvestIndustrialProducer, INDUSTRIAL_OUTDOOR_SITES, INDUSTRIAL_OUTDOOR_YARD,
+  relocateIndustrialOutdoorSupplierNodes
 } from "./industrial-layout.js";
 
 test("industrial estate remains an 8x8 parcel grid, with each parcel expanded to 8x8 world tiles", () => {
@@ -84,6 +85,81 @@ test("plot walls stop movement into locked land and wall-to-wall traversal", () 
   assert.equal(isIndustrialMovementBlocked(state, 91, 80, 92, 80), true);
   assert.equal(isIndustrialMovementBlocked(state, 92, 80, 93, 80), true);
 });
+test("all five service sites are outside the wall and reachable through the outdoor yard", () => {
+  const state = createIndustrialState(), opened = toggleIndustrialDoor(state).state;
+  const maxZ = INDUSTRIAL_ORIGIN.z + INDUSTRIAL_GRID_SIZE * INDUSTRIAL_PLOT_TILE_SIZE - 1;
+  const yardMinX = INDUSTRIAL_ORIGIN.x + INDUSTRIAL_OUTDOOR_YARD.minXOffset;
+  const yardMaxXExclusive = INDUSTRIAL_ORIGIN.x + INDUSTRIAL_GRID_SIZE * INDUSTRIAL_PLOT_TILE_SIZE + INDUSTRIAL_OUTDOOR_YARD.maxXOffset;
+  for (const [name, site] of Object.entries(INDUSTRIAL_OUTDOOR_SITES)) {
+    assert.ok(site.z > maxZ, name + " must be outside the south wall");
+    assert.ok(site.z <= maxZ + INDUSTRIAL_OUTDOOR_YARD.depth, name + " must remain in the outdoor yard");
+    assert.ok(site.x >= yardMinX && site.x < yardMaxXExclusive, name + " must remain in the yard's horizontal bounds");
+    assert.equal(worldToIndustrialPlot(site.x, site.z), null, name + " is not a purchasable factory plot");
+    assert.equal(isIndustrialServiceRoadCell(opened, site.x, site.z), true);
+    assert.equal(canBuildOnIndustrialPlot(opened, site.x, site.z), false);
+    // Walk from the gate through the outdoor aisle to a neighbouring tile.
+    let current = { x: INDUSTRIAL_GATE.centerX, z: maxZ + 1 };
+    const target = { x: site.x, z: site.z - 1 };
+    const dx = site.x >= current.x ? 1 : -1;
+    while (current.x !== target.x) {
+      const next = { x: current.x + dx, z: current.z };
+      assert.equal(isIndustrialMovementBlocked(opened, current.x, current.z, next.x, next.z), false);
+      current = next;
+    }
+    while (current.z !== target.z) {
+      const next = { x: current.x, z: current.z + 1 };
+      assert.equal(isIndustrialMovementBlocked(opened, current.x, current.z, next.x, next.z), false);
+      current = next;
+    }
+  }
+  assert.equal(isIndustrialServiceRoadCell(opened, yardMinX - 1, maxZ + 4), false);
+  assert.equal(isIndustrialServiceRoadCell(opened, yardMaxXExclusive, maxZ + 4), false);
+  assert.equal(isIndustrialServiceRoadCell(opened, INDUSTRIAL_GATE.centerX, maxZ + INDUSTRIAL_OUTDOOR_YARD.depth + 1), false);
+});
+
+test("legacy suppliers relocate while all node and meat-drop data remain intact", () => {
+  const nodes = {
+    "48,80": { type: "wildDori", amount: 1, cooldown: 12, producerId: "dori", customField: "preserve" },
+    "56,80": { type: "meatTree", amount: 999999, meatDropCounter: 3, nextMeatDropAt: 901,
+      meatDrops: [{ id: "MEAT-1", x: 56.25, z: 80.5, qty: 2, quality: 97, purity: 96, synthetic: false }] },
+    "72,80": { type: "salesShop", amount: 1 },
+    "80,80": { type: "mineEntrance", amount: 1 },
+    "88,80": { type: "harbor", amount: 1 }
+  };
+  const seen = { "48,80": true, "56,80": true, "72,80": true, "80,80": true, "88,80": true };
+  const result = relocateIndustrialOutdoorSupplierNodes(nodes, seen);
+  assert.equal(result.changed, true);
+  assert.equal(result.moved.length, 5);
+  for (const [name, type] of [["dori","wildDori"],["meatTree","meatTree"],["salesShop","salesShop"],["mineEntrance","mineEntrance"],["harbor","harbor"]]) {
+    const site = INDUSTRIAL_OUTDOOR_SITES[name];
+    assert.equal(nodes[site.x + "," + site.z].type, type);
+    assert.equal(seen[site.x + "," + site.z], true);
+  }
+  assert.equal(nodes["48,80"], undefined);
+  const dori = nodes[INDUSTRIAL_OUTDOOR_SITES.dori.x + "," + INDUSTRIAL_OUTDOOR_SITES.dori.z];
+  assert.equal(dori.cooldown, 12);
+  assert.equal(dori.customField, "preserve");
+  const tree = nodes[INDUSTRIAL_OUTDOOR_SITES.meatTree.x + "," + INDUSTRIAL_OUTDOOR_SITES.meatTree.z];
+  assert.equal(tree.meatDropCounter, 3);
+  assert.equal(tree.nextMeatDropAt, 901);
+  assert.deepEqual(tree.meatDrops[0], { id: "MEAT-1", x: 52.25, z: 94.5, qty: 2, quality: 97, purity: 96, synthetic: false });
+  assert.equal(seen["48,80"], undefined);
+});
+
+test("legacy relocation is idempotent and never overwrites an unrelated destination node", () => {
+  const nodes = {
+    "48,80": { type: "wildDori", amount: 1 },
+    "43,94": { type: "unrelatedNode", amount: 9 },
+    "56,80": { type: "notMeatTree", amount: 1 }
+  };
+  const result = relocateIndustrialOutdoorSupplierNodes(nodes, { "48,80": true, "56,80": true });
+  assert.equal(result.changed, false);
+  assert.deepEqual(result.moved, []);
+  assert.equal(nodes["43,94"].type, "unrelatedNode");
+  assert.equal(nodes["48,80"].type, "wildDori");
+  assert.equal(nodes["56,80"].type, "notMeatTree");
+});
+
 test("south perimeter gate joins the six starter plots to a bidirectional service road", () => {
   const state = createIndustrialState();
   const from = { x: 68, z: 83 }, to = { x: 68, z: 84 };
@@ -96,7 +172,8 @@ test("south perimeter gate joins the six starter plots to a bidirectional servic
   assert.equal(isIndustrialMovementBlocked(opened.state, from.x, from.z, to.x, to.z), false);
   assert.equal(isIndustrialMovementBlocked(opened.state, to.x, to.z, from.x, from.z), false);
   assert.equal(isIndustrialServiceRoadCell(opened.state, 68, 84), true);
-  assert.equal(isIndustrialServiceRoadCell(opened.state, 78, 84), false);
+  assert.equal(isIndustrialServiceRoadCell(opened.state, 78, 84), true);
+  assert.equal(isIndustrialServiceRoadCell(opened.state, 43, 94), true);
   const closed = toggleIndustrialDoor(opened.state);
   assert.equal(closed.isOpen, false);
   assert.equal(isIndustrialMovementBlocked(closed.state, 68, 83, 68, 84), true);
