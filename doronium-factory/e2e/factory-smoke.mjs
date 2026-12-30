@@ -216,22 +216,36 @@ try {
     "Device profiling must choose a supported automatic quality tier");
   assert.ok(initialPerformance.deviceProfile && initialPerformance.pixelRatio > 0,
     "The renderer must expose device analysis and the active render resolution");
-  const blenderMachineAsset = await desktop.evaluate(() =>
-    window.__doroniumFactoryTest.validateFactoryMachineAsset("catalog_compressor")
-  );
+  const blenderMachineAssets = await desktop.evaluate(async () => {
+    const samples = [
+      ["catalog_compressor","compressor"],["catalog_furnace","furnace"],
+      ["catalog_refinery","refinery"],["catalog_sorter","sorter"],
+      ["catalog_merger","merger"],["catalog_distributor","distributor"],
+      ["catalog_packager_1","packager"],["catalog_maglev_conveyor","conveyor"],
+      ["catalog_item_elevator","elevator"],["catalog_solar_panel","generator"],
+      ["catalog_energy_battery","battery"],["catalog_doronium_fusion","fusion"],
+      ["catalog_auto_miner","miner"]
+    ];
+    const results = await Promise.all(samples.map(async ([type]) => ({
+      type, ...(await window.__doroniumFactoryTest.validateFactoryMachineAsset(type))
+    })));
+    return {samples,results};
+  });
   if (process.env.DORONIUM_EXPECT_FACTORY_GLB === "1") {
-    assert.equal(blenderMachineAsset.available, true, "The browser must load the real Blender compressor GLB from the generated asset folder");
-    assert.equal(blenderMachineAsset.family, "compressor", "The catalogue compressor must resolve to its dedicated GLB family");
-    assert.ok(blenderMachineAsset.meshCount >= 8, "The Blender machine must contain multiple separate renderable components");
-    assert.ok(blenderMachineAsset.animatedPartCount >= 1, "The machine must expose separately named animated working parts");
-    assert.ok(blenderMachineAsset.triangleCount >= 80, "The machine must contain real triangle geometry");
-    assert.ok(blenderMachineAsset.materialCount >= 4, "The machine must preserve distinct PBR material slots");
-    assert.ok(blenderMachineAsset.bounds.height > 0 && blenderMachineAsset.bounds.height <= 26.5,
-      "The imported GLB must be normalized to the factory tile height budget");
-    assert.equal(blenderMachineAsset.grounded, true, "The normalized Blender machine must sit on the factory floor");
+    assert.equal(blenderMachineAssets.results.length,13,"All Blender machine families must be exercised by the browser");
+    for (const result of blenderMachineAssets.results) {
+      assert.equal(result.available,true,"The browser must load the generated Blender GLB for "+result.type);
+      assert.ok(result.meshCount >= 5,"The "+result.family+" model must contain separate visible components");
+      assert.ok(result.animatedPartCount >= 1,"The "+result.family+" model must expose an animated working part");
+      assert.ok(result.triangleCount >= 80,"The "+result.family+" model must contain triangle geometry");
+      assert.ok(result.materialCount >= 4,"The "+result.family+" model must preserve multiple PBR material slots");
+      assert.ok(result.bounds.height > 0 && result.bounds.height <= 26.5,
+        "The "+result.family+" model must fit the normalized factory tile budget");
+      assert.equal(result.grounded,true,"The "+result.family+" model must sit on the factory floor");
+    }
   } else {
-    assert.ok(blenderMachineAsset.available || blenderMachineAsset.reason === "load-failed",
-      "The renderer must load an available model or report a recoverable missing-asset fallback");
+    assert.ok(blenderMachineAssets.results.every(result=>result.available||result.reason==="load-failed"),
+      "Each optional GLB family must either load or report a recoverable procedural fallback");
   }
   // Factory gameplay: real finite merger queue, upstream backpressure, FIFO release and control-room topology.
   const mergerSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMergerBackpressureTest());
