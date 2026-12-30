@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#061321">
 <meta name="description" content="8×8 대형 공장 부지를 확장하고, 벽과 상호작용 가능한 정문이 있는 3D 도로늄 자동화 공장을 운영하세요.">
 <title>도로늄 공장 | 3D 산업 건설 시뮬레이션 - 돌이사이트</title>
@@ -11,7 +12,7 @@
 <link rel="stylesheet" href="./story-cinematic-3d.css?v=1">
 <link rel="stylesheet" href="./industrial-visual-upgrade.css?v=5">
 <link rel="stylesheet" href="./meat-tree-production.css?v=2">
-<link rel="stylesheet" href="./mobile-ux.css?v=2">
+<link rel="stylesheet" href="./mobile-ux.css?v=3">
 
 <!-- Search engine metadata -->
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -97,7 +98,13 @@
               <button type="button" id="cargo-rotate-button" title="화물 상자 90도 회전 (R)" aria-label="화물 상자 90도 회전">↻ <span>회전</span></button>
             </div>
           </div>
-          <div class="move-pad" aria-label="캐릭터 이동"><button type="button" data-move="0,-1" aria-label="앞으로">▲</button><div><button type="button" data-move="-1,0" aria-label="왼쪽">◀</button><button type="button" data-move="0,1" aria-label="뒤로">▼</button><button type="button" data-move="1,0" aria-label="오른쪽">▶</button></div></div>
+          <div class="move-pad virtual-joystick" id="mobile-joystick" role="group" aria-label="이동 조이스틱" data-moving="false">
+            <div class="joystick-base" id="move-stick-base" aria-label="방향과 이동 속도 조절">
+              <span class="joystick-ring" aria-hidden="true"></span>
+              <span class="joystick-thumb" id="move-stick-thumb" aria-hidden="true"></span>
+            </div>
+            <span class="joystick-label" aria-hidden="true">이동</span>
+          </div>
         </div><div class="world-help" id="world-help"><b>조작</b><span>WASD 이동</span><span>좌클릭 드래그 이동 · 우클릭/Shift 회전</span><span>휠 확대/축소</span><span>구매한 부지에 설비 배치</span></div>
         <div class="map-controls"><button id="map-toggle" class="map-control">지도</button><button id="help-toggle" class="map-control">공장 조작 도움말</button></div>
       </div>
@@ -237,6 +244,6 @@
   </div>
 </section>
 <div class="toast-stack" id="toast-stack"></div><div class="modal-overlay" id="modal-overlay"><div class="modal-card" id="modal-card"></div></div>
-<script type="module" src="./factory.js?v=140"></script>
+<script type="module" src="./factory.js?v=141"></script>
 <script src="../js/dori-text-scale.js?v=20261125-text-scale-2"></script>
 </body></html>
