@@ -530,7 +530,7 @@ function closeControlPanel(){
  $("control-column")?.classList.remove("panel-open");
  $("game-menu-toggle")?.classList.remove("active");
  $("game-menu-toggle")?.focus({preventScroll:true});
-})}
+}
 let fullscreenRequestPending=false;
 function isCoarsePointer(){return window.matchMedia?.("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0);}
 function syncMobileLandscapeGate(){
