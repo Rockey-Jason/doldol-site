@@ -2161,12 +2161,34 @@ export function createWorld3D(canvas, getState) {
     });
     const bounds=new THREE.Box3().setFromObject(model),size=new THREE.Vector3();
     bounds.getSize(size);
+    const animatedParts=model.userData.factoryAnimatedParts||[];
+    const animationMixer=model.userData.factoryAnimationMixer;
+    const animationActions=model.userData.factoryAnimationActions||[];
+    let nativeAnimationMoves=false;
+    if(animationMixer&&animationActions.length&&animatedParts.length){
+      const before=animatedParts.map(part=>({
+        position:part.object.position.clone(),
+        quaternion:part.object.quaternion.clone(),
+        scale:part.object.scale.clone()
+      }));
+      animationActions[0].reset().play();
+      animationMixer.update(.12);
+      nativeAnimationMoves=animatedParts.some((part,index)=>
+        before[index].position.distanceTo(part.object.position)>.0001||
+        before[index].quaternion.angleTo(part.object.quaternion)>.0001||
+        before[index].scale.distanceTo(part.object.scale)>.0001
+      );
+      animationActions.forEach(action=>action.stop());
+      animationMixer.setTime(0);
+    }
     return {
       available:true,family,meshCount,triangleCount,materialCount:materials.size,
-      animatedPartCount:model.userData.factoryAnimatedParts?.length||0,
+      animatedPartCount:animatedParts.length,
       animationClipCount:model.userData.factoryAnimationClipCount||0,
       animationTrackCount:model.userData.factoryAnimationTrackCount||0,
-      animationMixerAvailable:!!model.userData.factoryAnimationMixer,
+      animationActionCount:animationActions.length,
+      animationMixerAvailable:!!animationMixer,
+      nativeAnimationMoves,
       bounds:{width:Number(size.x.toFixed(3)),height:Number(size.y.toFixed(3)),depth:Number(size.z.toFixed(3))},
       grounded:Math.abs(bounds.min.y)<.08
     };
