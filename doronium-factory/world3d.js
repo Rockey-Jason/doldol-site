@@ -4,6 +4,7 @@ import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGover
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_OUTDOOR_YARD, INDUSTRIAL_OUTDOOR_SITES, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=5";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=3";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
+import { createFactoryMachineAssetLoader } from "./factory-machine-glb-runtime.js?v=1";
 import { createPremiumEngineerModel, createPremiumDoriModel, createPremiumMeatTreeModel, createPremiumResourceItemModel, enhancePremiumMachineModel } from "./premium-asset-models.js?v=2";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
@@ -386,6 +387,9 @@ export function createWorld3D(canvas, getState) {
   currentTierConfig=performanceGovernor.currentTier();
   currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
   renderer.setPixelRatio(currentPixelRatio);
+  let factoryMachineAssetLoader=null;
+  try{factoryMachineAssetLoader=createFactoryMachineAssetLoader(THREE);}
+  catch(error){console.warn("Factory machine GLB runtime unavailable; procedural models remain active.",error);}
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -434,7 +438,7 @@ export function createWorld3D(canvas, getState) {
   const sun = new THREE.DirectionalLight(0xfff3dc,3.05);
   sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?1024:512,deviceProfile.highEndDevice?512:256);
   sun.shadow.camera.left=-1100; sun.shadow.camera.right=1100; sun.shadow.camera.top=1100; sun.shadow.camera.bottom=-1100;
-  sun.shadow.bias=-0.00018; scene.add(sun);
+  sun.shadow.bias=-0.00018;sun.shadow.normalBias=.024;sun.shadow.radius=3.2;scene.add(sun);
 
   function applyPerformanceTier(tier){
     if(!tier)return;
@@ -558,7 +562,7 @@ export function createWorld3D(canvas, getState) {
   const doriCrystalGeometry=crystalGeometry("doronium_normal");
   sharedMaterials.add(waterMaterial);sharedMaterials.add(rippleMaterial);sharedMaterials.add(nodeHitMaterial);
   sharedGeometry.add(waterBlockGeometry,rippleGeometry,nodeHitGeometry,treeTrunkGeometry,woodCrownLowerGeometry,woodCrownMidGeometry,woodCrownTopGeometry,doriCrystalGeometry);
-  function disposeObject(root){root.traverse(child=>{if(child.geometry&&!sharedGeometry.has(child.geometry))child.geometry.dispose();if(child.material){const list=Array.isArray(child.material)?child.material:[child.material];for(const material of list)if(!sharedMaterials.has(material))material.dispose();}});}
+  function disposeObject(root){root.traverse(child=>{if(child.geometry&&!sharedGeometry.has(child.geometry)&&!child.userData?.factorySharedAsset)child.geometry.dispose();if(child.material&&!child.userData?.factorySharedAsset){const list=Array.isArray(child.material)?child.material:[child.material];for(const material of list)if(!sharedMaterials.has(material))material.dispose();}});}
   function clear(group){for(const o of [...group.children]){group.remove(o);disposeObject(o);}}
   function syncBeltItemVisual(anim,b){
     if(!anim.itemGroup)return;
@@ -1013,7 +1017,7 @@ export function createWorld3D(canvas, getState) {
     });
   }
   let factoryBuildEpoch=0;
-  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,machineGlbLoadedInstances:0,machineGlbFailedInstances:0,machineGlbSkippedLowEnd:0,machineGlbFamilies:13,pluginGeneratedGLBCount:0,gateColumnClearance:true};
   let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     factoryVisualAudit.glbAssetLoadedCount=0;factoryVisualAudit.glbAssetFailedCount=0;
@@ -1546,6 +1550,7 @@ export function createWorld3D(canvas, getState) {
   }
   function rebuild(state){
     factoryBuildEpoch++;
+    factoryVisualAudit.machineGlbLoadedInstances=0;factoryVisualAudit.machineGlbFailedInstances=0;factoryVisualAudit.machineGlbSkippedLowEnd=0;
     clear(worldRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);terrainChunks.length=0;nodeGroupsByKey.clear();nodeDropGroups.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
     if(state.industrialWorldEnabled)buildIndustrialEstate(state);
     else{
@@ -1896,6 +1901,36 @@ export function createWorld3D(canvas, getState) {
     if(anim.orb)anim.orb.userData.baseScale=anim.orb.scale.clone();
     syncOutputVisual(g,anim,b);
     g.userData={...anim,stateRef:b,cell:{x:b.x,z:b.y,floor:Math.max(0,Math.floor(Number(b.floor)||0))},targetKind:{kind:"building",type:b.type,uid:b.uid}};
+    const assetFamily=factoryMachineAssetLoader?.resolve(b.type);
+    if(assetFamily){
+      const proceduralFallback=new THREE.Group();
+      proceduralFallback.name="procedural-machine-fallback";
+      const keep=new Set([anim.itemGroup,anim.outputMesh,anim.glow,anim.statusBeacon].filter(Boolean));
+      for(const child of [...g.children]){
+        if(keep.has(child))continue;
+        g.remove(child);proceduralFallback.add(child);
+      }
+      g.add(proceduralFallback);anim.proceduralFallback=proceduralFallback;
+      const buildEpoch=factoryBuildEpoch;
+      if(lowEndDevice){
+        factoryVisualAudit.machineGlbSkippedLowEnd++;
+      }else{
+        factoryMachineAssetLoader.load(b.type).then(instance=>{
+          if(!instance||buildEpoch!==factoryBuildEpoch||g.parent!==machineRoot)return;
+          instance.name="blender-machine-"+assetFamily;
+          g.add(instance);
+          proceduralFallback.visible=false;
+          anim.glbRoot=instance;
+          anim.glbAnimatedParts=instance.userData.factoryAnimatedParts||[];
+          factoryVisualAudit.machineGlbLoadedInstances++;
+        }).catch(error=>{
+          if(buildEpoch!==factoryBuildEpoch||g.parent!==machineRoot)return;
+          proceduralFallback.visible=true;
+          factoryVisualAudit.machineGlbFailedInstances++;
+          console.warn("Factory machine GLB fallback retained:",assetFamily,error);
+        });
+      }
+    }
   }
   function addPlayer(state){
     const g=new THREE.Group();g.position.set(state.player.x*32,(state.player.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,state.player.x,state.player.y)+Math.max(0,Math.floor(Number(state.player.floor)||0))*38)+1,state.player.y*32);markerRoot.add(g);playerModel=g;
@@ -1985,6 +2020,18 @@ export function createWorld3D(canvas, getState) {
           for(let i=0;i<(a.arms||[]).length;i++)a.arms[i].rotation.z=Math.sin(t*1.8+i*.8)*.32;
           for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4+i)*.7;else m.rotation.y=t*.8+i;}
           for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3+i)*.12);}
+        }
+        for(const part of a.glbAnimatedParts||[]){
+          const object=part.object,role=part.role||"";
+          if(/rotor|roller|shaft|reel|drill|ring/.test(role)){
+            object.rotation.y=part.baseRotation.y+(running?t*1.45:0);
+          }else if(role.includes("gauge_needle")){
+            object.rotation.z=part.baseRotation.z+(running?Math.sin(t*1.7)*.24:0);
+          }else if(/piston|shutter|press|platform|crystal_core/.test(role)){
+            object.position.y=part.basePosition.y+(running?Math.sin(t*3.8)*.18:0);
+          }else{
+            object.rotation.y=part.baseRotation.y+(running?Math.sin(t*1.2)*.12:0);
+          }
         }
         if(a.orb){const p=running?1+Math.sin(t*2.2)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*p,v.y*p,v.z*p);}
         if(a.outputMesh){const v=a.outputMesh.userData.baseScale||new THREE.Vector3(1,1,1);a.outputMesh.position.y=24+(running?Math.sin(t*2.1)*1.1:0);a.outputMesh.rotation.y=running?t*.65:0;a.outputMesh.scale.set(v.x,v.y,v.z);}
