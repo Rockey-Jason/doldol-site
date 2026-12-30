@@ -149,7 +149,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=5/);
-  assert.match(factory, /world3d\.js\?v=48/);
+  assert.match(factory, /world3d\.js\?v=50/);
   assert.match(html, /industrial-target-hint/);
 });
 
