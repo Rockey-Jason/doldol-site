@@ -245,6 +245,8 @@ try {
       assert.ok(result.animationClipCount >= 1,"The "+result.family+" GLB must preserve at least one Blender-authored animation clip");
       assert.ok(result.animationTrackCount >= 1,"The "+result.family+" GLB must contain usable animation tracks");
       assert.equal(result.animationMixerAvailable,true,"The "+result.family+" GLB must be bound to a Three.js AnimationMixer");
+      assert.ok(result.animationActionCount >= 1,"The "+result.family+" GLB must create playable Three.js animation actions");
+      assert.equal(result.nativeAnimationMoves,true,"The "+result.family+" Blender-authored animation must move a real model part");
       assert.ok(result.triangleCount >= 80,"The "+result.family+" model must contain triangle geometry");
       assert.ok(result.materialCount >= 4,"The "+result.family+" model must preserve multiple PBR material slots");
       assert.ok(result.bounds.height > 0 && result.bounds.height <= 26.5,
