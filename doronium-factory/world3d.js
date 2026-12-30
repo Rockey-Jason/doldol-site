@@ -2082,7 +2082,9 @@ export function createWorld3D(canvas, getState) {
     if(!factoryMachineAssetLoader)return {available:false,reason:"renderer-or-loader-unavailable"};
     const family=factoryMachineAssetLoader.resolve(type);
     if(!family)return {available:false,reason:"unsupported-catalogue-type"};
-    const model=await factoryMachineAssetLoader.load(type);
+    let model;
+    try{model=await factoryMachineAssetLoader.load(type);}
+    catch(error){return {available:false,reason:"load-failed",family,error:String(error?.message||error)};}
     if(!model)return {available:false,reason:"asset-not-found",family};
     let meshCount=0,triangleCount=0;
     const materials=new Set();
