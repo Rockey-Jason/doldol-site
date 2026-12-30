@@ -106,7 +106,8 @@ export function createFactoryMachineAnimationClips(THREE,document,binary,nodes,o
       const output=accessor(document,binary,sampler.output);
       const expectedSize=path==="rotation"?4:3;
       if(input.itemSize!==1||output.itemSize!==expectedSize||input.array.length<2)continue;
-      const trackName=targetObject.name+"."+(path==="rotation"?"quaternion":path);
+      const property=path==="translation"?"position":path==="rotation"?"quaternion":"scale";
+      const trackName=targetObject.name+"."+property;
       const Track=path==="rotation"?THREE.QuaternionKeyframeTrack:THREE.VectorKeyframeTrack;
       if(typeof Track!=="function")continue;
       const interpolation=sampler.interpolation==="STEP"?THREE.InterpolateDiscrete:THREE.InterpolateLinear;
