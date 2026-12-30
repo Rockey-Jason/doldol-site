@@ -16,17 +16,25 @@ for folder in (OUT, SOURCE, PREVIEWS):
 
 TYPE_MAP = {
  "compressor":["catalog_compressor","catalog_high_pressure_compressor","catalog_ultra_compressor","catalog_doronium_compressor"],
- "furnace":["catalog_furnace","catalog_electric_furnace","catalog_doronium_furnace","catalog_auto_furnace","catalog_auto_electric_furnace"],
- "refinery":["catalog_refinery","catalog_rolling_mill","catalog_oil_drill"],
- "sorter":["catalog_sorter","catalog_quality_checker","catalog_auto_quality_checker"],
- "merger":["catalog_merger"], "distributor":["catalog_distributor","catalog_magnetic_inserter"],
- "packager":["catalog_packager_1","catalog_packager_2","catalog_packager_3"],
- "conveyor":["catalog_maglev_conveyor"],
+
+
+
+ "merger":["catalog_merger"],
+
+
  "elevator":["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"],
- "generator":["catalog_solar_panel","catalog_wind_turbine","catalog_thermal_generator","catalog_doronium_generator"],
- "battery":["catalog_energy_battery","catalog_large_energy_battery","catalog_transformer"],
+
+
  "fusion":["catalog_doronium_fusion"],
- "miner":["catalog_auto_miner","catalog_carbon_extractor","catalog_resource_copier"]
+ "miner":["catalog_auto_miner","catalog_carbon_extractor","catalog_resource_copier","catalog_dori_harvester"],
+ "packager":["catalog_packager_1","catalog_packager_2","catalog_packager_3","catalog_shipping_center","catalog_auto_crafter"],
+ "battery":["catalog_energy_battery","catalog_large_energy_battery","catalog_transformer","catalog_control_computer"],
+ "refinery":["catalog_refinery","catalog_rolling_mill","catalog_oil_drill","catalog_rapid_cooler"],
+ "conveyor":["catalog_maglev_conveyor","catalog_wood_bridge","catalog_iron_bridge","catalog_concrete_bridge"],
+ "generator":["catalog_solar_panel","catalog_wind_turbine","catalog_thermal_generator","catalog_doronium_generator","catalog_air_conditioner","catalog_fan"],
+ "furnace":["catalog_furnace","catalog_electric_furnace","catalog_doronium_furnace","catalog_auto_furnace","catalog_auto_electric_furnace","catalog_heater"],
+ "sorter":["catalog_sorter","catalog_quality_checker","catalog_auto_quality_checker","catalog_shape_converter"],
+ "distributor":["catalog_distributor","catalog_magnetic_inserter","catalog_item_copier"]
 }
 FAMILIES = tuple(TYPE_MAP)
 MATS = {}
