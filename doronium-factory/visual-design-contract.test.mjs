@@ -86,7 +86,9 @@ test("machine-state presentation remains tied to real simulation status", async 
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
   assert.match(factory, /lastMachineTelemetryUpdate>=500/);
-  assert.ok(factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()"));
+  assert.ok(factory.includes("const portrait=!E2E_MODE&&isCoarsePointer()&&window.innerHeight>window.innerWidth"));
+  assert.ok(factory.includes("Keep the title screen and story in landscape too"),
+    "The landscape gate must also cover returning to the title screen");
   assert.match(factory, /data-machine-progress-fill/);
   assert.match(world, /machine-status-beacon/);
   assert.match(world, /getMachineSignalIntensity/);
