@@ -5,8 +5,31 @@ import {
   FACTORY_MACHINE_ASSET_FAMILIES,
   createFactoryMachineAssetLoader,
   parseFactoryMachineGLB,
-  resolveFactoryMachineAssetFamily
+  resolveFactoryMachineAssetFamily,
+  createFactoryMachineMaterial
 } from "./factory-machine-glb-runtime.js";
+
+test("GLB PBR material decoding preserves glass transmission and Doronium emissive strength",()=>{
+  class TestColor { constructor(r=0,g=0,b=0){this.r=r;this.g=g;this.b=b;} }
+  class StandardMaterial { constructor(options){this.options=options;} }
+  class PhysicalMaterial extends StandardMaterial {}
+  const THREE={Color:TestColor,MeshStandardMaterial:StandardMaterial,MeshPhysicalMaterial:PhysicalMaterial,DoubleSide:2,FrontSide:0};
+  const glass=createFactoryMachineMaterial(THREE,{
+    pbrMetallicRoughness:{baseColorFactor:[.28,.66,.76,1],metallicFactor:.1,roughnessFactor:.13},
+    extensions:{KHR_materials_transmission:{transmissionFactor:.7},KHR_materials_volume:{thicknessFactor:.08},KHR_materials_ior:{ior:1.5}}
+  });
+  assert.ok(glass instanceof PhysicalMaterial,"Transmissive GLB glass must use MeshPhysicalMaterial");
+  assert.equal(glass.options.transmission,.7);
+  assert.equal(glass.options.thickness,.08);
+  assert.equal(glass.options.ior,1.5);
+  const crystal=createFactoryMachineMaterial(THREE,{
+    pbrMetallicRoughness:{baseColorFactor:[.035,.42,.65,1]},
+    emissiveFactor:[.02,.42,.95],
+    extensions:{KHR_materials_emissive_strength:{emissiveStrength:3.6}}
+  });
+  assert.ok(crystal instanceof StandardMaterial);
+  assert.equal(crystal.options.emissiveIntensity,3.6,"Doronium crystal glow strength must survive GLB loading");
+});
 
 test("catalogue IDs resolve to the intended machine families",()=>{
   assert.equal(resolveFactoryMachineAssetFamily("catalog_compressor"),"compressor");
