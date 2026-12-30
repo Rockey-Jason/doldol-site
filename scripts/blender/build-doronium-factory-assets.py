@@ -1,0 +1,323 @@
+"""Generate original Blender industrial machinery for Doronium Factory.
+Run: blender --background --factory-startup --python scripts/blender/build-doronium-factory-assets.py
+"""
+import json, math, os
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "doronium-factory/assets/models/machines"
+SOURCE = ROOT / "doronium-factory/assets/source/machines"
+PREVIEWS = ROOT / ".artifacts/previews"
+BLEND = SOURCE / "Doronium_Factory_Industrial_Assets.blend"
+for folder in (OUT, SOURCE, PREVIEWS):
+    folder.mkdir(parents=True, exist_ok=True)
+
+TYPE_MAP = {
+ "compressor":["catalog_compressor","catalog_high_pressure_compressor","catalog_ultra_compressor","catalog_doronium_compressor"],
+ "furnace":["catalog_furnace","catalog_electric_furnace","catalog_doronium_furnace","catalog_auto_furnace","catalog_auto_electric_furnace"],
+ "refinery":["catalog_refinery","catalog_rolling_mill","catalog_oil_drill"],
+ "sorter":["catalog_sorter","catalog_quality_checker","catalog_auto_quality_checker"],
+ "merger":["catalog_merger"], "distributor":["catalog_distributor","catalog_magnetic_inserter"],
+ "packager":["catalog_packager_1","catalog_packager_2","catalog_packager_3"],
+ "conveyor":["catalog_maglev_conveyor"],
+ "elevator":["catalog_item_elevator","catalog_water_elevator","catalog_maglev_elevator"],
+ "generator":["catalog_solar_panel","catalog_wind_turbine","catalog_thermal_generator","catalog_doronium_generator"],
+ "battery":["catalog_energy_battery","catalog_large_energy_battery","catalog_transformer"],
+ "fusion":["catalog_doronium_fusion"],
+ "miner":["catalog_auto_miner","catalog_carbon_extractor","catalog_resource_copier"]
+}
+FAMILIES = tuple(TYPE_MAP)
+MATS = {}
+ACTIVE = None
+
+def mat(name, rgba, metal=0.0, rough=.5, emission=None, strength=0.0, transmission=0.0):
+    if name in MATS: return MATS[name]
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*rgba, 1)
+    m.use_nodes = True
+    p = m.node_tree.nodes.get("Principled BSDF")
+    p.inputs["Base Color"].default_value = (*rgba, 1)
+    p.inputs["Metallic"].default_value = metal
+    p.inputs["Roughness"].default_value = rough
+    if "Transmission Weight" in p.inputs: p.inputs["Transmission Weight"].default_value = transmission
+    if emission:
+        socket = p.inputs.get("Emission Color") or p.inputs.get("Emission")
+        if socket: socket.default_value = (*emission, 1)
+        if "Emission Strength" in p.inputs: p.inputs["Emission Strength"].default_value = strength
+    MATS[name] = m
+    return m
+
+STEEL=mat("DF PBR Brushed Steel",(0.48,.57,.61),.86,.27)
+PAINT=mat("DF PBR Navy Enamel",(.025,.085,.125),.62,.31)
+DARK=mat("DF PBR Graphite",(.035,.047,.055),.32,.62)
+RUBBER=mat("DF PBR Conveyor Rubber",(.012,.019,.022),.02,.91)
+BRASS=mat("DF PBR Safety Brass",(.82,.49,.12),.78,.24)
+GLASS=mat("DF PBR Reinforced Glass",(.28,.66,.76),.1,.13,transmission=.7)
+CYAN=mat("DF PBR Doronium Cyan",(.02,.38,.56),.22,.2,(.015,.55,.9),2.8)
+RED=mat("DF PBR Furnace Orange",(.7,.055,.012),.12,.25,(1,.12,.018),2.2)
+GREEN=mat("DF PBR Status Green",(.025,.34,.19),.12,.28,(.02,.62,.27),1.2)
+CERAMIC=mat("DF PBR Refractory Ceramic",(.31,.35,.37),.08,.84)
+CRYSTAL=mat("DF PBR Infinity Crystal",(.035,.42,.65),.08,.13,(.02,.42,.95),3.8,.18)
+WHITE=mat("DF PBR Marking White",(.82,.88,.86),.12,.38)
+
+def link(obj):
+    for c in list(obj.users_collection): c.objects.unlink(obj)
+    ACTIVE.objects.link(obj)
+    return obj
+
+def box(name, loc, dim, material, bevel=.045):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o=link(bpy.context.object); o.name=name; o.dimensions=dim
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    o.data.materials.append(material)
+    if bevel:
+        b=o.modifiers.new("Machined bevel","BEVEL"); b.width=bevel; b.segments=3
+        o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
+    return o
+
+def cyl(name, loc, radius, depth, material, axis="Z", vertices=40):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=loc)
+    o=link(bpy.context.object); o.name=name
+    if axis=="X": o.rotation_euler[1]=math.pi/2
+    if axis=="Y": o.rotation_euler[0]=math.pi/2
+    o.data.materials.append(material)
+    b=o.modifiers.new("Machined rim","BEVEL"); b.width=.025; b.segments=2
+    o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
+    return o
+
+def pipe(name, points, radius=.065, material=STEEL):
+    c=bpy.data.curves.new(name,"CURVE"); c.dimensions="3D"; c.bevel_depth=radius; c.bevel_resolution=3
+    s=c.splines.new("BEZIER"); s.bezier_points.add(len(points)-1)
+    for p, co in zip(s.bezier_points,points):
+        p.co=co; p.handle_left_type="AUTO"; p.handle_right_type="AUTO"
+    o=bpy.data.objects.new(name,c); ACTIVE.objects.link(o); o.data.materials.append(material)
+    return o
+
+def animate(obj, mode="rotate"):
+    obj.name = obj.name.replace("ANIM_","") if "ANIM_" in obj.name else obj.name
+    if mode=="rotate":
+        obj.rotation_euler[2]=0; obj.keyframe_insert(data_path="rotation_euler",frame=1)
+        obj.rotation_euler[2]=math.tau; obj.keyframe_insert(data_path="rotation_euler",frame=31)
+    else:
+        initial=obj.location.z
+        obj.location.z=initial-.18; obj.keyframe_insert(data_path="location",frame=1)
+        obj.location.z=initial+.18; obj.keyframe_insert(data_path="location",frame=16)
+        obj.location.z=initial-.18; obj.keyframe_insert(data_path="location",frame=31)
+    if obj.animation_data and obj.animation_data.action:
+        obj.animation_data.action.name=obj.name+" | Factory Cycle"
+
+def skid(f):
+    box(f+"_Base_Welded_Skid",(0,0,.18),(4.8,3.3,.38),PAINT,.12)
+    for x in (-1.85,1.85):
+        for y in (-1.15,1.15):
+            cyl(f+"_Rubber_Vibration_Mount",(x,y,-.08),.18,.28,RUBBER)
+            cyl(f+"_Steel_Foot_Washer",(x,y,.08),.22,.07,STEEL)
+    for x in (-2.2,2.2): box(f+"_Safety_Rail",(x,0,.48),(.12,3,.18),BRASS,.02)
+
+def motor(f, loc=(-1,-1,1.15)):
+    x,y,z=loc
+    cyl(f+"_Electric_Motor_Stator",(x,y,z),.43,1.15,PAINT,"X")
+    for i in range(8):
+        cyl(f+"_Motor_Cooling_Fin",(x-.42+i*.12,y,z),.48,.035,STEEL,"X",32)
+    shaft=cyl(f+"_ANIM_motor_shaft",(x+.72,y,z),.13,.35,STEEL,"X",24)
+    animate(shaft,"rotate")
+
+def gauge(f, x, y, z):
+    cyl(f+"_Gauge_Bezel",(x,y,z),.3,.12,BRASS,"Y")
+    cyl(f+"_Gauge_Face",(x,y-.08,z),.245,.035,WHITE,"Y")
+    cyl(f+"_Gauge_Glass",(x,y-.11,z),.215,.018,GLASS,"Y")
+    needle=box(f+"_ANIM_gauge_needle",(x,y-.14,z+.035),(.025,.025,.19),RED,.004)
+    animate(needle,"rotate")
+
+def panel(f, x=0, y=-1.72, z=1.25):
+    box(f+"_Control_Cabinet",(x,y,z),(1.25,.28,1.8),PAINT,.08)
+    box(f+"_HMI_Display",(x,y-.16,z+.3),(.86,.04,.48),CYAN,.02)
+    for i,m in enumerate((GREEN,BRASS,RED)):
+        cyl(f+"_Status_Lamp",(x-.36+i*.36,y-.2,z-.4),.075,.06,m,"Y",20)
+
+def belt(f, length=3.5, width=1.65):
+    box(f+"_Conveyor_Rubber_Belt",(0,0,.95),(width,length,.16),RUBBER,.025)
+    for side in (-1,1):
+        box(f+"_Conveyor_Side_Rail",(side*(width/2+.08),0,1.22),(.13,length,.5),PAINT,.025)
+        box(f+"_Yellow_Safety_Edge",(side*(width/2+.08),0,1.49),(.16,length,.06),BRASS,.01)
+    count=9
+    for i in range(count):
+        y=-length/2+(i+.5)*length/count
+        roller=cyl(f+"_ANIM_roller_{i}",(0,y,1.04),.09,width,STEEL,"X",16)
+        animate(roller,"rotate")
+
+def build(f):
+    skid(f)
+    if f=="compressor":
+        cyl(f+"_Pressure_Vessel",(0,.15,1.75),.84,2.55,STEEL,"X",64)
+        for x in (-1.3,1.3): cyl(f+"_Vessel_Flange",(x,.15,1.75),.98,.15,BRASS,"X",48)
+        motor(f,(-.4,-1.05,1.2))
+        piston=cyl(f+"_ANIM_compression_piston",(0,.15,3.0),.13,.9,CYAN)
+        animate(piston,"slide")
+        pipe(f+"_Intake_Pipe",[(-1.3,-.5,1.8),(-1.8,-.5,1.8),(-1.8,-.5,2.55),(-1.1,-.5,2.55)])
+        pipe(f+"_High_Pressure_Line",[(1.2,.7,1.8),(1.8,.7,1.8),(1.8,.7,2.65),(1.2,.7,2.65)],.08,BRASS)
+        gauge(f,1.3,-.75,2.5); gauge(f,-1.3,-.75,2.5); panel(f)
+    elif f=="furnace":
+        box(f+"_Refractory_Brick_Housing",(0,0,1.85),(3.7,2.8,2.6),CERAMIC,.14)
+        box(f+"_Navy_Outer_Casing",(0,.1,1.9),(3.4,2.55,2.45),PAINT,.1)
+        box(f+"_Hot_Chamber",(0,-1.25,1.95),(2.1,.08,1.35),RED,.025)
+        box(f+"_Viewing_Glass",(0,-1.32,1.95),(1.6,.035,.92),GLASS,.025)
+        shutter=box(f+"_ANIM_furnace_shutter",(0,-1.42,1.25),(1.9,.11,.2),BRASS,.02); animate(shutter,"slide")
+        for x in (-1.2,1.2): pipe(f+"_Cooling_Pipe",[(x,.6,.9),(x,.75,1.6),(x,.75,2.65),(x*.7,.75,3.0)],.055,CYAN)
+        cyl(f+"_Exhaust_Stack",(0,.8,3.25),.22,.7,STEEL)
+        panel(f)
+    elif f=="refinery":
+        for i,x in enumerate((-1.25,0,1.25)):
+            h=2.2 if i!=1 else 2.9
+            cyl(f+"_Distillation_Tower",(x,.1,.65+h/2),.36 if i!=1 else .44,h,GLASS if i==1 else STEEL)
+            cyl(f+"_Tower_Cap",(x,.1,.65+h),.42 if i==1 else .5,.13,BRASS)
+            for z in (1.1,1.8,2.5): cyl(f+"_Tower_Band",(x,.1,z),.39,.045,BRASS)
+        pipe(f+"_Overhead_Manifold",[(-1.5,.1,2.8),(-1.5,.1,3.25),(1.5,.1,3.25),(1.5,.1,2.6)],.08,STEEL)
+        motor(f,(-1.25,-1.05,1.0)); gauge(f,1.3,-.72,2.0); panel(f)
+    elif f=="sorter":
+        belt(f,3.6,1.8)
+        for x in (-.95,.95):
+            box(f+"_Optical_Scanner_Post",(x,.15,2.1),(.16,.22,2.2),PAINT)
+            box(f+"_Laser_Sensor",(x,.02,2.1),(.08,.07,.65),CYAN,.01)
+        box(f+"_Scanner_Crossbeam",(0,.15,3.25),(2.1,.25,.2),BRASS)
+        arm=box(f+"_ANIM_sorting_diverter",(0,.7,1.65),(.12,1.2,.95),CYAN)
+        animate(arm,"rotate"); panel(f)
+    elif f=="merger":
+        for x in (-.8,.8):
+            box(f+"_Dual_Feed_Belt",(x,0,.95),(.72,3.5,.15),RUBBER)
+            for i in range(8): cyl(f+"_Feed_Roller",(x,-1.55+i*.44,1.08),.11,.68,STEEL,"X",16)
+        box(f+"_Merge_Chute",(0,1.25,.72),(1.8,1.3,.48),BRASS)
+        gate=box(f+"_ANIM_merger_gate",(0,.4,1.35),(.15,.9,1.1),CYAN)
+        animate(gate,"rotate"); panel(f)
+    elif f=="distributor":
+        cyl(f+"_Turntable_Base",(0,0,1.05),1.3,.2,GRAPHITE)
+        table=cyl(f+"_ANIM_rotating_table",(0,0,1.2),1.08,.15,STEEL)
+        animate(table,"rotate")
+        for i in range(4):
+            a=i*math.pi/2
+            box(f+"_Radial_Guide",(math.cos(a)*.55,math.sin(a)*.55,1.38),(.12,1.1,.1),CYAN if i%2 else BRASS,.02)
+        panel(f)
+    elif f=="packager":
+        belt(f,3.5,1.8)
+        for x in (-.95,.95): box(f+"_Wrap_Frame_Post",(x,.15,2.15),(.16,.22,2.35),PAINT)
+        box(f+"_Wrap_Frame_Beam",(0,.15,3.32),(2.05,.22,.2),BRASS)
+        reel=cyl(f+"_ANIM_film_reel",(0,-.35,2.8),.43,.22,BRASS,"X")
+        animate(reel,"rotate")
+        press=box(f+"_ANIM_packaging_press",(0,.3,2.45),(.82,.7,.22),CYAN)
+        animate(press,"slide"); panel(f)
+    elif f=="conveyor":
+        belt(f,4.2,1.9)
+        for x in (-1.05,1.05):
+            for y in (-1.5,0,1.5): cyl(f+"_Maglev_Emitter",(x,y,.92),.18,.25,CYAN,"Y")
+        box(f+"_Magnetic_Track",(0,0,.7),(.12,3.9,.18),BRASS)
+        motor(f,(0,-2.0,1.1))
+    elif f=="elevator":
+        for x in (-1,1):
+            for y in (-1,1): box(f+"_Lift_Guide_Rail",(x,y,2.25),(.14,.14,3.6),STEEL)
+        platform=box(f+"_ANIM_lift_platform",(0,0,1.0),(1.7,1.7,.2),PAINT)
+        animate(platform,"slide"); panel(f)
+    elif f=="generator":
+        box(f+"_Generator_Casing",(0,0,1.5),(3.5,2.5,1.8),PAINT,.12)
+        cyl(f+"_Alternator_Stator",(0,0,1.65),.88,2.65,STEEL,"X",56)
+        rotor=cyl(f+"_ANIM_generator_rotor",(0,0,1.65),.63,1.85,BRASS,"X",40)
+        animate(rotor,"rotate")
+        motor(f,(-.3,-1.05,1.2)); panel(f)
+    elif f=="battery":
+        for i,x in enumerate((-1.05,0,1.05)):
+            box(f+"_Battery_Cabinet",(x,0,1.45),(.88,2.3,2.2),PAINT,.1)
+            for j in range(4): box(f+"_Battery_Module",(x,-1.18,.8+j*.37),(.64,.07,.25),STEEL,.02)
+            box(f+"_Charge_Level",(x,-1.24,2.12),(.48,.04,.09),CYAN,.01)
+            cyl(f+"_Positive_Terminal",(x-.2,-.12,2.65),.09,.2,RED)
+            cyl(f+"_Negative_Terminal",(x+.2,-.12,2.65),.09,.2,GRAPHITE)
+        pipe(f+"_Copper_Busbar",[(-1,.55,2.8),(0,.75,3),(1,.55,2.8)],.07,BRASS)
+        panel(f)
+    elif f=="fusion":
+        cyl(f+"_Containment_Base",(0,0,1),1.4,.25,GRAPHITE)
+        cyl(f+"_Containment_Shell",(0,0,2.0),1.05,2.1,PAINT,"Z",64)
+        cyl(f+"_Reinforced_Glass_Chamber",(0,0,2.0),.84,2.0,GLASS,"Z",64)
+        core=cyl(f+"_ANIM_infinity_crystal_core",(0,0,2.0),.58,.95,CRYSTAL,"Z",8)
+        animate(core,"slide")
+        for i in range(3):
+            ring=bpy.ops.mesh.primitive_torus_add(major_radius=1.35+i*.12,minor_radius=.035,location=(0,0,2))
+            o=link(bpy.context.object); o.name=f+"_ANIM_energy_ring"; o.data.materials.append(CYAN if i%2==0 else BRASS)
+            o.rotation_euler[0]=math.pi/2; animate(o,"rotate")
+        for x in (-1.2,1.2):
+            pipe(f+"_Containment_Pylon",[(x,-.6,.8),(x*1.15,-.6,1.7),(x,-.6,3.35)],.07,BRASS)
+        panel(f)
+    elif f=="miner":
+        box(f+"_Excavator_Chassis",(0,0,1.05),(3.6,2.7,1.1),PAINT,.12)
+        for x in (-1.1,1.1):
+            for y in (-1,0,1): cyl(f+"_Tracked_Wheel",(x,y,.62),.22,.18,GRAPHITE,"X",24)
+        drill=cyl(f+"_ANIM_mining_drill",(0,-.3,1.65),.3,.95,BRASS,"Y",12)
+        animate(drill,"rotate")
+        pipe(f+"_Ore_Transfer_Chute",[(.85,.1,1.1),(1.3,.1,.9),(1.7,.1,.9)],.11,STEEL)
+        belt(f,2.4,1.2); panel(f)
+
+def setup_scene():
+    scene=bpy.context.scene
+    scene.render.engine="BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x=800; scene.render.resolution_y=600; scene.render.resolution_percentage=100
+    scene.render.image_settings.file_format="PNG"
+    scene.view_settings.view_transform="AgX"
+    world=bpy.data.worlds.new("DF Studio World") if not bpy.data.worlds else bpy.data.worlds[0]
+    scene.world=world; world.use_nodes=True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value=(.19,.23,.27,1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.6
+    camera_data=bpy.data.cameras.new("DF Asset Preview Camera")
+    camera=bpy.data.objects.new("DF Asset Preview Camera",camera_data); scene.collection.objects.link(camera)
+    camera.location=(7,-9,6.8); target=Vector((0,0,1.5))
+    camera.rotation_euler=(target-Vector(camera.location)).to_track_quat("-Z","Y").to_euler()
+    camera_data.type="ORTHO"; camera_data.ortho_scale=7.8; scene.camera=camera
+    for name,loc,power,size,color in [
+      ("DF Key Light",(1,-5,8),1700,5,(.82,.91,1)),
+      ("DF Warm Rim",(-5,2,5),1300,4,(1,.68,.38)),
+      ("DF Cool Fill",(5,4,4),900,3.5,(.32,.72,1))
+    ]:
+        ld=bpy.data.lights.new(name,"AREA"); ld.energy=power; ld.shape="DISK"; ld.size=size; ld.color=color
+        lo=bpy.data.objects.new(name,ld); scene.collection.objects.link(lo); lo.location=loc
+        lo.rotation_euler=(target-Vector(loc)).to_track_quat("-Z","Y").to_euler()
+
+def main():
+    bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
+    scene=bpy.context.scene; setup_scene(); scene.frame_start=1; scene.frame_end=31
+    built=[]
+    for family in FAMILIES:
+        global ACTIVE
+        ACTIVE=bpy.data.collections.new("DF_FACTORY_"+family.upper()+"_V1")
+        scene.collection.children.link(ACTIVE)
+        build(family); bpy.context.view_layer.update()
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in ACTIVE.objects: obj.select_set(True)
+        bpy.context.view_layer.objects.active=next((o for o in ACTIVE.objects if "_ANIM_" in o.name),next(iter(ACTIVE.objects)))
+        scene.frame_set(1)
+        path=OUT/(family+"-v1.glb")
+        bpy.ops.export_scene.gltf(filepath=str(path),export_format="GLB",use_selection=True,
+            export_animations=True,export_apply=True,export_texcoords=True,export_normals=True,
+            export_materials="EXPORT",export_image_format="AUTO")
+        if not path.is_file() or path.stat().st_size<2048: raise RuntimeError("GLB export failed: "+str(path))
+        hidden=[]
+        for coll in scene.collection.children:
+            if coll==ACTIVE: continue
+            for obj in coll.objects:
+                hidden.append((obj,obj.hide_render)); obj.hide_render=True
+        scene.render.filepath=str(PREVIEWS/("doronium-"+family+".png"))
+        bpy.ops.render.render(write_still=True)
+        for obj,value in hidden: obj.hide_render=value
+        parts=sorted(o.name for o in ACTIVE.objects)
+        built.append({"family":family,"file":path.name,"types":TYPE_MAP[family],"parts":parts,
+            "animationTargets":[n for n in parts if "_ANIM_" in n],"bytes":path.stat().st_size,
+            "source":"Blender-authored original project asset","license":"Original project asset; no third-party model"})
+        print("[FACTORY_GLB] "+family+" "+str(path.stat().st_size)+" bytes")
+    manifest={"schemaVersion":1,"assetSet":"doronium-factory-industrial-machines",
+        "generator":"scripts/blender/build-doronium-factory-assets.py","blenderVersion":bpy.app.version_string,
+        "coordinateSystem":"glTF 2.0 / Y-up","materials":sorted(MATS),"assets":built,
+        "notes":["Separate named animated mechanical subassemblies.","Simulation and save data remain independent of GLB models.",
+        "The procedural Three.js renderer remains the missing-asset fallback."]}
+    (OUT/"manifest.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+    scene.frame_set(1); bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
+    print("DORONIUM_FACTORY_GLB_BUILD_PASSED="+str(len(built)))
+    print("DORONIUM_FACTORY_BLEND_SOURCE="+str(BLEND))
+
+if __name__=="__main__": main()
