@@ -397,9 +397,13 @@ def main():
         print("[FACTORY_GLB] "+family+" "+str(path.stat().st_size)+" bytes")
     manifest={"schemaVersion":1,"assetSet":"doronium-factory-industrial-machines",
         "generator":"scripts/blender/build-doronium-factory-assets.py","blenderVersion":bpy.app.version_string,
-        "coordinateSystem":"glTF 2.0 / Y-up","materials":sorted(MATS),"assets":built,
-        "notes":["Separate named animated mechanical subassemblies.","Simulation and save data remain independent of GLB models.",
-        "The procedural Three.js renderer remains the missing-asset fallback."]}
+        "coordinateSystem":"glTF 2.0 / Y-up","materials":sorted(MATS),
+        "textureSets":[{"material":key[0],"style":key[1],"map":key[2],"size":key[3]} for key in sorted(TEXTURE_IMAGES)],
+        "assets":built,
+        "notes":["Each machine family contains Blender-authored PBR albedo, roughness and normal textures.",
+        "Separate named mechanical subassemblies export native glTF animation clips.",
+        "Simulation and save data remain independent of GLB models.",
+        "The procedural Three.js renderer remains the distance and device-tier LOD fallback."]}
     (OUT/"manifest.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     scene.frame_set(1); bpy.ops.wm.save_as_mainfile(filepath=str(BLEND))
     print("DORONIUM_FACTORY_GLB_BUILD_PASSED="+str(len(built)))
