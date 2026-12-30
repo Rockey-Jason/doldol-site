@@ -250,7 +250,7 @@ jobs:
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'mobile-ux.css?v=2' doronium-factory/index.html
-          grep -q 'doldol-site-pwa-v123-doronium-blender-machine-glb-20261230' sw.js
+          grep -q 'doldol-site-pwa-v123-home-doronium-blender-machine-glb-20261230' sw.js
           grep -q 'doronium-factory/factory.js?v=140' sw.js
           grep -q 'doronium-factory/factory.css?v=43' sw.js
           grep -q 'doronium-factory/industrial-visual-upgrade.css?v=5' sw.js
