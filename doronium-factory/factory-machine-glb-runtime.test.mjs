@@ -17,6 +17,29 @@ test("catalogue IDs resolve to the intended machine families",()=>{
   assert.equal(FACTORY_MACHINE_ASSET_FAMILIES.length,13);
 });
 
+function makeGlb(document){
+  const jsonText=JSON.stringify(document);
+  const jsonRaw=new TextEncoder().encode(jsonText);
+  const jsonLength=Math.ceil(jsonRaw.length/4)*4;
+  const binaryLength=4;
+  const total=12+8+jsonLength+8+binaryLength;
+  const bytes=new Uint8Array(total),view=new DataView(bytes.buffer);
+  view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,total,true);
+  view.setUint32(12,jsonLength,true);view.setUint32(16,0x4e4f534a,true);
+  bytes.set(jsonRaw,20);bytes.fill(0x20,20+jsonRaw.length,20+jsonLength);
+  const binHeader=20+jsonLength;view.setUint32(binHeader,binaryLength,true);
+  view.setUint32(binHeader+4,0x004e4942,true);
+  return bytes;
+}
+
+test("GLB parser reads valid glTF 2.0 JSON and binary chunks",()=>{
+  const document={asset:{version:"2.0",generator:"Doroniun test"},scene:0,scenes:[{nodes:[]}],buffers:[{byteLength:4}]};
+  const parsed=parseFactoryMachineGLB(makeGlb(document));
+  assert.equal(parsed.document.asset.version,"2.0");
+  assert.equal(parsed.document.asset.generator,"Doroniun test");
+  assert.equal(parsed.binaryChunk.byteLength,4);
+});
+
 test("GLB parser rejects bad signatures, versions, lengths, and truncated chunks",()=>{
   assert.throws(()=>parseFactoryMachineGLB(new Uint8Array(12)),/smaller than its header/);
   const badSignature=new Uint8Array(20);
