@@ -6,7 +6,8 @@ import {
   createFactoryMachineAssetLoader,
   parseFactoryMachineGLB,
   resolveFactoryMachineAssetFamily,
-  createFactoryMachineMaterial
+  createFactoryMachineMaterial,
+  createFactoryMachineAnimationClips
 } from "./factory-machine-glb-runtime.js";
 
 test("GLB PBR material decoding preserves glass transmission and Doronium emissive strength",()=>{
@@ -29,6 +30,55 @@ test("GLB PBR material decoding preserves glass transmission and Doronium emissi
   });
   assert.ok(crystal instanceof StandardMaterial);
   assert.equal(crystal.options.emissiveIntensity,3.6,"Doronium crystal glow strength must survive GLB loading");
+});
+
+test("Blender GLB translation and rotation channels become playable Three.js animation clips",()=>{
+  const binary=new Uint8Array(64);
+  const view=new DataView(binary.buffer);
+  [0,1].forEach((v,i)=>view.setFloat32(i*4,v,true));
+  [0,0,0,0,1,0].forEach((v,i)=>view.setFloat32(8+i*4,v,true));
+  [0,0,0,1,0,.7071068,0,.7071068].forEach((v,i)=>view.setFloat32(32+i*4,v,true));
+  class Track {
+    constructor(name,times,values,interpolation){this.name=name;this.times=Array.from(times);this.values=Array.from(values);this.interpolation=interpolation;}
+  }
+  class Clip { constructor(name,duration,tracks){this.name=name;this.duration=duration;this.tracks=tracks;} }
+  const THREE={
+    VectorKeyframeTrack:Track,QuaternionKeyframeTrack:Track,AnimationClip:Clip,
+    InterpolateLinear:2301,InterpolateDiscrete:2300
+  };
+  const document={
+    nodes:[{name:"compressor_ANIM_piston"},{name:"compressor_ANIM_rotor"}],
+    bufferViews:[
+      {buffer:0,byteOffset:0,byteLength:8},
+      {buffer:0,byteOffset:8,byteLength:24},
+      {buffer:0,byteOffset:32,byteLength:32}
+    ],
+    accessors:[
+      {bufferView:0,componentType:5126,count:2,type:"SCALAR"},
+      {bufferView:1,componentType:5126,count:2,type:"VEC3"},
+      {bufferView:2,componentType:5126,count:2,type:"VEC4"}
+    ],
+    animations:[{
+      name:"Compressor operating cycle",
+      samplers:[
+        {input:0,output:1,interpolation:"LINEAR"},
+        {input:0,output:2,interpolation:"STEP"}
+      ],
+      channels:[
+        {sampler:0,target:{node:0,path:"translation"}},
+        {sampler:1,target:{node:1,path:"rotation"}}
+      ]
+    }]
+  };
+  const clips=createFactoryMachineAnimationClips(THREE,document,binary,document.nodes,document.nodes);
+  assert.equal(clips.length,1);
+  assert.equal(clips[0].name,"Compressor operating cycle");
+  assert.equal(clips[0].tracks.length,2);
+  assert.equal(clips[0].tracks[0].name,"compressor_ANIM_piston.position");
+  assert.deepEqual(clips[0].tracks[0].times,[0,1]);
+  assert.equal(clips[0].tracks[0].interpolation,2301);
+  assert.equal(clips[0].tracks[1].name,"compressor_ANIM_rotor.quaternion");
+  assert.equal(clips[0].tracks[1].interpolation,2300);
 });
 
 test("catalogue IDs resolve to the intended machine families",()=>{
