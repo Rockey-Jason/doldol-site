@@ -226,7 +226,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=139' doronium-factory/index.html
+          grep -q 'factory.js?v=140' doronium-factory/index.html
           grep -q 'meat-tree-production.css?v=2' doronium-factory/index.html
           grep -q 'meat-tree-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'advanceMeatTreeProductionInGame' doronium-factory/factory.js
@@ -243,8 +243,8 @@ jobs:
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'mobile-ux.css?v=2' doronium-factory/index.html
-          grep -q 'doldol-site-pwa-v121-home-doronium-main-campaign-20261229' sw.js
-          grep -q 'doronium-factory/factory.js?v=139' sw.js
+          grep -q 'doldol-site-pwa-v122-doronium-outdoor-yard-20261230' sw.js
+          grep -q 'doronium-factory/factory.js?v=140' sw.js
           grep -q 'doronium-factory/factory.css?v=43' sw.js
           grep -q 'doronium-factory/industrial-visual-upgrade.css?v=5' sw.js
           grep -q 'doronium-factory/mobile-ux.css?v=2' sw.js
@@ -288,6 +288,9 @@ jobs:
           grep -q 'toggleFactoryGate' doronium-factory/factory.js
           grep -q 'purchaseIndustrialPlotFromWall' doronium-factory/factory.js
           grep -q 'INDUSTRIAL_PLOT_TILE_SIZE = 8' doronium-factory/industrial-layout.js
+          grep -q 'INDUSTRIAL_OUTDOOR_SITES' doronium-factory/industrial-layout.js
+          grep -q 'relocateIndustrialOutdoorSupplierNodes' doronium-factory/factory.js
+          grep -q 'function buildOutdoorSupplierYard' doronium-factory/world3d.js
           grep -q 'lockedSegments' doronium-factory/world3d.js
           grep -q 'factoryGateLeaves' doronium-factory/world3d.js
           grep -q 'const renderInterval=Math.max(1000/60' doronium-factory/factory.js
@@ -310,8 +313,8 @@ jobs:
           ! grep -q 'survival-card' doronium-factory/index.html
           ! grep -q 'eat-button' doronium-factory/index.html
           ! grep -q 'drink-button' doronium-factory/index.html
-          grep -q 'industrial-layout.js?v=4' doronium-factory/factory.js
-          grep -q 'industrial-layout.js?v=4' doronium-factory/world3d.js
+          grep -q 'industrial-layout.js?v=5' doronium-factory/factory.js
+          grep -q 'industrial-layout.js?v=5' doronium-factory/world3d.js
           grep -q 'factory-item-art.js?v=2' doronium-factory/factory.js
           grep -q 'function buildIndustrialEstate' doronium-factory/world3d.js
           grep -q 'attachIndustrialGLB' doronium-factory/world3d.js
