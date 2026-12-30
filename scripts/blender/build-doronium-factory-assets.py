@@ -96,7 +96,6 @@ def pipe(name, points, radius=.065, material=STEEL):
     return o
 
 def animate(obj, mode="rotate"):
-    obj.name = obj.name.replace("ANIM_","") if "ANIM_" in obj.name else obj.name
     if mode=="rotate":
         obj.rotation_euler[2]=0; obj.keyframe_insert(data_path="rotation_euler",frame=1)
         obj.rotation_euler[2]=math.tau; obj.keyframe_insert(data_path="rotation_euler",frame=31)
