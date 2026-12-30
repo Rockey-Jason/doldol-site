@@ -101,7 +101,7 @@ function createPrototype(THREE,document,binary,family){
       if(!geometry.getAttribute("normal"))geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
       const material=Number.isInteger(primitive.material)?createMaterial(THREE,document.materials?.[primitive.material]):new THREE.MeshStandardMaterial({color:0x9aaab0,metalness:.25,roughness:.55});
-      const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+      const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.factorySharedAsset=true;group.add(mesh);
     }
     return group;
   });
@@ -147,10 +147,6 @@ export function createFactoryMachineAssetLoader(THREE,options={}){
       const family=resolveFactoryMachineAssetFamily(type);if(!family)return null;
       const prototype=await loadPrototype(family),instance=prototype.clone(true),animated=[];
       instance.traverse(object=>{
-        if(object.isMesh){
-          object.geometry=object.geometry.clone();
-          object.material=Array.isArray(object.material)?object.material.map(m=>m.clone()):object.material.clone();
-        }
         if(object.name.includes("_ANIM_"))animated.push({
           name:object.name,role:object.name.split("_ANIM_")[1]?.toLowerCase()||"part",object,
           basePosition:object.position.clone(),baseRotation:object.rotation.clone(),baseScale:object.scale.clone()
