@@ -362,7 +362,7 @@ async function activateSaveSlot(value){
  if(next===activeSaveSlot)return;
  if(gameSessionStarted&&!E2E_MODE){toast("메인 메뉴에서 저장 슬롯을 바꿀 수 있습니다.","warn");updateMainMenu();return}
  if(!cloudBootReady&&!E2E_MODE){toast("계정 저장 데이터를 확인한 뒤 슬롯을 바꿀 수 있습니다.","warn");updateMainMenu();return}
- if(cloudBusy){toast("클라우드 저장이 끝난 뒤 슬롯을 바꿔 주세요.","warn");updateMainMenu();return}
+ if(cloudBusy){setSaveMessage("클라우드 저장 중에는 슬롯을 변경할 수 없습니다.");updateMainMenu();return}
  saveSlotSwitchBusy=true;updateMainMenu();
  try{
   if(!saveBlockedForFutureSchema&&(hasExistingSave||dirty))await saveGame(true,true);
