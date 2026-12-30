@@ -1779,6 +1779,9 @@ async function ensureRapierCargoEngine(){
  if(!rapierCargoLoadPromise){
   rapierCargoLoadPromise=(async()=>{
    const RAPIER=await loadRapierSingleton();
+   // A fresh save slot or a mobile test fixture may not have created cargo
+   // physics state yet. Initialize it before the Rapier runtime synchronizes.
+   ensureCargoPhysicsState(S.runtime);
    const engine=createRapierCargoEngine(RAPIER,S.runtime,{solverIterations:8});
    engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
    rapierCargoEngine=engine;rapierCargoLoadError=null;
