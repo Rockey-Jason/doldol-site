@@ -2156,6 +2156,9 @@ export function createWorld3D(canvas, getState) {
     return {
       available:true,family,meshCount,triangleCount,materialCount:materials.size,
       animatedPartCount:model.userData.factoryAnimatedParts?.length||0,
+      animationClipCount:model.userData.factoryAnimationClipCount||0,
+      animationTrackCount:model.userData.factoryAnimationTrackCount||0,
+      animationMixerAvailable:!!model.userData.factoryAnimationMixer,
       bounds:{width:Number(size.x.toFixed(3)),height:Number(size.y.toFixed(3)),depth:Number(size.z.toFixed(3))},
       grounded:Math.abs(bounds.min.y)<.08
     };
