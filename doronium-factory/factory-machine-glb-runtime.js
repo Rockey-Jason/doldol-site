@@ -22,6 +22,12 @@ const COMPONENTS = {
 };
 const ITEM_SIZE = {SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
 
+const MACHINE_LOD_DISTANCE = Object.freeze({high:480,balanced:330,performance:210,emergency:120});
+export function resolveFactoryMachineLod(distance,tier="balanced"){
+  const limit=MACHINE_LOD_DISTANCE[tier]??MACHINE_LOD_DISTANCE.balanced;
+  return Number.isFinite(Number(distance))&&Number(distance)<=limit?"glb":"procedural";
+}
+
 export const FACTORY_MACHINE_ASSET_FAMILIES = Object.freeze(Object.keys(FAMILY_TYPES));
 export function resolveFactoryMachineAssetFamily(type){return TYPE_TO_FAMILY.get(String(type||""))||null;}
 
