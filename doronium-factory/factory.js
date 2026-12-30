@@ -1707,7 +1707,7 @@ function updatePlayerMotion(dt){
   if(!playerMotion.path.length){playerMotion.moving=false;const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}
   return;
  }
- const forward=(adventureKeys.has("w")||adventureKeys.has("arrowup")?1:0)-(adventureKeys.has("s")||adventureKeys.has("arrowdown")?1:0)-mobileMoveVector.y;
+ const forward=(adventureKeys.has("w")||adventureKeys.has("arrowup")?1:0)-(adventureKeys.has("s")||adventureKeys.has("arrowdown")?1:0)+mobileMoveVector.y;
  const side=(adventureKeys.has("d")||adventureKeys.has("arrowright")?1:0)-(adventureKeys.has("a")||adventureKeys.has("arrowleft")?1:0)+mobileMoveVector.x;
  const inputMagnitude=Math.hypot(forward,side),length=Math.max(1,inputMagnitude);
  const speed=(adventureKeys.has("shift")?7.1:4.6)*Math.min(1,inputMagnitude)*Math.max(0,Number(dt)||0);
