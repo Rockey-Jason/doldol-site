@@ -239,6 +239,8 @@ def build(f):
             cyl(f+"_Positive_Terminal",(x-.2,-.12,2.65),.09,.2,RED)
             cyl(f+"_Negative_Terminal",(x+.2,-.12,2.65),.09,.2,GRAPHITE)
         pipe(f+"_Copper_Busbar",[(-1,.55,2.8),(0,.75,3),(1,.55,2.8)],.07,BRASS)
+        rotor=cyl(f+"_ANIM_battery_cooling_fan",(0,.75,2.9),.32,.14,CYAN,"Z",32)
+        animate(rotor,"rotate")
         panel(f)
     elif f=="fusion":
         cyl(f+"_Containment_Base",(0,0,1),1.4,.25,GRAPHITE)
