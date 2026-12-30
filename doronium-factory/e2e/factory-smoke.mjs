@@ -242,6 +242,9 @@ try {
       assert.equal(result.available,true,"The browser must load the generated Blender GLB for "+result.type);
       assert.ok(result.meshCount >= 5,"The "+result.family+" model must contain separate visible components");
       assert.ok(result.animatedPartCount >= 1,"The "+result.family+" model must expose an animated working part");
+      assert.ok(result.animationClipCount >= 1,"The "+result.family+" GLB must preserve at least one Blender-authored animation clip");
+      assert.ok(result.animationTrackCount >= 1,"The "+result.family+" GLB must contain usable animation tracks");
+      assert.equal(result.animationMixerAvailable,true,"The "+result.family+" GLB must be bound to a Three.js AnimationMixer");
       assert.ok(result.triangleCount >= 80,"The "+result.family+" model must contain triangle geometry");
       assert.ok(result.materialCount >= 4,"The "+result.family+" model must preserve multiple PBR material slots");
       assert.ok(result.bounds.height > 0 && result.bounds.height <= 26.5,
