@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v123-home-doronium-blender-machine-glb-20261230";
+const CACHE_NAME = "doldol-site-pwa-v124-home-doronium-glb-offline-20261231";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -99,6 +99,10 @@ self.addEventListener("fetch", (event) => {
   const target = new URL(request.url);
   if (target.origin !== scope.origin || !target.pathname.startsWith(scope.pathname)) return;
 
+  const isFactoryMachineAsset =
+    target.pathname.includes("/doronium-factory/assets/models/machines/") &&
+    (target.pathname.endsWith(".glb") || target.pathname.endsWith("/manifest.json"));
+
   // Reuse pre-cached app-shell resources when offline; do not cache API responses.
   if (request.mode !== "navigate") {
     event.respondWith((async () => {
@@ -107,10 +111,10 @@ self.addEventListener("fetch", (event) => {
 
       try {
         const response = await fetch(request);
-        // Keep successfully downloaded same-origin images available for the
-        // next offline launch. API responses and cross-origin opaque responses
-        // are deliberately excluded.
-        if (request.destination === "image" && response.ok && response.type === "basic") {
+        // Keep successfully downloaded same-origin images and factory GLBs
+        // available for the next offline launch. API responses and cross-origin
+        // opaque responses are deliberately excluded.
+        if ((request.destination === "image" || isFactoryMachineAsset) && response.ok && response.type === "basic") {
           try {
             const cache = await caches.open(CACHE_NAME);
             await cache.put(request, response.clone());
@@ -122,9 +126,9 @@ self.addEventListener("fetch", (event) => {
         return response;
       } catch (error) {
         // A versioned image URL may still have a valid older app-shell entry.
-        if (request.destination === "image") {
-          const cachedImage = await caches.match(request, { ignoreSearch: true });
-          if (cachedImage) return cachedImage;
+        if (request.destination === "image" || isFactoryMachineAsset) {
+          const cachedAsset = await caches.match(request, { ignoreSearch: true });
+          if (cachedAsset) return cachedAsset;
         }
         throw error;
       }
