@@ -110,6 +110,9 @@ jobs:
           node --test doronium-factory/meat-tree-runtime.test.mjs
           node --test doronium-factory/industrial-layout.test.mjs
           node --check doronium-factory/world3d.js
+          node --check doronium-factory/factory-machine-glb-runtime.js
+          node --check doronium-factory/factory-machine-glb-runtime.test.mjs
+          node --test doronium-factory/factory-machine-glb-runtime.test.mjs
           node --check doronium-factory/industrial-assets.test.mjs
           node --check doronium-factory/visual-design-contract.test.mjs
           node --test doronium-factory/visual-design-contract.test.mjs
@@ -167,6 +170,10 @@ jobs:
           test -s doronium-factory/delivery-runtime.js
           test -s doronium-factory/delivery-runtime.test.mjs
           test -s doronium-factory/world3d.js
+          test -s doronium-factory/factory-machine-glb-runtime.js
+          test -s doronium-factory/factory-machine-glb-runtime.test.mjs
+          test -s scripts/blender/build-doronium-factory-assets.py
+          test -s scripts/blender/validate-doronium-factory-glb.py
           test -s doronium-factory/premium-asset-models.js
           test -s doronium-factory/premium-asset-models.test.mjs
           test -s doronium-factory/story-cinematic-3d.js
