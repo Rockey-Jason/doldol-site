@@ -86,6 +86,35 @@ export function createFactoryMachineMaterial(THREE,definition={}){
   return new THREE.MeshStandardMaterial(options);
 }
 
+export function createFactoryMachineAnimationClips(THREE,document,binary,nodes,objects){
+  const clips=[];
+  for(const [animationIndex,definition] of (document.animations||[]).entries()){
+    const tracks=[];
+    for(const channel of definition.channels||[]){
+      const sampler=definition.samplers?.[channel.sampler];
+      const nodeIndex=channel.target?.node;
+      const targetObject=Number.isInteger(nodeIndex)?objects[nodeIndex]:null;
+      const path=channel.target?.path;
+      if(!sampler||!targetObject||!["translation","rotation","scale"].includes(path))continue;
+      const input=accessor(document,binary,sampler.input);
+      const output=accessor(document,binary,sampler.output);
+      const expectedSize=path==="rotation"?4:3;
+      if(input.itemSize!==1||output.itemSize!==expectedSize||input.array.length<2)continue;
+      const trackName=targetObject.name+"."+(path==="rotation"?"quaternion":path);
+      const Track=path==="rotation"?THREE.QuaternionKeyframeTrack:THREE.VectorKeyframeTrack;
+      if(typeof Track!=="function")continue;
+      const interpolation=sampler.interpolation==="STEP"?THREE.InterpolateDiscrete:THREE.InterpolateLinear;
+      tracks.push(new Track(trackName,input.array,output.array,interpolation));
+    }
+    if(tracks.length){
+      clips.push(new THREE.AnimationClip(definition.name||("factory-"+animationIndex),-1,tracks));
+    }
+  }
+  return clips;
+}
+
+const PROTOTYPE_ANIMATIONS = new WeakMap();
+
 function createPrototype(THREE,document,binary,family){
   const root=new THREE.Group();root.name="doronium-factory-glb-"+family;
   const nodes=document.nodes||[];
@@ -132,6 +161,7 @@ function createPrototype(THREE,document,binary,family){
   const scale=26/Math.max(size.x,size.y,size.z,.001);
   root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);root.scale.setScalar(scale);
   root.userData.factoryFamily=family;
+  PROTOTYPE_ANIMATIONS.set(root,createFactoryMachineAnimationClips(THREE,document,binary,nodes,objects));
   return root;
 }
 
@@ -165,7 +195,21 @@ export function createFactoryMachineAssetLoader(THREE,options={}){
           basePosition:object.position.clone(),baseRotation:object.rotation.clone(),baseScale:object.scale.clone()
         });
       });
-      instance.userData.factoryFamily=family;instance.userData.factoryAnimatedParts=animated;
+      const clips=PROTOTYPE_ANIMATIONS.get(prototype)||[];
+      const mixer=clips.length&&THREE.AnimationMixer?new THREE.AnimationMixer(instance):null;
+      const actions=mixer?clips.map(clip=>{
+        const action=mixer.clipAction(clip);
+        action.enabled=true;
+        if(THREE.LoopRepeat!==undefined)action.setLoop(THREE.LoopRepeat,Infinity);
+        action.stop();
+        return action;
+      }):[];
+      instance.userData.factoryFamily=family;
+      instance.userData.factoryAnimatedParts=animated;
+      instance.userData.factoryAnimationClipCount=clips.length;
+      instance.userData.factoryAnimationTrackCount=clips.reduce((sum,clip)=>sum+clip.tracks.length,0);
+      instance.userData.factoryAnimationMixer=mixer;
+      instance.userData.factoryAnimationActions=actions;
       return instance;
     },
     clearFailure(family){failures.delete(String(family||""));},
