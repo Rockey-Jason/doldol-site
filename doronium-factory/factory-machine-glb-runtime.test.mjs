@@ -7,7 +7,8 @@ import {
   parseFactoryMachineGLB,
   resolveFactoryMachineAssetFamily,
   createFactoryMachineMaterial,
-  createFactoryMachineAnimationClips
+  createFactoryMachineAnimationClips,
+  resolveFactoryMachineLod
 } from "./factory-machine-glb-runtime.js";
 
 test("GLB PBR material decoding preserves glass transmission and Doronium emissive strength",()=>{
@@ -79,6 +80,20 @@ test("Blender GLB translation and rotation channels become playable Three.js ani
   assert.equal(clips[0].tracks[0].interpolation,2301);
   assert.equal(clips[0].tracks[1].name,"compressor_ANIM_rotor.quaternion");
   assert.equal(clips[0].tracks[1].interpolation,2300);
+});
+
+test("distance-based LOD switches from detailed GLB to procedural models per quality tier",()=>{
+  assert.equal(resolveFactoryMachineLod(100,"high"),"glb");
+  assert.equal(resolveFactoryMachineLod(480,"high"),"glb");
+  assert.equal(resolveFactoryMachineLod(481,"high"),"procedural");
+  assert.equal(resolveFactoryMachineLod(330,"balanced"),"glb");
+  assert.equal(resolveFactoryMachineLod(331,"balanced"),"procedural");
+  assert.equal(resolveFactoryMachineLod(210,"performance"),"glb");
+  assert.equal(resolveFactoryMachineLod(211,"performance"),"procedural");
+  assert.equal(resolveFactoryMachineLod(120,"emergency"),"glb");
+  assert.equal(resolveFactoryMachineLod(121,"emergency"),"procedural");
+  assert.equal(resolveFactoryMachineLod(1,"unknown"),"glb");
+  assert.equal(resolveFactoryMachineLod(Infinity,"high"),"procedural");
 });
 
 test("catalogue IDs resolve to the intended machine families",()=>{
