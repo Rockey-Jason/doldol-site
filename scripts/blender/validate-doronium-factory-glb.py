@@ -72,24 +72,37 @@ def validate(root: Path,family: str):
             animation_tracks+=1
     if animation_tracks<1: raise ValueError("GLB has no playable transform tracks")
     if len(materials)<4: raise ValueError("expected at least four PBR materials")
+    images=doc.get("images",[]);textures=doc.get("textures",[])
+    if not images or not textures: raise ValueError("embedded PBR texture images/textures missing")
+    textured_materials=0
+    for material in materials:
+        pbr=material.get("pbrMetallicRoughness",{})
+        if pbr.get("baseColorTexture") and pbr.get("metallicRoughnessTexture") and material.get("normalTexture"):
+            textured_materials+=1
+    if textured_materials<1: raise ValueError("a material must include albedo, metallic-roughness and normal textures")
     vertices=triangles=0
+    texture_coordinates=0
     for mesh in meshes:
         for primitive in mesh.get("primitives",[]):
             if primitive.get("mode",4)!=4: raise ValueError("non-triangle primitive")
             attrs=primitive.get("attributes",{})
             if "POSITION" not in attrs or "NORMAL" not in attrs: raise ValueError("POSITION/NORMAL missing")
+            if "TEXCOORD_0" in attrs: texture_coordinates+=1
             vertices+=accessors[attrs["POSITION"]]["count"]
             triangles+=accessors[primitive["indices"]]["count"]//3 if "indices" in primitive else accessors[attrs["POSITION"]]["count"]//3
             material_index=primitive.get("material")
             if material_index is None or material_index>=len(materials): raise ValueError("primitive material missing")
     if vertices<150 or triangles<80: raise ValueError("geometry below minimum density")
+    if texture_coordinates<1: raise ValueError("no UV-mapped mesh is available for PBR textures")
     if not any("pbrMetallicRoughness" in m for m in materials): raise ValueError("PBR metallic-roughness materials missing")
     for material in materials:
         pbr=material.get("pbrMetallicRoughness",{})
         metallic=float(pbr.get("metallicFactor",0)); rough=float(pbr.get("roughnessFactor",1))
         if not 0<=metallic<=1 or not 0<=rough<=1: raise ValueError("invalid PBR metallic/roughness values")
     return {"family":family,"bytes":size,"nodes":len(nodes),"meshes":len(meshes),
-            "materials":len(materials),"vertices":vertices,"triangles":triangles,
+            "materials":len(materials),"images":len(images),"textures":len(textures),
+            "texturedMaterials":textured_materials,"uvMeshes":texture_coordinates,
+            "vertices":vertices,"triangles":triangles,
             "animatedNodes":len(moving),"animationClips":len(doc["animations"])}
 
 def main():
