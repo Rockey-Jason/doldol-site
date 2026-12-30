@@ -436,7 +436,7 @@ export function createWorld3D(canvas, getState) {
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
   const ambient = new THREE.HemisphereLight(0xe7f5ff,0x8b9d91,2.05); scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xfff3dc,3.05);
-  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?1024:512,deviceProfile.highEndDevice?512:256);
+  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?2048:1024,deviceProfile.highEndDevice?2048:1024);
   sun.shadow.camera.left=-1100; sun.shadow.camera.right=1100; sun.shadow.camera.top=1100; sun.shadow.camera.bottom=-1100;
   sun.shadow.bias=-0.00018;sun.shadow.normalBias=.024;sun.shadow.radius=3.2;scene.add(sun);
 
@@ -453,9 +453,46 @@ export function createWorld3D(canvas, getState) {
     renderer.shadowMap.enabled=shadows;
     sun.castShadow=shadows;
     scene.fog.density=tier.fogDensity;
+    if(factoryEnvironmentMap)scene.environmentIntensity=highEndDevice?(tier.id==="high"?.52:.4):.24;
   }
 
   const fill = new THREE.DirectionalLight(0xdceeff,1.05); fill.position.set(520,320,-560); scene.add(fill);
+  function buildIndustrialReflectionEnvironment(){
+    try{
+      const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;
+      const context=canvas.getContext("2d");
+      const sky=context.createLinearGradient(0,0,0,256);
+      sky.addColorStop(0,"#283b48");sky.addColorStop(.42,"#8b9da5");sky.addColorStop(.72,"#d8e0df");sky.addColorStop(1,"#45545a");
+      context.fillStyle=sky;context.fillRect(0,0,512,256);
+      const softboxes=[
+        {x:42,y:34,w:116,h:18,c:"rgba(222,240,246,.95)"},
+        {x:216,y:20,w:78,h:13,c:"rgba(255,238,208,.92)"},
+        {x:366,y:46,w:104,h:20,c:"rgba(190,226,238,.94)"},
+        {x:105,y:151,w:180,h:12,c:"rgba(255,255,255,.76)"},
+        {x:334,y:166,w:112,h:16,c:"rgba(246,203,133,.72)"}
+      ];
+      for(const light of softboxes){
+        context.shadowColor=light.c;context.shadowBlur=25;context.fillStyle=light.c;
+        context.fillRect(light.x,light.y,light.w,light.h);context.shadowBlur=0;
+      }
+      context.fillStyle="rgba(20,34,42,.42)";
+      for(let i=0;i<9;i++)context.fillRect(i*64+13,92,19,49);
+      const texture=new THREE.CanvasTexture(canvas);
+      texture.mapping=THREE.EquirectangularReflectionMapping;
+      texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      texture.needsUpdate=true;
+      scene.environment=texture;
+      scene.environmentIntensity=highEndDevice?.52:.28;
+      return texture;
+    }catch(error){
+      console.warn("Industrial reflection environment unavailable; standard PBR lighting remains active.",error);
+      return null;
+    }
+  }
+  const factoryEnvironmentMap=buildIndustrialReflectionEnvironment();
+  factoryVisualAudit.environmentReflection=!!factoryEnvironmentMap;
+
   const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.24});
   const mats = {
     steel:mat(0xb9c5c8,0.76,0.34), dark:mat(0x556168,0.46,0.48), trim:mat(0xe1e8e9,0.64,0.3),
@@ -1017,7 +1054,7 @@ export function createWorld3D(canvas, getState) {
     });
   }
   let factoryBuildEpoch=0;
-  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,machineGlbLoadedInstances:0,machineGlbFailedInstances:0,machineGlbSkippedLowEnd:0,machineGlbFamilies:13,pluginGeneratedGLBCount:0,gateColumnClearance:true};
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,machineGlbLoadedInstances:0,machineGlbFailedInstances:0,machineGlbSkippedLowEnd:0,machineGlbFamilies:13,environmentReflection:false,pluginGeneratedGLBCount:0,gateColumnClearance:true};
   let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     factoryVisualAudit.glbAssetLoadedCount=0;factoryVisualAudit.glbAssetFailedCount=0;
