@@ -27,6 +27,10 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          node --check sw.js
+          node -e 'const fs=require("node:fs"); const m=JSON.parse(fs.readFileSync("doronium-factory/manifest.json","utf8")); if(m.orientation!=="landscape"||m.scope!=="./") throw new Error("Doronium PWA must be scoped to this game and request landscape orientation")'
+          grep -q 'id="move-stick-base"' doronium-factory/index.html
+          grep -q 'isDoroniumFactoryPage' sw.js
           node --check doronium-factory/title-scene.js
           node --check doronium-factory/music-runtime.js
           node --check doronium-factory/music-runtime.test.mjs
