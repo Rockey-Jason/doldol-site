@@ -3483,8 +3483,8 @@ if(E2E_MODE){
       const beforeOut=playerMotion.z;
       const afterOut=this.move3DKeys("w",1.25);
       const outward=afterOut.z>beforeOut+.5;
-      const outsideWallBlocked=!isAdventureCellFree(90,84,false);
-      const serviceRoadEndBlocked=!isAdventureCellFree(68,102,false);
+      const outsideWallBlocked=isIndustrialMovementBlocked(S.industrial,90,83,90,84);
+      const serviceRoadEndBlocked=!isAdventureCellFree(68,110,false);
       playerMotion={...playerMotion,x:68,z:84,yaw:0,path:[],moving:false};
       S.player.x=68;S.player.y=84;S.player.yaw=0;
       const beforeIn=playerMotion.z;
