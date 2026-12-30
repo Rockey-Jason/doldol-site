@@ -116,6 +116,25 @@ test("every catalog machine has a dedicated color identity for its vector icon",
   for (const id of ids) assert.ok(art.includes(`${id}:[`), `missing machine style: ${id}`);
 });
 
+test("Phase 1 renderer uses a local studio environment and device-tiered shadow quality", async () => {
+  const world = await read("./world3d.js");
+  const performance = await read("./performance-runtime.js");
+  const factory = await read("./factory.js");
+  assert.match(world, /function createIndustrialStudioEnvironment\(\)/);
+  assert.match(world, /THREE\.PMREMGenerator\(renderer\)/);
+  assert.match(world, /THREE\.EquirectangularReflectionMapping/);
+  assert.match(world, /scene\.environment=industrialEnvironmentTarget\.texture/);
+  assert.match(world, /scene\.environmentIntensity=\.72/);
+  assert.match(world, /renderer\.toneMapping=THREE\.ACESFilmicToneMapping/);
+  assert.match(world, /renderer\.toneMappingExposure=1\.12/);
+  assert.match(world, /sun\.shadow\.normalBias=\.035/);
+  assert.match(world, /renderer\.shadowMap\.enabled=shadows/);
+  assert.match(world, /const shadows=tier\.shadows&&deviceProfile\.highEndDevice/);
+  assert.match(performance, /id: "high"[\s\S]*?shadows: true/);
+  assert.match(performance, /id: "balanced"[\s\S]*?shadows: false/);
+  assert.match(factory, /world3d\.js\?v=49/);
+});
+
 test("strategic map frames the expanded 8x8 estate", async () => {
   const world = await read("./world3d.js");
   assert.match(world, /else if\(activeViewMode==="map"\)\{cameraUpdate\(\);camera=mapCamera;/);
