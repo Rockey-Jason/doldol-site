@@ -71,7 +71,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
   assert.match(html, /factory\.css\?v=43/);
-  assert.match(html, /factory\.js\?v=139/);
+  assert.match(html, /factory\.js\?v=140/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -148,14 +148,15 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /isIndustrialMovementBlocked/);
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
-  assert.match(factory, /industrial-layout\.js\?v=4/);
-  assert.match(factory, /world3d\.js\?v=47/);
+  assert.match(factory, /industrial-layout\.js\?v=5/);
+  assert.match(factory, /world3d\.js\?v=48/);
   assert.match(html, /industrial-target-hint/);
 });
 
 test("industrial scene adds visible transport lane markings and the premium meat-tree collection model", async () => {
   const world = await read("./world3d.js");
   const models = await read("./premium-asset-models.js");
+  assert.match(world, /function buildOutdoorSupplierYard\(/);
   assert.match(world, /const roadPaint=\[\]/);
   assert.match(world, /new THREE\.LineSegments\(roadPaintGeometry/);
   assert.match(world, /createPremiumMeatTreeModel\(THREE,nodeRoot,worldX,y,worldZ/);
