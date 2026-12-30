@@ -58,19 +58,32 @@ function accessor(document,binary,index){
   return {array,itemSize:n};
 }
 
-function createMaterial(THREE,definition={}){
-  const pbr=definition.pbrMetallicRoughness||{},color=pbr.baseColorFactor||[.72,.78,.8,1];
-  const emission=definition.emissiveFactor||[0,0,0];
-  return new THREE.MeshStandardMaterial({
+export function createFactoryMachineMaterial(THREE,definition={}){
+  const pbr=definition.pbrMetallicRoughness||{},extensions=definition.extensions||{};
+  const color=pbr.baseColorFactor||[.72,.78,.8,1],emission=definition.emissiveFactor||[0,0,0];
+  const transmission=extensions.KHR_materials_transmission?.transmissionFactor||0;
+  const emissiveStrength=extensions.KHR_materials_emissive_strength?.emissiveStrength||1;
+  const alpha=Math.max(0,Math.min(1,Number(color[3]??1)));
+  const options={
     color:new THREE.Color(color[0],color[1],color[2]),
     metalness:Math.max(0,Math.min(1,Number(pbr.metallicFactor)||0)),
     roughness:Math.max(.04,Math.min(1,Number(pbr.roughnessFactor??.55))),
     emissive:new THREE.Color(emission[0]||0,emission[1]||0,emission[2]||0),
-    opacity:Math.max(0,Math.min(1,Number(color[3]??1))),
-    transparent:definition.alphaMode==="BLEND"||Number(color[3]??1)<.999,
+    emissiveIntensity:Math.max(0,Number(emissiveStrength)||1),
+    opacity:alpha,
+    transparent:definition.alphaMode==="BLEND"||alpha<.999,
     depthWrite:definition.alphaMode!=="BLEND",
     side:definition.doubleSided?THREE.DoubleSide:THREE.FrontSide
-  });
+  };
+  if(transmission>0&&THREE.MeshPhysicalMaterial){
+    return new THREE.MeshPhysicalMaterial({
+      ...options,
+      transmission:Math.max(0,Math.min(1,Number(transmission)||0)),
+      thickness:Math.max(0,Number(extensions.KHR_materials_volume?.thicknessFactor)||.08),
+      ior:Math.max(1,Math.min(2.333,Number(extensions.KHR_materials_ior?.ior)||1.5))
+    });
+  }
+  return new THREE.MeshStandardMaterial(options);
 }
 
 function createPrototype(THREE,document,binary,family){
@@ -100,7 +113,7 @@ function createPrototype(THREE,document,binary,family){
       if(Number.isInteger(primitive.indices)){const data=accessor(document,binary,primitive.indices);geometry.setIndex(new THREE.BufferAttribute(data.array,1));}
       if(!geometry.getAttribute("normal"))geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
-      const material=Number.isInteger(primitive.material)?createMaterial(THREE,document.materials?.[primitive.material]):new THREE.MeshStandardMaterial({color:0x9aaab0,metalness:.25,roughness:.55});
+      const material=Number.isInteger(primitive.material)?createFactoryMachineMaterial(THREE,document.materials?.[primitive.material]):new THREE.MeshStandardMaterial({color:0x9aaab0,metalness:.25,roughness:.55});
       const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.factorySharedAsset=true;group.add(mesh);
     }
     return group;
