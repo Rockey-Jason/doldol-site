@@ -11,6 +11,7 @@ The systems workflow is `.github/workflows/doronium-factory-tests.yml`. Site qua
 The Playwright runner is `doronium-factory/e2e/factory-smoke.mjs`. Current coverage includes:
 - Main menu, story, continue/new game and save-slot switching.
 - Desktop WebGL and 390×844 mobile-emulation WebGL.
+- Analog joystick pointer-drag movement, immediate release-to-neutral, 360-degree direction input, landscape PWA manifest, expanded 844×390 menu height, and factory-only suppression of global cloud-sync/notification injection.
 - Player movement/jump/input cleanup, collision, safe spawn and camera obstruction.
 - Registry audits, item/reservation invariants, production/power/conveyor, Fusion and machine failure/repair.
 - Save/reload, multi-slot restoration, delivery in-transit/reload/settlement and duplicate-claim prevention.
