@@ -237,7 +237,7 @@ assert.ok(factory.includes('machine-presentation.js?v=3') &&
   "The machine inspector must use the shared, presentation-only machine status policy.");
 assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("lastMachineTelemetryUpdate>=500") &&
-  factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
+  factory.includes("if(!gameSessionStarted||document.hidden)return;") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
 assert.ok(factory.includes('world3d.js?v=48') &&
