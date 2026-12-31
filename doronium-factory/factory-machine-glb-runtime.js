@@ -88,7 +88,11 @@ export function createFactoryMachineMaterial(THREE,definition={},resolveTexture=
   const emissiveMap=resolveTexture(definition.emissiveTexture,"color");
   const aoMap=resolveTexture(definition.occlusionTexture,"linear");
   if(baseMap)options.map=baseMap;
-  if(roughnessMap)options.roughnessMap=roughnessMap;
+  if(roughnessMap){
+    // glTF packs metallic into B and roughness into G of one shared texture.
+    options.metalnessMap=roughnessMap;
+    options.roughnessMap=roughnessMap;
+  }
   if(normalMap)options.normalMap=normalMap;
   if(Number.isFinite(Number(definition.normalTexture?.scale))&&THREE.Vector2){
     const normalStrength=Math.max(0,Number(definition.normalTexture.scale));
