@@ -245,7 +245,7 @@
      The component itself excludes game scenes and the VIP lounge. */
   if (!document.querySelector('script[data-dori-global-profile]')) {
     const profileScript = document.createElement("script");
-    profileScript.src = siteAssetUrl("js/dori-global-profile.js?v=20261231-global-profile-1");
+    profileScript.src = siteAssetUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2");
     profileScript.dataset.doriGlobalProfile = "true";
     profileScript.async = true;
     (document.head || document.documentElement).appendChild(profileScript);
