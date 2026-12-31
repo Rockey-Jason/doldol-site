@@ -8,8 +8,12 @@ const edgeFunction = await readFile(
   "utf8",
 );
 
-const invokeStart = loginHtml.indexOf('supabase.functions.invoke(\n              "super-worker"');
+const invokeStart = loginHtml.indexOf('loginLookupClient.functions.invoke(\n              "super-worker"');
 assert.notEqual(invokeStart, -1, "Login page must invoke the super-worker function.");
+assert.ok(loginHtml.includes("const loginLookupClient = createClient("), "Account lookup must use a dedicated Edge Function client.");
+assert.ok(loginHtml.includes("LEGACY_SUPABASE_ANON_KEY"), "Dedicated lookup client must use the legacy JWT anon key.");
+assert.ok(loginHtml.includes("persistSession: false"), "Dedicated lookup client must not persist its own auth session.");
+assert.ok(loginHtml.includes("loginLookupClient.functions.invoke"), "The super-worker call must not use the shared publishable-key client.");
 const invokeEnd = loginHtml.indexOf("\n            );", invokeStart);
 assert.notEqual(invokeEnd, -1, "Login function invocation must be closed.");
 const invocation = loginHtml.slice(invokeStart, invokeEnd);
