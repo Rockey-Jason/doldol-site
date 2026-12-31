@@ -47,7 +47,7 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   "The game directory must expose the Doronium Factory profile and a real entry link.");
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
   factoryIndex.includes('href="./factory.css?v=43"') &&
-  factoryIndex.includes('src="./factory.js?v=140"'),
+  factoryIndex.includes('src="./factory.js?v=141"'),
   "The title-menu canvas host and its versioned runtime assets must be present.");
 assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
   factoryTitleScene.includes("new THREE.WebGLRenderer") &&
@@ -57,11 +57,11 @@ assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
   "The service worker must cache the 3D factory title scene and its visual fallback.");
-assert.ok(serviceWorker.includes("doldol-site-pwa-v127-home-profile-login-navigation-20261231") &&
-  serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=140")') &&
+assert.ok(serviceWorker.includes("doldol-site-pwa-v128-home-profile-doronium-joystick-20270101") &&
+  serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=141")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.css?v=43")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5")') &&
-  serviceWorker.includes('scopedUrl("doronium-factory/mobile-ux.css?v=2")'),
+  serviceWorker.includes('scopedUrl("doronium-factory/mobile-ux.css?v=3")'),
   "The PWA shell must cache the current unified campaign runtime and responsive styles.");
 
 // Execute the real shared frame module with small DOM-compatible test doubles.
@@ -237,7 +237,7 @@ assert.ok(factory.includes('machine-presentation.js?v=3') &&
   "The machine inspector must use the shared, presentation-only machine status policy.");
 assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("lastMachineTelemetryUpdate>=500") &&
-  factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
+  factory.includes("if(!gameSessionStarted||document.hidden)return;") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
 assert.ok(factory.includes('world3d.js?v=48') &&
@@ -251,7 +251,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=140"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=141"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&
@@ -260,14 +260,18 @@ assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.researc
   !factoryIndex.includes('id="music-toggle"'),
   "The factory soundtrack must start automatically without a user-facing on/off control.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
-  factory.includes('orientation.lock("landscape")') &&
+  factory.includes('screen.orientation?.lock?.("landscape")') &&
   factory.includes('requestMobileLandscapeMode();'),
   "A mobile game session must request native landscape orientation on entry.");
 assert.ok(factoryIndex.includes('id="mobile-landscape-gate"') &&
   factory.includes('syncMobileLandscapeGate'),
   "Unsupported mobile browsers must receive a portrait-to-landscape fallback gate.");
-assert.ok(factory.includes('screen.orientation?.unlock?.()'),
-  "Returning to the title menu must release the mobile orientation lock.");
+assert.ok(factory.includes('window.addEventListener("pageshow"') &&
+  factory.includes('window.addEventListener("focus"') &&
+  factory.includes('tryRelockMobileLandscape'),
+  "Returning to the app must retry the mobile landscape lock.");
+assert.doesNotMatch(factory, /screen\.orientation\?\.unlock\?\.\(\)/,
+  "Returning to the title menu must not unlock mobile landscape orientation.");
 
 assert.ok(factory.includes("function renderDeliveryContracts") && factory.includes("deliveryInsurancePremium"),
   "The delivery board must expose selectable routes and insurance settlement.");

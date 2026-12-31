@@ -1073,7 +1073,29 @@ try {
     "The mobile viewport and coarse touch input must be recognized by device profiling");
   assert.equal(mobileProfile.deviceProfile.initialTier, "performance",
     "A phone must start with a performance-first graphics tier");
-  assert.equal(await mobile.locator(".move-pad").isVisible(), true, "Touch movement pad must be visible on a phone-sized viewport");
+  assert.equal(await mobile.locator(".move-pad").isVisible(), true, "Touch movement joystick must be visible on a phone-sized viewport");
+  assert.equal(await mobile.locator("#move-stick-base").isVisible(), true, "A real analog joystick base must be rendered on touch devices");
+  assert.equal(await mobile.locator("#move-stick-thumb").isVisible(), true, "The joystick thumb must be visible and return to its centre");
+  assert.equal(await mobile.locator(".move-pad [data-move]").count(), 0, "The old four-button directional pad must be removed");
+  assert.equal(await mobile.locator(".dn-bell, #dori-cloud-sync-status").count(), 0,
+    "The factory page must not mount the site's floating notification bell or cloud-sync popup");
+  const factoryManifestOrientation = await mobile.evaluate(async () => {
+    const manifestUrl = document.querySelector('link[rel="manifest"]')?.href;
+    if (!manifestUrl) return null;
+    const response = await fetch(manifestUrl);
+    return response.ok ? (await response.json()).orientation : null;
+  });
+  assert.equal(factoryManifestOrientation, "landscape", "The installed factory PWA must request landscape orientation");
+  const serviceWorkerIsolation = await mobile.evaluate(async () => {
+    const response = await fetch("../sw.js");
+    const source = await response.text();
+    return {
+      skipsCloudPopup: source.includes("const hasCloudSync = isDoroniumFactoryPage"),
+      skipsNotificationBell: source.includes("const hasNotificationCenter = isDoroniumFactoryPage")
+    };
+  });
+  assert.deepEqual(serviceWorkerIsolation, { skipsCloudPopup: true, skipsNotificationBell: true },
+    "The service worker must not inject the global cloud status or bell into Doronium Factory");
   const inspectMobileViewport = async (width, height, label) => {
     await mobile.setViewportSize({ width, height });
     await mobile.waitForTimeout(180);
@@ -1118,7 +1140,22 @@ try {
   await inspectMobileViewport(360, 800, "360x800 compact portrait phone");
   await inspectMobileViewport(430, 932, "430x932 large portrait phone");
   await inspectMobileViewport(844, 390, "844x390 landscape phone");
-  await inspectMobileViewport(390, 844, "390x844 portrait after orientation change");
+  await mobile.setViewportSize({ width: 844, height: 390 });
+  await mobile.waitForTimeout(160);
+  await mobile.locator("#game-menu-toggle").click();
+  const landscapeMenuMetrics = await mobile.locator("#control-column").evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, height: rect.height, viewportHeight: innerHeight };
+  });
+  assert.ok(landscapeMenuMetrics.height >= landscapeMenuMetrics.viewportHeight * .82,
+    "The landscape ≡ panel must use nearly the full available screen height");
+  assert.ok(landscapeMenuMetrics.top >= -1 && landscapeMenuMetrics.bottom <= landscapeMenuMetrics.viewportHeight + 1,
+    "The tall landscape panel must remain inside the usable screen");
+  assert.equal(await mobile.locator(".move-pad").isVisible(), false,
+    "The joystick must temporarily hide while the expanded panel is open");
+  await mobile.locator("#panel-close").click();
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  await mobile.waitForTimeout(120);
   assert.equal(await mobile.locator(".move-pad").isVisible(), true,
     "Touch movement pad must remain visible in portrait and landscape orientations");
   assert.equal(await mobile.locator("#mobile-hud-toggle").isVisible(), true,
@@ -1181,16 +1218,12 @@ try {
     "Mobile game menu must not force the viewport wider");
   assert.ok(mobilePanel.tabScrollWidth <= mobilePanel.tabClientWidth + 2,
     "All seven mobile navigation tabs must fit without stretching the panel");
-  const menuClearance = await mobile.locator("#control-column").evaluate(el => {
-    const panel = el.getBoundingClientRect();
-    const movement = document.querySelector(".move-pad").getBoundingClientRect();
-    const actions = document.querySelector(".adventure-actions").getBoundingClientRect();
-    return { panelBottom: panel.bottom, movementTop: movement.top, actionsTop: actions.top };
-  });
-  assert.ok(menuClearance.panelBottom <= menuClearance.movementTop + 2,
-    "The bottom-sheet menu must stop above the movement pad");
-  assert.ok(menuClearance.panelBottom <= menuClearance.actionsTop + 2,
-    "The bottom-sheet menu must stop above contextual action buttons");
+  const menuControlsState = await mobile.evaluate(() => ({
+    movementHidden: getComputedStyle(document.querySelector(".move-pad")).display === "none",
+    actionsHidden: getComputedStyle(document.querySelector(".adventure-actions")).display === "none"
+  }));
+  assert.deepEqual(menuControlsState, { movementHidden: true, actionsHidden: true },
+    "The expanded menu must temporarily hide play controls rather than overlap them");
   await mobile.locator('[data-panel="mission"]').click();
   await mobile.locator("#panel-mission").waitFor({ state: "visible" });
   const missionPanelMetrics = await mobile.locator("#panel-mission").evaluate(el => {
@@ -1239,14 +1272,34 @@ try {
     const s = window.__doroniumFactoryTest.snapshot();
     return { x: s.player.x, y: s.player.y };
   });
-  await mobile.locator(`.move-pad [data-move="${moveChoice}"]`).click();
+  const joystickGesture = await mobile.evaluate(moveChoice => {
+    const base = document.querySelector("#move-stick-base");
+    const rect = base.getBoundingClientRect();
+    const [dx,dy] = moveChoice.split(",").map(Number);
+    const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const travel = Math.min(rect.width,rect.height) * .34;
+    return { center, target: { x: center.x + dx * travel, y: center.y + dy * travel } };
+  }, moveChoice);
+  await mobile.evaluate(({center,target}) => {
+    const base = document.querySelector("#move-stick-base");
+    const common = { bubbles:true, cancelable:true, pointerId:41, pointerType:"touch", isPrimary:true, button:0, buttons:1 };
+    base.dispatchEvent(new PointerEvent("pointerdown",{...common,clientX:center.x,clientY:center.y}));
+    base.dispatchEvent(new PointerEvent("pointermove",{...common,clientX:target.x,clientY:target.y}));
+  }, joystickGesture);
   await mobile.waitForTimeout(500);
+  await mobile.evaluate(({target}) => {
+    document.querySelector("#move-stick-base").dispatchEvent(new PointerEvent("pointerup",{
+      bubbles:true,cancelable:true,pointerId:41,pointerType:"touch",isPrimary:true,button:0,buttons:0,
+      clientX:target.x,clientY:target.y
+    }));
+  }, joystickGesture);
   const moved = await mobile.evaluate(() => {
     const s = window.__doroniumFactoryTest.snapshot();
-    return { x: s.player.x, y: s.player.y };
+    return { x: s.player.x, y: s.player.y, released: document.querySelector("#mobile-joystick").dataset.moving === "false" };
   });
   assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
-    "Touch movement control must move the engineer from the current spawn position");
+    "Dragging the analog thumbstick must move the engineer in the selected direction");
+  assert.equal(moved.released, true, "Releasing the joystick must stop its movement vector immediately");
   const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());
   assert.equal(cargoTouchSetup.picked, true, "The mobile cargo fixture must enter the carried state");
   assert.equal(cargoTouchSetup.physicsBackend, "rapier-3d", `Mobile cargo must initialize the Rapier rigid-body backend; loader error: ${cargoTouchSetup.physicsStatus?.error || "none"}`);
@@ -1294,7 +1347,7 @@ try {
     mobileRenderer: mobileBackend,
     audit,
     soak,
-    mobile: { viewport: "390x844", touchPad: "visible", moved },
+    mobile: { viewport: "390x844", joystick: "analog", landscapeMenu: "expanded", moved },
     screenshots: ["doronium-desktop.png", "doronium-mobile-emulation.png"]
   }, null, 2));
   await mobileContext.close();

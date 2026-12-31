@@ -362,7 +362,7 @@ async function activateSaveSlot(value){
  if(next===activeSaveSlot)return;
  if(gameSessionStarted&&!E2E_MODE){toast("메인 메뉴에서 저장 슬롯을 바꿀 수 있습니다.","warn");updateMainMenu();return}
  if(!cloudBootReady&&!E2E_MODE){toast("계정 저장 데이터를 확인한 뒤 슬롯을 바꿀 수 있습니다.","warn");updateMainMenu();return}
- if(cloudBusy){toast("클라우드 저장이 끝난 뒤 슬롯을 바꿔 주세요.","warn");updateMainMenu();return}
+ if(cloudBusy){setSaveMessage("클라우드 저장 중에는 슬롯을 변경할 수 없습니다.");updateMainMenu();return}
  saveSlotSwitchBusy=true;updateMainMenu();
  try{
   if(!saveBlockedForFutureSchema&&(hasExistingSave||dirty))await saveGame(true,true);
@@ -392,12 +392,13 @@ function updateMainMenu(){
 function showMainMenu(options={}){
  if(gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;
  gameSessionStarted=false;
- try{screen.orientation?.unlock?.()}catch{}
- syncMobileLandscapeGate();
  clearAdventureInput();
  if(document.pointerLockElement===canvas)document.exitPointerLock();
  document.documentElement.classList.remove("factory-pointer-locked");
- if(document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
+ // Keep mobile fullscreen/orientation while returning to the title menu.
+ if(!isCoarsePointer()&&document.fullscreenElement){try{const exit=document.exitFullscreen?.();exit?.catch?.(()=>{})}catch{}}
+ else if(isCoarsePointer())tryRelockMobileLandscape();
+ syncMobileLandscapeGate();
  $("main-menu").hidden=false;
  syncFactoryTitleScene(true);
  $("story-intro").hidden=true;
@@ -512,27 +513,52 @@ function continueSavedGame(){
 }
 function replayStoryFromMenu(){showStoryIntro("menu");}
 function focusActivePanelTab(){const tab=document.querySelector('.main-tab[data-panel="'+activePanel+'"]');if(tab)requestAnimationFrame(()=>tab.focus({preventScroll:true}));}
-function toggleControlPanel(name=activePanel){const wasOpen=controlPanelOpen,previous=activePanel;if(name)changePanel(name);controlPanelOpen=!(wasOpen&&previous===name);$("control-column")?.classList.toggle("panel-open",controlPanelOpen);$("game-menu-toggle")?.classList.toggle("active",controlPanelOpen);if(controlPanelOpen){if(document.pointerLockElement===canvas)document.exitPointerLock();focusActivePanelTab()}else $("game-menu-toggle")?.focus({preventScroll:true});}
-function closeControlPanel(){controlPanelOpen=false;$("control-column")?.classList.remove("panel-open");$("game-menu-toggle")?.classList.remove("active");$("game-menu-toggle")?.focus({preventScroll:true})}
+function toggleControlPanel(name=activePanel){
+ const wasOpen=controlPanelOpen,previous=activePanel;
+ if(name)changePanel(name);
+ controlPanelOpen=!(wasOpen&&previous===name);
+ $("control-column")?.classList.toggle("panel-open",controlPanelOpen);
+ $("game-menu-toggle")?.classList.toggle("active",controlPanelOpen);
+ if(controlPanelOpen){
+  clearAdventureInput();
+  if(document.pointerLockElement===canvas)document.exitPointerLock();
+  focusActivePanelTab();
+ }else $("game-menu-toggle")?.focus({preventScroll:true});
+}
+function closeControlPanel(){
+ controlPanelOpen=false;
+ $("control-column")?.classList.remove("panel-open");
+ $("game-menu-toggle")?.classList.remove("active");
+ $("game-menu-toggle")?.focus({preventScroll:true});
+}
 let fullscreenRequestPending=false;
 function isCoarsePointer(){return window.matchMedia?.("(pointer:coarse)").matches||("ontouchstart" in window&&navigator.maxTouchPoints>0);}
 function syncMobileLandscapeGate(){
  const gate=$("mobile-landscape-gate");
  if(!gate)return;
- const portrait=gameSessionStarted&&!E2E_MODE&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
+ // Keep the title screen and story in landscape too, not only active gameplay.
+ const portrait=!E2E_MODE&&isCoarsePointer()&&window.innerHeight>window.innerWidth;
  gate.hidden=!portrait;
  document.documentElement.classList.toggle("factory-mobile-portrait-gate",portrait);
 }
+function tryRelockMobileLandscape(){
+ if(E2E_MODE||!isCoarsePointer()||document.hidden)return;
+ try{
+  const pending=screen.orientation?.lock?.("landscape");
+  pending?.catch?.(()=>{});
+ }catch{}
+ syncMobileLandscapeGate();
+}
 function requestMobileLandscapeMode(){
  if(E2E_MODE||!isCoarsePointer())return;
- const orientation=screen.orientation;
- if(!orientation||typeof orientation.lock!=="function"||typeof document.documentElement.requestFullscreen!=="function"){
-  syncMobileLandscapeGate();return;
- }
  try{
-  const fullscreen=document.fullscreenElement?Promise.resolve():document.documentElement.requestFullscreen();
+  const fullscreen=document.fullscreenElement
+   ?Promise.resolve()
+   :typeof document.documentElement.requestFullscreen==="function"
+    ?document.documentElement.requestFullscreen()
+    :Promise.resolve();
   Promise.resolve(fullscreen)
-   .then(()=>orientation.lock("landscape"))
+   .then(()=>screen.orientation?.lock?.("landscape"))
    .catch(error=>console.info("Landscape orientation lock unavailable; showing manual rotation guidance.",error))
    .finally(syncMobileLandscapeGate);
  }catch(error){
@@ -541,7 +567,7 @@ function requestMobileLandscapeMode(){
  }
 }
 function requestDesktopImmersion(){if(E2E_MODE||isCoarsePointer()||document.fullscreenElement||fullscreenRequestPending)return;try{const request=document.documentElement.requestFullscreen?.();if(!request||typeof request.then!=="function")return;fullscreenRequestPending=true;request.catch(()=>{}).finally(()=>{fullscreenRequestPending=false;});}catch{fullscreenRequestPending=false;}}
-async function toggleFullscreen(){try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.();if(isCoarsePointer()){try{await screen.orientation?.lock?.("landscape")}catch{}}else{try{await canvas.requestPointerLock?.()}catch{}}}else{if(document.pointerLockElement===canvas)document.exitPointerLock();await document.exitFullscreen?.();if(isCoarsePointer())try{screen.orientation?.unlock?.()}catch{}}}catch{toast("브라우저에서 전체 화면 전환을 허용하지 않았습니다. F 키 또는 전체 화면 버튼으로 다시 시도하세요.","warn")}}
+async function toggleFullscreen(){try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen?.();if(isCoarsePointer()){try{await screen.orientation?.lock?.("landscape")}catch{}}else{try{await canvas.requestPointerLock?.()}catch{}}}else{if(document.pointerLockElement===canvas)document.exitPointerLock();await document.exitFullscreen?.();if(isCoarsePointer())tryRelockMobileLandscape()}}catch{toast("브라우저에서 전체 화면 전환을 허용하지 않았습니다. F 키 또는 전체 화면 버튼으로 다시 시도하세요.","warn")}}
 function quality(s,id){return s.meta?.[id]?.quality??(s.inventory?.[id]>0?90:0)}
 function purity(s,id){return s.meta?.[id]?.purity??(s.inventory?.[id]>0?90:0)}
 function synthetic(s,id){return s.meta?.[id]?.synthetic??false}
@@ -569,8 +595,15 @@ let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={n
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
 const adventureKeys=new Set();
+let mobileMoveVector={x:0,y:0},mobileMapMoveCooldown=0;
 let mineHeld=false,mineCooldown=0,lookPointer=null,adventureHudClock=0,adventureTarget=null;
-function clearAdventureInput(){adventureKeys.clear();mineHeld=false;}
+function resetMobileJoystick(){
+ mobileMoveVector.x=0;mobileMoveVector.y=0;mobileMapMoveCooldown=0;
+ const thumb=$("move-stick-thumb"),pad=$("mobile-joystick");
+ if(thumb)thumb.style.transform="translate(-50%,-50%)";
+ if(pad){pad.classList.remove("is-active");pad.dataset.moving="false";}
+}
+function clearAdventureInput(){adventureKeys.clear();mineHeld=false;resetMobileJoystick();}
 const canvas=$("world-canvas"),world3d=createWorld3D(canvas,()=>S);
 const toast=(message,type="")=>{const el=document.createElement("div");el.className="toast "+type;el.textContent=message;$("toast-stack").append(el);setTimeout(()=>el.remove(),2800)};
 function log(message,type="info"){S.logs.unshift({message,type,time:S.seconds});S.logs=S.logs.slice(0,18);if(!E2E_MODE)renderEvents();dirty=true}
@@ -1651,6 +1684,18 @@ function restorePlayerToSafePosition({persist=true}={}){
 function updatePlayerMotion(dt){
  if(S.paused){playerMotion.moving=false;return}
  if(!adventureMode()){
+  const stickStrength=Math.min(1,Math.hypot(mobileMoveVector.x,mobileMoveVector.y));
+  if(stickStrength>.18){
+   mobileMapMoveCooldown=Math.max(0,mobileMapMoveCooldown-Math.max(0,Number(dt)||0));
+   if(!playerMotion.path.length&&mobileMapMoveCooldown<=0){
+    const horizontal=Math.abs(mobileMoveVector.x)>=Math.abs(mobileMoveVector.y);
+    const moveX=horizontal?Math.sign(mobileMoveVector.x):0;
+    const moveY=horizontal?0:-Math.sign(mobileMoveVector.y);
+    const nextX=clamp(S.player.x+moveX,0,WORLD_W-1),nextY=clamp(S.player.y+moveY,0,WORLD_H-1);
+    if((moveX||moveY)&&isWalkable(nextX,nextY))movePlayer(moveX,moveY);
+    mobileMapMoveCooldown=.2+(1-stickStrength)*.16;
+   }
+  }else mobileMapMoveCooldown=0;
   if(!playerMotion.path.length){playerMotion.moving=false;return}
   let remaining=Math.max(0,dt)*4.2;playerMotion.moving=true;
   while(remaining>0&&playerMotion.path.length){
@@ -1662,9 +1707,10 @@ function updatePlayerMotion(dt){
   if(!playerMotion.path.length){playerMotion.moving=false;const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}
   return;
  }
- const forward=(adventureKeys.has("w")||adventureKeys.has("arrowup")?1:0)-(adventureKeys.has("s")||adventureKeys.has("arrowdown")?1:0);
- const side=(adventureKeys.has("d")||adventureKeys.has("arrowright")?1:0)-(adventureKeys.has("a")||adventureKeys.has("arrowleft")?1:0);
- const length=Math.hypot(forward,side)||1,speed=(adventureKeys.has("shift")?7.1:4.6)*Math.max(0,Number(dt)||0);
+ const forward=(adventureKeys.has("w")||adventureKeys.has("arrowup")?1:0)-(adventureKeys.has("s")||adventureKeys.has("arrowdown")?1:0)+mobileMoveVector.y;
+ const side=(adventureKeys.has("d")||adventureKeys.has("arrowright")?1:0)-(adventureKeys.has("a")||adventureKeys.has("arrowleft")?1:0)+mobileMoveVector.x;
+ const inputMagnitude=Math.hypot(forward,side),length=Math.max(1,inputMagnitude);
+ const speed=(adventureKeys.has("shift")?7.1:4.6)*Math.min(1,inputMagnitude)*Math.max(0,Number(dt)||0);
  const fx=-Math.sin(playerMotion.yaw),fz=-Math.cos(playerMotion.yaw);
  const dx=(fx*forward+Math.cos(playerMotion.yaw)*side)/length*speed;
  const dz=(fz*forward-Math.sin(playerMotion.yaw)*side)/length*speed;
@@ -1733,6 +1779,9 @@ async function ensureRapierCargoEngine(){
  if(!rapierCargoLoadPromise){
   rapierCargoLoadPromise=(async()=>{
    const RAPIER=await loadRapierSingleton();
+   // A fresh save slot or a mobile test fixture may not have created cargo
+   // physics state yet. Initialize it before the Rapier runtime synchronizes.
+   ensureCargoPhysicsState(S.runtime);
    const engine=createRapierCargoEngine(RAPIER,S.runtime,{solverIterations:8});
    engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
    rapierCargoEngine=engine;rapierCargoLoadError=null;
@@ -3133,10 +3182,13 @@ function wireControls(){
  // Browsers may not deliver keyup after focus changes. Never leave movement,
  // jump, or continuous mining held when the game loses focus.
  window.addEventListener("blur",clearAdventureInput);
- document.addEventListener("fullscreenchange",()=>{document.documentElement.classList.toggle("factory-fullscreen",!!document.fullscreenElement);syncMobileLandscapeGate();drawWorld()});
+ document.addEventListener("fullscreenchange",()=>{document.documentElement.classList.toggle("factory-fullscreen",!!document.fullscreenElement);if(isCoarsePointer())tryRelockMobileLandscape();syncMobileLandscapeGate();drawWorld()});
  window.addEventListener("resize",syncMobileLandscapeGate,{passive:true});
- window.addEventListener("orientationchange",syncMobileLandscapeGate,{passive:true});
- screen.orientation?.addEventListener?.("change",syncMobileLandscapeGate);
+ window.addEventListener("orientationchange",()=>{tryRelockMobileLandscape();syncMobileLandscapeGate()},{passive:true});
+ window.addEventListener("pageshow",()=>{tryRelockMobileLandscape();syncMobileLandscapeGate()});
+ window.addEventListener("focus",tryRelockMobileLandscape);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)clearAdventureInput();else{tryRelockMobileLandscape();syncMobileLandscapeGate()}});
+ screen.orientation?.addEventListener?.("change",()=>{tryRelockMobileLandscape();syncMobileLandscapeGate()});
  // Native mouse clicks are enabled for desktop menus, dialogs, and game controls.
  document.querySelectorAll("[data-view-mode]").forEach(b=>b.addEventListener("click",()=>setViewMode(b.dataset.viewMode)));
  document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>selectTool(b.dataset.tool)));
@@ -3189,30 +3241,42 @@ function wireControls(){
  $("jump-button").addEventListener("pointerdown",e=>{e.preventDefault();adventureKeys.add(" ")});
  $("jump-button").addEventListener("pointerup",()=>adventureKeys.delete(" "));
  $("jump-button").addEventListener("pointercancel",()=>adventureKeys.delete(" "));
- document.querySelectorAll(".move-pad [data-move]").forEach(button=>{
-  let pressedAt=0,activePointer=null;
-  const key=directionKey(button.dataset.move);
-  const [dx,dy]=button.dataset.move.split(",").map(Number);
-  button.addEventListener("pointerdown",e=>{
-   activePointer=e.pointerId;pressedAt=performance.now();
-   try{button.setPointerCapture(e.pointerId)}catch{}
-   if(adventureMode())adventureKeys.add(key);
-   else movePlayer(dx,dy);
+ const joystickBase=$("move-stick-base"),joystick=$("mobile-joystick"),joystickThumb=$("move-stick-thumb");
+ if(joystickBase&&joystick&&joystickThumb){
+  let activePointer=null;
+  const reset=()=>{activePointer=null;resetMobileJoystick()};
+  const update=e=>{
+   const rect=joystickBase.getBoundingClientRect();
+   const radius=Math.max(12,Math.min(rect.width,rect.height)/2-joystickThumb.offsetWidth/2-7);
+   const rawX=e.clientX-(rect.left+rect.width/2),rawY=e.clientY-(rect.top+rect.height/2);
+   const distance=Math.hypot(rawX,rawY),clamped=Math.min(radius,distance);
+   const offsetX=distance?rawX/distance*clamped:0,offsetY=distance?rawY/distance*clamped:0;
+   const amount=radius?clamped/radius:0,deadZone=.1;
+   const strength=amount<=deadZone?0:(amount-deadZone)/(1-deadZone);
+   mobileMoveVector.x=distance?rawX/distance*strength:0;
+   mobileMoveVector.y=distance?-rawY/distance*strength:0;
+   joystickThumb.style.transform="translate(-50%,-50%) translate("+offsetX+"px,"+offsetY+"px)";
+   joystick.classList.toggle("is-active",strength>0);
+   joystick.dataset.moving=String(strength>0);
+  };
+  joystickBase.addEventListener("pointerdown",e=>{
+   if(activePointer!==null)return;
+   e.preventDefault();e.stopPropagation();activePointer=e.pointerId;
+   try{joystickBase.setPointerCapture(e.pointerId)}catch{}
+   update(e);
+  });
+  joystickBase.addEventListener("pointermove",e=>{
+   if(activePointer!==e.pointerId)return;
+   e.preventDefault();update(e);
   });
   const release=e=>{
-   if(activePointer!==null&&e.pointerId!==undefined&&e.pointerId!==activePointer)return;
-   if(adventureMode()){
-    adventureKeys.delete(key);
-    if(activePointer!==null&&performance.now()-pressedAt<150){
-     adventureKeys.add(key);updatePlayerMotion(.24);adventureKeys.delete(key);
-    }
-   }
-   activePointer=null;
+   if(activePointer===null||(e.pointerId!==undefined&&e.pointerId!==activePointer))return;
+   e.preventDefault?.();reset();
   };
-  button.addEventListener("pointerup",release);
-  button.addEventListener("pointercancel",release);
-  button.addEventListener("lostpointercapture",release);
- });
+  joystickBase.addEventListener("pointerup",release);
+  joystickBase.addEventListener("pointercancel",release);
+  joystickBase.addEventListener("lostpointercapture",release);
+ }
  window.addEventListener("resize",drawWorld);
 }
 
@@ -3274,7 +3338,7 @@ function loadLocal(){
 }
 function setSaveMessage(value){$("save-message").textContent=value}
 function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const custody=validateCustodyLedger(S.runtime);if(!custody.valid)throw new Error("저장 전 소유권 원장 검증 실패: "+custody.errors.join(", "));const cargo=validateCargoPhysicsState(S.runtime);if(!cargo.valid)throw new Error("저장 전 화물 물리 상태 검증 실패: "+cargo.errors.join(", "));const warehouse=validateWarehouseStorage(S);if(!warehouse.valid)throw new Error("저장 전 창고 재고 검증 실패: "+warehouse.errors.join(", "));const ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));if(!ownership.valid)throw new Error("저장 전 아이템 소유권 스냅샷 검증 실패: "+ownership.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
-async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);toast("클라우드 저장 데이터를 불러왔습니다.");setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
+async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);;setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");;return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
 async function initCloud(){
  try{
   const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm");
@@ -3315,8 +3379,8 @@ async function initCloud(){
   cloudBootReady=true;updateMainMenu();return false;
  }
 }
-async function saveGame(force=false,allowSlotSwitch=false){if(saveSlotSwitchBusy&&!allowSlotSwitch)return;if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:activeCloudKey,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");toast("클라우드 저장에 실패했습니다. 이 기기 저장은 보존했습니다.","warn")}finally{cloudBusy=false}}
-async function pollCloud(){if(!cloudClient||!authSession?.user?.id||cloudBusy||saveSlotSwitchBusy)return;try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data)return;const remote=data.updated_at||data.storage_value?.savedAt;if(!remote||remote===cloudUpdatedAt)return;if(dirty){setCloud("syncing","다른 기기 변경 감지");toast("다른 기기의 저장 데이터가 있습니다. 저장 후 새로고침하면 최신 진행도를 불러옵니다.","warn");return}const envelope=data.storage_value;if(envelope?.state){const validation=validateSaveEnvelope(envelope);if(validation.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("더 최신 클라우드 저장 데이터가 있어 저장을 잠갔습니다.");toast("최신 버전의 클라우드 저장 데이터가 있어 저장을 잠갔습니다.","warn");return}if(validation.valid){hydrateState(envelope.state);S.lastSavedAt=remote;cloudUpdatedAt=remote;hasExistingSave=saveHasProgress();if(!gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,remote);renderAll();setViewMode(S.player.viewMode);updateMainMenu();setCloud("online","다른 기기와 동기화");toast("다른 기기의 공장 진행도를 동기화했습니다.")}}}catch(e){console.warn("Cloud polling error",e)}}
+async function saveGame(force=false,allowSlotSwitch=false){if(saveSlotSwitchBusy&&!allowSlotSwitch)return;if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:activeCloudKey,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");}finally{cloudBusy=false}}
+async function pollCloud(){if(!cloudClient||!authSession?.user?.id||cloudBusy||saveSlotSwitchBusy)return;try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data)return;const remote=data.updated_at||data.storage_value?.savedAt;if(!remote||remote===cloudUpdatedAt)return;if(dirty){setCloud("syncing","다른 기기 변경 감지");;return}const envelope=data.storage_value;if(envelope?.state){const validation=validateSaveEnvelope(envelope);if(validation.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("더 최신 클라우드 저장 데이터가 있어 저장을 잠갔습니다.");;return}if(validation.valid){hydrateState(envelope.state);S.lastSavedAt=remote;cloudUpdatedAt=remote;hasExistingSave=saveHasProgress();if(!gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,remote);renderAll();setViewMode(S.player.viewMode);updateMainMenu();setCloud("online","다른 기기와 동기화");}}}catch(e){console.warn("Cloud polling error",e)}}
 function scheduleWorldFrame(){
  if(worldFrameHandle||document.hidden)return;
  worldFrameHandle=requestAnimationFrame(animationFrame);

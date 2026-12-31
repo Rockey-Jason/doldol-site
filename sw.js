@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v127-home-profile-login-navigation-20261231";
+const CACHE_NAME = "doldol-site-pwa-v128-home-profile-doronium-joystick-20270101";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -7,12 +7,13 @@ const APP_SHELL = [
   scopedUrl("gamepage.html"),
   scopedUrl("doronium-factory/index.html"),
   scopedUrl("doronium-factory/cover.svg"),
+  scopedUrl("doronium-factory/manifest.json"),
   scopedUrl("doronium-factory/title-scene.js?v=1"),
   scopedUrl("doronium-factory/industrial-layout.js?v=5"),
-  scopedUrl("doronium-factory/factory.js?v=140"),
+  scopedUrl("doronium-factory/factory.js?v=141"),
   scopedUrl("doronium-factory/factory.css?v=43"),
   scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5"),
-  scopedUrl("doronium-factory/mobile-ux.css?v=2"),
+  scopedUrl("doronium-factory/mobile-ux.css?v=3"),
   scopedUrl("doronium-factory/world3d.js?v=48"),
   scopedUrl("doronium-factory/physics-runtime.js?v=1"),
   scopedUrl("doronium-factory/rapier-cargo-runtime.js?v=1"),
@@ -141,9 +142,14 @@ self.addEventListener("fetch", (event) => {
       if (!response.ok || !contentType.includes("text/html")) return response;
 
       let html = await response.clone().text();
-      const hasCloudSync = html.includes("dori-cloud-sync.js");
+      // Doronium Factory uses its own save pipeline and game HUD. Keep the
+      // shared profile, theme and navigation on this route, but never overlay
+      // the site's global sync status or bell notification centre on gameplay.
+      const factoryPath = new URL(scopedUrl("doronium-factory/")).pathname;
+      const isDoroniumFactoryPage = target.pathname.startsWith(factoryPath);
+      const hasCloudSync = isDoroniumFactoryPage || html.includes("dori-cloud-sync.js");
       const hasFoundation = html.includes("dori-foundation.css") || html.includes("doldol-theme.css");
-      const hasNotificationCenter = html.includes("dori-notification-center.js");
+      const hasNotificationCenter = isDoroniumFactoryPage || html.includes("dori-notification-center.js");
       const hasGlobalProfile = html.includes("dori-global-profile.js");
       if (hasCloudSync && hasFoundation && hasNotificationCenter && hasGlobalProfile) return response;
 

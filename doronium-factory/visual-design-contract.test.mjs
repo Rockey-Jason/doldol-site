@@ -28,22 +28,32 @@ test("mobile gameplay requests native landscape lock and provides a safe fallbac
   const html = await read("./index.html");
   const factory = await read("./factory.js");
   const css = await read("./factory.css");
+  const manifest = JSON.parse(await read("./manifest.json"));
+  assert.equal(manifest.orientation, "landscape");
+  assert.equal(manifest.scope, "./");
   assert.match(html, /id="mobile-landscape-gate"/);
   assert.match(html, /id="mobile-landscape-retry"/);
   assert.match(factory, /function requestMobileLandscapeMode\(\)/);
-  assert.match(factory, /orientation\.lock\("landscape"\)/);
+  assert.match(factory, /orientation\?\.lock\?\.\("landscape"\)/);
   assert.match(factory, /requestMobileLandscapeMode\(\);/);
-  assert.match(factory, /screen\.orientation\?\.unlock\?\.\(\)/);
+  assert.match(factory, /pageshow/);
+  assert.match(factory, /tryRelockMobileLandscape/);
+  assert.doesNotMatch(factory, /screen\.orientation\?\.unlock\?\.\(\)/,
+    "Returning to the title menu must not unlock mobile landscape orientation");
   assert.match(css, /@media\(orientation:landscape\) and \(max-height:560px\) and \(pointer:coarse\)/);
 });
 
 test("phone HUD and mission UI stay compact, separated and scrollable", async () => {
   const html = await read("./index.html");
   const css = await read("./mobile-ux.css");
-  assert.match(html, /meat-tree-production\.css\?v=2[\s\S]*mobile-ux\.css\?v=2/,
+  assert.match(html, /meat-tree-production\.css\?v=2[\s\S]*mobile-ux\.css\?v=3/,
     "The dedicated phone layout must load after every existing presentation layer");
   assert.match(css, /grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/,
     "The expanded mobile status strip must fit all four resource metrics");
+  assert.match(html, /id="move-stick-base"/);
+  assert.match(html, /id="move-stick-thumb"/);
+  assert.match(css, /\.move-pad\.virtual-joystick/);
+  assert.match(css, /#game-root\.industrial-skin \.control-column\{[\s\S]*?height:auto!important/);
   assert.ok(css.includes(".adventure-hud .move-pad") && css.includes(".adventure-hud .adventure-actions"),
     "Movement and action controls must have dedicated layout zones");
   assert.match(css, /bottom:max\(104px,calc\(env\(safe-area-inset-bottom\) \+ 100px\)\)/,
@@ -55,7 +65,7 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
     "Short landscape phones need a separately sized menu sheet");
   assert.match(css, /\.toast-stack \.toast:not\(:last-child\)/,
     "Only the latest phone notification should be visible at once");
-  assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 112px\)/,
+  assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 160px\)/,
     "Phone notifications must sit above movement and action controls");
   assert.match(css, /:has\(\.control-column\.panel-open\)/,
     "The active mission overlay should pause while the navigation panel is open");
@@ -71,12 +81,14 @@ test("machine-state presentation remains tied to real simulation status", async 
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
   assert.match(html, /factory\.css\?v=43/);
-  assert.match(html, /factory\.js\?v=140/);
+  assert.match(html, /factory\.js\?v=141/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
   assert.match(factory, /lastMachineTelemetryUpdate>=500/);
-  assert.ok(factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()"));
+  assert.ok(factory.includes("const portrait=!E2E_MODE&&isCoarsePointer()&&window.innerHeight>window.innerWidth"));
+  assert.ok(factory.includes("Keep the title screen and story in landscape too"),
+    "The landscape gate must also cover returning to the title screen");
   assert.match(factory, /data-machine-progress-fill/);
   assert.match(world, /machine-status-beacon/);
   assert.match(world, /getMachineSignalIntensity/);
