@@ -131,21 +131,16 @@
     if (!currentUserId) return;
     try { native.set.call(localStorage, getMetaKey(currentUserId), JSON.stringify(meta)); } catch (_) {}
   };
-  const showStatus = (message, state) => {
-    if (!document.documentElement) return;
-    if (!statusNode) {
-      statusNode = document.createElement("div");
-      statusNode.id = "dori-cloud-sync-status";
-      statusNode.setAttribute("role", "status");
-      statusNode.setAttribute("aria-live", "polite");
-      statusNode.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:2147483646;padding:8px 12px;border:1px solid rgba(226,190,105,.24);border-radius:999px;background:rgba(5,13,31,.92);color:#e9d39a;font:12px/1.3 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.24);backdrop-filter:blur(12px);pointer-events:none;opacity:0;transition:opacity .2s";
-      (document.body || document.documentElement).appendChild(statusNode);
+  // Account data continues synchronizing in the background; never create a visible toast or popup.
+  const showStatus = () => {
+    if (typeof document !== "undefined" && document &&
+        typeof document.getElementById === "function") {
+      const existing = document.getElementById("dori-cloud-sync-status");
+      if (existing && typeof existing.remove === "function") existing.remove();
     }
-    statusNode.textContent = message;
-    statusNode.style.color = state === "error" ? "#ffaaaa" : state === "ok" ? "#9de7c1" : "#e9d39a";
-    statusNode.style.opacity = "1";
-    if (state === "ok") setTimeout(() => { if (statusNode) statusNode.style.opacity = "0"; }, 2200);
+    statusNode = null;
   };
+  showStatus();
   const listLocalKeys = () => {
     const keys = [];
     try {

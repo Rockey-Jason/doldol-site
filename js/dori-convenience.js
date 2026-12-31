@@ -68,6 +68,10 @@
   };
   applyPrefs();
 
+  // Quick access launcher, popup search and keyboard shortcuts were intentionally retired.
+  // Keep the shared accessibility preferences above active for compatibility.
+  return;
+
   const root = document.createElement("div");
   root.id = "dori-quick-access-root";
   root.innerHTML = '<button id="dori-quick-launcher" type="button" aria-expanded="false" aria-controls="dori-quick-menu" aria-label="돌이사이트 빠른 메뉴 열기"><span id="dori-quick-mark" aria-hidden="true">D</span><span id="dori-quick-copy">빠른 메뉴<small>검색 · 즐겨찾기 · 이동</small></span><span id="dori-quick-caret" aria-hidden="true">⌃</span></button><nav id="dori-quick-menu" aria-label="빠른 실행 메뉴" data-open="false"><div class="dori-quick-menu-title">어디로 이동하거나 무엇을 할까?</div><div class="dori-quick-menu-grid"></div><div class="dori-quick-menu-tip">검색 단축키: Ctrl + K 또는 / · 닫기: Esc</div></nav>';

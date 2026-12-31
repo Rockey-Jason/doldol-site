@@ -9,6 +9,25 @@ const css = read("css/home.css");
 const publicLandingCss = read("css/public-landing.css");
 const worker = read("sw.js");
 
+const globalProfile = read("js/dori-global-profile.js");
+assert.match(globalProfile, /document\.currentScript\s*\|\|\s*document\.querySelector\(['"]script\[data-dori-global-profile\]['"]\)/,
+  "The profile must derive its site root from its own injected script URL.");
+assert.match(globalProfile, /function configureAccountLink\(anchor, path\)[\s\S]*?anchor\.dataset\.noTransition\s*=\s*"true"[\s\S]*?event\.preventDefault\(\)[\s\S]*?window\.location\.assign\(destination\)/,
+  "Profile login/signup links must bypass page-transition interception and navigate directly.");
+assert.equal((globalProfile.match(/configureAccountLink\(login, "login\.html"\)/g) || []).length, 2,
+  "Both standalone and legacy profile menus must route login to login.html.");
+assert.equal((globalProfile.match(/configureAccountLink\(signup, "signin\.html"\)/g) || []).length, 2,
+  "Both standalone and legacy profile menus must route signup to signin.html.");
+const githubPagesProfileRoot = new URL("../", "https://rockey-jason.github.io/doldol-site/js/dori-global-profile.js").href;
+const cloudflareProfileRoot = new URL("../", "https://doldol.pages.dev/js/dori-global-profile.js").href;
+assert.equal(new URL("login.html", githubPagesProfileRoot).href, "https://rockey-jason.github.io/doldol-site/login.html",
+  "The profile login route must retain the GitHub Pages project base path.");
+assert.equal(new URL("login.html", cloudflareProfileRoot).href, "https://doldol.pages.dev/login.html",
+  "The profile login route must work on the Cloudflare root domain.");
+assert.ok(worker.includes("doldol-site-pwa-v127-home-profile-login-navigation-20261231"),
+  "The installed PWA must receive the fixed profile navigation code.");
+
+
 const navOpen = html.match(/<nav class="dori-search-discovery"[^>]*>/);
 const navMatch = html.match(/<nav class="dori-search-discovery"[^>]*>([\s\S]*?)<\/nav>/);
 assert.ok(navOpen && navMatch, "Homepage service discovery navigation must exist.");

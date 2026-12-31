@@ -45,6 +45,12 @@ jobs:
       - name: Validate administrator authorization renewal flow
         run: node scripts/validate-admin-auth.mjs
 
+      - name: Validate login Edge Function CORS and credential handling
+        run: node scripts/validate-login-edge.mjs
+
+      - name: Smoke-test deployed login Edge Function CORS and transport
+        run: node scripts/smoke-test-login-edge.mjs
+
       - name: Validate homepage navigation, accessibility and cache integrity
         run: node scripts/validate-home-experience.mjs
 

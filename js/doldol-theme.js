@@ -241,6 +241,16 @@
     (document.head || document.documentElement).appendChild(attendanceScript);
   }
 
+  /* Keep the shared fixed profile available on all ordinary Dori Site pages.
+     The component itself excludes game scenes and the VIP lounge. */
+  if (!document.querySelector('script[data-dori-global-profile]')) {
+    const profileScript = document.createElement("script");
+    profileScript.src = siteAssetUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2");
+    profileScript.dataset.doriGlobalProfile = "true";
+    profileScript.async = true;
+    (document.head || document.documentElement).appendChild(profileScript);
+  }
+
   /* Keep the authenticated notification center available across site pages. */
   if (document.body?.dataset.disableNotificationCenter !== "true" && !document.querySelector('script[data-dori-notification-center]')) {
     const notificationScript = document.createElement("script");
