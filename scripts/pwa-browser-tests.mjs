@@ -276,6 +276,113 @@ async function testSafariIosGuidance() {
   }
 }
 
+async function testGlobalProfileLayout() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: false,
+      hasTouch: true,
+      serviceWorkers: "allow"
+    });
+
+    // Serve a small page fixture at the real route paths. Loading the full profile studio
+    // also boots its support/community integrations and makes this isolated layout test
+    // depend on unrelated network and backend availability.
+    const profileFixture = `<!doctype html>
+      <html lang="ko"><head>
+        <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+        <link rel="stylesheet" href="/css/dori-global-profile.css?v=20261231-global-profile-1" data-dori-global-profile-style>
+        <link rel="stylesheet" href="/css/dori-profile-frame.css?v=20261114-frame-geometry-1" data-dori-profile-frame-style>
+      </head><body>
+        <main style="min-width:320px;min-height:900px;padding:24px">Global profile layout test fixture</main>
+        <script>
+          window.doriSupabase = {
+            auth: {
+              getSession: async () => ({ data: { session: null }, error: null }),
+              onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
+            }
+          };
+        </script>
+        <script src="/js/dori-global-profile.js?v=20261231-global-profile-1"></script>
+      </body></html>`;
+    await context.route(url => new RegExp("(?:^|/)(?:dori-profile[.]html|gamepage[.]html|dori-world/vip-lounge[.]html|dori-throw[.]html|doronium-factory/?|dori-life[.]html)$", "i").test(new URL(url).pathname),
+      route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: profileFixture }));
+
+    const page = await context.newPage();
+    await page.goto(new URL("dori-profile.html", BASE_URL).href, { waitUntil: "domcontentloaded", timeout: 15000 });
+    const trigger = page.locator("#dori-global-profile-root .dori-global-profile-trigger");
+    await trigger.waitFor({ state: "visible", timeout: 10000 });
+
+    // Force both axes to scroll in the test fixture; fixed profile coordinates must not move.
+    await page.evaluate(() => {
+      const extent = document.createElement("div");
+      extent.setAttribute("aria-hidden", "true");
+      extent.style.cssText = "width:1600px;height:1600px;visibility:hidden;pointer-events:none;";
+      document.body.appendChild(extent);
+      const scrollingElement = document.scrollingElement || document.documentElement;
+      document.documentElement.style.setProperty("scroll-behavior", "auto", "important");
+      document.body.style.setProperty("scroll-behavior", "auto", "important");
+      scrollingElement.scrollLeft = 180;
+      scrollingElement.scrollTop = 260;
+    });
+    await page.waitForTimeout(120);
+    const scroll = await page.evaluate(() => {
+      const root = document.documentElement;
+      const body = document.body;
+      return {
+        x: Math.max(window.scrollX, root.scrollLeft, body.scrollLeft),
+        y: Math.max(window.scrollY, root.scrollTop, body.scrollTop),
+        width: root.scrollWidth,
+        height: root.scrollHeight
+      };
+    });
+    assert.ok(scroll.x > 0 && scroll.y > 0,
+      "Profile fixture must exercise horizontal and vertical scrolling: " + JSON.stringify(scroll));
+    const mobilePosition = await trigger.boundingBox();
+    assert.ok(mobilePosition && mobilePosition.width === 52 && mobilePosition.height === 52,
+      "Mobile profile trigger must use the compact 52px size.");
+    assert.ok(Math.abs(mobilePosition.x + mobilePosition.width - 378) < 2 && Math.abs(mobilePosition.y - 12) < 2,
+      "Mobile profile trigger must remain anchored to the safe-area viewport corner after scrolling.");
+
+    await trigger.click();
+    const mobileMenu = page.locator("#dori-global-profile-root .dori-global-profile-menu");
+    await mobileMenu.waitFor({ state: "visible" });
+    const mobileMenuBounds = await mobileMenu.boundingBox();
+    assert.ok(mobileMenuBounds && mobileMenuBounds.width <= 301 && mobileMenuBounds.width <= 390 - 32,
+      "Mobile profile popup must be reduced and remain inside the viewport.");
+    assert.ok(mobileMenuBounds.x >= 0 && mobileMenuBounds.x + mobileMenuBounds.width <= 390,
+      "Mobile profile popup must not overflow horizontally.");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(new URL("dori-profile.html", BASE_URL).href, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await trigger.waitFor({ state: "visible", timeout: 10000 });
+    const desktopAvatar = await trigger.boundingBox();
+    assert.ok(desktopAvatar && desktopAvatar.width === 58 && desktopAvatar.height === 58,
+      "Desktop profile trigger must retain its full 58px size.");
+    await trigger.click();
+    const desktopMenu = page.locator("#dori-global-profile-root .dori-global-profile-menu");
+    await desktopMenu.waitFor({ state: "visible" });
+    const desktopMenuBounds = await desktopMenu.boundingBox();
+    assert.ok(desktopMenuBounds && desktopMenuBounds.width >= 330,
+      "Desktop profile popup must retain its larger layout.");
+
+    for (const route of ["gamepage.html", "dori-world/vip-lounge.html", "dori-throw.html", "doronium-factory/"]) {
+      await page.goto(new URL(route, BASE_URL).href, { waitUntil: "domcontentloaded", timeout: 15000 });
+      await page.waitForTimeout(120);
+      assert.equal(await page.locator("#dori-global-profile-root").count(), 0,
+        "The global profile must stay hidden in game and lounge route: " + route);
+    }
+
+    await page.goto(new URL("dori-life.html", BASE_URL).href, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await page.locator("#dori-global-profile-root .dori-global-profile-trigger").waitFor({ state: "visible", timeout: 10000 });
+    console.log("PASS global profile: fixed on both scroll axes, compact only on mobile, visible on Dori Life, hidden in game/lounge routes.");
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+}
+
 async function testAndroidWidgetRoute() {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -329,6 +436,7 @@ try {
   await testFirefoxFallback();
   await testSafariIosGuidance();
   if (!configuredUrl) await testAndroidWidgetRoute();
+  await testGlobalProfileLayout();
   console.log("PWA BROWSER QA PASSED");
 } finally {
   if (localServer) await new Promise(resolve => localServer.server.close(resolve));

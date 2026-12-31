@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v124-home-button-overlap-20261231";
+const CACHE_NAME = "doldol-site-pwa-v125-home-global-profile-20261231";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -55,6 +55,9 @@ const APP_SHELL = [
   scopedUrl("android-install.html"),
   scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3"),
   scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
+  scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-1"),
+  scopedUrl("css/dori-global-profile.css?v=20261231-global-profile-1"),
+  scopedUrl("css/dori-profile-frame.css?v=20261114-frame-geometry-1"),
   scopedUrl("css/dori-foundation.css?v=20261231-button-layout-1"),
   scopedUrl("css/home.css?v=20261128-home-css-2"),
   scopedUrl("css/public-landing.css?v=20261213-public-landing-1"),
@@ -141,14 +144,18 @@ self.addEventListener("fetch", (event) => {
       const hasCloudSync = html.includes("dori-cloud-sync.js");
       const hasFoundation = html.includes("dori-foundation.css") || html.includes("doldol-theme.css");
       const hasNotificationCenter = html.includes("dori-notification-center.js");
-      if (hasCloudSync && hasFoundation && hasNotificationCenter) return response;
+      const hasGlobalProfile = html.includes("dori-global-profile.js");
+      if (hasCloudSync && hasFoundation && hasNotificationCenter && hasGlobalProfile) return response;
 
       const base = scope.pathname.endsWith("/") ? scope.pathname : scope.pathname + "/";
       const foundationLink = hasFoundation ? "" : '<link rel="stylesheet" href="' + base + 'css/dori-foundation.css?v=20261116-premium-ui-2">';
       const syncBootstrap = hasCloudSync ? "" : '<script src="' + base + 'js/supabase.min.js?v=2.117.2"><\/script>' +
-        '<script src="' + base + 'js/dori-cloud-sync.js?v=20261101-4"><\/script>';
+        '<script src="' + base + 'js/dori-cloud-sync.js?v=20261231-no-status-toast-1"><\/script>';
       const notificationBootstrap = hasNotificationCenter ? "" : '<script src="' + base + 'js/dori-notification-center.js?v=20261128-global-push-2"><\/script>';
-      const bootstrap = foundationLink + syncBootstrap + notificationBootstrap;
+      const profileStyles = hasGlobalProfile ? "" : '<link rel="stylesheet" href="' + base + 'css/dori-global-profile.css?v=20261231-global-profile-1">' +
+        '<link rel="stylesheet" href="' + base + 'css/dori-profile-frame.css?v=20261114-frame-geometry-1">';
+      const profileBootstrap = hasGlobalProfile ? "" : '<script src="' + base + 'js/dori-global-profile.js?v=20261231-global-profile-1" data-dori-global-profile="true"><\/script>';
+      const bootstrap = foundationLink + syncBootstrap + notificationBootstrap + profileStyles + profileBootstrap;
       if (html.includes("</head>")) html = html.replace("</head>", bootstrap + "</head>");
       else html = bootstrap + html;
 
