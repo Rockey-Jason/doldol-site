@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v124-button-overlap-20261231";
+const CACHE_NAME = "doldol-site-pwa-v124-home-button-overlap-20261231";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
