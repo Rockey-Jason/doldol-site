@@ -58,7 +58,7 @@ body.dori-global-profile-enabled #메뉴.dori-global-profile-logged-out > :not(.
   color:#edf4ff;
   background:linear-gradient(145deg,rgba(76,107,190,.22),rgba(16,25,58,.72));
   text-decoration:none;
-  font:400 13px/1.3 inherit;
+  font-family:inherit;font-size:13px;font-weight:400;line-height:1.3;
   text-align:center;
 }
 .dori-global-profile-auth-actions a:first-child{
@@ -255,7 +255,7 @@ body.dori-global-profile-enabled #메뉴.dori-global-profile-logged-out > :not(.
   background:rgba(255,255,255,.025);
   text-align:left;
   text-decoration:none;
-  font:400 13px/1.35 inherit;
+  font-family:inherit;font-size:13px;font-weight:400;line-height:1.35;
   cursor:pointer;
   transition:background .18s ease,border-color .18s ease,transform .18s ease;
 }
