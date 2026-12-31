@@ -133,8 +133,11 @@
   };
   // Account data continues synchronizing in the background; never create a visible toast or popup.
   const showStatus = () => {
-    const existing = document.getElementById("dori-cloud-sync-status");
-    if (existing) existing.remove();
+    if (typeof document !== "undefined" && document &&
+        typeof document.getElementById === "function") {
+      const existing = document.getElementById("dori-cloud-sync-status");
+      if (existing && typeof existing.remove === "function") existing.remove();
+    }
     statusNode = null;
   };
   showStatus();
