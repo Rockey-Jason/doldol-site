@@ -368,3 +368,17 @@ body.dori-global-profile-enabled #메뉴.dori-global-profile-logged-out > :not(.
   .dori-global-profile-signout{transition:none}
   .dori-global-profile-menu.is-open{animation:none}
 }
+/* Keep equipped frame and avatar effects consistent with the homepage profile. */
+.dori-global-profile-avatar.profile-frame-equipped > .dori-global-profile-image{
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+.dori-global-profile-avatar.profile-vip-frame > .dori-global-profile-image{
+  border-color:rgba(255,255,255,.86)!important;
+}
+.dori-global-profile-image[data-skin*="RARE"]{filter:saturate(1.22) contrast(1.04)}
+.dori-global-profile-image[data-skin*="LEGENDARY"],
+.dori-global-profile-image[data-skin*="MYTHIC"]{filter:saturate(1.38) brightness(1.05) contrast(1.06)}
+.dori-global-profile-avatar[data-effect] > .dori-global-profile-image{
+  box-shadow:0 0 0 3px rgba(139,154,255,.22),0 0 22px rgba(125,141,255,.55),0 10px 35px rgba(0,0,0,.35);
+}
