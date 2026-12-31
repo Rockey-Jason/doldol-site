@@ -260,14 +260,18 @@ assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.researc
   !factoryIndex.includes('id="music-toggle"'),
   "The factory soundtrack must start automatically without a user-facing on/off control.");
 assert.ok(factory.includes('function requestMobileLandscapeMode()') &&
-  factory.includes('orientation.lock("landscape")') &&
+  factory.includes('screen.orientation?.lock?.("landscape")') &&
   factory.includes('requestMobileLandscapeMode();'),
   "A mobile game session must request native landscape orientation on entry.");
 assert.ok(factoryIndex.includes('id="mobile-landscape-gate"') &&
   factory.includes('syncMobileLandscapeGate'),
   "Unsupported mobile browsers must receive a portrait-to-landscape fallback gate.");
-assert.ok(factory.includes('screen.orientation?.unlock?.()'),
-  "Returning to the title menu must release the mobile orientation lock.");
+assert.ok(factory.includes('window.addEventListener("pageshow"') &&
+  factory.includes('window.addEventListener("focus"') &&
+  factory.includes('tryRelockMobileLandscape'),
+  "Returning to the app must retry the mobile landscape lock.");
+assert.doesNotMatch(factory, /screen\.orientation\?\.unlock\?\.\(\)/,
+  "Returning to the title menu must not unlock mobile landscape orientation.");
 
 assert.ok(factory.includes("function renderDeliveryContracts") && factory.includes("deliveryInsurancePremium"),
   "The delivery board must expose selectable routes and insurance settlement.");
