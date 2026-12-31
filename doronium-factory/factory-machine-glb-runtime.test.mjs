@@ -92,7 +92,8 @@ test("GLB PBR materials bind albedo roughness normal and emissive maps",()=>{
     normalTexture:{index:2,scale:.24},emissiveTexture:{index:3},emissiveFactor:[.1,.3,.8]
   },resolve);
   assert.equal(material.options.map.id,"albedo");
-  assert.equal(material.options.roughnessMap.id,"roughness");
+  assert.equal(material.options.metalnessMap.id,"roughness","glTF metallic blue channel must use the combined metallic-roughness texture");
+  assert.equal(material.options.roughnessMap.id,"roughness","glTF roughness green channel must use the combined metallic-roughness texture");
   assert.equal(material.options.normalMap.id,"normal");
   assert.deepEqual(material.options.normalScale,new Vector2(.24,.24),"Blender normal-map intensity must survive GLB material import");
   assert.equal(material.options.emissiveMap.id,"emissive");
