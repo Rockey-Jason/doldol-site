@@ -1461,12 +1461,29 @@
 
     const { createClient } = window.supabase;
 
+    const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
+    const LEGACY_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjdHRvd2ZoeWdjcGRpcnJla3FtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxOTg0MjYsImV4cCI6MjA5NTc3NDQyNn0.XwdQhJ4Ku_C61yXz0k65AztMF9Rfe7Qzn3Av7iWRBqY";
 
+    // The shared site client uses the publishable key. Isolate the login lookup
+    // with a non-persistent legacy-JWT client so the Edge Function receives
+    // a JWT in Authorization. The actual user session stays on the shared client.
     const supabase = window.doriSupabase || createClient(
-        "https://scttowfhygcpdirrekqm.supabase.co",
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjdHRvd2ZoeWdjcGRpcnJla3FtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxOTg0MjYsImV4cCI6MjA5NTc3NDQyNn0.XwdQhJ4Ku_C61yXz0k65AztMF9Rfe7Qzn3Av7iWRBqY"
-      );
+      SUPABASE_URL,
+      LEGACY_SUPABASE_ANON_KEY
+    );
     if (!window.doriSupabase) window.doriSupabase = supabase;
+
+    const loginLookupClient = createClient(
+      SUPABASE_URL,
+      LEGACY_SUPABASE_ANON_KEY,
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+          detectSessionInUrl: false
+        }
+      }
+    );
     void window.DoriAdminAuth?.completeEmailVerification(supabase).catch(error => {
       console.warn("관리자 이메일 인증 링크 처리:", error?.message || error);
     });
@@ -1681,7 +1698,7 @@
             data,
             error
           } =
-            await supabase.functions.invoke(
+            await loginLookupClient.functions.invoke(
               "super-worker",
               {
                 body: {
