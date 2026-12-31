@@ -351,22 +351,37 @@ grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY" || fail "Chrome was not in the 
 
 echo "[2/5] Verifying the live PWA install control is present"
 PWA_BUTTON=""
-for attempt in $(seq 1 30); do
+for attempt in $(seq 1 15); do
+  # UIAutomator may return to the launcher after Chrome's first-run sheets on
+  # fresh Play Store emulator images. Reopen the actual production URL instead
+  # of interpreting a backgrounded Chrome window as a missing website button.
+  TOP_ACTIVITY="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+  if ! grep -Fq "com.android.chrome" <<<"$TOP_ACTIVITY"; then
+    echo "Chrome is not foregrounded during install-control check; reopening the live PWA."
+    adb shell am start -W -a android.intent.action.VIEW -d "$PWA_URL" -p com.android.chrome
+    sleep 8
+    TOP_ACTIVITY="$(adb shell dumpsys activity activities | grep -m 1 -E 'mResumedActivity|topResumedActivity' || true)"
+    echo "Chrome foreground during install-control retry $attempt: $TOP_ACTIVITY"
+  fi
   dump_ui
-  # This is the actual production aria-label shown by Android accessibility.
-  PWA_BUTTON="$(find_clickable "돌이사이트를 무료 앱으로 설치")"
+  # Match the current production aria-label, its browser-ready label, or the
+  # visible fallback button text. Do not depend on the retired pre-redesign copy.
+  PWA_BUTTON="$(find_clickable "돌이사이트 앱 설치 방법 또는 브라우저 설치창 열기|브라우저의 공식 설치 화면에서 돌이사이트 설치|돌이사이트 앱 설치|=설치 방법")"
   if [[ -n "$PWA_BUTTON" ]]; then
     break
   fi
   sleep 2
 done
-[[ -n "$PWA_BUTTON" ]] || fail "The production PWA install control was not visible in the live page."
-echo "PASS: production PWA install action is visible at $PWA_BUTTON."
+if [[ -z "$PWA_BUTTON" ]]; then
+  collect_chrome_install_diagnostics
+  fail "The current production PWA install control (or its visible '설치 방법' fallback) was not found. See the captured Chrome installability diagnostics."
+fi
+echo "PASS: current production PWA install action is visible at $PWA_BUTTON."
 
 echo "[3/5] Tapping the real Doldol Site install button"
-# The production CTA must be the first route. On Android Chrome, the captured
-# beforeinstallprompt event should synchronously open the native OS install UI.
-PWA_BUTTON="$(find_clickable "돌이사이트를 무료 앱으로 설치|앱 설치|돌이사이트 설치")"
+# The production CTA starts as a visible manual-guide action. If Android Chrome
+# fires beforeinstallprompt, the same button changes to the native-install label.
+PWA_BUTTON="$(find_clickable "돌이사이트 앱 설치 방법 또는 브라우저 설치창 열기|브라우저의 공식 설치 화면에서 돌이사이트 설치|돌이사이트 앱 설치|=설치 방법")"
 [[ -n "$PWA_BUTTON" ]] || fail "The production PWA install button disappeared before it could be tapped."
 read -r bx by <<<"$PWA_BUTTON"
 echo "Tapping the production site install button at $bx,$by."

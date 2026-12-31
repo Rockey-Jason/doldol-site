@@ -97,6 +97,12 @@ assert.ok(fs.existsSync("scripts/diagnose-android-pwa-install.mjs"),
 const androidInstallTest = fs.readFileSync("scripts/test-pwa-android-install-emulator.sh", "utf8");
 assert.ok(androidInstallTest.includes('find_clickable "=Install|=설치"'),
   "Android PWA QA must accept only Chrome's explicit standalone Install confirmation.");
+assert.ok(androidInstallTest.includes("돌이사이트 앱 설치 방법 또는 브라우저 설치창 열기") &&
+          androidInstallTest.includes("브라우저의 공식 설치 화면에서 돌이사이트 설치") &&
+          androidInstallTest.includes('=설치 방법'),
+  "Android PWA QA must match the current production installer accessibility labels and its visible manual-guide fallback.");
+assert.ok(!androidInstallTest.includes("돌이사이트를 무료 앱으로 설치"),
+  "Android PWA QA must not depend on the retired installer accessibility label.");
 assert.ok(!androidInstallTest.includes('=Install|=설치|=Add|=추가'),
   "Android PWA QA must never match a generic launcher Add action as standalone app installation.");
 assert.ok(androidInstallTest.includes("approve_launcher_shortcut_sheet") &&
