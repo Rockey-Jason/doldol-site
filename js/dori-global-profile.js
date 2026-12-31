@@ -214,7 +214,7 @@
         decoration.replaceChildren();
         avatarWrap.removeAttribute("data-vip-tier");
       },
-      setSignedIn(user, row) {
+      setSignedIn(user, row, customization) {
         actions.hidden = false;
         authActions.hidden = true;
         const name = row && (row.name || row.login_id) || (user && user.email ? user.email.split("@")[0] : "돌이 회원");
@@ -228,17 +228,25 @@
         text(root.querySelector("[data-profile-coins]"), coin.toLocaleString("ko-KR"));
         text(root.querySelector("[data-profile-exp]"), exp.toLocaleString("ko-KR") + " EXP");
         image.src = safeImageUrl(row && row.profile_image);
+        ["skin", "effect"].forEach((key) => {
+          const value = String(customization && customization["equipped_" + key] && typeof customization["equipped_" + key] === "object"
+            ? customization["equipped_" + key].item_code || ""
+            : customization && customization["equipped_" + key] || "").toUpperCase();
+          if (value) image.dataset[key] = value;
+          else delete image.dataset[key];
+        });
         const tier = level >= 8 ? "royal" : level >= 5 ? "elite" : level >= 2 ? "basic" : null;
-        if (tier) {
-          document.body.classList.add("vip-profile-" + tier);
-          avatarWrap.dataset.vipTier = tier;
-        } else {
-          avatarWrap.removeAttribute("data-vip-tier");
-        }
+        document.body.classList.remove("vip-profile-basic", "vip-profile-elite", "vip-profile-royal");
+        if (tier) document.body.classList.add("vip-profile-" + tier);
         const importFrame = () => import(asset("js/dori-profile-frame.js?v=20261114-frame-geometry-1"))
-          .then((module) => module.applyDoriProfileFrame(avatarWrap, row && row.equipped_frame, level))
+          .then((module) => module.applyDoriProfileFrame(avatarWrap, customization && customization.equipped_frame, level))
           .catch((error) => console.warn("[Dori Global Profile] 프로필 프레임 적용 실패:", error));
         void importFrame();
+        if (customization && customization.equipped_frame) {
+          avatarWrap.title = customization.equipped_frame.item_name || "장착한 프로필 프레임";
+        } else {
+          avatarWrap.removeAttribute("title");
+        }
       },
       setDecorations(values) {
         decoration.replaceChildren();
@@ -342,21 +350,9 @@
         return;
       }
       const row = await fetchUserRow(client, user.id);
-      standalone.setSignedIn(user, row || {});
       const customization = await fetchCustomization(client, user.id);
-      if (customization) {
-        const codeOf = (value) => String(value && typeof value === "object" ? value.item_code || "" : value || "").toUpperCase();
-        ["skin", "effect"].forEach((key) => {
-          const value = codeOf(customization["equipped_" + key]);
-          if (value) standalone.image.dataset[key] = value;
-          else delete standalone.image.dataset[key];
-        });
-        standalone.setDecorations(customization);
-        if (customization.equipped_frame) {
-          const imageWrap = standalone.avatarWrap;
-          imageWrap.title = customization.equipped_frame.item_name || "장착한 프로필 프레임";
-        }
-      }
+      standalone.setSignedIn(user, row || {}, customization || {});
+      if (customization) standalone.setDecorations(customization);
     };
     try {
       const result = await client.auth.getSession();
