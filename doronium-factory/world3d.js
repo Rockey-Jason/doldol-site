@@ -1003,12 +1003,56 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,0,22,14,20,12,1.4,glass);makeBox(g,0,35,0,31,3,3,gold);
           for(const x of [-12,12])makeBox(g,x,11,-15,3,22,3,gold);
           makeBox(g,0,42,-2,26,3,2,gold);
-          if(highEndDevice){const lamp=new THREE.PointLight(0x68d9e9,.65,80,2);lamp.position.set(0,27,18);g.add(lamp);}
+          // Separate roller-shutter loading bay, guide rails, safety canopy and dock bollards.
+          makeBox(g,9,12.5,14.2,10.6,11.8,.85,roof);
+          for(let y=7.5;y<=17.5;y+=1.35)makeBox(g,9,y,14.72,9.9,.16,.12,factoryStainlessMaterial,false);
+          for(const x of [3.55,14.45])makeBox(g,x,12.5,14.7,.42,12.6,.42,gold);
+          makeBox(g,9,19.2,17.4,13,.65,5.8,factorySafetyMaterial);
+          makeBox(g,9,3.5,19,13,1.2,9,factoryConcreteMaterial,false);
+          for(const x of [1,17])for(const z of [17,22]){
+            makeCyl(g,x,2.3,z,.42,4.6,factorySafetyMaterial,12);
+            makeCyl(g,x,4.55,z,.34,.28,factoryStainlessMaterial,12);
+          }
+          for(const x of [-11,0,11]){
+            makeBox(g,x,31.8,-2,4,1.4,5,factoryGraphiteMaterial);
+            makeBox(g,x,32.6,-2,3.5,.18,4.6,factoryStainlessMaterial,false);
+          }
+          makeBox(g,9,42,14.2,18,2.2,1.2,gold);
+          if(highEndDevice){
+            const lamp=new THREE.PointLight(0x68d9e9,.65,80,2);lamp.position.set(0,27,18);g.add(lamp);
+            const dockLamp=new THREE.PointLight(0xffdfa1,.4,38,2);dockLamp.position.set(9,21,19);g.add(dockLamp);
+          }
         }else if(node.type==="harbor"){
           const dock=mat(0x4c6571,.42,.7),containerA=mat(0x1f6680,.55,.38),containerB=mat(0x9b5d36,.62,.42),crane=mat(0xd0a75e,.68,.28);
           makeBox(g,0,2,0,54,4,42,dock);
-          for(let row=0;row<2;row++)for(let col=0;col<3;col++)makeBox(g,-17+col*17,13+row*18,-8+row*13,15,17,13,(row+col)%2?containerA:containerB);
+          for(let row=0;row<2;row++)for(let col=0;col<3;col++){
+            const cx=-17+col*17,cy=13+row*18,cz=-8+row*13,material=(row+col)%2?containerA:containerB;
+            makeBox(g,cx,cy,cz,15,17,13,material);
+            // Corrugated container ribs and reinforced corner castings.
+            for(let rib=0;rib<8;rib++){
+              const x=cx-6.2+rib*1.77;
+              makeBox(g,x,cy,cz+6.62,.18,15.8,.12,factoryStainlessMaterial,false);
+              makeBox(g,x,cy,cz-6.62,.18,15.8,.12,factoryStainlessMaterial,false);
+            }
+            for(const sx of [-1,1])for(const sy of [-1,1])for(const sz of [-1,1]){
+              makeBox(g,cx+sx*7.05,cy+sy*8.05,cz+sz*6.58,.72,.72,.48,crane);
+            }
+            makeBox(g,cx,cy,cz+6.76,7,2,.15,factorySafetyMaterial,false);
+            makeBox(g,cx+3.8,cy,cz+6.8,4.2,1.15,.16,factoryGraphiteMaterial,false);
+          }
           makeBox(g,0,43,19,4,70,4,crane);makeBox(g,0,77,0,4,4,42,crane);makeBox(g,0,59,-16,2,34,2,crane);
+          // Container-crane lattice, trolley, hoist cable and lifting spreader.
+          for(const y of [19,34,49,64]){
+            for(const side of [-1,1]){
+              const brace=makeBox(g,side*1.45,y,19,.62,14,.62,factoryStainlessMaterial);brace.rotation.z=side*.18;
+            }
+            makeBox(g,0,y,19,3.8,.55,.55,factorySafetyMaterial,false);
+          }
+          const trolley=makeBox(g,0,74,-13,9,2.4,7,factoryGraphiteMaterial);
+          for(const x of [-3.5,3.5])makeCyl(g,x,75,-13,.72,1.8,crane,"X"=== "X"?16:16);
+          makeCyl(g,0,56,-13,.12,34,factoryStainlessMaterial,10);
+          makeBox(g,0,39,-13,17,1.5,4,crane);
+          for(const x of [-7,7])makeCyl(g,x,37.6,-13,.18,1.5,factorySafetyMaterial,10);
           makeCyl(g,0,42,-16,1.2,32,crane,10);
           if(highEndDevice){const lamp=new THREE.PointLight(0x5cc8e3,.55,100,2);lamp.position.set(0,28,24);g.add(lamp);}
         }else if(node.type==="factoryDoor"){
@@ -1019,7 +1063,27 @@ export function createWorld3D(canvas, getState) {
           const stone=mat(0x53616a,.18,.9),glow=mat(0x3c9eaa,.3,.35,0x124f59);
           makeBox(g,-13,13,0,5,29,6,stone);makeBox(g,13,13,0,5,29,6,stone);makeBox(g,0,27,0,31,6,7,stone);
           makeBox(g,0,8,-1,19,19,1.5,mat(0x02070c,.02,.98));makeBox(g,0,30,0,25,1.1,8,glow,false);
-          if(highEndDevice){const lamp=new THREE.PointLight(0x56d8da,1.1,88,2);lamp.position.set(0,20,-8);g.add(lamp);}
+          // Reinforced steel portal, tunnel ribs, rail sleepers and guarded approach.
+          for(const z of [1,-7,-15]){
+            for(const x of [-10.2,10.2])makeBox(g,x,14,z,.62,27,.72,factoryStainlessMaterial);
+            makeBox(g,0,27,z,21,.62,.72,factoryStainlessMaterial);
+            for(const x of [-10.2,10.2]){
+              const foot=makeBox(g,x,1.8,z,1.8,1.1,1.4,factorySafetyMaterial);
+              foot.rotation.z=x<0?-.08:.08;
+            }
+          }
+          makeBox(g,-2.7,1.3,-10,.38,.22,22,factoryStainlessMaterial,false);
+          makeBox(g,2.7,1.3,-10,.38,.22,22,factoryStainlessMaterial,false);
+          for(let z=-19;z<=-1;z+=2.2)makeBox(g,0,1.0,z,7.2,.28,.48,factoryGraphiteMaterial,false);
+          for(const x of [-14,14]){
+            makeCyl(g,x,17,-3,.45,11,factorySafetyMaterial,12);
+            makeBox(g,x,23,-3,2.1,.45,2.1,glow,false);
+          }
+          makeBox(g,0,34,0,27,1.2,1.4,factorySafetyMaterial,false);
+          if(highEndDevice){
+            const lamp=new THREE.PointLight(0x56d8da,1.1,88,2);lamp.position.set(0,20,-8);g.add(lamp);
+            const innerLight=new THREE.PointLight(0x4ec2d6,.55,44,2);innerLight.position.set(0,10,-15);g.add(innerLight);
+          }
         }else if(["birchTree","rubberTree","barkTree","frozenTree","fireTree"].includes(node.type)){
           const trunkColor=node.type==="birchTree"?0xd5d8cc:node.type==="frozenTree"?0x8295a3:node.type==="fireTree"?0x59352b:0x654633;
           const crownColor=node.type==="birchTree"?0x7cae86:node.type==="rubberTree"?0x326a4c:node.type==="barkTree"?0x355b3d:node.type==="frozenTree"?0xb4d9e4:0x9b4d2e;
