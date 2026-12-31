@@ -179,6 +179,56 @@ def pipe(name, points, radius=.065, material=STEEL):
     o=bpy.data.objects.new(name,c); ACTIVE.objects.link(o); o.data.materials.append(material)
     return o
 
+def torus(name,loc,major,minor,material,axis="Z",major_segments=48,minor_segments=12):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major,minor_radius=minor,major_segments=major_segments,minor_segments=minor_segments,location=loc)
+    o=link(bpy.context.object);o.name=name
+    if axis=="X":o.rotation_euler[1]=math.pi/2
+    elif axis=="Y":o.rotation_euler[0]=math.pi/2
+    o.data.materials.append(material)
+    for poly in o.data.polygons:poly.use_smooth=True
+    return o
+
+def bolt_ring(name,center,ring_radius,count=8,bolt_radius=.055,depth=.085,axis="X",material=BRASS):
+    x,y,z=center
+    for i in range(count):
+        angle=math.tau*i/count
+        if axis=="X":loc=(x,y+math.cos(angle)*ring_radius,z+math.sin(angle)*ring_radius)
+        elif axis=="Y":loc=(x+math.cos(angle)*ring_radius,y,z+math.sin(angle)*ring_radius)
+        else:loc=(x+math.cos(angle)*ring_radius,y+math.sin(angle)*ring_radius,z)
+        cyl(name+"_Bolt_%02d"%i,loc,bolt_radius,depth,material,axis,6)
+
+def vent_grille(name,center,width,height,material=DARK,slat_material=STEEL,slats=7):
+    x,y,z=center
+    box(name+"_Recess",(x,y,z),(width,.09,height),material,.035)
+    for i in range(slats):
+        zz=z-height*.38+i*(height*.76/max(1,slats-1))
+        box(name+"_Cooling_Louver_%02d"%i,(x,y-.065,zz),(width*.86,.055,.035),slat_material,.012)
+    for side in (-1,1):
+        for vertical in (-1,1):
+            cyl(name+"_Fastener",(x+side*width*.42,y-.09,z+vertical*height*.4),.035,.035,BRASS,"Y",6)
+
+def access_hatch(name,center,width=.72,height=.9):
+    x,y,z=center
+    box(name+"_Raised_Door",(x,y,z),(width,.1,height),PAINT,.055)
+    box(name+"_Door_Inner",(x,y-.06,z),(width*.78,.025,height*.78),DARK,.025)
+    for side in (-1,1):
+        for vertical in (-1,1):
+            cyl(name+"_Corner_Bolt",(x+side*width*.41,y-.085,z+vertical*height*.4),.035,.035,BRASS,"Y",6)
+    for i in range(2):
+        cyl(name+"_Hinge_%d"%i,(x-width*.5-.035,y,z-height*.28+i*height*.56),.07,.16,STEEL,"Z",16)
+    box(name+"_Handle",(x+width*.28,y-.13,z),(width*.06,.06,.2),BRASS,.02)
+
+def pipe_flange(name,center,radius=.22,axis="X",material=BRASS):
+    cyl(name+"_Neck",center,radius*.74,.16,STEEL,axis,32)
+    cyl(name+"_Flange_Plate",center,radius,.11,material,axis,40)
+    bolt_ring(name,center,radius*.78,8,.035,.07,axis,STEEL)
+
+def guard_rail(name,points,material=BRASS,radius=.045):
+    for index,(start,end) in enumerate(zip(points,points[1:])):
+        pipe(name+"_Rail_%d"%index,[start,end],radius,material)
+    for index,(x,y,z) in enumerate(points):
+        cyl(name+"_Post_Foot_%d"%index,(x,y,z-.11),.09,.09,STEEL,"Z",20)
+
 def animate(obj, mode="rotate"):
     if mode=="rotate":
         obj.rotation_euler[2]=0; obj.keyframe_insert(data_path="rotation_euler",frame=1)
@@ -192,19 +242,32 @@ def animate(obj, mode="rotate"):
         obj.animation_data.action.name=obj.name+" | Factory Cycle"
 
 def skid(f):
-    box(f+"_Base_Welded_Skid",(0,0,.18),(4.8,3.3,.38),PAINT,.12)
-    for x in (-1.85,1.85):
-        for y in (-1.15,1.15):
-            cyl(f+"_Rubber_Vibration_Mount",(x,y,-.08),.18,.28,RUBBER)
-            cyl(f+"_Steel_Foot_Washer",(x,y,.08),.22,.07,STEEL)
-    for x in (-2.2,2.2): box(f+"_Safety_Rail",(x,0,.48),(.12,3,.18),BRASS,.02)
+    # Open welded channel skid with visible cross-members, feet and service rails.
+    box(f+"_Base_Service_Plate",(0,0,.31),(4.45,2.9,.12),DARK,.035)
+    for x in (-2.18,2.18):
+        box(f+"_Welded_Longitudinal_Channel",(x,0,.12),(.2,3.18,.3),PAINT,.035)
+    for y in (-1.48,0,1.48):
+        box(f+"_Welded_Cross_Member",(0,y,.12),(4.35,.18,.3),STEEL,.028)
+    for x in (-1.88,1.88):
+        for y in (-1.18,1.18):
+            cyl(f+"_Rubber_Vibration_Mount",(x,y,-.08),.16,.26,RUBBER)
+            cyl(f+"_Steel_Foot_Washer",(x,y,.075),.22,.07,STEEL)
+            cyl(f+"_Anchor_Bolt",(x,y,.13),.075,.085,BRASS,"Z",6)
+    for x in (-2.2,2.2):
+        box(f+"_Yellow_Safety_Rail",(x,0,.47),(.1,3.05,.13),BRASS,.018)
 
 def motor(f, loc=(-1,-1,1.15)):
     x,y,z=loc
-    cyl(f+"_Electric_Motor_Stator",(x,y,z),.43,1.15,PAINT,"X")
-    for i in range(8):
-        cyl(f+"_Motor_Cooling_Fin",(x-.42+i*.12,y,z),.48,.035,STEEL,"X",32)
-    shaft=cyl(f+"_ANIM_motor_shaft",(x+.72,y,z),.13,.35,STEEL,"X",24)
+    cyl(f+"_Electric_Motor_Stator",(x,y,z),.43,1.15,PAINT,"X",48)
+    for i in range(10):
+        cyl(f+"_Motor_Cooling_Fin",(x-.5+i*.11,y,z),.49,.035,STEEL,"X",40)
+    cyl(f+"_Motor_End_Bell",(x-.62,y,z),.37,.17,DARK,"X",40)
+    cyl(f+"_Motor_Fan_Cover",(x-.73,y,z),.3,.06,BRASS,"X",32)
+    for i in range(6):
+        angle=math.tau*i/6
+        pipe(f+"_Motor_Fan_Grille_Rib",[(x-.77,y+math.cos(angle)*.09,z+math.sin(angle)*.09),(x-.77,y+math.cos(angle)*.26,z+math.sin(angle)*.26)],.018,STEEL)
+    box(f+"_Motor_Terminal_Box",(x-.12,y-.48,z+.34),(.32,.27,.27),DARK,.04)
+    shaft=cyl(f+"_ANIM_motor_shaft",(x+.72,y,z),.13,.35,STEEL,"X",32)
     animate(shaft,"rotate")
 
 def gauge(f, x, y, z):
@@ -214,11 +277,17 @@ def gauge(f, x, y, z):
     needle=box(f+"_ANIM_gauge_needle",(x,y-.14,z+.035),(.025,.025,.19),RED,.004)
     animate(needle,"rotate")
 
-def panel(f, x=0, y=-1.72, z=1.25):
-    box(f+"_Control_Cabinet",(x,y,z),(1.25,.28,1.8),PAINT,.08)
-    box(f+"_HMI_Display",(x,y-.16,z+.3),(.86,.04,.48),CYAN,.02)
+def panel(f, x=-1.48, y=-1.73, z=1.18):
+    # Compact side-mounted cabinet: keep the primary machine silhouette unobstructed.
+    box(f+"_Control_Cabinet",(x,y,z),(.88,.24,1.34),PAINT,.065)
+    box(f+"_Cabinet_Door_Frame",(x,y-.135,z),(.72,.035,1.12),BRASS,.022)
+    box(f+"_HMI_Display",(x,y-.16,z+.28),(.59,.035,.34),CYAN,.018)
+    box(f+"_Emergency_Stop_Guard",(x+.25,y-.2,z-.3),(.16,.08,.16),BRASS,.02)
+    cyl(f+"_Emergency_Stop",(x+.25,y-.25,z-.3),.07,.07,RED,"Y",20)
     for i,m in enumerate((GREEN,BRASS,RED)):
-        cyl(f+"_Status_Lamp",(x-.36+i*.36,y-.2,z-.4),.075,.06,m,"Y",20)
+        cyl(f+"_Status_Lamp",(x-.24+i*.22,y-.2,z-.39),.05,.045,m,"Y",20)
+    for i in range(4):
+        cyl(f+"_Cabinet_Fixing_Bolt_%d"%i,(x+(-.34 if i%2==0 else .34),y-.16,z+(-.52 if i<2 else .52)),.025,.035,STEEL,"Y",6)
 
 def belt(f, length=3.5, width=1.65):
     box(f+"_Conveyor_Rubber_Belt",(0,0,.95),(width,length,.16),RUBBER,.025)
