@@ -8,6 +8,7 @@ const serviceWorker = fs.readFileSync("sw.js", "utf8");
 const installScript = fs.readFileSync("js/pwa-install.js", "utf8");
 const storeConfig = JSON.parse(fs.readFileSync("android-store-config.json", "utf8"));
 const androidInstallPage = fs.readFileSync("android-install.html", "utf8");
+const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
 
 assert.ok(manifest.id, "The PWA must declare a stable app id.");
 assert.ok(manifest.name && manifest.short_name, "The PWA must declare its full and short names.");
@@ -73,23 +74,35 @@ for (const expected of branchPagesFallbackIcons) {
 
 assert.ok(homepage.includes('<link rel="manifest" href="manifest.json">'),
   "The homepage must link the PWA manifest.");
-assert.ok(homepage.includes("js/pwa-install.js?v=20261227-verified-apk-installer-2"),
+assert.ok(homepage.includes("js/pwa-install.js?v=20261231-browser-native-install-3"),
   "The homepage must load the cache-busted Android and PWA installer.");
 assert.ok(homepage.includes('navigator.serviceWorker.register("sw.js", { scope: "./" })'),
   "The homepage must register the scoped service worker.");
 assert.ok(installScript.includes('pwaButton.id = "doriPwaInstallButton"'),
   "The global PWA install action must have a stable, accessible button ID.");
+assert.ok(installScript.includes("pwaButton.hidden = true;"),
+  "The custom PWA install button must stay hidden until the browser confirms installability.");
+assert.ok(installScript.includes('event.preventDefault();') &&
+          installScript.includes('window.addEventListener("beforeinstallprompt"'),
+  "The PWA button must capture the browser's installability event before showing itself.");
 assert.ok(installScript.includes("position:fixed;z-index:10019"),
-  "The install controls must remain visible outside login and landing containers on mobile.");
+  "The install controls must remain safely positioned outside login and landing containers.");
 assert.ok(installScript.includes("document.body.appendChild(actions)"),
   "The install controls must not depend on the visibility of the authentication header.");
 assert.ok(installScript.includes("__doriPwaInstallDiagnostics"),
   "The installer must expose non-sensitive browser install diagnostics for real-device QA.");
+
 assert.ok(fs.existsSync("scripts/diagnose-android-pwa-install.mjs"),
   "Android Chrome installability diagnostics must be available to the emulator QA.");
 const androidInstallTest = fs.readFileSync("scripts/test-pwa-android-install-emulator.sh", "utf8");
 assert.ok(androidInstallTest.includes('find_clickable "=Install|=설치"'),
   "Android PWA QA must accept only Chrome's explicit standalone Install confirmation.");
+assert.ok(androidInstallTest.includes("돌이사이트 앱 설치 방법 또는 브라우저 설치창 열기") &&
+          androidInstallTest.includes("브라우저의 공식 설치 화면에서 돌이사이트 설치") &&
+          androidInstallTest.includes('=설치 방법'),
+  "Android PWA QA must match the current production installer accessibility labels and its visible manual-guide fallback.");
+assert.ok(!androidInstallTest.includes("돌이사이트를 무료 앱으로 설치"),
+  "Android PWA QA must not depend on the retired installer accessibility label.");
 assert.ok(!androidInstallTest.includes('=Install|=설치|=Add|=추가'),
   "Android PWA QA must never match a generic launcher Add action as standalone app installation.");
 assert.ok(androidInstallTest.includes("approve_launcher_shortcut_sheet") &&
@@ -100,31 +113,23 @@ assert.ok(androidInstallTest.includes("PWA_INSTALL_MODE=website-shortcut-fallbac
           androidInstallTest.includes("not a standalone WebAPK"),
   "A shortcut fallback must be labelled distinctly and must not be reported as a standalone WebAPK.");
 assert.ok(androidInstallTest.includes("accepted the install prompt but no WebAPK package was created") &&
-          androidInstallTest.includes("if [[ \"$(is_launcher_shortcut_sheet)\" == \"true\" ]]"),
+          androidInstallTest.includes('if [[ "$(is_launcher_shortcut_sheet)" == "true" ]]'),
   "Android PWA QA must inspect and verify the launcher fallback after an accepted install prompt fails to create a WebAPK.");
-assert.ok(installScript.includes('beforeinstallprompt'),
-  "The PWA install action must use the browser's native install prompt when available.");
-assert.ok(/promptEvent\.prompt\(\)/.test(installScript),
-  "The native install prompt must be invoked directly from the install button click handler.");
-assert.ok(/pwaButton\.addEventListener\("click", \(\) =>/.test(installScript),
-  "The PWA install control must use a direct, non-delayed click handler.");
-assert.ok(installScript.includes('widgetButton.id = "doriAndroidWidgetButton"'),
-  "Android users must have a separate native widget-app action.");
-assert.ok(installScript.includes("intent://install-widgets"),
-  "The Android widget action must open the existing native app deep link.");
-assert.ok(installScript.includes("isPwaInstalled"),
+assert.ok(installScript.includes("beforeinstallprompt") &&
+          installScript.includes("promptEvent.prompt()"),
+  "The install prompt must be invoked from the explicit button click using the browser event.");
+assert.ok(installScript.includes('pwaButton.addEventListener("click", async () =>'),
+  "The PWA install control must call the native prompt directly from the user's click.");
+assert.ok(installScript.includes('widgetLink.id = "doriAndroidWidgetLink"') &&
+          installScript.includes('widgetLink.href = "./android-install.html"'),
+  "The Android widget companion app must be a separate, clearly labelled guide link.");
+assert.ok(installScript.includes("isStandalone()"),
   "An already-installed PWA must not be offered for duplicate installation.");
-const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
-assert.ok(installScript.includes('const ANDROID_APK_URL = "' + officialAndroidApkUrl + '"'),
-  "Android installation must point to the signed official APK release asset.");
-assert.ok(installScript.includes('installDiagnostics.lastClickMode = "native-apk-download"') &&
-          installScript.includes("window.location.assign(ANDROID_APK_URL)"),
-  "The Android app-install button must download the native APK rather than a PWA shortcut.");
-assert.ok(installScript.includes("const androidFallbackUrl = ANDROID_APK_URL"),
-  "The Android widget intent must fall back to the same signed APK when the app is not installed.");
-assert.ok(installScript.includes("intent://install-widgets") &&
-          installScript.includes("S.browser_fallback_url="),
-  "The Android widget action must open the installed native app or fall back to its APK download.");
+assert.ok(!installScript.includes("doldolsite-android.apk") &&
+          !installScript.includes("ANDROID_APK_URL") &&
+          !installScript.includes("window.location.assign") &&
+          !installScript.includes("intent://"),
+  "The main app install button must never download an APK or launch a custom APK intent.");
 assert.ok(!installScript.includes("android-store-config.json") &&
           !installScript.includes("googlePlayEnabled === true"),
   "Direct APK installation must not be blocked by the unpublished Google Play listing.");
@@ -142,7 +147,7 @@ assert.ok(androidInstallPage.includes("보안 기능을 끄도록 안내하지 �
   "The Android installer page must not instruct users to disable device security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
-assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261227-verified-apk-installer-2")'),
+assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3")'),
   "The service worker must use the current installer script version.");
 assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1")'),
   "The service worker must cache the 192px PWA launcher icon.");
@@ -157,13 +162,14 @@ new vm.Script(installScript, { filename: "js/pwa-install.js" });
 new vm.Script(serviceWorker, { filename: "sw.js" });
 assert.equal(serviceWorker.split("<\\\\/script>").length - 1, 0,
   "Injected script tags must not contain a doubled backslash before the closing slash.");
-assert.equal(serviceWorker.split("<\\/script>").length - 1, 3,
-  "All three bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
+assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
+  "All four bootstrap script tags must escape their closing tag exactly once in JavaScript source.");
 
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
 assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v123-home-doronium-joystick-landscape-20261230"'), "Installer security changes and Doronium mobile UX updates must invalidate the previous PWA shell cache.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v128-home-profile-doronium-joystick-20270101"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
+assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The release must publish checksum and verification records.");
 assert.ok(androidBuildWorkflow.includes("uses: actions/attest@v4"), "The signed APK and AAB must receive GitHub build provenance attestations.");
 assert.ok(androidBuildWorkflow.includes("attestations: write") && androidBuildWorkflow.includes("id-token: write"), "The build must grant only the provenance action the required attestation permissions.");
@@ -174,4 +180,4 @@ assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "Published check
 assert.ok(androidInstallPage.includes("doldolsite-android-verification.txt") && androidInstallPage.includes("doldolsite-android-checksums.txt"), "The installer must link the signed-build evidence.");
 assert.ok(androidInstallPage.includes("Google Play Protect") && androidInstallPage.includes("Family Link"), "The installer must explain Play Protect and supervised-device restrictions.");
 
-console.log("PWA static QA passed: Chromium install icons, browser PWA flow, direct signed Android APK installer, native widget deep link and APK fallback, security-safe widget instructions, service-worker cache and offline shell.");
+console.log("PWA static QA passed: browser-managed PWA installation, separate Android widget guide, no direct APK download from the main install action, signature evidence links, service-worker cache and offline shell.");
