@@ -8,6 +8,7 @@ const serviceWorker = fs.readFileSync("sw.js", "utf8");
 const installScript = fs.readFileSync("js/pwa-install.js", "utf8");
 const storeConfig = JSON.parse(fs.readFileSync("android-store-config.json", "utf8"));
 const androidInstallPage = fs.readFileSync("android-install.html", "utf8");
+const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
 
 assert.ok(manifest.id, "The PWA must declare a stable app id.");
 assert.ok(manifest.name && manifest.short_name, "The PWA must declare its full and short names.");
