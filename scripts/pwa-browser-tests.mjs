@@ -316,14 +316,22 @@ async function testGlobalProfileLayout() {
 
     // Force both axes to scroll in the test fixture; fixed profile coordinates must not move.
     await page.evaluate(() => {
-      document.documentElement.style.setProperty("width", "1500px", "important");
-      document.body.style.setProperty("width", "1500px", "important");
-      document.body.style.setProperty("min-height", "1400px", "important");
-      window.scrollTo({ left: 180, top: 260, behavior: "instant" });
+      document.documentElement.style.setProperty("min-width", "1600px", "important");
+      document.documentElement.style.setProperty("min-height", "1600px", "important");
+      document.documentElement.style.setProperty("overflow-x", "auto", "important");
+      document.documentElement.style.setProperty("overflow-y", "auto", "important");
+      document.body.style.setProperty("min-width", "1600px", "important");
+      document.body.style.setProperty("min-height", "1600px", "important");
+      window.scrollTo(180, 260);
     });
     await page.waitForTimeout(120);
-    const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
-    assert.ok(scroll.x > 0 && scroll.y > 0, "Profile fixture must exercise horizontal and vertical scrolling.");
+    const scroll = await page.evaluate(() => ({
+      x: window.scrollX, y: window.scrollY,
+      width: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight
+    }));
+    assert.ok(scroll.x > 0 && scroll.y > 0,
+      "Profile fixture must exercise horizontal and vertical scrolling: " + JSON.stringify(scroll));
     const mobilePosition = await trigger.boundingBox();
     assert.ok(mobilePosition && mobilePosition.width === 52 && mobilePosition.height === 52,
       "Mobile profile trigger must use the compact 52px size.");
