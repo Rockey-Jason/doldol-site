@@ -406,15 +406,17 @@ export function createWorld3D(canvas, getState) {
     postProcessingPromise=Promise.all([
       import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/EffectComposer.js"),
       import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/RenderPass.js"),
-      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/UnrealBloomPass.js")
-    ]).then(([composerModule,renderModule,bloomModule])=>{
-      const Composer=composerModule.EffectComposer,RenderPass=renderModule.RenderPass,BloomPass=bloomModule.UnrealBloomPass;
-      if(typeof Composer!=="function"||typeof RenderPass!=="function"||typeof BloomPass!=="function")throw new Error("Three.js post-processing exports are incomplete");
+      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/UnrealBloomPass.js"),
+      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/OutputPass.js")
+    ]).then(([composerModule,renderModule,bloomModule,outputModule])=>{
+      const Composer=composerModule.EffectComposer,RenderPass=renderModule.RenderPass,BloomPass=bloomModule.UnrealBloomPass,OutputPass=outputModule.OutputPass;
+      if(typeof Composer!=="function"||typeof RenderPass!=="function"||typeof BloomPass!=="function"||typeof OutputPass!=="function")throw new Error("Three.js post-processing exports are incomplete");
       postComposer=new Composer(renderer);
       postRenderPass=new RenderPass(scene,camera);
       bloomPass=new BloomPass(new THREE.Vector2(Math.max(1,width),Math.max(1,height)),.22,.32,.86);
       postComposer.addPass(postRenderPass);
       postComposer.addPass(bloomPass);
+      postComposer.addPass(new OutputPass());
       postComposer.setPixelRatio(currentPixelRatio);
       postComposer.setSize(Math.max(1,width),Math.max(1,height));
       bloomActive=currentTierConfig.id==="high";
