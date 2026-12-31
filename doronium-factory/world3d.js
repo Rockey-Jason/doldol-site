@@ -388,7 +388,7 @@ export function createWorld3D(canvas, getState) {
   currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
   renderer.setPixelRatio(currentPixelRatio);
   let factoryMachineAssetLoader=null;
-  try{factoryMachineAssetLoader=createFactoryMachineAssetLoader(THREE);}
+  try{factoryMachineAssetLoader=createFactoryMachineAssetLoader(THREE,{anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())});}
   catch(error){console.warn("Factory machine GLB runtime unavailable; procedural models remain active.",error);}
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
