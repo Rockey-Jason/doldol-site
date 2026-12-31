@@ -90,6 +90,24 @@ assert.ok(installScript.includes("document.body.appendChild(actions)"),
   "The install controls must not depend on the visibility of the authentication header.");
 assert.ok(installScript.includes("__doriPwaInstallDiagnostics"),
   "The installer must expose non-sensitive browser install diagnostics for real-device QA.");
+
+assert.ok(fs.existsSync("scripts/diagnose-android-pwa-install.mjs"),
+  "Android Chrome installability diagnostics must be available to the emulator QA.");
+const androidInstallTest = fs.readFileSync("scripts/test-pwa-android-install-emulator.sh", "utf8");
+assert.ok(androidInstallTest.includes('find_clickable "=Install|=설치"'),
+  "Android PWA QA must accept only Chrome's explicit standalone Install confirmation.");
+assert.ok(!androidInstallTest.includes('=Install|=설치|=Add|=추가'),
+  "Android PWA QA must never match a generic launcher Add action as standalone app installation.");
+assert.ok(androidInstallTest.includes("approve_launcher_shortcut_sheet") &&
+          androidInstallTest.includes("verify_launcher_shortcut_fallback"),
+  "Android PWA QA must separately verify the browser's explicit home-screen shortcut fallback.");
+assert.ok(androidInstallTest.includes("PWA_INSTALL_MODE=website-shortcut-fallback") &&
+          androidInstallTest.includes("WEBAPK_PACKAGE=not-created") &&
+          androidInstallTest.includes("not a standalone WebAPK"),
+  "A shortcut fallback must be labelled distinctly and must not be reported as a standalone WebAPK.");
+assert.ok(androidInstallTest.includes("accepted the install prompt but no WebAPK package was created") &&
+          androidInstallTest.includes('if [[ "$(is_launcher_shortcut_sheet)" == "true" ]]'),
+  "Android PWA QA must inspect and verify the launcher fallback after an accepted install prompt fails to create a WebAPK.");
 assert.ok(installScript.includes("beforeinstallprompt") &&
           installScript.includes("promptEvent.prompt()"),
   "The install prompt must be invoked from the explicit button click using the browser event.");
