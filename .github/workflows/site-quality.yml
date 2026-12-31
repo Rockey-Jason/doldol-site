@@ -48,6 +48,9 @@ jobs:
       - name: Validate login Edge Function CORS and credential handling
         run: node scripts/validate-login-edge.mjs
 
+      - name: Smoke-test deployed login Edge Function CORS and transport
+        run: node scripts/smoke-test-login-edge.mjs
+
       - name: Validate homepage navigation, accessibility and cache integrity
         run: node scripts/validate-home-experience.mjs
 
