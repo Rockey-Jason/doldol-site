@@ -90,8 +90,15 @@ export function createFactoryMachineMaterial(THREE,definition={},resolveTexture=
   if(baseMap)options.map=baseMap;
   if(roughnessMap)options.roughnessMap=roughnessMap;
   if(normalMap)options.normalMap=normalMap;
+  if(Number.isFinite(Number(definition.normalTexture?.scale))&&THREE.Vector2){
+    const normalStrength=Math.max(0,Number(definition.normalTexture.scale));
+    options.normalScale=new THREE.Vector2(normalStrength,normalStrength);
+  }
   if(emissiveMap)options.emissiveMap=emissiveMap;
-  if(aoMap)options.aoMap=aoMap;
+  if(aoMap){
+    options.aoMap=aoMap;
+    options.aoMapIntensity=Math.max(0,Math.min(1,Number(definition.occlusionTexture?.strength??1)));
+  }
   if(transmission>0&&THREE.MeshPhysicalMaterial){
     return new THREE.MeshPhysicalMaterial({
       ...options,
