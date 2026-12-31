@@ -373,49 +373,112 @@ def build(f):
     elif f=="sorter":
         belt(f,3.6,1.8)
         for x in (-.95,.95):
-            box(f+"_Optical_Scanner_Post",(x,.15,2.1),(.16,.22,2.2),PAINT)
-            box(f+"_Laser_Sensor",(x,.02,2.1),(.08,.07,.65),CYAN,.01)
-        box(f+"_Scanner_Crossbeam",(0,.15,3.25),(2.1,.25,.2),BRASS)
-        arm=box(f+"_ANIM_sorting_diverter",(0,.7,1.65),(.12,1.2,.95),CYAN)
+            box(f+"_Optical_Scanner_Foot",(x,.15,1.15),(.42,.42,.16),DARK,.035)
+            box(f+"_Optical_Scanner_Post",(x,.15,2.1),(.2,.25,2.2),PAINT,.035)
+            box(f+"_Laser_Sensor",(x,.02,2.1),(.12,.08,.65),CYAN,.02)
+            cyl(f+"_Photoelectric_Lens",(x,-.035,2.1),.105,.045,GLASS,"Y",32)
+        box(f+"_Scanner_Crossbeam",(0,.15,3.25),(2.25,.32,.25),BRASS,.04)
+        for x in (-.6,0,.6):
+            box(f+"_Line_Scan_Camera",(x,-.08,3.04),(.24,.28,.23),DARK,.03)
+            cyl(f+"_Scan_Emitter",(x,-.24,2.91),.055,.04,CYAN,"Y",24)
+        for x in (-1.02,1.02):
+            vent_grille(f+"_Sensor_Cabinet_Grille",(x,.32,1.6),.25,.38,DARK,STEEL,5)
+        arm=box(f+"_ANIM_sorting_diverter",(0,.7,1.65),(.12,1.2,.95),CYAN,.025)
+        for x in (-.45,.45):
+            pipe(f+"_Pneumatic_Diverter_Line",[(x,-.2,1.85),(x,-.2,2.35),(x,.35,2.35)],.035,BRASS)
+        access_hatch(f+"_Electronics_Service_Hatch",(-1.1,-1.25,1.6),.45,.6)
         animate(arm,"rotate"); panel(f)
     elif f=="merger":
         for x in (-.8,.8):
             box(f+"_Dual_Feed_Belt",(x,0,.95),(.72,3.5,.15),RUBBER)
             for i in range(8): cyl(f+"_Feed_Roller",(x,-1.55+i*.44,1.08),.11,.68,STEEL,"X",16)
-        box(f+"_Merge_Chute",(0,1.25,.72),(1.8,1.3,.48),BRASS)
-        gate=box(f+"_ANIM_merger_gate",(0,.4,1.35),(.15,.9,1.1),CYAN)
+        box(f+"_Merge_Chute",(0,1.25,.72),(1.8,1.3,.48),BRASS,.08)
+        for x in (-.52,.52):
+            pipe(f+"_Merge_Guide_Rail",[(x,.1,1.18),(x*.55,1.4,1.18),(0,2.0,1.18)],.055,STEEL)
+            pipe_flange(f+"_Feed_Belt_Drive_Flange",(x,-1.55,1.08),.14,"X",BRASS)
+        gate=box(f+"_ANIM_merger_gate",(0,.4,1.35),(.15,.9,1.1),CYAN,.025)
+        for x in (-.8,.8):
+            box(f+"_Merger_Frame_Post",(x,.2,1.75),(.14,.16,1.9),PAINT,.025)
+        box(f+"_Merger_Frame_Crossbar",(0,.2,2.65),(1.75,.16,.14),BRASS,.02)
         animate(gate,"rotate"); panel(f)
     elif f=="distributor":
         cyl(f+"_Turntable_Base",(0,0,1.05),1.3,.2,DARK)
         table=cyl(f+"_ANIM_rotating_table",(0,0,1.2),1.08,.15,STEEL)
         animate(table,"rotate")
+        bolt_ring(f+"_Turntable_Bearing_Bolts",(0,0,1.17),1.18,16,.045,.08,"Z",BRASS)
+        torus(f+"_Turntable_Bearing_Race",(0,0,1.3),.92,.07,STEEL,"Z")
         for i in range(4):
             a=i*math.pi/2
             box(f+"_Radial_Guide",(math.cos(a)*.55,math.sin(a)*.55,1.38),(.12,1.1,.1),CYAN if i%2 else BRASS,.02)
+            x,z=math.cos(a)*1.05,math.sin(a)*1.05
+            box(f+"_Output_Chute",(x,z,1.2),(.64,.82,.32),PAINT,.05)
+            pipe_flange(f+"_Output_Port_Flange",(x,z,1.25),.15,"Z",BRASS)
+        torus(f+"_Rotary_Actuator_Ring",(0,0,1.58),.72,.035,CYAN,"Z")
         panel(f)
     elif f=="packager":
         belt(f,3.5,1.8)
         for x in (-.95,.95): box(f+"_Wrap_Frame_Post",(x,.15,2.15),(.16,.22,2.35),PAINT)
         box(f+"_Wrap_Frame_Beam",(0,.15,3.32),(2.05,.22,.2),BRASS)
         reel=cyl(f+"_ANIM_film_reel",(0,-.35,2.8),.43,.22,BRASS,"X")
+        bolt_ring(f+"_Film_Reel_Hub_Fasteners",(0,-.35,2.8),.31,8,.035,.065,"X",STEEL)
+        torus(f+"_Film_Reel_Rim",(0,-.35,2.8),.44,.045,STEEL,"X")
         animate(reel,"rotate")
-        press=box(f+"_ANIM_packaging_press",(0,.3,2.45),(.82,.7,.22),CYAN)
-        animate(press,"slide"); panel(f)
+        for x in (-.95,.95):
+            cyl(f+"_Pneumatic_Press_Cylinder",(x,.25,2.35),.14,.8,STEEL,"Z",32)
+            rod=cyl(f+"_ANIM_packaging_press_rod",(x,.25,2.12),.055,.56,BRASS,"Z",24)
+            animate(rod,"slide")
+            box(f+"_Safety_Guard_Glass",(x,.25,1.78),(.08,1.1,1.25),GLASS,.02)
+        for y in (-1.05,.95):
+            cyl(f+"_Film_Guide_Roller",(0,y,2.02),.12,1.55,STEEL,"X",32)
+        press=box(f+"_ANIM_packaging_press",(0,.3,2.45),(.82,.7,.22),CYAN,.03)
+        animate(press,"slide")
+        vent_grille(f+"_Packaging_Drive_Grille",(.95,-1.35,1.2),.36,.46,DARK,STEEL,6)
+        panel(f)
     elif f=="conveyor":
         belt(f,4.2,1.9)
         for x in (-1.05,1.05):
-            for y in (-1.5,0,1.5): cyl(f+"_Maglev_Emitter",(x,y,.92),.18,.25,CYAN,"Y")
+            for y in (-1.5,0,1.5):
+                cyl(f+"_Maglev_Emitter",(x,y,.92),.18,.25,CYAN,"Y",32)
+                torus(f+"_Emitter_Insulation_Ring",(x,y,.92),.2,.028,BRASS,"Y")
         box(f+"_Magnetic_Track",(0,0,.7),(.12,3.9,.18),BRASS)
+        for x in (-1.05,1.05):
+            box(f+"_Conveyor_Main_Rail",(x,0,1.23),(.16,4.35,.38),PAINT,.04)
+            for y in (-1.8,1.8):
+                box(f+"_Conveyor_Anchor_Foot",(x,y,.72),(.3,.34,.24),DARK,.03)
+        for y in (-1.75,-.6,.6,1.75):
+            box(f+"_Cross_Tie",(0,y,.72),(2.25,.12,.22),STEEL,.02)
         motor(f,(0,-2.0,1.1))
     elif f=="elevator":
         for x in (-1,1):
-            for y in (-1,1): box(f+"_Lift_Guide_Rail",(x,y,2.25),(.14,.14,3.6),STEEL)
-        platform=box(f+"_ANIM_lift_platform",(0,0,1.0),(1.7,1.7,.2),PAINT)
+            for y in (-1,1):
+                box(f+"_Lift_Guide_Rail",(x,y,2.25),(.14,.14,3.6),STEEL,.025)
+                box(f+"_Guide_Rail_Foot",(x,y,.58),(.32,.32,.18),DARK,.03)
+                for z in (1.2,2.1,3.0):
+                    box(f+"_Guide_Rail_Bracket",(x*.88,y, z),(.34,.16,.11),BRASS,.02)
+        platform=box(f+"_ANIM_lift_platform",(0,0,1.0),(1.7,1.7,.2),PAINT,.04)
+        box(f+"_Lift_Pallet_Top",(0,0,1.13),(1.55,1.55,.08),STEEL,.025)
+        for x in (-.7,.7):
+            cyl(f+"_Lift_Pulley",(x,1,3.85),.28,.18,BRASS,"X",32)
+            torus(f+"_Lift_Pulley_Groove",(x,1,3.85),.22,.025,DARK,"X")
+        for z in (1.1,3.25):
+            box(f+"_Landing_Gate_Header",(0,-1.2,z),(2.35,.13,.14),BRASS,.02)
+        for x in (-.8,.8):
+            pipe(f+"_Lift_Safety_Cable",[(x,1.15,.45),(x,1.15,3.9)],.045,STEEL)
         animate(platform,"slide"); panel(f)
     elif f=="generator":
         box(f+"_Generator_Casing",(0,0,1.5),(3.5,2.5,1.8),PAINT,.12)
         cyl(f+"_Alternator_Stator",(0,0,1.65),.88,2.65,STEEL,"X",56)
-        rotor=cyl(f+"_ANIM_generator_rotor",(0,0,1.65),.63,1.85,BRASS,"X",40)
+        rotor=cyl(f+"_ANIM_generator_rotor",(0,0,1.65),.63,1.85,BRASS,"X",48)
+        for x in (-.98,.98):
+            cyl(f+"_Alternator_End_Bell",(x,0,1.65),.82,.18,DARK,"X",48)
+            bolt_ring(f+"_Alternator_End_Bell_Bolts",(x,0,1.65),.71,12,.042,.075,"X",BRASS)
+        torus(f+"_Stator_Winding_Ring",(0,0,1.65),.83,.07,CYAN,"X")
+        for x in (-.65,.65):
+            box(f+"_Generator_Cooling_Duct",(x,-1.25,1.35),(.72,.3,.92),DARK,.05)
+            vent_grille(f+"_Generator_Cooling_Louvers",(x,-1.42,1.35),.58,.68,DARK,STEEL,9)
+        box(f+"_High_Voltage_Terminal_Box",(1.2,.9,2.15),(.62,.55,.48),DARK,.05)
+        for i in range(3):
+            cyl(f+"_Cable_Gland",(1.0+i*.18,.9,1.88),.055,.12,BRASS,"Z",16)
         animate(rotor,"rotate")
         motor(f,(-.3,-1.05,1.2)); panel(f)
     elif f=="battery":
@@ -436,19 +499,39 @@ def build(f):
         core=cyl(f+"_ANIM_infinity_crystal_core",(0,0,2.0),.58,.95,CRYSTAL,"Z",8)
         animate(core,"slide")
         for i in range(3):
-            ring=bpy.ops.mesh.primitive_torus_add(major_radius=1.35+i*.12,minor_radius=.035,location=(0,0,2))
-            o=link(bpy.context.object); o.name=f+"_ANIM_energy_ring"; o.data.materials.append(CYAN if i%2==0 else BRASS)
-            o.rotation_euler[0]=math.pi/2; animate(o,"rotate")
+            ring=torus(f+"_ANIM_energy_ring",(0,0,2),1.35+i*.12,.035,CYAN if i%2==0 else BRASS,"X")
+            animate(ring,"rotate")
+        bolt_ring(f+"_Containment_Base_Fasteners",(0,0,1.14),1.25,16,.045,.08,"Z",BRASS)
+        torus(f+"_Lower_Containment_Seal",(0,0,1.27),1.08,.075,STEEL,"Z")
+        torus(f+"_Upper_Containment_Seal",(0,0,2.92),1.08,.075,BRASS,"Z")
+        for angle_index in range(8):
+            a=math.tau*angle_index/8
+            x,y=math.cos(a)*1.16,math.sin(a)*1.16
+            box(f+"_Containment_Cage_Pylon",(x,y,2.0),(.12,.12,2.35),PAINT,.025)
+            cyl(f+"_Containment_Pylon_Cap",(x,y,3.18),.1,.16,BRASS,"Z",24)
         for x in (-1.2,1.2):
             pipe(f+"_Containment_Pylon",[(x,-.6,.8),(x*1.15,-.6,1.7),(x,-.6,3.35)],.07,BRASS)
         panel(f)
     elif f=="miner":
         box(f+"_Excavator_Chassis",(0,0,1.05),(3.6,2.7,1.1),PAINT,.12)
         for x in (-1.1,1.1):
-            for y in (-1,0,1): cyl(f+"_Tracked_Wheel",(x,y,.62),.22,.18,DARK,"X",24)
-        drill=cyl(f+"_ANIM_mining_drill",(0,-.3,1.65),.3,.95,BRASS,"Y",12)
+            box(f+"_Crawler_Track_Frame",(x,0,.52),(.42,2.95,.38),DARK,.08)
+            for y in (-1.05,0,1.05):
+                cyl(f+"_Tracked_Wheel",(x,y,.62),.28,.22,STEEL,"X",32)
+                torus(f+"_Track_Wheel_Rim",(x,y,.62),.21,.035,BRASS,"X")
+            for tread_index in range(13):
+                y=-1.35+tread_index*.225
+                box(f+"_Crawler_Tread_Pad",(x,y,.34),(.48,.16,.12),STEEL,.025)
+        drill=cyl(f+"_ANIM_mining_drill",(0,-.3,1.65),.3,.95,BRASS,"Y",16)
+        torus(f+"_Drill_Collar",(0,-.3,1.65),.34,.08,STEEL,"Y")
+        for i in range(8):
+            angle=math.tau*i/8
+            cyl(f+"_Drill_Cutting_Tooth",(math.cos(angle)*.27,-.81,1.65+math.sin(angle)*.27),.07,.18,CYAN,"Y",6)
         animate(drill,"rotate")
         pipe(f+"_Ore_Transfer_Chute",[(.85,.1,1.1),(1.3,.1,.9),(1.7,.1,.9)],.11,STEEL)
+        pipe_flange(f+"_Chute_Flange",(1.65,.1,.9),.2,"Y",BRASS)
+        access_hatch(f+"_Hydraulic_Service_Hatch",(-.95,-1.39,1.25),.58,.56)
+        vent_grille(f+"_Hydraulic_Cooling_Vents",(1.0,-1.39,1.25),.55,.55,DARK,STEEL,7)
         belt(f,2.4,1.2); panel(f)
 
 def setup_scene():
