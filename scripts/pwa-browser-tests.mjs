@@ -322,14 +322,27 @@ async function testGlobalProfileLayout() {
       document.documentElement.style.setProperty("overflow-y", "auto", "important");
       document.body.style.setProperty("min-width", "1600px", "important");
       document.body.style.setProperty("min-height", "1600px", "important");
-      window.scrollTo(180, 260);
+      const scrollingElement = document.scrollingElement || document.documentElement;
+      document.documentElement.style.setProperty("scroll-behavior", "auto", "important");
+      document.body.style.setProperty("scroll-behavior", "auto", "important");
+      scrollingElement.scrollLeft = 180;
+      scrollingElement.scrollTop = 260;
+      document.documentElement.scrollLeft = 180;
+      document.documentElement.scrollTop = 260;
+      document.body.scrollLeft = 180;
+      document.body.scrollTop = 260;
     });
     await page.waitForTimeout(120);
-    const scroll = await page.evaluate(() => ({
-      x: window.scrollX, y: window.scrollY,
-      width: document.documentElement.scrollWidth,
-      height: document.documentElement.scrollHeight
-    }));
+    const scroll = await page.evaluate(() => {
+      const root = document.documentElement;
+      const body = document.body;
+      return {
+        x: Math.max(window.scrollX, root.scrollLeft, body.scrollLeft),
+        y: Math.max(window.scrollY, root.scrollTop, body.scrollTop),
+        width: root.scrollWidth,
+        height: root.scrollHeight
+      };
+    });
     assert.ok(scroll.x > 0 && scroll.y > 0,
       "Profile fixture must exercise horizontal and vertical scrolling: " + JSON.stringify(scroll));
     const mobilePosition = await trigger.boundingBox();
