@@ -136,6 +136,18 @@
         max-width:100%;
       }
       @media(max-width:760px) {
+        :where(header,nav,footer,section,div):has(> :is(button,a[href],[role="button"]) + :is(button,a[href],[role="button"])) {
+          min-width:0;
+          flex-wrap:wrap;
+          row-gap:8px;
+        }
+        :where(header,nav,footer,section,div):has(> :is(button,a[href],[role="button"]) + :is(button,a[href],[role="button"]))
+          > :is(button,a[href],[role="button"]) {
+          min-width:0;
+          max-width:100%;
+        }
+      }
+      @media(max-width:760px) {
         :where(.header-inner,.bank-topbar) {
           flex-wrap:wrap;
           align-items:flex-start;
