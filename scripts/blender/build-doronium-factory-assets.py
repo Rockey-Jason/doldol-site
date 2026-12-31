@@ -304,30 +304,72 @@ def build(f):
     skid(f)
     if f=="compressor":
         cyl(f+"_Pressure_Vessel",(0,.15,1.75),.84,2.55,STEEL,"X",64)
-        for x in (-1.3,1.3): cyl(f+"_Vessel_Flange",(x,.15,1.75),.98,.15,BRASS,"X",48)
+        for x in (-1.3,1.3):
+            cyl(f+"_Vessel_Flange",(x,.15,1.75),.98,.15,BRASS,"X",48)
+            bolt_ring(f+"_Vessel_Flange_Bolt_Ring",(x,.15,1.75),.86,12,.052,.085,"X",STEEL)
+        for x in (-.9,.9):
+            box(f+"_Pressure_Vessel_Saddle_Foot",(x,.15,.78),(.72,1.05,.2),DARK,.045)
+            box(f+"_Pressure_Vessel_Saddle_Riser",(x,.15,1.04),(.22,.95,.42),STEEL,.035)
+            torus(f+"_Vessel_Support_Clamp",(x,.15,1.68),.88,.055,BRASS,"X")
         motor(f,(-.4,-1.05,1.2))
         piston=cyl(f+"_ANIM_compression_piston",(0,.15,3.0),.13,.9,CYAN)
         animate(piston,"slide")
+        cyl(f+"_Pressure_Relief_Valve_Base",(0,.15,2.62),.2,.22,BRASS,"Z",32)
+        cyl(f+"_Pressure_Relief_Valve_Body",(0,.15,2.82),.105,.28,STEEL,"Z",24)
+        torus(f+"_Pressure_Relief_Valve_Handwheel",(0,.15,3.0),.19,.025,BRASS,"Z")
+        access_hatch(f+"_Service_Hatch",(.15,-.68,1.75),.62,.64)
+        for x in (-.9,.9):
+            pipe_flange(f+"_Instrument_Connection",(x,-.73,2.48),.16,"Y",BRASS)
         pipe(f+"_Intake_Pipe",[(-1.3,-.5,1.8),(-1.8,-.5,1.8),(-1.8,-.5,2.55),(-1.1,-.5,2.55)])
         pipe(f+"_High_Pressure_Line",[(1.2,.7,1.8),(1.8,.7,1.8),(1.8,.7,2.65),(1.2,.7,2.65)],.08,BRASS)
-        gauge(f,1.3,-.75,2.5); gauge(f,-1.3,-.75,2.5); panel(f)
+        pipe_flange(f+"_Intake_Flange",(-1.3,-.5,1.8),.19,"Y",BRASS)
+        pipe_flange(f+"_Outlet_Flange",(1.8,.7,2.65),.19,"Y",BRASS)
+        gauge(f,1.3,-.75,2.5); gauge(f,-1.3,-.75,2.5)
+        vent_grille(f+"_Motor_Cooling_Grille",(-.42,-1.67,1.23),.62,.62,DARK,STEEL,8)
+        panel(f)
     elif f=="furnace":
         box(f+"_Refractory_Brick_Housing",(0,0,1.85),(3.7,2.8,2.6),CERAMIC,.14)
         box(f+"_Navy_Outer_Casing",(0,.1,1.9),(3.4,2.55,2.45),PAINT,.1)
         box(f+"_Hot_Chamber",(0,-1.25,1.95),(2.1,.08,1.35),RED,.025)
         box(f+"_Viewing_Glass",(0,-1.32,1.95),(1.6,.035,.92),GLASS,.025)
         shutter=box(f+"_ANIM_furnace_shutter",(0,-1.42,1.25),(1.9,.11,.2),BRASS,.02); animate(shutter,"slide")
-        for x in (-1.2,1.2): pipe(f+"_Cooling_Pipe",[(x,.6,.9),(x,.75,1.6),(x,.75,2.65),(x*.7,.75,3.0)],.055,CYAN)
+        bolt_ring(f+"_Viewing_Port_Fasteners",(0,-1.39,1.95),.68,12,.042,.07,"Y",BRASS)
+        for x in (-1.2,1.2):
+            pipe(f+"_Cooling_Pipe",[(x,.6,.9),(x,.75,1.6),(x,.75,2.65),(x*.7,.75,3.0)],.055,CYAN)
+            pipe_flange(f+"_Cooling_Pipe_Flange",(x,.6,1.0),.15,"Y",BRASS)
+            for hinge_z in (1.05,2.55):
+                cyl(f+"_Service_Door_Hinge",(x*1.28,-1.34,hinge_z),.075,.22,STEEL,"Z",20)
+        access_hatch(f+"_Burner_Service_Door",(1.14,-1.37,1.68),.54,.78)
+        vent_grille(f+"_Forced_Air_Intake",(-1.15,-1.4,1.0),.54,.38,DARK,STEEL,6)
         cyl(f+"_Exhaust_Stack",(0,.8,3.25),.22,.7,STEEL)
+        torus(f+"_Exhaust_Stack_Collar",(0,.8,3.05),.24,.045,BRASS,"Z")
+        cyl(f+"_Exhaust_Rain_Cap",(0,.8,3.65),.31,.08,DARK,"Z",32)
         panel(f)
     elif f=="refinery":
         for i,x in enumerate((-1.25,0,1.25)):
             h=2.2 if i!=1 else 2.9
-            cyl(f+"_Distillation_Tower",(x,.1,.65+h/2),.36 if i!=1 else .44,h,GLASS if i==1 else STEEL)
-            cyl(f+"_Tower_Cap",(x,.1,.65+h),.42 if i==1 else .5,.13,BRASS)
-            for z in (1.1,1.8,2.5): cyl(f+"_Tower_Band",(x,.1,z),.39,.045,BRASS)
+            radius=.36 if i!=1 else .44
+            cyl(f+"_Distillation_Tower",(x,.1,.65+h/2),radius,h,GLASS if i==1 else STEEL, "Z",64)
+            cyl(f+"_Tower_Cap",(x,.1,.65+h),radius+.06,.13,BRASS,"Z",48)
+            cyl(f+"_Tower_Base_Flange",(x,.1,.72),radius+.08,.13,BRASS,"Z",48)
+            bolt_ring(f+"_Tower_Base_Bolts",(x,.1,.73),radius*.86,10,.035,.06,"Z",STEEL)
+            for z in (1.1,1.8,2.5):
+                if z<.65+h-.15:
+                    torus(f+"_Tower_Stiffening_Ring",(x,.1,z),radius+.025,.045,BRASS,"Z")
+                    for angle_index in range(8):
+                        angle=math.tau*angle_index/8
+                        cyl(f+"_Tower_Band_Bolt",(x+math.cos(angle)*(radius+.03),.1+math.sin(angle)*(radius+.03),z),.028,.04,STEEL,"Z",6)
         pipe(f+"_Overhead_Manifold",[(-1.5,.1,2.8),(-1.5,.1,3.25),(1.5,.1,3.25),(1.5,.1,2.6)],.08,STEEL)
-        motor(f,(-1.25,-1.05,1.0)); gauge(f,1.3,-.72,2.0); panel(f)
+        pipe(f+"_Tower_Transfer_Line",[(-1.25,.0,1.1),(-.65,-.5,1.1),(.65,-.5,1.1),(1.25,0,1.1)],.075,BRASS)
+        for x in (-1.25,0,1.25):
+            cyl(f+"_Tower_Valve_Body",(x,-.62,1.1),.15,.22,BRASS,"Y",24)
+            torus(f+"_Tower_Valve_Handwheel",(x,-.78,1.1),.16,.025,STEEL,"Y")
+        guard_rail(f+"_Distillation_Service_Catwalk",[(-1.7,.72,2.1),(-.6,.72,2.1),(.6,.72,2.1),(1.7,.72,2.1)],BRASS,.035)
+        pipe_flange(f+"_Manifold_Left_Joint",(-1.5,.1,3.25),.16,"Y",BRASS)
+        pipe_flange(f+"_Manifold_Right_Joint",(1.5,.1,3.25),.16,"Y",BRASS)
+        motor(f,(-1.25,-1.05,1.0)); gauge(f,1.3,-.72,2.0)
+        vent_grille(f+"_Pump_Cooling_Grille",(-1.8,-1.55,1.2),.45,.5,DARK,STEEL,7)
+        panel(f)
     elif f=="sorter":
         belt(f,3.6,1.8)
         for x in (-.95,.95):
