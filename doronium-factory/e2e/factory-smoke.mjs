@@ -23,10 +23,16 @@ const failures = [];
 function capture(page, label) {
   page.on("pageerror", error => failures.push(`[${label}] ${error.stack || error.message}`));
 }
+async function clickInPage(page, selector) {
+  const target=page.locator(selector);
+  const bounds=await target.boundingBox();
+  assert.ok(bounds,"Expected an on-screen control: "+selector);
+  await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+}
 async function openPanel(page, panel) {
   const panelRoot = page.locator('#control-column');
-  if (!(await panelRoot.isVisible())) await page.locator('#game-menu-toggle').click();
-  await page.locator('[data-panel="' + panel + '"]').click();
+  if (!(await panelRoot.isVisible())) await clickInPage(page,'#game-menu-toggle');
+  await clickInPage(page,'[data-panel="' + panel + '"]');
   await panelRoot.waitFor({ state: 'visible' });
 }
 async function boot(page) {
@@ -65,7 +71,7 @@ try {
   assert.notEqual(titlePointer.cursor, "none", "The desktop title menu must keep the real mouse pointer visible");
   assert.equal(titlePointer.locked, false, "The desktop title menu must not capture the mouse pointer");
   assert.equal(titlePointer.fullscreen, false, "The title menu must not force fullscreen");
-  await menuPage.locator("#new-game-button").click();
+  await clickInPage(menuPage,"#new-game-button");
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "The first story page must show its matching 2D illustration");
@@ -73,7 +79,7 @@ try {
   assert.ok(storyArt.includes("storyboard.svg"), "The story scene must render the bundled 2D art sprite");
   assert.equal(await menuPage.locator("#story-skip-button").isVisible(), true,
     "A first-time player must be able to skip the story");
-  await menuPage.locator("#story-skip-button").click();
+  await clickInPage(menuPage,"#story-skip-button");
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
 
@@ -96,11 +102,11 @@ try {
     "Replay must begin at the first illustrated scene");
   assert.equal(await menuPage.locator("#story-skip-button").textContent(), "메뉴로 돌아가기",
     "Skipping a replay must return to the title menu, not restart gameplay");
-  await menuPage.locator("#story-skip-button").click();
+  await clickInPage(menuPage,"#story-skip-button");
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "visible" });
 
-  await menuPage.locator("#continue-game-button").click();
+  await clickInPage(menuPage,"#continue-game-button");
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
@@ -114,12 +120,12 @@ try {
     fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
   }));
   console.log("DORONIUM_BEFORE_CONFIRMATION", JSON.stringify(beforeConfirmation));
-  await menuPage.locator("#new-game-button").click();
+  await clickInPage(menuPage,"#new-game-button");
   await menuPage.locator("#modal-overlay.show").waitFor({ state: "visible" });
   const modalLayer = await menuPage.locator("#modal-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
   const titleLayer = await menuPage.locator("#main-menu").evaluate(el => Number(getComputedStyle(el).zIndex));
   assert.ok(modalLayer > titleLayer, "New-game confirmation must be displayed above the title menu");
-  await menuPage.locator('[data-modal-action="1"]').click();
+  await clickInPage(menuPage,'[data-modal-action="1"]');
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   const startedPointer = await menuPage.evaluate(() => ({
