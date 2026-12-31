@@ -99,8 +99,9 @@
     s.textContent =
       "#dori-notification-root{font-family:HancomMalrangmalrang,Jua,sans-serif;color:#f5f7ff}"+
       "#dori-notification-root *{box-sizing:border-box}"+
-      ".dn-bell{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:2147482500;display:grid;place-items:center;width:58px;height:58px;padding:0;border:1px solid rgba(163,190,255,.38);border-radius:21px;color:#f7f9ff;background:radial-gradient(circle at 25% 10%,rgba(133,169,255,.28),transparent 55%),linear-gradient(145deg,rgba(22,31,78,.97),rgba(5,9,32,.98));box-shadow:0 15px 38px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.12),0 0 28px rgba(93,129,255,.13);backdrop-filter:blur(20px);cursor:pointer;transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .25s}"+
+      ".dn-bell{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(max(22px,env(safe-area-inset-bottom)) + var(--dn-stack-offset,0px));z-index:2147482500;display:grid;place-items:center;width:58px;height:58px;padding:0;border:1px solid rgba(163,190,255,.38);border-radius:21px;color:#f7f9ff;background:radial-gradient(circle at 25% 10%,rgba(133,169,255,.28),transparent 55%),linear-gradient(145deg,rgba(22,31,78,.97),rgba(5,9,32,.98));box-shadow:0 15px 38px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.12),0 0 28px rgba(93,129,255,.13);backdrop-filter:blur(20px);cursor:pointer;transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .25s}"+
       ".dn-bell:hover{transform:translateY(-4px) scale(1.035);border-color:rgba(175,207,255,.72);box-shadow:0 20px 45px rgba(0,0,0,.43),0 0 32px rgba(96,150,255,.26)}"+
+      ".dn-bell[data-dn-side=left]{left:max(18px,env(safe-area-inset-left));right:auto}"+
       ".dn-bell svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}"+
       ".dn-count{position:absolute;top:-6px;right:-7px;min-width:23px;height:23px;padding:0 6px;display:grid;place-items:center;border:2px solid #080d2d;border-radius:99px;background:linear-gradient(135deg,#ff7a95,#ff405f);color:white;font:400 11px/1 HancomMalrangmalrang,Jua,sans-serif;box-shadow:0 4px 14px rgba(255,62,104,.38)}.dn-count[hidden]{display:none}"+
       ".dn-overlay{position:fixed;inset:0;z-index:2147482499;display:flex;align-items:flex-end;justify-content:flex-end;padding:22px 22px 94px;background:rgba(2,4,18,.57);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);opacity:0;visibility:hidden;transition:opacity .24s,visibility .24s}.dn-overlay[hidden]{display:none}.dn-overlay.open{opacity:1;visibility:visible}"+
@@ -116,6 +117,107 @@
       ".dn-toast{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:94px;z-index:2147482501;max-width:min(340px,calc(100vw - 36px));padding:13px 17px;border:1px solid rgba(150,183,255,.35);border-radius:15px;background:linear-gradient(145deg,rgba(20,31,78,.98),rgba(5,10,32,.98));box-shadow:0 12px 35px rgba(0,0,0,.35);color:#edf4ff;font-size:12px;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;cursor:pointer}.dn-toast.show{opacity:1;transform:translateY(0)}.dn-toast[hidden]{display:none}"+
       "@media(max-width:600px){.dn-overlay{padding:12px 10px 88px;align-items:flex-end}.dn-panel{width:100%;height:min(82dvh,760px);min-height:330px;border-radius:24px}.dn-head{padding:18px 17px 14px}.dn-summary{padding:11px 18px}.dn-push-setting{margin:0 17px 13px;padding:11px;gap:9px}.dn-push-copy small{font-size:9px}.dn-push-toggle{font-size:10px;padding:8px 9px}.dn-filters{padding:0 17px 12px}.dn-list{padding:0 9px 9px}.dn-item{gap:10px;padding:13px 9px}.dn-footer{padding:11px 16px 15px}.dn-bell{width:54px;height:54px;border-radius:19px}}@media(prefers-reduced-motion:reduce){.dn-bell,.dn-overlay,.dn-panel,.dn-item,.dn-close,.dn-toast{transition:none!important}.dn-bell:hover,.dn-item:hover{transform:none}}";
     document.head.appendChild(s);
+  }
+
+
+  /* Keep the global notification launcher clear of other fixed action buttons.
+     This is measured at runtime so service-specific floating controls can keep
+     their own layout and behavior without hard-coded page exceptions. */
+  function installFloatingControlCollisionAvoidance(bell) {
+    let frame = 0;
+    let observer = null;
+    let disposed = false;
+    const selector = 'button:not(.dn-bell),a[href],[role="button"],input[type="button"],input[type="submit"]';
+    const viewport = () => ({
+      width: Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0),
+      height: Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0)
+    });
+    const visibleControlRect = (element) => {
+      if (!element || element === bell || !element.isConnected) return null;
+      if (element.closest('#dori-notification-root,[role="dialog"],dialog,.modal,.popup,.overlay,[hidden],[inert],[aria-hidden="true"]')) return null;
+      const style = window.getComputedStyle(element);
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return null;
+      let fixedAncestor = null;
+      for (let node = element; node && node !== document.documentElement; node = node.parentElement) {
+        const nodeStyle = window.getComputedStyle(node);
+        if (nodeStyle.display === "none" || nodeStyle.visibility === "hidden" || Number(nodeStyle.opacity) === 0) return null;
+        if (node.hidden || node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") return null;
+        if (nodeStyle.position === "fixed") {
+          fixedAncestor = node;
+          break;
+        }
+      }
+      if (!fixedAncestor) return null;
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 22 || rect.height < 22 || rect.width > 260 || rect.height > 170) return null;
+      const size = viewport();
+      if (rect.right < 0 || rect.left > size.width || rect.bottom < 0 || rect.top > size.height) return null;
+      return rect;
+    };
+    const overlaps = (a, b, gap = 10) =>
+      a.left < b.right + gap && a.right > b.left - gap &&
+      a.top < b.bottom + gap && a.bottom > b.top - gap;
+    const measureControls = () => Array.from(document.querySelectorAll(selector))
+      .map(element => visibleControlRect(element))
+      .filter(Boolean);
+    const findPlacement = (side, controls) => {
+      bell.dataset.dnSide = side;
+      let offset = 0;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        bell.style.setProperty("--dn-stack-offset", offset + "px");
+        const rect = bell.getBoundingClientRect();
+        if (!rect.width || !rect.height) return {side, offset, valid:true};
+        const collisions = controls.filter(control => overlaps(rect, control));
+        if (!collisions.length) return {side, offset, valid:true};
+        const shift = Math.max(...collisions.map(control => rect.bottom - control.top + 12));
+        if (!Number.isFinite(shift) || shift <= 0 || rect.top - shift < 8) break;
+        offset += shift;
+      }
+      return {side, offset, valid:false};
+    };
+    const update = () => {
+      frame = 0;
+      if (disposed || !bell.isConnected) return;
+      const controls = measureControls();
+      const right = findPlacement("right", controls);
+      if (right.valid) return;
+      const left = findPlacement("left", controls);
+      if (left.valid) return;
+      const fallback = left.offset < right.offset ? left : right;
+      bell.dataset.dnSide = fallback.side;
+      bell.style.setProperty("--dn-stack-offset", fallback.offset + "px");
+    };
+    const schedule = () => {
+      if (disposed || frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+    const onViewportChange = () => schedule();
+    window.addEventListener("resize", onViewportChange, {passive:true});
+    window.addEventListener("orientationchange", onViewportChange, {passive:true});
+    window.addEventListener("scroll", onViewportChange, {passive:true, capture:true});
+    const visualViewport = window.visualViewport;
+    visualViewport?.addEventListener("resize", onViewportChange, {passive:true});
+    visualViewport?.addEventListener("scroll", onViewportChange, {passive:true});
+    if (typeof MutationObserver === "function" && document.body) {
+      observer = new MutationObserver(schedule);
+      observer.observe(document.body, {
+        childList:true,
+        subtree:true,
+        attributes:true,
+        attributeFilter:["class","hidden","aria-hidden","inert"]
+      });
+    }
+    schedule();
+    return () => {
+      disposed = true;
+      if (frame) window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("orientationchange", onViewportChange);
+      window.removeEventListener("scroll", onViewportChange, true);
+      visualViewport?.removeEventListener("resize", onViewportChange);
+      visualViewport?.removeEventListener("scroll", onViewportChange);
+    };
   }
 
   function showState(list, message, icon) {
@@ -193,6 +295,7 @@
       '<footer class="dn-footer"><span>알림은 계정에 안전하게 저장돼요.</span><button type="button" class="dn-more" hidden>이전 알림 더 보기 ↓</button></footer></section></div>' +
       '<button type="button" class="dn-toast" hidden>새 알림이 도착했어요. 알림 센터에서 확인하기 ↗</button>';
     document.body.appendChild(root);
+    activeCleanups.push(installFloatingControlCollisionAvoidance(root.querySelector('.dn-bell')));
     const bell = root.querySelector(".dn-bell"), overlay = root.querySelector(".dn-overlay");
     const list = root.querySelector(".dn-list"), toast = root.querySelector(".dn-toast");
     const moreButton = root.querySelector(".dn-more"), allRead = root.querySelector(".dn-all-read");
