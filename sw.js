@@ -150,11 +150,11 @@ self.addEventListener("fetch", (event) => {
       const base = scope.pathname.endsWith("/") ? scope.pathname : scope.pathname + "/";
       const foundationLink = hasFoundation ? "" : '<link rel="stylesheet" href="' + base + 'css/dori-foundation.css?v=20261116-premium-ui-2">';
       const syncBootstrap = hasCloudSync ? "" : '<script src="' + base + 'js/supabase.min.js?v=2.117.2"><\/script>' +
-        '<script src="' + base + 'js/dori-cloud-sync.js?v=20261101-4"><\/script>';
+        '<script src="' + base + 'js/dori-cloud-sync.js?v=20261231-no-status-toast-1"><\/script>';
       const notificationBootstrap = hasNotificationCenter ? "" : '<script src="' + base + 'js/dori-notification-center.js?v=20261128-global-push-2"><\/script>';
       const profileStyles = hasGlobalProfile ? "" : '<link rel="stylesheet" href="' + base + 'css/dori-global-profile.css?v=20261231-global-profile-1">' +
         '<link rel="stylesheet" href="' + base + 'css/dori-profile-frame.css?v=20261114-frame-geometry-1">';
-      const profileBootstrap = hasGlobalProfile ? "" : '<script src="' + base + 'js/dori-global-profile.js?v=20261231-global-profile-1"><\/script>';
+      const profileBootstrap = hasGlobalProfile ? "" : '<script src="' + base + 'js/dori-global-profile.js?v=20261231-global-profile-1" data-dori-global-profile="true"><\/script>';
       const bootstrap = foundationLink + syncBootstrap + notificationBootstrap + profileStyles + profileBootstrap;
       if (html.includes("</head>")) html = html.replace("</head>", bootstrap + "</head>");
       else html = bootstrap + html;
