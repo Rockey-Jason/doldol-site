@@ -8,7 +8,7 @@
     ? new URL("../", script.src)
     : new URL("./", window.location.href);
   const asset = (path) => new URL(path, SITE_ROOT).href;
-  const DEFAULT_AVATAR = asset("rockeysite-icon-3.png?v=20261214-original-art");
+  const DEFAULT_AVATAR = "https://i.postimg.cc/qB2wnCCq/1000004618-(2).png";
   const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
   const EXCLUDED_PATHS = [
