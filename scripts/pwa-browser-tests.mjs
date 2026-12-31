@@ -84,7 +84,7 @@ function createStaticServer() {
 async function assertPwaShell(page, label) {
   const base = new URL(BASE_URL);
   const manifestUrl = new URL("manifest.json", BASE_URL).href;
-  const installerUrl = new URL("js/pwa-install.js?v=20261227-android-diagnostics-3", BASE_URL).href;
+  const installerUrl = new URL("js/pwa-install.js?v=20261231-browser-native-install-3", BASE_URL).href;
   const workerUrl = new URL("sw.js", BASE_URL).href;
   const scopeUrl = BASE_URL.endsWith("/") ? BASE_URL : BASE_URL + "/";
   const harness = "<!doctype html><html lang=\"ko\"><head>" +
@@ -188,7 +188,7 @@ async function testChromiumInstallPrompt() {
     });
     const page = await context.newPage();
     await assertPwaShell(page, "chromium-desktop");
-    assert.equal(await page.locator("#doriAndroidWidgetButton").isVisible(), false,
+    assert.equal(await page.locator("#doriAndroidWidgetLink").count(), 0,
       "Desktop Chromium must not show the Android-only widget app action");
 
     // Chromium exposes beforeinstallprompt only when the browser considers the
@@ -206,7 +206,7 @@ async function testChromiumInstallPrompt() {
     });
 
     const button = page.locator("#doriPwaInstallButton");
-    assert.equal(await button.textContent(), "돌이사이트 설치",
+    assert.equal(await button.textContent(), "돌이사이트 앱 설치",
       "Chromium: native install prompt event was not accepted by the page handler");
     await button.click();
     await page.waitForFunction(() =>
@@ -289,9 +289,11 @@ async function testAndroidWidgetRoute() {
     const page = await context.newPage();
     await assertPwaShell(page, "android-chromium-mobile");
 
-    const widgetButton = page.locator("#doriAndroidWidgetButton");
+    const widgetButton = page.locator("#doriAndroidWidgetLink");
     await widgetButton.waitFor({ state: "visible" });
-    assert.equal(await widgetButton.textContent(), "Android 위젯 앱");
+    assert.equal(await widgetButton.textContent(), "Android 위젯 앱 안내");
+    assert.equal(await widgetButton.getAttribute("href"), "./android-install.html",
+      "Android widget app information must open the dedicated verification guide, not an install intent.");
     const config = await page.evaluate(async () =>
       fetch("android-store-config.json", { cache: "no-store" }).then(response => response.json())
     );
