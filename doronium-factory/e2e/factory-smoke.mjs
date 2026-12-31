@@ -255,6 +255,8 @@ try {
       assert.equal(result.nativeAnimationMoves,true,"The "+result.family+" Blender-authored animation must move a real model part");
       assert.ok(result.triangleCount >= 80,"The "+result.family+" model must contain triangle geometry");
       assert.ok(result.materialCount >= 4,"The "+result.family+" model must preserve multiple PBR material slots");
+      assert.ok(result.texturedMaterialCount >= 1,"The "+result.family+" model must apply embedded PBR textures to actual Three.js materials");
+      assert.ok(result.textureMapCount >= 3,"The "+result.family+" model must bind albedo, roughness and normal texture maps");
       assert.ok(result.bounds.height > 0 && result.bounds.height <= 26.5,
         "The "+result.family+" model must fit the normalized factory tile budget");
       assert.equal(result.grounded,true,"The "+result.family+" model must sit on the factory floor");
