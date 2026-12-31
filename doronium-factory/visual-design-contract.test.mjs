@@ -65,7 +65,7 @@ test("phone HUD and mission UI stay compact, separated and scrollable", async ()
     "Short landscape phones need a separately sized menu sheet");
   assert.match(css, /\.toast-stack \.toast:not\(:last-child\)/,
     "Only the latest phone notification should be visible at once");
-  assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 112px\)/,
+  assert.match(css, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 160px\)/,
     "Phone notifications must sit above movement and action controls");
   assert.match(css, /:has\(\.control-column\.panel-open\)/,
     "The active mission overlay should pause while the navigation panel is open");
