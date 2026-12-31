@@ -1,0 +1,370 @@
+/* Shared, viewport-fixed profile entry for regular Dori Site pages. */
+:root{
+  --dori-global-profile-top:calc(env(safe-area-inset-top,0px) + 18px);
+  --dori-global-profile-right:calc(env(safe-area-inset-right,0px) + 20px);
+}
+body.dori-global-profile-enabled #돌이프로필고정틀{
+  position:fixed!important;
+  inset-block-start:var(--dori-global-profile-top)!important;
+  inset-inline-end:var(--dori-global-profile-right)!important;
+  inset-inline-start:auto!important;
+  inset-block-end:auto!important;
+  display:grid!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:58px!important;
+  height:58px!important;
+  z-index:2147482300!important;
+  transform:none!important;
+  isolation:isolate;
+}
+body.dori-global-profile-enabled #돌이사진{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  width:100%!important;
+  height:100%!important;
+}
+body.dori-global-profile-enabled #메뉴{
+  position:fixed!important;
+  inset-block-start:calc(var(--dori-global-profile-top) + 68px)!important;
+  inset-inline-end:var(--dori-global-profile-right)!important;
+  inset-inline-start:auto!important;
+  width:min(340px,calc(100vw - 32px))!important;
+  max-width:calc(100vw - 32px)!important;
+  max-height:min(760px,calc(100dvh - 100px))!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  z-index:2147482301!important;
+}
+body.dori-global-profile-enabled #메뉴.dori-global-profile-logged-out > :not(.dori-global-profile-auth-actions){
+  display:none!important;
+}
+.dori-global-profile-auth-actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  padding:4px;
+}
+.dori-global-profile-auth-actions a{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:42px;
+  padding:9px 10px;
+  border:1px solid rgba(158,185,255,.22);
+  border-radius:12px;
+  color:#edf4ff;
+  background:linear-gradient(145deg,rgba(76,107,190,.22),rgba(16,25,58,.72));
+  text-decoration:none;
+  font:400 13px/1.3 inherit;
+  text-align:center;
+}
+.dori-global-profile-auth-actions a:first-child{
+  border-color:rgba(232,199,122,.38);
+  color:#f5dfaa;
+  background:linear-gradient(130deg,rgba(199,157,75,.2),rgba(65,50,31,.22));
+}
+#dori-global-profile-root{
+  position:fixed;
+  inset-block-start:var(--dori-global-profile-top);
+  inset-inline-end:var(--dori-global-profile-right);
+  width:0;
+  height:0;
+  z-index:2147482300;
+  pointer-events:none;
+  isolation:isolate;
+}
+#dori-global-profile-root,
+#dori-global-profile-root *{box-sizing:border-box}
+.dori-global-profile-trigger{
+  position:absolute;
+  inset-block-start:0;
+  inset-inline-end:0;
+  display:grid;
+  place-items:center;
+  width:58px;
+  height:58px;
+  padding:3px;
+  border:1px solid rgba(195,211,255,.56);
+  border-radius:50%;
+  background:linear-gradient(145deg,#15254e,#080e29);
+  box-shadow:0 12px 34px rgba(0,0,0,.34),0 0 22px rgba(104,143,255,.16),inset 0 1px rgba(255,255,255,.18);
+  cursor:pointer;
+  pointer-events:auto;
+  transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+}
+.dori-global-profile-trigger:hover{
+  transform:translateY(-2px) scale(1.035);
+  border-color:rgba(219,230,255,.9);
+  box-shadow:0 16px 40px rgba(0,0,0,.4),0 0 27px rgba(104,143,255,.26);
+}
+.dori-global-profile-avatar,
+.dori-global-profile-avatar-wrap{
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  border:0;
+  border-radius:50%;
+  background:rgba(7,14,39,.96);
+}
+.dori-global-profile-image{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border:2px solid rgba(255,255,255,.78);
+  border-radius:50%;
+  background:#111b3d;
+}
+.dori-global-profile-avatar.has-profile-frame .dori-global-profile-image,
+.dori-global-profile-avatar.profile-frame-equipped .dori-global-profile-image{
+  border-color:transparent;
+  box-shadow:none;
+}
+.dori-global-profile-avatar.profile-vip-frame .dori-global-profile-image{
+  border-color:rgba(255,255,255,.86);
+}
+.dori-global-profile-decoration{
+  position:absolute;
+  inset-inline-end:-5px;
+  inset-block-end:-8px;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:2px;
+  max-width:44px;
+  pointer-events:none;
+}
+.dori-global-profile-decoration span{
+  display:grid;
+  place-items:center;
+  width:16px;
+  height:16px;
+  border:1px solid rgba(255,255,255,.3);
+  border-radius:50%;
+  background:rgba(8,14,38,.96);
+  box-shadow:0 3px 9px rgba(0,0,0,.32);
+  font-size:9px;
+  line-height:1;
+}
+.dori-global-profile-menu{
+  position:fixed;
+  inset-block-start:calc(var(--dori-global-profile-top) + 68px);
+  inset-inline-end:var(--dori-global-profile-right);
+  display:none;
+  flex-direction:column;
+  gap:10px;
+  width:min(340px,calc(100vw - 32px));
+  max-height:min(760px,calc(100dvh - 100px));
+  padding:12px;
+  overflow-x:hidden;
+  overflow-y:auto;
+  border:1px solid rgba(156,177,255,.25);
+  border-radius:20px;
+  color:#f2f6ff;
+  background:linear-gradient(155deg,rgba(15,20,52,.985),rgba(5,9,28,.99));
+  box-shadow:0 28px 90px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.07);
+  pointer-events:auto;
+  transform-origin:top right;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(154,174,255,.32) transparent;
+}
+.dori-global-profile-menu.is-open{
+  display:flex;
+  animation:doriGlobalProfileIn .2s ease both;
+}
+@keyframes doriGlobalProfileIn{
+  from{opacity:0;transform:translateY(-5px) scale(.985)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.dori-global-profile-heading{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:5px 4px 12px;
+  border-bottom:1px solid rgba(255,255,255,.09);
+}
+.dori-global-profile-heading-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dori-global-profile-heading-copy strong{
+  color:#f6f8ff;
+  font-size:15px;
+  font-weight:400;
+  overflow-wrap:anywhere;
+}
+.dori-global-profile-heading-copy small{
+  color:#95a9cf;
+  font-size:10px;
+}
+.dori-global-profile-level{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  min-width:52px;
+  min-height:28px;
+  padding:5px 8px;
+  border:1px solid rgba(232,199,122,.27);
+  border-radius:10px;
+  color:#f0dca6;
+  background:rgba(174,133,58,.1);
+  font:11px/1.2 Arial,sans-serif;
+}
+.dori-global-profile-stats{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+}
+.dori-global-profile-stat{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+  padding:10px;
+  border:1px solid rgba(151,174,255,.14);
+  border-radius:12px;
+  background:linear-gradient(120deg,rgba(75,93,171,.12),rgba(255,255,255,.025));
+}
+.dori-global-profile-stat span{color:#98a9ce;font-size:10px}
+.dori-global-profile-stat strong{
+  color:#f4f7ff;
+  font-size:13px;
+  font-weight:400;
+  overflow-wrap:anywhere;
+}
+.dori-global-profile-actions{
+  display:grid;
+  gap:6px;
+}
+.dori-global-profile-link,
+.dori-global-profile-signout{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  padding:9px 11px;
+  border:1px solid transparent;
+  border-radius:11px;
+  color:#e7eeff;
+  background:rgba(255,255,255,.025);
+  text-align:left;
+  text-decoration:none;
+  font:400 13px/1.35 inherit;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.dori-global-profile-link:hover,
+.dori-global-profile-signout:hover{
+  border-color:rgba(151,174,255,.18);
+  background:rgba(116,143,235,.11);
+  transform:translateX(2px);
+}
+.dori-global-profile-link span:first-child,
+.dori-global-profile-signout span:first-child{
+  display:grid;
+  place-items:center;
+  flex:0 0 27px;
+  width:27px;
+  height:27px;
+  border:1px solid rgba(151,174,255,.15);
+  border-radius:9px;
+  background:rgba(116,143,235,.1);
+  font-size:14px;
+}
+.dori-global-profile-signout{
+  border-color:rgba(255,139,152,.13);
+  color:#f4c3ca;
+  background:rgba(255,100,120,.045);
+}
+.dori-global-profile-auth{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.dori-global-profile-auth a{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  padding:9px;
+  border:1px solid rgba(232,199,122,.32);
+  border-radius:11px;
+  color:#f2dfb0;
+  background:rgba(192,151,73,.12);
+  text-decoration:none;
+  font-size:12px;
+}
+.dori-global-profile-auth a+ a{
+  border-color:rgba(145,174,255,.25);
+  color:#d9e6ff;
+  background:rgba(87,122,205,.11);
+}
+.dori-global-profile-note{
+  padding:8px 4px 0;
+  border-top:1px solid rgba(255,255,255,.075);
+  color:#7f90b8;
+  font-size:9px;
+  line-height:1.5;
+}
+@media(max-width:600px){
+  :root{
+    --dori-global-profile-top:calc(env(safe-area-inset-top,0px) + 12px);
+    --dori-global-profile-right:calc(env(safe-area-inset-right,0px) + 12px);
+  }
+  body.dori-global-profile-enabled #돌이프로필고정틀{
+    width:52px!important;
+    height:52px!important;
+  }
+  body.dori-global-profile-enabled #메뉴{
+    inset-block-start:calc(var(--dori-global-profile-top) + 60px)!important;
+    width:min(300px,calc(100vw - 32px))!important;
+    max-width:calc(100vw - 32px)!important;
+    max-height:min(70dvh,calc(100dvh - 82px))!important;
+    padding:9px!important;
+    border-radius:16px!important;
+  }
+  #dori-global-profile-root .dori-global-profile-trigger{
+    width:52px;
+    height:52px;
+  }
+  #dori-global-profile-root .dori-global-profile-menu{
+    inset-block-start:calc(var(--dori-global-profile-top) + 60px);
+    width:min(300px,calc(100vw - 32px));
+    max-width:calc(100vw - 32px);
+    max-height:min(70dvh,calc(100dvh - 82px));
+    gap:8px;
+    padding:9px;
+    border-radius:16px;
+  }
+  #dori-global-profile-root .dori-global-profile-heading{gap:8px;padding:3px 2px 9px}
+  #dori-global-profile-root .dori-global-profile-heading-copy strong{font-size:13px}
+  #dori-global-profile-root .dori-global-profile-heading-copy small{font-size:9px}
+  #dori-global-profile-root .dori-global-profile-stats{gap:6px}
+  #dori-global-profile-root .dori-global-profile-stat{gap:4px;padding:8px;border-radius:10px}
+  #dori-global-profile-root .dori-global-profile-stat span{font-size:9px}
+  #dori-global-profile-root .dori-global-profile-stat strong{font-size:12px}
+  #dori-global-profile-root .dori-global-profile-link,
+  #dori-global-profile-root .dori-global-profile-signout{min-height:36px;padding:7px 9px;font-size:11px}
+  #dori-global-profile-root .dori-global-profile-link span:first-child,
+  #dori-global-profile-root .dori-global-profile-signout span:first-child{width:24px;height:24px;flex-basis:24px;font-size:12px}
+  #dori-global-profile-root .dori-global-profile-note{font-size:8px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #dori-global-profile-root .dori-global-profile-menu,
+  body.dori-global-profile-enabled #메뉴{
+    max-height:calc(100dvh - 72px)!important;
+    overflow-y:auto!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .dori-global-profile-trigger,
+  .dori-global-profile-link,
+  .dori-global-profile-signout{transition:none}
+  .dori-global-profile-menu.is-open{animation:none}
+}
