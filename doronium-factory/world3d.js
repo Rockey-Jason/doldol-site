@@ -628,6 +628,31 @@ export function createWorld3D(canvas, getState) {
   }
   const factoryConcreteMap=makeConcreteCanvas();
   const factoryConcreteMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:factoryConcreteMap,metalness:.025,roughness:.94});
+  function makeAsphaltCanvas(){
+    const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#465158";ctx.fillRect(0,0,512,512);
+    let seed=72819;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<42000;i++){
+      const value=Math.floor(50+random()*70),alpha=.035+random()*.14;
+      ctx.fillStyle="rgba("+value+","+(value+5)+","+(value+8)+","+alpha+")";
+      const size=.25+random()*1.3;ctx.fillRect(random()*512,random()*512,size,size);
+    }
+    for(let i=0;i<42;i++){
+      const x=random()*512,y=random()*512,length=12+random()*74;
+      ctx.strokeStyle="rgba(24,31,35,"+(.08+random()*.12)+")";ctx.lineWidth=.45+random()*.65;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+length,y+(random()-.5)*5);ctx.stroke();
+    }
+    for(let i=0;i<9;i++){
+      const x=random()*512,y=random()*512;
+      ctx.fillStyle="rgba(29,38,43,.11)";ctx.beginPath();ctx.ellipse(x,y,10+random()*26,4+random()*11,random()*Math.PI,0,Math.PI*2);ctx.fill();
+    }
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.repeat.set(18,8);texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    return texture;
+  }
+  const factoryAsphaltMap=makeAsphaltCanvas();
+  const factoryAsphaltMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:factoryAsphaltMap,metalness:.015,roughness:.985});
   function makeBrushedMetalMaps(){
     const size=256,normalData=new Uint8Array(size*size*4),roughCanvas=document.createElement("canvas");
     roughCanvas.width=size;roughCanvas.height=size;const rc=roughCanvas.getContext("2d");
@@ -670,7 +695,7 @@ export function createWorld3D(canvas, getState) {
   factorySignContext.fillStyle="#edb83e";factorySignContext.fillRect(0,0,1024,16);factorySignContext.fillRect(0,240,1024,16);
   const factorySignTexture=new THREE.CanvasTexture(factorySignCanvas);factorySignTexture.colorSpace=THREE.SRGBColorSpace;
   const factorySignMaterial=new THREE.MeshBasicMaterial({map:factorySignTexture,side:THREE.DoubleSide});
-  [factoryConcreteMaterial,factoryStainlessMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
+  [factoryConcreteMaterial,factoryAsphaltMaterial,factoryStainlessMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
   const waterMaterial=new THREE.MeshStandardMaterial({color:0x0b6382,transparent:true,opacity:.68,roughness:.2,metalness:.15});
   const waterBlockGeometry=new THREE.PlaneGeometry(31.5,31.5);waterBlockGeometry.rotateX(-Math.PI/2);
   const rippleGeometry=new THREE.PlaneGeometry(8,1.2);rippleGeometry.rotateX(-Math.PI/2);
@@ -1425,10 +1450,10 @@ export function createWorld3D(canvas, getState) {
     const minZ=oz+estateTiles+.5,maxZ=oz+estateTiles+INDUSTRIAL_OUTDOOR_YARD.depth+.5;
     const left=minX*tileMeters,right=maxX*tileMeters,north=minZ*tileMeters,south=maxZ*tileMeters;
     const centerX=(left+right)/2,centerZ=(north+south)/2;
-    const asphalt=mat(0x718087,.12,.88),walkway=mat(0xc8d2d1,.18,.82);
+    const asphalt=factoryAsphaltMaterial,walkway=factoryConcreteMaterial;
     const yellow=mat(0xe4b83c,.16,.68),white=mat(0xe8efeb,.08,.78);
     const garden=mat(0x86a77b,.02,.98),gardenEdge=mat(0x516d58,.08,.94);
-    const concrete=mat(0xb8c4c5,.22,.78),dockDeck=mat(0x806f52,.34,.74);
+    const concrete=factoryConcreteMaterial,dockDeck=mat(0x806f52,.22,.82);
     const signFrame=mat(0x213c4e,.72,.34),signPost=mat(0x536a73,.68,.4);
 
     // A paved external service apron runs beyond the south perimeter wall.
