@@ -316,21 +316,15 @@ async function testGlobalProfileLayout() {
 
     // Force both axes to scroll in the test fixture; fixed profile coordinates must not move.
     await page.evaluate(() => {
-      document.documentElement.style.setProperty("min-width", "1600px", "important");
-      document.documentElement.style.setProperty("min-height", "1600px", "important");
-      document.documentElement.style.setProperty("overflow-x", "auto", "important");
-      document.documentElement.style.setProperty("overflow-y", "auto", "important");
-      document.body.style.setProperty("min-width", "1600px", "important");
-      document.body.style.setProperty("min-height", "1600px", "important");
+      const extent = document.createElement("div");
+      extent.setAttribute("aria-hidden", "true");
+      extent.style.cssText = "width:1600px;height:1600px;visibility:hidden;pointer-events:none;";
+      document.body.appendChild(extent);
       const scrollingElement = document.scrollingElement || document.documentElement;
       document.documentElement.style.setProperty("scroll-behavior", "auto", "important");
       document.body.style.setProperty("scroll-behavior", "auto", "important");
       scrollingElement.scrollLeft = 180;
       scrollingElement.scrollTop = 260;
-      document.documentElement.scrollLeft = 180;
-      document.documentElement.scrollTop = 260;
-      document.body.scrollLeft = 180;
-      document.body.scrollTop = 260;
     });
     await page.waitForTimeout(120);
     const scroll = await page.evaluate(() => {
