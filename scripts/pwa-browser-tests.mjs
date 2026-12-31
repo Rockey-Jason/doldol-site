@@ -281,7 +281,7 @@ async function testGlobalProfileLayout() {
   try {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
-      isMobile: true,
+      isMobile: false,
       hasTouch: true,
       serviceWorkers: "allow"
     });
