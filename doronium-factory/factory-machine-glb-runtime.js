@@ -120,7 +120,7 @@ function gltfMagFilter(value,THREE){
   return value===9728?THREE.NearestFilter:THREE.LinearFilter;
 }
 
-async function createFactoryMachineTextureSet(THREE,document,binary,options={}){
+export async function createFactoryMachineTextureSet(THREE,document,binary,options={}){
   const imageDefs=document.images||[],textureDefs=document.textures||[];
   const bitmaps=[];
   for(const imageDef of imageDefs){
