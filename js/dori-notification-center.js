@@ -116,9 +116,92 @@
       ".dn-state{display:grid;place-items:center;min-height:190px;padding:22px;text-align:center;color:#96a6cb;font-size:13px;line-height:1.8}.dn-state-symbol{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 13px;border:1px solid rgba(147,175,243,.19);border-radius:18px;background:rgba(104,136,222,.09);color:#bdd4ff;font-size:24px}.dn-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 20px 18px;border-top:1px solid rgba(152,174,229,.12);color:#7f91b9;font-size:10px}.dn-more{border:1px solid rgba(141,173,255,.25);border-radius:11px;padding:9px 13px;background:rgba(99,132,245,.09);color:#cad9ff;font:inherit;font-size:11px;cursor:pointer}.dn-more:disabled{opacity:.4;cursor:default}.dn-more[hidden]{display:none}"+
       ".dn-toast{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:94px;z-index:2147482501;max-width:min(340px,calc(100vw - 36px));padding:13px 17px;border:1px solid rgba(150,183,255,.35);border-radius:15px;background:linear-gradient(145deg,rgba(20,31,78,.98),rgba(5,10,32,.98));box-shadow:0 12px 35px rgba(0,0,0,.35);color:#edf4ff;font-size:12px;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;cursor:pointer}.dn-toast.show{opacity:1;transform:translateY(0)}.dn-toast[hidden]{display:none}"+
       "@media(max-width:600px){.dn-overlay{padding:12px 10px 88px;align-items:flex-end}.dn-panel{width:100%;height:min(82dvh,760px);min-height:330px;border-radius:24px}.dn-head{padding:18px 17px 14px}.dn-summary{padding:11px 18px}.dn-push-setting{margin:0 17px 13px;padding:11px;gap:9px}.dn-push-copy small{font-size:9px}.dn-push-toggle{font-size:10px;padding:8px 9px}.dn-filters{padding:0 17px 12px}.dn-list{padding:0 9px 9px}.dn-item{gap:10px;padding:13px 9px}.dn-footer{padding:11px 16px 15px}.dn-bell{width:54px;height:54px;border-radius:19px}}@media(prefers-reduced-motion:reduce){.dn-bell,.dn-overlay,.dn-panel,.dn-item,.dn-close,.dn-toast{transition:none!important}.dn-bell:hover,.dn-item:hover{transform:none}}";
+
+    /* Shared responsive action layout: wrap instead of compressing controls into each other. */
+    s.textContent += `
+      :where(.action-row,.actions-row,.button-row,.button-group,.btn-group,
+        .toolbar-actions,.nav-actions,.header-actions,.header-right,.header-inner,
+        .bank-topbar,.bank-nav,.bank-hero-actions,.bank-gate-actions,
+        .dori-public-actions,.dori-public-bottom,.인증영역) {
+        box-sizing:border-box;
+        min-width:0;
+        flex-wrap:wrap;
+      }
+      :where(.action-row,.actions-row,.button-row,.button-group,.btn-group,
+        .toolbar-actions,.nav-actions,.header-actions,.header-right,.bank-nav,
+        .bank-hero-actions,.bank-gate-actions,.dori-public-actions,.인증영역)
+        > :where(a,button,[role="button"],input[type="button"],input[type="submit"]) {
+        box-sizing:border-box;
+        min-width:0;
+        max-width:100%;
+      }
+      @media(max-width:760px) {
+        :where(.header-inner,.bank-topbar) {
+          flex-wrap:wrap;
+          align-items:flex-start;
+          gap:12px;
+        }
+        :where(.header-inner,.bank-topbar) > :where(.header-right,.bank-nav) {
+          flex:1 1 100%;
+          width:100%;
+          min-width:0;
+          justify-content:flex-end;
+        }
+        :where(.bank-nav,.header-right,.nav-actions,.toolbar-actions) {
+          flex-wrap:wrap;
+          row-gap:8px;
+          min-width:0;
+        }
+        :where(.bank-nav,.header-right,.nav-actions,.toolbar-actions)
+          > :where(a,button,[role="button"]) {
+          min-width:0;
+          max-width:100%;
+          white-space:normal;
+          overflow-wrap:anywhere;
+        }
+        body:is(.인증확인중,.로그아웃상태) #사이트 > .상단영역 {
+          display:flex;
+          flex-wrap:wrap;
+          align-items:center;
+          gap:12px;
+        }
+        body:is(.인증확인중,.로그아웃상태) #사이트 > .상단영역 > div:first-child {
+          flex:1 1 100%;
+          width:100%;
+          min-width:0;
+        }
+        body:is(.인증확인중,.로그아웃상태) #사이트 > .상단영역 > .인증영역 {
+          display:flex;
+          flex:1 1 100%;
+          width:100%;
+          min-width:0;
+          flex-wrap:wrap;
+          justify-content:flex-end;
+          gap:8px;
+          margin:0;
+          padding-top:0;
+        }
+        body:is(.인증확인중,.로그아웃상태) #사이트 > .상단영역 > .인증영역 > :where(button,a) {
+          flex:0 1 auto;
+          min-width:0;
+          max-width:100%;
+        }
+      }
+      @media(max-width:380px) {
+        body:is(.인증확인중,.로그아웃상태) #사이트 > .상단영역 > .인증영역 > :where(button,a) {
+          flex:1 1 calc(50% - 4px);
+          justify-content:center;
+          padding-inline:8px;
+          white-space:nowrap;
+        }
+      }
+    `;
     document.head.appendChild(s);
   }
 
+
+  // Publish responsive layout safety even when a visitor is not signed in.
+  addStyles();
 
   /* Keep the global notification launcher clear of other fixed action buttons.
      This is measured at runtime so service-specific floating controls can keep
