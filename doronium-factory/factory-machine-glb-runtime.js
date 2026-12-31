@@ -64,7 +64,7 @@ function accessor(document,binary,index){
   return {array,itemSize:n};
 }
 
-export function createFactoryMachineMaterial(THREE,definition={}){
+export function createFactoryMachineMaterial(THREE,definition={},resolveTexture=()=>null){
   const pbr=definition.pbrMetallicRoughness||{},extensions=definition.extensions||{};
   const color=pbr.baseColorFactor||[.72,.78,.8,1],emission=definition.emissiveFactor||[0,0,0];
   const transmission=extensions.KHR_materials_transmission?.transmissionFactor||0;
@@ -79,8 +79,19 @@ export function createFactoryMachineMaterial(THREE,definition={}){
     opacity:alpha,
     transparent:definition.alphaMode==="BLEND"||alpha<.999,
     depthWrite:definition.alphaMode!=="BLEND",
+    alphaTest:definition.alphaMode==="MASK"?Math.max(0,Math.min(1,Number(definition.alphaCutoff??.5))):0,
     side:definition.doubleSided?THREE.DoubleSide:THREE.FrontSide
   };
+  const baseMap=resolveTexture(pbr.baseColorTexture,"color");
+  const roughnessMap=resolveTexture(pbr.metallicRoughnessTexture,"linear");
+  const normalMap=resolveTexture(definition.normalTexture,"linear");
+  const emissiveMap=resolveTexture(definition.emissiveTexture,"color");
+  const aoMap=resolveTexture(definition.occlusionTexture,"linear");
+  if(baseMap)options.map=baseMap;
+  if(roughnessMap)options.roughnessMap=roughnessMap;
+  if(normalMap)options.normalMap=normalMap;
+  if(emissiveMap)options.emissiveMap=emissiveMap;
+  if(aoMap)options.aoMap=aoMap;
   if(transmission>0&&THREE.MeshPhysicalMaterial){
     return new THREE.MeshPhysicalMaterial({
       ...options,
@@ -90,6 +101,60 @@ export function createFactoryMachineMaterial(THREE,definition={}){
     });
   }
   return new THREE.MeshStandardMaterial(options);
+}
+
+function gltfSamplerValue(value,THREE,axis){
+  if(value===33071)return THREE.ClampToEdgeWrapping;
+  if(value===33648)return THREE.MirroredRepeatWrapping;
+  if(value===10497)return THREE.RepeatWrapping;
+  return THREE.RepeatWrapping;
+}
+function gltfMinFilter(value,THREE){
+  return ({
+    9728:THREE.NearestFilter,9729:THREE.LinearFilter,
+    9984:THREE.NearestMipmapNearestFilter,9985:THREE.LinearMipmapNearestFilter,
+    9986:THREE.NearestMipmapLinearFilter,9987:THREE.LinearMipmapLinearFilter
+  })[value]??THREE.LinearMipmapLinearFilter;
+}
+function gltfMagFilter(value,THREE){
+  return value===9728?THREE.NearestFilter:THREE.LinearFilter;
+}
+
+async function createFactoryMachineTextureSet(THREE,document,binary,options={}){
+  const imageDefs=document.images||[],textureDefs=document.textures||[];
+  const bitmaps=[];
+  for(const imageDef of imageDefs){
+    if(!Number.isInteger(imageDef.bufferView))throw new Error("Factory GLB textures must be embedded in the binary chunk");
+    const view=document.bufferViews?.[imageDef.bufferView];
+    if(!view||view.buffer!==0)throw new Error("Factory GLB texture references an invalid bufferView");
+    const start=Number(view.byteOffset)||0,end=start+Number(view.byteLength||0);
+    if(end>binary.byteLength||end<=start)throw new Error("Factory GLB texture image exceeds the binary chunk");
+    if(typeof createImageBitmap!=="function"||typeof Blob!=="function")throw new Error("This browser cannot decode embedded factory GLB textures");
+    const blob=new Blob([binary.subarray(start,end)],{type:imageDef.mimeType||"image/png"});
+    bitmaps.push(await createImageBitmap(blob));
+  }
+  const textures=new Map(),created=[];
+  function resolveTexture(info,role="linear"){
+    if(!info)return null;
+    if(info.texCoord!==undefined&&info.texCoord!==0)throw new Error("Factory GLB uses an unsupported texture coordinate set");
+    const index=info.index,definition=textureDefs[index];
+    if(!definition||!Number.isInteger(definition.source)||!bitmaps[definition.source])throw new Error("Factory GLB material references a missing embedded image");
+    const key=index+":"+role;
+    if(textures.has(key))return textures.get(key);
+    const texture=new THREE.Texture(bitmaps[definition.source]);
+    texture.flipY=false;
+    texture.colorSpace=role==="color"?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    const sampler=Number.isInteger(definition.sampler)?document.samplers?.[definition.sampler]||{}:{};
+    texture.wrapS=gltfSamplerValue(sampler.wrapS,THREE,"S");
+    texture.wrapT=gltfSamplerValue(sampler.wrapT,THREE,"T");
+    texture.minFilter=gltfMinFilter(sampler.minFilter,THREE);
+    texture.magFilter=gltfMagFilter(sampler.magFilter,THREE);
+    texture.anisotropy=Math.max(1,Math.min(Number(options.anisotropy)||1,8));
+    texture.needsUpdate=true;
+    textures.set(key,texture);created.push(texture);
+    return texture;
+  }
+  return {resolveTexture,textures:created,bitmaps};
 }
 
 export function createFactoryMachineAnimationClips(THREE,document,binary,nodes,objects){
@@ -121,8 +186,10 @@ export function createFactoryMachineAnimationClips(THREE,document,binary,nodes,o
 }
 
 const PROTOTYPE_ANIMATIONS = new WeakMap();
+const PROTOTYPE_TEXTURES = new WeakMap();
 
-function createPrototype(THREE,document,binary,family){
+async function createPrototype(THREE,document,binary,family,options={}){
+  const textureSet=await createFactoryMachineTextureSet(THREE,document,binary,options);
   const root=new THREE.Group();root.name="doronium-factory-glb-"+family;
   const nodes=document.nodes||[];
   const objects=nodes.map(node=>{
@@ -149,7 +216,7 @@ function createPrototype(THREE,document,binary,family){
       if(Number.isInteger(primitive.indices)){const data=accessor(document,binary,primitive.indices);geometry.setIndex(new THREE.BufferAttribute(data.array,1));}
       if(!geometry.getAttribute("normal"))geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
-      const material=Number.isInteger(primitive.material)?createFactoryMachineMaterial(THREE,document.materials?.[primitive.material]):new THREE.MeshStandardMaterial({color:0x9aaab0,metalness:.25,roughness:.55});
+      const material=Number.isInteger(primitive.material)?createFactoryMachineMaterial(THREE,document.materials?.[primitive.material],textureSet.resolveTexture):new THREE.MeshStandardMaterial({color:0x9aaab0,metalness:.25,roughness:.55});
       const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.factorySharedAsset=true;group.add(mesh);
     }
     return group;
@@ -169,6 +236,7 @@ function createPrototype(THREE,document,binary,family){
   root.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);root.scale.setScalar(scale);
   root.userData.factoryFamily=family;
   PROTOTYPE_ANIMATIONS.set(root,createFactoryMachineAnimationClips(THREE,document,binary,nodes,objects));
+  PROTOTYPE_TEXTURES.set(root,textureSet);
   return root;
 }
 
@@ -185,7 +253,7 @@ export function createFactoryMachineAssetLoader(THREE,options={}){
         const response=await fetcher(new URL(family+"-v1.glb",baseUrl).href,{cache:"force-cache"});
         if(!response.ok)throw new Error("Factory model request failed ("+response.status+"): "+family);
         const parsed=parseFactoryMachineGLB(await response.arrayBuffer());
-        return createPrototype(THREE,parsed.document,parsed.binaryChunk,family);
+        return await createPrototype(THREE,parsed.document,parsed.binaryChunk,family,options);
       })().catch(error=>{cache.delete(family);failures.set(family,error);throw error;});
       cache.set(family,pending);
     }
@@ -222,10 +290,18 @@ export function createFactoryMachineAssetLoader(THREE,options={}){
     clearFailure(family){failures.delete(String(family||""));},
     stats(){return {cachedFamilies:cache.size,failedFamilies:[...failures.keys()]};},
     dispose(){
-      for(const pending of cache.values())pending.then(root=>root.traverse(object=>{
-        if(object.geometry)object.geometry.dispose();
-        if(object.material)(Array.isArray(object.material)?object.material:[object.material]).forEach(m=>m.dispose());
-      })).catch(()=>{});
+      for(const pending of cache.values())pending.then(root=>{
+        root.traverse(object=>{
+          if(object.geometry)object.geometry.dispose();
+          if(object.material)(Array.isArray(object.material)?object.material:[object.material]).forEach(m=>m.dispose());
+        });
+        const textureSet=PROTOTYPE_TEXTURES.get(root);
+        if(textureSet){
+          textureSet.textures.forEach(texture=>texture.dispose());
+          textureSet.bitmaps.forEach(bitmap=>bitmap.close?.());
+          PROTOTYPE_TEXTURES.delete(root);
+        }
+      }).catch(()=>{});
       cache.clear();failures.clear();
     }
   };
