@@ -2183,14 +2183,25 @@ export function createWorld3D(canvas, getState) {
     try{model=await factoryMachineAssetLoader.load(type);}
     catch(error){return {available:false,reason:"load-failed",family,error:String(error?.message||error)};}
     if(!model)return {available:false,reason:"asset-not-found",family};
-    let meshCount=0,triangleCount=0;
-    const materials=new Set();
+    let meshCount=0,triangleCount=0,textureMapCount=0;
+    const materials=new Set(),texturedMaterials=new Set();
     model.traverse(object=>{
       if(!object.isMesh)return;
       meshCount++;
       if(object.geometry?.index)triangleCount+=Math.floor(object.geometry.index.count/3);
       else triangleCount+=Math.floor((object.geometry?.attributes?.position?.count||0)/3);
-      for(const material of Array.isArray(object.material)?object.material:[object.material])if(material)materials.add(material);
+      for(const material of Array.isArray(object.material)?object.material:[object.material]){
+        if(!material)continue;
+        materials.add(material);
+        for(const slot of ["map","roughnessMap","normalMap","emissiveMap","aoMap"]){
+          const texture=material[slot];
+          if(texture?.isTexture){
+            textureMapCount++;
+            texturedMaterials.add(material);
+            if(!texture.image||!(texture.image.width>0)||!(texture.image.height>0))throw new Error("Factory GLB has an unloaded "+slot+" texture");
+          }
+        }
+      }
     });
     const bounds=new THREE.Box3().setFromObject(model),size=new THREE.Vector3();
     bounds.getSize(size);
@@ -2216,6 +2227,7 @@ export function createWorld3D(canvas, getState) {
     }
     return {
       available:true,family,meshCount,triangleCount,materialCount:materials.size,
+      texturedMaterialCount:texturedMaterials.size,textureMapCount,
       animatedPartCount:animatedParts.length,
       animationClipCount:model.userData.factoryAnimationClipCount||0,
       animationTrackCount:model.userData.factoryAnimationTrackCount||0,
