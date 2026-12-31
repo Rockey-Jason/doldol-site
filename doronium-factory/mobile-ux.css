@@ -486,7 +486,7 @@
     top:auto!important;
     left:50%!important;
     right:auto!important;
-    bottom:calc(env(safe-area-inset-bottom) + 112px)!important;
+    bottom:calc(env(safe-area-inset-bottom) + 160px)!important;
     transform:translateX(-50%)!important;
     display:grid!important;
     grid-template-columns:minmax(0,1fr)!important;
