@@ -154,7 +154,7 @@ self.addEventListener("fetch", (event) => {
       const notificationBootstrap = hasNotificationCenter ? "" : '<script src="' + base + 'js/dori-notification-center.js?v=20261128-global-push-2"><\/script>';
       const profileStyles = hasGlobalProfile ? "" : '<link rel="stylesheet" href="' + base + 'css/dori-global-profile.css?v=20261231-global-profile-1">' +
         '<link rel="stylesheet" href="' + base + 'css/dori-profile-frame.css?v=20261114-frame-geometry-1">';
-      const profileBootstrap = hasGlobalProfile ? "" : '<script src="' + base + 'js/dori-global-profile.js?v=20261231-global-profile-1"><\\/script>';
+      const profileBootstrap = hasGlobalProfile ? "" : '<script src="' + base + 'js/dori-global-profile.js?v=20261231-global-profile-1"><\/script>';
       const bootstrap = foundationLink + syncBootstrap + notificationBootstrap + profileStyles + profileBootstrap;
       if (html.includes("</head>")) html = html.replace("</head>", bootstrap + "</head>");
       else html = bootstrap + html;
