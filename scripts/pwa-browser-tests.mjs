@@ -304,7 +304,7 @@ async function testGlobalProfileLayout() {
             }
           };
         </script>
-        <script src="/js/dori-global-profile.js?v=20261231-global-profile-1"></script>
+        <script src="/js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2"></script>
       </body></html>`;
     await context.route(url => new RegExp("(?:^|/)(?:dori-profile[.]html|gamepage[.]html|dori-world/vip-lounge[.]html|dori-throw[.]html|doronium-factory/?|dori-life[.]html)$", "i").test(new URL(url).pathname),
       route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: profileFixture }));
@@ -348,6 +348,18 @@ async function testGlobalProfileLayout() {
     await trigger.click();
     const mobileMenu = page.locator("#dori-global-profile-root .dori-global-profile-menu");
     await mobileMenu.waitFor({ state: "visible" });
+    const mobileLoginLink = mobileMenu.locator(".dori-global-profile-auth a").first();
+    const expectedLoginUrl = new URL("login.html", BASE_URL).href;
+    assert.equal(await mobileLoginLink.getAttribute("href"), expectedLoginUrl,
+      "Logged-out profile must link to the correct site login route.");
+    assert.equal(await mobileLoginLink.getAttribute("data-no-transition"), "true",
+      "Profile login must bypass the global page-transition handler.");
+    await Promise.all([
+      page.waitForURL(url => url.href === expectedLoginUrl, { timeout: 10000 }),
+      mobileLoginLink.click()
+    ]);
+    assert.equal(page.url(), expectedLoginUrl,
+      "Clicking the profile login link must navigate to login.html.");
     const mobileMenuBounds = await mobileMenu.boundingBox();
     assert.ok(mobileMenuBounds && mobileMenuBounds.width <= 301 && mobileMenuBounds.width <= 390 - 32,
       "Mobile profile popup must be reduced and remain inside the viewport.");
