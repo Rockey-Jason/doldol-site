@@ -3,11 +3,28 @@
   "use strict";
   if (window.__DORI_GLOBAL_PROFILE__) return;
 
-  const script = document.currentScript;
+  const script = document.currentScript || document.querySelector('script[data-dori-global-profile]');
   const SITE_ROOT = script && script.src
     ? new URL("../", script.src)
     : new URL("./", window.location.href);
   const asset = (path) => new URL(path, SITE_ROOT).href;
+
+  // Profile links must bypass the page-transition interceptor and navigate
+  // directly. This keeps authentication reachable from both legacy and
+  // standalone profile menus, including the installed PWA.
+  function configureAccountLink(anchor, path) {
+    const destination = asset(path);
+    anchor.href = destination;
+    anchor.dataset.noTransition = "true";
+    anchor.dataset.doriAccountDestination = path;
+    anchor.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      window.location.assign(destination);
+    });
+    return anchor;
+  }
   const DEFAULT_AVATAR = "https://i.postimg.cc/qB2wnCCq/1000004618-(2).png";
   const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
@@ -93,10 +110,10 @@
     const box = document.createElement("div");
     box.className = "dori-global-profile-auth";
     const login = document.createElement("a");
-    login.href = asset("login.html");
+    configureAccountLink(login, "login.html");
     login.textContent = "로그인";
     const signup = document.createElement("a");
-    signup.href = asset("signin.html");
+    configureAccountLink(signup, "signin.html");
     signup.textContent = "회원가입";
     box.append(login, signup);
     return box;
@@ -279,10 +296,10 @@
       authActions = document.createElement("div");
       authActions.className = "dori-global-profile-auth-actions";
       const login = document.createElement("a");
-      login.href = asset("login.html");
+      configureAccountLink(login, "login.html");
       login.textContent = "로그인";
       const signup = document.createElement("a");
-      signup.href = asset("signin.html");
+      configureAccountLink(signup, "signin.html");
       signup.textContent = "회원가입";
       authActions.append(login, signup);
       menu.prepend(authActions);
