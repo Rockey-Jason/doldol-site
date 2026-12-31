@@ -7,6 +7,7 @@ import {
   parseFactoryMachineGLB,
   resolveFactoryMachineAssetFamily,
   createFactoryMachineMaterial,
+  createFactoryMachineTextureSet,
   createFactoryMachineAnimationClips,
   resolveFactoryMachineLod
 } from "./factory-machine-glb-runtime.js";
@@ -31,6 +32,69 @@ test("GLB PBR material decoding preserves glass transmission and Doronium emissi
   });
   assert.ok(crystal instanceof StandardMaterial);
   assert.equal(crystal.options.emissiveIntensity,3.6,"Doronium crystal glow strength must survive GLB loading");
+});
+
+test("GLB embedded images decode to role-specific PBR textures with glTF sampler settings",async()=>{
+  const original=globalThis.createImageBitmap;
+  globalThis.createImageBitmap=async blob=>({byteLength:blob.size,mimeType:blob.type,closed:false,close(){this.closed=true;}});
+  try{
+    class Texture { constructor(image){this.image=image;this.needsUpdate=false;} }
+    const THREE={
+      Texture,SRGBColorSpace:"srgb",NoColorSpace:"",
+      ClampToEdgeWrapping:11,MirroredRepeatWrapping:12,RepeatWrapping:13,
+      NearestFilter:14,LinearFilter:15,NearestMipmapNearestFilter:16,
+      LinearMipmapNearestFilter:17,NearestMipmapLinearFilter:18,LinearMipmapLinearFilter:19
+    };
+    const document={
+      bufferViews:[{buffer:0,byteOffset:0,byteLength:4}],
+      images:[{bufferView:0,mimeType:"image/png"}],
+      textures:[{source:0,sampler:0}],
+      samplers:[{wrapS:33071,wrapT:10497,minFilter:9729,magFilter:9728}]
+    };
+    const set=await createFactoryMachineTextureSet(THREE,document,new Uint8Array([1,2,3,4]),{anisotropy:16});
+    const color=set.resolveTexture({index:0},"color");
+    const linear=set.resolveTexture({index:0},"linear");
+    assert.notEqual(color,linear,"A single image used in color and data slots needs distinct color-space texture views");
+    assert.equal(color.image.mimeType,"image/png");
+    assert.equal(color.colorSpace,"srgb");
+    assert.equal(linear.colorSpace,"");
+    assert.equal(color.flipY,false,"glTF UV images must not be vertically flipped by Three.js");
+    assert.equal(color.wrapS,11);
+    assert.equal(color.wrapT,13);
+    assert.equal(color.minFilter,15);
+    assert.equal(color.magFilter,14);
+    assert.equal(color.anisotropy,8,"Texture anisotropy must respect the loader's capped device budget");
+    assert.equal(color.needsUpdate,true);
+    assert.equal(set.textures.length,2);
+    assert.equal(set.bitmaps.length,1,"Each embedded image should be decoded only once");
+  }finally{
+    if(original===undefined)delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap=original;
+  }
+});
+
+test("GLB PBR materials bind albedo roughness normal and emissive maps",()=>{
+  class TestColor { constructor(r=0,g=0,b=0){this.r=r;this.g=g;this.b=b;} }
+  class StandardMaterial { constructor(options){this.options=options;} }
+  class PhysicalMaterial extends StandardMaterial {}
+  const THREE={Color:TestColor,MeshStandardMaterial:StandardMaterial,MeshPhysicalMaterial:PhysicalMaterial,DoubleSide:2,FrontSide:0};
+  const byKey=new Map([
+    ["0:color",{id:"albedo"}],["1:linear",{id:"roughness"}],
+    ["2:linear",{id:"normal"}],["3:color",{id:"emissive"}]
+  ]);
+  const resolve=(info,role)=>info?byKey.get(info.index+":"+role)||null:null;
+  const material=createFactoryMachineMaterial(THREE,{
+    pbrMetallicRoughness:{
+      baseColorFactor:[.7,.7,.7,1],baseColorTexture:{index:0},
+      metallicFactor:.82,roughnessFactor:.3,metallicRoughnessTexture:{index:1}
+    },
+    normalTexture:{index:2},emissiveTexture:{index:3},emissiveFactor:[.1,.3,.8]
+  },resolve);
+  assert.equal(material.options.map.id,"albedo");
+  assert.equal(material.options.roughnessMap.id,"roughness");
+  assert.equal(material.options.normalMap.id,"normal");
+  assert.equal(material.options.emissiveMap.id,"emissive");
+  assert.equal(material.options.metalness,.82,"The scalar metallic factor must remain intact");
 });
 
 test("Blender GLB translation and rotation channels become playable Three.js animation clips",()=>{
