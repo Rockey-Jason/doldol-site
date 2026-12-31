@@ -1733,6 +1733,9 @@ async function ensureRapierCargoEngine(){
  if(!rapierCargoLoadPromise){
   rapierCargoLoadPromise=(async()=>{
    const RAPIER=await loadRapierSingleton();
+   // A fresh world may not have initialized its optional physics save state yet.
+   // Rapier's initial synchronization requires the canonical state to exist first.
+   ensureCargoPhysicsState(S.runtime);
    const engine=createRapierCargoEngine(RAPIER,S.runtime,{solverIterations:8});
    engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
    rapierCargoEngine=engine;rapierCargoLoadError=null;
