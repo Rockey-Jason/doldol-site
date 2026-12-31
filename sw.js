@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v122-home-doronium-outdoor-yard-20261230";
+const CACHE_NAME = "doldol-site-pwa-v123-home-browser-native-install-20261231";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -53,7 +53,7 @@ const APP_SHELL = [
   scopedUrl("manifest.json"),
   scopedUrl("offline.html"),
   scopedUrl("android-install.html"),
-  scopedUrl("js/pwa-install.js?v=20261227-verified-apk-installer-2"),
+  scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3"),
   scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
   scopedUrl("css/dori-foundation.css?v=20261116-premium-ui-2"),
   scopedUrl("css/home.css?v=20261128-home-css-2"),
