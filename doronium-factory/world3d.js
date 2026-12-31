@@ -4,6 +4,7 @@ import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGover
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_OUTDOOR_YARD, INDUSTRIAL_OUTDOOR_SITES, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=5";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=3";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
+import { createFactoryMachineAssetLoader, resolveFactoryMachineLod } from "./factory-machine-glb-runtime.js?v=1";
 import { createPremiumEngineerModel, createPremiumDoriModel, createPremiumMeatTreeModel, createPremiumResourceItemModel, enhancePremiumMachineModel } from "./premium-asset-models.js?v=2";
 let THREE = null;
 try { THREE = await import("https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"); }
@@ -386,8 +387,13 @@ export function createWorld3D(canvas, getState) {
   currentTierConfig=performanceGovernor.currentTier();
   currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
   renderer.setPixelRatio(currentPixelRatio);
+  let factoryMachineAssetLoader=null;
+  try{factoryMachineAssetLoader=createFactoryMachineAssetLoader(THREE,{anisotropy:Math.min(8,renderer.capabilities.getMaxAnisotropy())});}
+  catch(error){console.warn("Factory machine GLB runtime unavailable; procedural models remain active.",error);}
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let postComposer=null,postRenderPass=null,bloomPass=null,postProcessingPromise=null;
+  let postProcessingReady=false,bloomActive=false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
@@ -395,6 +401,32 @@ export function createWorld3D(canvas, getState) {
   const mapCamera = new THREE.OrthographicCamera(-1250,1250,1050,-1050,1,7000);
   const gameCamera = new THREE.PerspectiveCamera(74,1,.1,1450);
   scene.add(gameCamera);
+  function ensureAdaptivePostProcessing(){
+    if(!highEndDevice||postProcessingPromise)return;
+    postProcessingPromise=Promise.all([
+      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/EffectComposer.js"),
+      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/RenderPass.js"),
+      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/UnrealBloomPass.js"),
+      import("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/postprocessing/OutputPass.js")
+    ]).then(([composerModule,renderModule,bloomModule,outputModule])=>{
+      const Composer=composerModule.EffectComposer,RenderPass=renderModule.RenderPass,BloomPass=bloomModule.UnrealBloomPass,OutputPass=outputModule.OutputPass;
+      if(typeof Composer!=="function"||typeof RenderPass!=="function"||typeof BloomPass!=="function"||typeof OutputPass!=="function")throw new Error("Three.js post-processing exports are incomplete");
+      postComposer=new Composer(renderer);
+      postRenderPass=new RenderPass(scene,camera);
+      bloomPass=new BloomPass(new THREE.Vector2(Math.max(1,width),Math.max(1,height)),.22,.32,.86);
+      postComposer.addPass(postRenderPass);
+      postComposer.addPass(bloomPass);
+      postComposer.addPass(new OutputPass());
+      postComposer.setPixelRatio(currentPixelRatio);
+      postComposer.setSize(Math.max(1,width),Math.max(1,height));
+      bloomActive=currentTierConfig.id==="high";
+      bloomPass.enabled=bloomActive;
+      postProcessingReady=true;
+    }).catch(error=>{
+      postComposer=null;postRenderPass=null;bloomPass=null;bloomActive=false;postProcessingReady=false;
+      console.warn("Optional factory bloom initialization failed; standard ACES rendering remains active.",error);
+    });
+  }
   let camera=mapCamera, activeViewMode="map";
   const estateCenterX=INDUSTRIAL_ORIGIN.x+(INDUSTRIAL_GRID_SIZE-1)/2;
   const estateCenterZ=INDUSTRIAL_ORIGIN.z+(INDUSTRIAL_GRID_SIZE-1)/2;
@@ -432,9 +464,9 @@ export function createWorld3D(canvas, getState) {
   hoverRoot.add(hoverFill,hoverEdge);hoverRoot.visible=false;
   const ambient = new THREE.HemisphereLight(0xe7f5ff,0x8b9d91,2.05); scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xfff3dc,3.05);
-  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?1024:512,deviceProfile.highEndDevice?512:256);
+  sun.position.set(-520,940,420); sun.castShadow=false; sun.shadow.mapSize.set(deviceProfile.highEndDevice?2048:1024,deviceProfile.highEndDevice?2048:1024);
   sun.shadow.camera.left=-1100; sun.shadow.camera.right=1100; sun.shadow.camera.top=1100; sun.shadow.camera.bottom=-1100;
-  sun.shadow.bias=-0.00018; scene.add(sun);
+  sun.shadow.bias=-0.00018;sun.shadow.normalBias=.024;sun.shadow.radius=3.2;scene.add(sun);
 
   function applyPerformanceTier(tier){
     if(!tier)return;
@@ -448,10 +480,104 @@ export function createWorld3D(canvas, getState) {
     const shadows=tier.shadows&&deviceProfile.highEndDevice;
     renderer.shadowMap.enabled=shadows;
     sun.castShadow=shadows;
+    bloomActive=!!bloomPass&&deviceProfile.highEndDevice&&tier.id==="high";
+    if(bloomPass)bloomPass.enabled=bloomActive;
     scene.fog.density=tier.fogDensity;
+    if(factoryEnvironmentMap)scene.environmentIntensity=highEndDevice ? (tier.id==="high" ? 0.52 : 0.4) : 0.24;
   }
 
   const fill = new THREE.DirectionalLight(0xdceeff,1.05); fill.position.set(520,320,-560); scene.add(fill);
+  let factoryEnvironmentHDR=false,factoryEnvironmentPMREM=false,factoryEnvironmentTarget=null;
+  function buildIndustrialReflectionEnvironment(){
+    try{
+      const canvas=document.createElement("canvas");canvas.width=512;canvas.height=256;
+      const context=canvas.getContext("2d");
+      const sky=context.createLinearGradient(0,0,0,256);
+      sky.addColorStop(0,"#283b48");sky.addColorStop(.42,"#8b9da5");sky.addColorStop(.72,"#d8e0df");sky.addColorStop(1,"#45545a");
+      context.fillStyle=sky;context.fillRect(0,0,512,256);
+      const softboxes=[
+        {x:42,y:34,w:116,h:18,c:"rgba(222,240,246,.95)"},
+        {x:216,y:20,w:78,h:13,c:"rgba(255,238,208,.92)"},
+        {x:366,y:46,w:104,h:20,c:"rgba(190,226,238,.94)"},
+        {x:105,y:151,w:180,h:12,c:"rgba(255,255,255,.76)"},
+        {x:334,y:166,w:112,h:16,c:"rgba(246,203,133,.72)"}
+      ];
+      for(const light of softboxes){
+        context.shadowColor=light.c;context.shadowBlur=25;context.fillStyle=light.c;
+        context.fillRect(light.x,light.y,light.w,light.h);context.shadowBlur=0;
+      }
+      context.fillStyle="rgba(20,34,42,.42)";
+      for(let i=0;i<9;i++)context.fillRect(i*64+13,92,19,49);
+      const texture=new THREE.CanvasTexture(canvas);
+      texture.mapping=THREE.EquirectangularReflectionMapping;
+      texture.colorSpace=THREE.SRGBColorSpace;
+      texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+      texture.needsUpdate=true;
+      scene.environment=texture;
+      scene.environmentIntensity=highEndDevice ? 0.52 : 0.28;
+      // Build a real linear HDRI and prefilter it for PBR reflections on capable GPUs.
+      // The existing canvas environment remains the guaranteed low-end/failure fallback.
+      if(highEndDevice&&THREE.DataTexture&&THREE.FloatType!==undefined&&THREE.PMREMGenerator){
+        try{
+          const width=256,height=128,pixels=new Float32Array(width*height*4);
+          const softboxes=[
+            {u:.10,v:.19,wu:.16,hv:.035,c:[.78,.88,1.0],power:7.5},
+            {u:.43,v:.14,wu:.13,hv:.028,c:[1.0,.78,.52],power:8.5},
+            {u:.78,v:.21,wu:.18,hv:.04,c:[.68,.86,1.0],power:7.2},
+            {u:.27,v:.63,wu:.25,hv:.025,c:[1.0,.94,.82],power:4.6},
+            {u:.67,v:.68,wu:.19,hv:.03,c:[1.0,.68,.38],power:4.2}
+          ];
+          for(let y=0;y<height;y++){
+            const v=y/(height-1),horizon=Math.exp(-Math.pow((v-.49)/.23,2));
+            const ground=Math.max(0,(v-.68)/.32),ceiling=Math.max(0,1-v);
+            for(let x=0;x<width;x++){
+              const u=x/width;
+              let red=.045+.23*horizon+.055*ceiling-.028*ground;
+              let green=.062+.31*horizon+.065*ceiling-.032*ground;
+              let blue=.082+.39*horizon+.085*ceiling-.038*ground;
+              for(const box of softboxes){
+                const rawDx=Math.abs(u-box.u),dx=Math.min(rawDx,1-rawDx)/box.wu;
+                const dy=(v-box.v)/box.hv;
+                const falloff=Math.exp(-2.2*(dx*dx+dy*dy))*box.power;
+                red+=box.c[0]*falloff;green+=box.c[1]*falloff;blue+=box.c[2]*falloff;
+              }
+              // Dark structural bays and roof ribs give brushed metal a readable studio reflection.
+              const rib=Math.pow(Math.max(0,Math.cos(u*Math.PI*34)),36)*Math.max(0,1-Math.abs(v-.39)*3);
+              red*=1-.18*rib;green*=1-.16*rib;blue*=1-.13*rib;
+              const index=(y*width+x)*4;
+              pixels[index]=Math.max(0,red);pixels[index+1]=Math.max(0,green);pixels[index+2]=Math.max(0,blue);pixels[index+3]=1;
+            }
+          }
+          const hdrTexture=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.FloatType);
+          hdrTexture.mapping=THREE.EquirectangularReflectionMapping;
+          hdrTexture.colorSpace=THREE.NoColorSpace;
+          hdrTexture.magFilter=THREE.LinearFilter;hdrTexture.minFilter=THREE.LinearFilter;
+          hdrTexture.generateMipmaps=false;hdrTexture.needsUpdate=true;
+          const generator=new THREE.PMREMGenerator(renderer);
+          generator.compileEquirectangularShader();
+          const target=generator.fromEquirectangular(hdrTexture);
+          generator.dispose();hdrTexture.dispose();
+          factoryEnvironmentTarget=target;
+          factoryEnvironmentHDR=true;factoryEnvironmentPMREM=true;
+          texture.dispose();
+          scene.environment=target.texture;
+          scene.environmentIntensity=.52;
+          return target.texture;
+        }catch(error){
+          factoryEnvironmentHDR=false;factoryEnvironmentPMREM=false;factoryEnvironmentTarget=null;
+          console.warn("Procedural HDRI/PMREM unavailable; retaining the compatible reflection environment.",error);
+          scene.environment=texture;
+        }
+      }
+      return texture;
+    }catch(error){
+      console.warn("Industrial reflection environment unavailable; standard PBR lighting remains active.",error);
+      return null;
+    }
+  }
+  const factoryEnvironmentMap=buildIndustrialReflectionEnvironment();
+  ensureAdaptivePostProcessing();
+
   const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.24});
   const mats = {
     steel:mat(0xb9c5c8,0.76,0.34), dark:mat(0x556168,0.46,0.48), trim:mat(0xe1e8e9,0.64,0.3),
@@ -502,6 +628,31 @@ export function createWorld3D(canvas, getState) {
   }
   const factoryConcreteMap=makeConcreteCanvas();
   const factoryConcreteMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:factoryConcreteMap,metalness:.025,roughness:.94});
+  function makeAsphaltCanvas(){
+    const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#465158";ctx.fillRect(0,0,512,512);
+    let seed=72819;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<42000;i++){
+      const value=Math.floor(50+random()*70),alpha=.035+random()*.14;
+      ctx.fillStyle="rgba("+value+","+(value+5)+","+(value+8)+","+alpha+")";
+      const size=.25+random()*1.3;ctx.fillRect(random()*512,random()*512,size,size);
+    }
+    for(let i=0;i<42;i++){
+      const x=random()*512,y=random()*512,length=12+random()*74;
+      ctx.strokeStyle="rgba(24,31,35,"+(.08+random()*.12)+")";ctx.lineWidth=.45+random()*.65;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+length,y+(random()-.5)*5);ctx.stroke();
+    }
+    for(let i=0;i<9;i++){
+      const x=random()*512,y=random()*512;
+      ctx.fillStyle="rgba(29,38,43,.11)";ctx.beginPath();ctx.ellipse(x,y,10+random()*26,4+random()*11,random()*Math.PI,0,Math.PI*2);ctx.fill();
+    }
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.repeat.set(18,8);texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    return texture;
+  }
+  const factoryAsphaltMap=makeAsphaltCanvas();
+  const factoryAsphaltMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:factoryAsphaltMap,metalness:.015,roughness:.985});
   function makeBrushedMetalMaps(){
     const size=256,normalData=new Uint8Array(size*size*4),roughCanvas=document.createElement("canvas");
     roughCanvas.width=size;roughCanvas.height=size;const rc=roughCanvas.getContext("2d");
@@ -544,7 +695,7 @@ export function createWorld3D(canvas, getState) {
   factorySignContext.fillStyle="#edb83e";factorySignContext.fillRect(0,0,1024,16);factorySignContext.fillRect(0,240,1024,16);
   const factorySignTexture=new THREE.CanvasTexture(factorySignCanvas);factorySignTexture.colorSpace=THREE.SRGBColorSpace;
   const factorySignMaterial=new THREE.MeshBasicMaterial({map:factorySignTexture,side:THREE.DoubleSide});
-  [factoryConcreteMaterial,factoryStainlessMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
+  [factoryConcreteMaterial,factoryAsphaltMaterial,factoryStainlessMaterial,factoryRoofMaterial,factoryUnderRoofMaterial,factoryWallMaterial,factoryFrameMaterial,factoryBlueMaterial,factoryGraphiteMaterial,factorySafetyMaterial,factoryGlassMaterial,factoryLampMaterial,factorySignMaterial].forEach(m=>sharedMaterials.add(m));
   const waterMaterial=new THREE.MeshStandardMaterial({color:0x0b6382,transparent:true,opacity:.68,roughness:.2,metalness:.15});
   const waterBlockGeometry=new THREE.PlaneGeometry(31.5,31.5);waterBlockGeometry.rotateX(-Math.PI/2);
   const rippleGeometry=new THREE.PlaneGeometry(8,1.2);rippleGeometry.rotateX(-Math.PI/2);
@@ -558,7 +709,7 @@ export function createWorld3D(canvas, getState) {
   const doriCrystalGeometry=crystalGeometry("doronium_normal");
   sharedMaterials.add(waterMaterial);sharedMaterials.add(rippleMaterial);sharedMaterials.add(nodeHitMaterial);
   sharedGeometry.add(waterBlockGeometry,rippleGeometry,nodeHitGeometry,treeTrunkGeometry,woodCrownLowerGeometry,woodCrownMidGeometry,woodCrownTopGeometry,doriCrystalGeometry);
-  function disposeObject(root){root.traverse(child=>{if(child.geometry&&!sharedGeometry.has(child.geometry))child.geometry.dispose();if(child.material){const list=Array.isArray(child.material)?child.material:[child.material];for(const material of list)if(!sharedMaterials.has(material))material.dispose();}});}
+  function disposeObject(root){root.traverse(child=>{if(child.geometry&&!sharedGeometry.has(child.geometry)&&!child.userData?.factorySharedAsset)child.geometry.dispose();if(child.material&&!child.userData?.factorySharedAsset){const list=Array.isArray(child.material)?child.material:[child.material];for(const material of list)if(!sharedMaterials.has(material))material.dispose();}});}
   function clear(group){for(const o of [...group.children]){group.remove(o);disposeObject(o);}}
   function syncBeltItemVisual(anim,b){
     if(!anim.itemGroup)return;
@@ -696,7 +847,7 @@ export function createWorld3D(canvas, getState) {
     const roots=[...lockedWallHitMeshes,...(gateHitMesh?[gateHitMesh]:[])];
     return resolveTargetHits(raycaster.intersectObjects(roots,false));
   }
-  function resize(){const r=canvas.getBoundingClientRect();width=Math.max(1,r.width);height=Math.max(1,r.height);renderer.setSize(width,height,false);gameCamera.aspect=width/height;gameCamera.updateProjectionMatrix();cameraUpdate();}
+  function resize(){const r=canvas.getBoundingClientRect();width=Math.max(1,r.width);height=Math.max(1,r.height);renderer.setSize(width,height,false);if(postComposer){postComposer.setPixelRatio(currentPixelRatio);postComposer.setSize(width,height);}gameCamera.aspect=width/height;gameCamera.updateProjectionMatrix();cameraUpdate();}
   let playerModel=null,playerRing=null;
   let smoothedThirdPersonDistance=null,lastCameraUpdateMs=0,cameraCollisionLayer="";
   let cameraCollisionState={blocked:false,desiredDistance:0,actualDistance:0,hitDistance:null,source:"none"};
@@ -852,12 +1003,58 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,0,22,14,20,12,1.4,glass);makeBox(g,0,35,0,31,3,3,gold);
           for(const x of [-12,12])makeBox(g,x,11,-15,3,22,3,gold);
           makeBox(g,0,42,-2,26,3,2,gold);
-          if(highEndDevice){const lamp=new THREE.PointLight(0x68d9e9,.65,80,2);lamp.position.set(0,27,18);g.add(lamp);}
+          // Separate roller-shutter loading bay, guide rails, safety canopy and dock bollards.
+          makeBox(g,9,12.5,14.2,10.6,11.8,.85,roof);
+          for(let y=7.5;y<=17.5;y+=1.35)makeBox(g,9,y,14.72,9.9,.16,.12,factoryStainlessMaterial,false);
+          for(const x of [3.55,14.45])makeBox(g,x,12.5,14.7,.42,12.6,.42,gold);
+          makeBox(g,9,19.2,17.4,13,.65,5.8,factorySafetyMaterial);
+          makeBox(g,9,3.5,19,13,1.2,9,factoryConcreteMaterial,false);
+          for(const x of [1,17])for(const z of [17,22]){
+            makeCyl(g,x,2.3,z,.42,4.6,factorySafetyMaterial,12);
+            makeCyl(g,x,4.55,z,.34,.28,factoryStainlessMaterial,12);
+          }
+          for(const x of [-11,0,11]){
+            makeBox(g,x,31.8,-2,4,1.4,5,factoryGraphiteMaterial);
+            makeBox(g,x,32.6,-2,3.5,.18,4.6,factoryStainlessMaterial,false);
+          }
+          makeBox(g,9,42,14.2,18,2.2,1.2,gold);
+          if(highEndDevice){
+            const lamp=new THREE.PointLight(0x68d9e9,.65,80,2);lamp.position.set(0,27,18);g.add(lamp);
+            const dockLamp=new THREE.PointLight(0xffdfa1,.4,38,2);dockLamp.position.set(9,21,19);g.add(dockLamp);
+          }
         }else if(node.type==="harbor"){
           const dock=mat(0x4c6571,.42,.7),containerA=mat(0x1f6680,.55,.38),containerB=mat(0x9b5d36,.62,.42),crane=mat(0xd0a75e,.68,.28);
           makeBox(g,0,2,0,54,4,42,dock);
-          for(let row=0;row<2;row++)for(let col=0;col<3;col++)makeBox(g,-17+col*17,13+row*18,-8+row*13,15,17,13,(row+col)%2?containerA:containerB);
+          for(let row=0;row<2;row++)for(let col=0;col<3;col++){
+            const cx=-17+col*17,cy=13+row*18,cz=-8+row*13,material=(row+col)%2?containerA:containerB;
+            makeBox(g,cx,cy,cz,15,17,13,material);
+            // Corrugated container ribs and reinforced corner castings.
+            for(let rib=0;rib<8;rib++){
+              const x=cx-6.2+rib*1.77;
+              makeBox(g,x,cy,cz+6.62,.18,15.8,.12,factoryStainlessMaterial,false);
+              makeBox(g,x,cy,cz-6.62,.18,15.8,.12,factoryStainlessMaterial,false);
+            }
+            for(const sx of [-1,1])for(const sy of [-1,1])for(const sz of [-1,1]){
+              makeBox(g,cx+sx*7.05,cy+sy*8.05,cz+sz*6.58,.72,.72,.48,crane);
+            }
+            makeBox(g,cx,cy,cz+6.76,7,2,.15,factorySafetyMaterial,false);
+            makeBox(g,cx+3.8,cy,cz+6.8,4.2,1.15,.16,factoryGraphiteMaterial,false);
+          }
           makeBox(g,0,43,19,4,70,4,crane);makeBox(g,0,77,0,4,4,42,crane);makeBox(g,0,59,-16,2,34,2,crane);
+          // Container-crane lattice, trolley, hoist cable and lifting spreader.
+          for(const y of [19,34,49,64]){
+            for(const side of [-1,1]){
+              const brace=makeBox(g,side*1.45,y,19,.62,14,.62,factoryStainlessMaterial);brace.rotation.z=side*.18;
+            }
+            makeBox(g,0,y,19,3.8,.55,.55,factorySafetyMaterial,false);
+          }
+          makeBox(g,0,74,-13,9,2.4,7,factoryGraphiteMaterial);
+          for(const x of [-3.5,3.5]){
+            const wheel=makeCyl(g,x,75,-13,.72,1.8,crane,16);wheel.rotation.z=Math.PI/2;
+          }
+          makeCyl(g,0,56,-13,.12,34,factoryStainlessMaterial,10);
+          makeBox(g,0,39,-13,17,1.5,4,crane);
+          for(const x of [-7,7])makeCyl(g,x,37.6,-13,.18,1.5,factorySafetyMaterial,10);
           makeCyl(g,0,42,-16,1.2,32,crane,10);
           if(highEndDevice){const lamp=new THREE.PointLight(0x5cc8e3,.55,100,2);lamp.position.set(0,28,24);g.add(lamp);}
         }else if(node.type==="factoryDoor"){
@@ -868,7 +1065,27 @@ export function createWorld3D(canvas, getState) {
           const stone=mat(0x53616a,.18,.9),glow=mat(0x3c9eaa,.3,.35,0x124f59);
           makeBox(g,-13,13,0,5,29,6,stone);makeBox(g,13,13,0,5,29,6,stone);makeBox(g,0,27,0,31,6,7,stone);
           makeBox(g,0,8,-1,19,19,1.5,mat(0x02070c,.02,.98));makeBox(g,0,30,0,25,1.1,8,glow,false);
-          if(highEndDevice){const lamp=new THREE.PointLight(0x56d8da,1.1,88,2);lamp.position.set(0,20,-8);g.add(lamp);}
+          // Reinforced steel portal, tunnel ribs, rail sleepers and guarded approach.
+          for(const z of [1,-7,-15]){
+            for(const x of [-10.2,10.2])makeBox(g,x,14,z,.62,27,.72,factoryStainlessMaterial);
+            makeBox(g,0,27,z,21,.62,.72,factoryStainlessMaterial);
+            for(const x of [-10.2,10.2]){
+              const foot=makeBox(g,x,1.8,z,1.8,1.1,1.4,factorySafetyMaterial);
+              foot.rotation.z=x<0?-.08:.08;
+            }
+          }
+          makeBox(g,-2.7,1.3,-10,.38,.22,22,factoryStainlessMaterial,false);
+          makeBox(g,2.7,1.3,-10,.38,.22,22,factoryStainlessMaterial,false);
+          for(let z=-19;z<=-1;z+=2.2)makeBox(g,0,1.0,z,7.2,.28,.48,factoryGraphiteMaterial,false);
+          for(const x of [-14,14]){
+            makeCyl(g,x,17,-3,.45,11,factorySafetyMaterial,12);
+            makeBox(g,x,23,-3,2.1,.45,2.1,glow,false);
+          }
+          makeBox(g,0,34,0,27,1.2,1.4,factorySafetyMaterial,false);
+          if(highEndDevice){
+            const lamp=new THREE.PointLight(0x56d8da,1.1,88,2);lamp.position.set(0,20,-8);g.add(lamp);
+            const innerLight=new THREE.PointLight(0x4ec2d6,.55,44,2);innerLight.position.set(0,10,-15);g.add(innerLight);
+          }
         }else if(["birchTree","rubberTree","barkTree","frozenTree","fireTree"].includes(node.type)){
           const trunkColor=node.type==="birchTree"?0xd5d8cc:node.type==="frozenTree"?0x8295a3:node.type==="fireTree"?0x59352b:0x654633;
           const crownColor=node.type==="birchTree"?0x7cae86:node.type==="rubberTree"?0x326a4c:node.type==="barkTree"?0x355b3d:node.type==="frozenTree"?0xb4d9e4:0x9b4d2e;
@@ -1013,7 +1230,7 @@ export function createWorld3D(canvas, getState) {
     });
   }
   let factoryBuildEpoch=0;
-  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,pluginGeneratedGLBCount:0,gateColumnClearance:true};
+  let factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:0,processTankCount:0,pipeRunCount:0,roofLightCount:0,roofFanCount:0,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:0,glbAssetFailedCount:0,machineGlbLoadedInstances:0,machineGlbFailedInstances:0,machineGlbSkippedLowEnd:0,machineGlbFamilies:13,machineLodSwitchCount:0,postProcessingReady:false,bloomActive:false,environmentReflection:!!factoryEnvironmentMap,environmentHDR:factoryEnvironmentHDR,environmentPMREM:factoryEnvironmentPMREM,pluginGeneratedGLBCount:0,gateColumnClearance:true};
   let factoryVentFans=[],factoryVentBladeMesh=null;
   function buildFactoryCampus(ox,oz,plotTiles,tileMeters){
     factoryVisualAudit.glbAssetLoadedCount=0;factoryVisualAudit.glbAssetFailedCount=0;
@@ -1254,7 +1471,7 @@ export function createWorld3D(canvas, getState) {
       for(const y of [40,58,76])queueCampusBox(x,y,backZ+.2,Math.min(132,width*.105),7,1.1,factoryGlassMaterial);
     }
     flushCampusBoxBatches();
-    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:factoryVisualAudit.glbAssetLoadedCount||0,glbAssetFailedCount:factoryVisualAudit.glbAssetFailedCount||0,pluginGeneratedGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,pbrMetalTextures:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
+    factoryVisualAudit={profile:"daylight-industrial",roofFrameCount:roofFrames.length,processTankCount:tankPositions.length,pipeRunCount:4,roofLightCount,roofFanCount:factoryVentFans.length,gateColumnClearance,batchedStructureGroups,batchedStructureParts,concreteFloor:true,proceduralGLBCount:0,handcraftedGLBAssetFamilies:2,handcraftedGLBAssetInstances:2,glbAssetLoadedCount:factoryVisualAudit.glbAssetLoadedCount||0,glbAssetFailedCount:factoryVisualAudit.glbAssetFailedCount||0,machineGlbLoadedInstances:factoryVisualAudit.machineGlbLoadedInstances||0,machineGlbFailedInstances:factoryVisualAudit.machineGlbFailedInstances||0,machineGlbSkippedLowEnd:factoryVisualAudit.machineGlbSkippedLowEnd||0,machineGlbFamilies:13,postProcessingReady:postProcessingReady,bloomActive:bloomActive,environmentHDR:factoryEnvironmentHDR,environmentPMREM:factoryEnvironmentPMREM,environmentReflection:!!factoryEnvironmentMap,pluginGeneratedGLBCount:0,roofPanel:"light-galvanized-gable",industrialMaterials:true,pbrMetalTextures:true,lighting:"daylight",safetyMarkings:true,skylights:2,ventilatorCount:5};
   }
 
   function attachIndustrialGLB(family,x,z,scale,fallbackGroup,epoch){
@@ -1299,10 +1516,10 @@ export function createWorld3D(canvas, getState) {
     const minZ=oz+estateTiles+.5,maxZ=oz+estateTiles+INDUSTRIAL_OUTDOOR_YARD.depth+.5;
     const left=minX*tileMeters,right=maxX*tileMeters,north=minZ*tileMeters,south=maxZ*tileMeters;
     const centerX=(left+right)/2,centerZ=(north+south)/2;
-    const asphalt=mat(0x718087,.12,.88),walkway=mat(0xc8d2d1,.18,.82);
+    const asphalt=factoryAsphaltMaterial,walkway=factoryConcreteMaterial;
     const yellow=mat(0xe4b83c,.16,.68),white=mat(0xe8efeb,.08,.78);
     const garden=mat(0x86a77b,.02,.98),gardenEdge=mat(0x516d58,.08,.94);
-    const concrete=mat(0xb8c4c5,.22,.78),dockDeck=mat(0x806f52,.34,.74);
+    const concrete=factoryConcreteMaterial,dockDeck=mat(0x806f52,.22,.82);
     const signFrame=mat(0x213c4e,.72,.34),signPost=mat(0x536a73,.68,.4);
 
     // A paved external service apron runs beyond the south perimeter wall.
@@ -1546,6 +1763,7 @@ export function createWorld3D(canvas, getState) {
   }
   function rebuild(state){
     factoryBuildEpoch++;
+    factoryVisualAudit.machineGlbLoadedInstances=0;factoryVisualAudit.machineGlbFailedInstances=0;factoryVisualAudit.machineGlbSkippedLowEnd=0;factoryVisualAudit.machineLodSwitchCount=0;
     clear(worldRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);terrainChunks.length=0;nodeGroupsByKey.clear();nodeDropGroups.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
     if(state.industrialWorldEnabled)buildIndustrialEstate(state);
     else{
@@ -1896,6 +2114,40 @@ export function createWorld3D(canvas, getState) {
     if(anim.orb)anim.orb.userData.baseScale=anim.orb.scale.clone();
     syncOutputVisual(g,anim,b);
     g.userData={...anim,stateRef:b,cell:{x:b.x,z:b.y,floor:Math.max(0,Math.floor(Number(b.floor)||0))},targetKind:{kind:"building",type:b.type,uid:b.uid}};
+    const assetFamily=factoryMachineAssetLoader?.resolve(b.type);
+    if(assetFamily){
+      const proceduralFallback=new THREE.Group();
+      proceduralFallback.name="procedural-machine-fallback";
+      const keep=new Set([anim.itemGroup,anim.outputMesh,anim.glow,anim.statusBeacon].filter(Boolean));
+      for(const child of [...g.children]){
+        if(keep.has(child))continue;
+        g.remove(child);proceduralFallback.add(child);
+      }
+      g.add(proceduralFallback);anim.proceduralFallback=proceduralFallback;
+      const buildEpoch=factoryBuildEpoch;
+      if(lowEndDevice){
+        factoryVisualAudit.machineGlbSkippedLowEnd++;
+      }else{
+        factoryMachineAssetLoader.load(b.type).then(instance=>{
+          if(!instance||buildEpoch!==factoryBuildEpoch||g.parent!==machineRoot)return;
+          instance.name="blender-machine-"+assetFamily;
+          g.add(instance);
+          proceduralFallback.visible=false;
+          anim.glbRoot=instance;
+          anim.glbAnimatedParts=instance.userData.factoryAnimatedParts||[];
+          anim.glbAnimationMixer=instance.userData.factoryAnimationMixer||null;
+          anim.glbAnimationActions=instance.userData.factoryAnimationActions||[];
+          anim.glbAnimationPlaying=false;
+          anim.glbLastAnimationAt=0;
+          factoryVisualAudit.machineGlbLoadedInstances++;
+        }).catch(error=>{
+          if(buildEpoch!==factoryBuildEpoch||g.parent!==machineRoot)return;
+          proceduralFallback.visible=true;
+          factoryVisualAudit.machineGlbFailedInstances++;
+          console.warn("Factory machine GLB fallback retained:",assetFamily,error);
+        });
+      }
+    }
   }
   function addPlayer(state){
     const g=new THREE.Group();g.position.set(state.player.x*32,(state.player.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,state.player.x,state.player.y)+Math.max(0,Math.floor(Number(state.player.floor)||0))*38)+1,state.player.y*32);markerRoot.add(g);playerModel=g;
@@ -1956,10 +2208,18 @@ export function createWorld3D(canvas, getState) {
     const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
     const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
     const animationRangeSquared=animationRange*animationRange;
-    if(!inMine&&!state.paused)machineRoot.children.forEach(g=>{
+    if(!inMine)machineRoot.children.forEach(g=>{
+      const a=g.userData||{},b=a.stateRef;
+      if(a.glbRoot&&a.proceduralFallback){
+        const lodDistance=g.position.distanceTo(camera.position);
+        const showHighDetail=resolveFactoryMachineLod(lodDistance,currentTierConfig.id)==="glb";
+        if(a.glbRoot.visible!==showHighDetail)factoryVisualAudit.machineLodSwitchCount++;
+        a.glbRoot.visible=showHighDetail;
+        a.proceduralFallback.visible=!showHighDetail;
+      }
       const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
       if(dx*dx+dz*dz>animationRangeSquared)return;
-      const a=g.userData||{},b=a.stateRef;if(!b)return;
+      if(!b)return;
       syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);
       const presentation=resolveMachinePresentation({status:b.status,condition:b.condition});
       if(a.statusBeacon){
@@ -1973,7 +2233,7 @@ export function createWorld3D(canvas, getState) {
           lens.scale.set(1.02*scale,1.12*scale,.72*scale);
         }
       }
-      const running=presentation.operating;
+      const running=presentation.operating&&!state.paused;
       // Cargo movement is core factory feedback, so it updates on every rendered
       // frame. Only secondary machine decoration is reduced on weaker devices.
       if(animateDecorations){
@@ -1985,6 +2245,34 @@ export function createWorld3D(canvas, getState) {
           for(let i=0;i<(a.arms||[]).length;i++)a.arms[i].rotation.z=Math.sin(t*1.8+i*.8)*.32;
           for(let i=0;i<(a.pistons||[]).length;i++){const m=a.pistons[i];if(m.geometry?.type==="BoxGeometry"&&Number.isFinite(m.userData.baseY))m.position.y=m.userData.baseY+Math.sin(t*4+i)*.7;else m.rotation.y=t*.8+i;}
           for(let i=0;i<(a.particles||[]).length;i++){const m=a.particles[i];m.position.y=29+Math.sin(t*2.5+i*1.4)*1.2;m.scale.setScalar(.92+Math.sin(t*3+i)*.12);}
+        }
+        if(a.glbAnimationMixer&&a.glbAnimationActions?.length){
+          const delta=a.glbLastAnimationAt?Math.max(0,Math.min(.1,(now-a.glbLastAnimationAt)/1000)):1/60;
+          a.glbLastAnimationAt=now;
+          if(running){
+            if(!a.glbAnimationPlaying){
+              for(const action of a.glbAnimationActions)action.reset().play();
+              a.glbAnimationPlaying=true;
+            }
+            a.glbAnimationMixer.update(delta);
+          }else if(a.glbAnimationPlaying){
+            for(const action of a.glbAnimationActions)action.stop();
+            a.glbAnimationMixer.setTime(0);
+            a.glbAnimationPlaying=false;
+          }
+        }else{
+          for(const part of a.glbAnimatedParts||[]){
+            const object=part.object,role=part.role||"";
+            if(/rotor|roller|shaft|reel|drill|ring/.test(role)){
+              object.rotation.y=part.baseRotation.y+(running?t*1.45:0);
+            }else if(role.includes("gauge_needle")){
+              object.rotation.z=part.baseRotation.z+(running?Math.sin(t*1.7)*.24:0);
+            }else if(/piston|shutter|press|platform|crystal_core/.test(role)){
+              object.position.y=part.basePosition.y+(running?Math.sin(t*3.8)*.18:0);
+            }else{
+              object.rotation.y=part.baseRotation.y+(running?Math.sin(t*1.2)*.12:0);
+            }
+          }
         }
         if(a.orb){const p=running?1+Math.sin(t*2.2)*.045:1,v=a.orb.userData.baseScale||new THREE.Vector3(1,1,1);a.orb.scale.set(v.x*p,v.y*p,v.z*p);}
         if(a.outputMesh){const v=a.outputMesh.userData.baseScale||new THREE.Vector3(1,1,1);a.outputMesh.position.y=24+(running?Math.sin(t*2.1)*1.1:0);a.outputMesh.rotation.y=running?t*.65:0;a.outputMesh.scale.set(v.x,v.y,v.z);}
@@ -2008,7 +2296,9 @@ export function createWorld3D(canvas, getState) {
     });
     if(animateDecorations&&!inMine)nodeDropGroups.forEach(group=>{const data=group.userData||{};group.position.y=(Number(data.baseY)||0)+Math.sin(t*2.4+(Number(data.phase)||0))*1.05;group.rotation.y=Math.sin(t*.9+(Number(data.phase)||0))*.12;});
     if(playerModel){const m=state.playerMotion||{x:state.player.x,z:state.player.y,moving:false};const base=state.player?.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,Math.floor(m.x+.5),Math.floor(m.z+.5));const floorOffset=state.player?.layer==="mine"?0:Math.max(0,Math.floor(Number(state.player?.floor)||0))*38;playerModel.position.set(m.x*32,base+floorOffset+1+(Number(m.y)||0)+Math.sin(t*3)*(m.moving ? .13 : .025),m.z*32);if(playerRing){playerRing.position.set(m.x*32,base+floorOffset+2+(Number(m.y)||0),m.z*32);playerRing.visible=state.player?.layer!=="mine";}playerModel.rotation.y=m.yaw??m.facing??0;const swing=m.moving ? Math.sin(t*9)*.48 : Math.sin(t*1.5)*.035;(playerModel.userData.legs||[]).forEach((leg,i)=>leg.rotation.x=swing*(i%2?-1:1));(playerModel.userData.arms||[]).forEach((arm,i)=>arm.rotation.x=m.moving?Math.sin(t*9+i*Math.PI)*.38:0);}
-    renderer.render(scene,camera);recordRenderedFrame();
+    if(postComposer&&bloomActive&&postRenderPass){postRenderPass.camera=camera;postComposer.render();}
+    else renderer.render(scene,camera);
+    recordRenderedFrame();
   }
   function resizeIfNeeded(){const r=canvas.getBoundingClientRect();if(Math.abs(r.width-width)>1||Math.abs(r.height-height)>1)resize();}
   function recordRenderedFrame(){
@@ -2031,6 +2321,69 @@ export function createWorld3D(canvas, getState) {
     return getPerformanceStatus();
   }
   function recordSimulationCost(costMs){performanceGovernor.recordSimulationCost(costMs);}
+  async function validateFactoryMachineAsset(type){
+    if(!factoryMachineAssetLoader)return {available:false,reason:"renderer-or-loader-unavailable"};
+    const family=factoryMachineAssetLoader.resolve(type);
+    if(!family)return {available:false,reason:"unsupported-catalogue-type"};
+    let model;
+    try{model=await factoryMachineAssetLoader.load(type);}
+    catch(error){return {available:false,reason:"load-failed",family,error:String(error?.message||error)};}
+    if(!model)return {available:false,reason:"asset-not-found",family};
+    let meshCount=0,triangleCount=0,textureMapCount=0;
+    const materials=new Set(),texturedMaterials=new Set();
+    model.traverse(object=>{
+      if(!object.isMesh)return;
+      meshCount++;
+      if(object.geometry?.index)triangleCount+=Math.floor(object.geometry.index.count/3);
+      else triangleCount+=Math.floor((object.geometry?.attributes?.position?.count||0)/3);
+      for(const material of Array.isArray(object.material)?object.material:[object.material]){
+        if(!material)continue;
+        materials.add(material);
+        for(const slot of ["map","roughnessMap","normalMap","emissiveMap","aoMap"]){
+          const texture=material[slot];
+          if(texture?.isTexture){
+            textureMapCount++;
+            texturedMaterials.add(material);
+            if(!texture.image||!(texture.image.width>0)||!(texture.image.height>0))throw new Error("Factory GLB has an unloaded "+slot+" texture");
+          }
+        }
+      }
+    });
+    const bounds=new THREE.Box3().setFromObject(model),size=new THREE.Vector3();
+    bounds.getSize(size);
+    const animatedParts=model.userData.factoryAnimatedParts||[];
+    const animationMixer=model.userData.factoryAnimationMixer;
+    const animationActions=model.userData.factoryAnimationActions||[];
+    let nativeAnimationMoves=false;
+    if(animationMixer&&animationActions.length&&animatedParts.length){
+      const before=animatedParts.map(part=>({
+        position:part.object.position.clone(),
+        quaternion:part.object.quaternion.clone(),
+        scale:part.object.scale.clone()
+      }));
+      animationActions[0].reset().play();
+      animationMixer.update(.12);
+      nativeAnimationMoves=animatedParts.some((part,index)=>
+        before[index].position.distanceTo(part.object.position)>.0001||
+        before[index].quaternion.angleTo(part.object.quaternion)>.0001||
+        before[index].scale.distanceTo(part.object.scale)>.0001
+      );
+      animationActions.forEach(action=>action.stop());
+      animationMixer.setTime(0);
+    }
+    return {
+      available:true,family,meshCount,triangleCount,materialCount:materials.size,
+      texturedMaterialCount:texturedMaterials.size,textureMapCount,
+      animatedPartCount:animatedParts.length,
+      animationClipCount:model.userData.factoryAnimationClipCount||0,
+      animationTrackCount:model.userData.factoryAnimationTrackCount||0,
+      animationActionCount:animationActions.length,
+      animationMixerAvailable:!!animationMixer,
+      nativeAnimationMoves,
+      bounds:{width:Number(size.x.toFixed(3)),height:Number(size.y.toFixed(3)),depth:Number(size.z.toFixed(3))},
+      grounded:Math.abs(bounds.min.y)<.08
+    };
+  }
   function getPerformanceStatus(){
     const snapshot=performanceGovernor.snapshot();
     return {
@@ -2051,5 +2404,5 @@ export function createWorld3D(canvas, getState) {
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   applyPerformanceTier(currentTierConfig);
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pickTargetAt,projectWorldPoint,pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,lockedPlotWallMeshes:lockedWallHitMeshes.length,factoryVisualAudit:{...factoryVisualAudit},factoryGateLeafCount:factoryGateLeaves.length,factoryGateProgress:factoryGateLeaves.length?factoryGateLeaves.reduce((sum,leaf)=>sum+leaf.progress,0)/factoryGateLeaves.length:0,factoryGateLeafPositions:factoryGateLeaves.map(leaf=>Number(leaf.group.position.x.toFixed(2))),groundMeatPickupCount:nodeDropGroups.size,groundMeatPickupIDs:[...nodeDropGroups.keys()],cargoCrateCount:cargoGroupsById.size,cargoCrateIDs:[...cargoGroupsById.keys()],carriedCargoCount:[...cargoGroupsById.values()].filter(group=>group.userData?.carried).length,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pickTargetAt,projectWorldPoint,pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,lockedPlotWallMeshes:lockedWallHitMeshes.length,factoryVisualAudit:{...factoryVisualAudit,postProcessingReady,bloomActive,environmentHDR:factoryEnvironmentHDR,environmentPMREM:factoryEnvironmentPMREM,machineLodHighDetailInstances:machineRoot.children.filter(g=>g.userData?.glbRoot?.visible).length,machineLodProceduralInstances:machineRoot.children.filter(g=>g.userData?.glbRoot&&g.userData?.proceduralFallback?.visible).length},factoryGateLeafCount:factoryGateLeaves.length,factoryGateProgress:factoryGateLeaves.length?factoryGateLeaves.reduce((sum,leaf)=>sum+leaf.progress,0)/factoryGateLeaves.length:0,factoryGateLeafPositions:factoryGateLeaves.map(leaf=>Number(leaf.group.position.x.toFixed(2))),groundMeatPickupCount:nodeDropGroups.size,groundMeatPickupIDs:[...nodeDropGroups.keys()],cargoCrateCount:cargoGroupsById.size,cargoCrateIDs:[...cargoGroupsById.keys()],carriedCargoCount:[...cargoGroupsById.values()].filter(group=>group.userData?.carried).length,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},validateFactoryMachineAsset,get zoom(){return zoom;}};
 }

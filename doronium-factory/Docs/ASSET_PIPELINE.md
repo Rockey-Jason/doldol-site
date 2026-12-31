@@ -1,17 +1,32 @@
-# Asset pipeline
+# Doronium Factory Visual Asset Pipeline
 
-The browser game loads source assets from the repository, including the illustrated story storyboard SVG under `assets/story/`. World and machine presentation are assembled by `world3d.js` and CSS/DOM UI.
+## Compatibility
+The game remains on Three.js 0.180.0. Blender GLB assets are a visual layer only: they do not own inventory, recipes, energy, logistics, collision, ownership, or save state. The 49 existing dedicated catalogue machine IDs resolve to 13 Blender-authored model families. The existing wiremill, storage, and base conveyor implementations retain their current renderer path.
 
-There is no checked-in native export pipeline or complete DCC source/automation manifest for PC/mobile packages. Do not describe procedural/runtime placeholders as final commissioned art. New assets should include source/licensing information, optimized web output, dimensions, and a visual smoke check.
+## Blender build
+Run Blender 5.2.5 from the repository root:
 
-## Premium procedural model library (2026-12-26)
+```bash
+blender --background --factory-startup --python scripts/blender/build-doronium-factory-assets.py
+python3 scripts/blender/validate-doronium-factory-glb.py doronium-factory/assets/models/machines
+```
 
-`premium-asset-models.js` is the shared Three.js model layer for the player engineer, the Dori plush corgi, the meat-producing tree, world/cargo resource items and machine-detail enhancements. It uses repository-owned procedural geometry and physically based materials at runtime; it is not a set of externally commissioned or AI-generated GLB files.
+The pipeline creates 13 machine families, a native Blender source project, per-family preview renders, and a manifest containing catalogue mappings, object names, animation targets, texture sets, and file sizes. The model set includes compressor, furnace, refinery, sorter, merger, distributor, packager, conveyor, elevator, generator, battery, fusion, and miner. All geometry and textures are generated as original project assets; no third-party meshes are included.
 
-The Dori model preserves the tan/white Pembroke plush identity and the four short legs/short tail. The meat tree is an independent multi-part asset with roots, bark, branches, layered foliage, fruit pods and a collection plinth. The player avatar has separate body, helmet, visor, workwear, utility equipment and articulated limbs. Resource items have dedicated silhouettes, including per-variant Doronium crystal geometry, fur spools, meat pods, ores, circuits, wires, ingots and packaging.
+## PBR materials
+Steel, navy enamel, graphite, conveyor rubber, brass, and refractory ceramic receive generated albedo, roughness, and tangent-space normal maps. Blender packs these textures into the GLB files. Glass transmission and the Doronium crystal's emissive strength are preserved as glTF material extensions. The factory environment also uses generated concrete and brushed-metal texture maps in the Three.js renderer.
 
-Machine embellishments use per-machine instanced detail batches to keep repeated fasteners, vents, rails and safety markings from creating an excessive draw-call count. Conveyor cargo uses a compact model profile, while inspected output and ground pickups use the fuller item model. The existing adaptive device governor still controls shadows, render scale and animation cadence; it does not change simulation data or save formats.
+## Environment lighting and post-processing
+The high-quality tier builds a procedural linear-float equirectangular HDR industrial light stage and prefilters it with Three.js PMREM for physically based metal and glass reflections. Devices without float-texture/PMREM support keep the existing CanvasTexture environment. Optional Unreal Bloom is lazy-loaded only for the high graphics tier, followed by OutputPass; lower tiers and import failures retain the direct ACES renderer. Outdoor yard asphalt has a generated aggregate surface, while all exterior concrete pads and walkways reuse the interior factory concrete material. The harbor, loading shop and mine entrance retain their original positions and interactions but now include additional structural detailing.
 
-`story-cinematic-3d.js` builds the eight-scene Doronium origin prologue as a responsive Three.js cinematic. It reuses the same premium Dori, engineer, meat-tree and resource models for the origin, harvesting, first-crystal, logistics and Infinity Fusion chapters. The scene renderer is isolated from save state and simulation ticks, pauses when the story overlay closes, limits render cadence and pixel ratio on lower-power devices, and leaves the existing storyboard art as a fallback if WebGL or the Three.js module is unavailable. `story-cinematic-3d.test.mjs` validates the eight scene presets and the wiring back to the original story flow.
+## Runtime, animation, and LOD
+The runtime loader validates GLB 2.0, caches one family prototype, and shares its immutable GPU geometry and material resources across placed instances. Blender-authored translation, rotation, and scale channels are converted to Three.js keyframe tracks and played with an `AnimationMixer` while the corresponding machine is operating. Machines stop at their base pose when paused or not operating.
 
-The external GLB asset loader and its legacy equipment pack remain separate. A future native DCC pipeline still needs source files, provenance/licensing records, optimized GLB/LOD exports, texture budgets, and visual review on desktop and physical mobile devices before any model is described as commissioned production art.
+On capable devices, close machines use the detailed GLB. At increasing camera distances the renderer switches to the existing procedural machine model. Low-end devices use the procedural model without downloading the GLB. Missing, invalid, or offline assets also retain the procedural model. Simulation remains authoritative.
+
+The service worker caches successfully requested same-origin factory GLB files after their first download, so previously used machine families can be available offline.
+
+## Quality gates
+CI validates GLB 2.0 headers/chunks, mesh topology, positions/normals/UVs, embedded albedo/metallic-roughness/normal textures, PBR factors, animation target nodes and keyframe accessors, catalogue mappings, manifest consistency, and the 10 MiB per-model budget. Node tests exercise catalogue resolution, PBR extension decoding, animation track construction, LOD selection, malformed GLB rejection, and safe fallback. Playwright runs the existing gameplay regression and a generated-asset pass that imports all 13 families in WebGL and checks their meshes, materials, bounds, and native animation mixers.
+
+Automated browser emulation does not replace visual review on a desktop GPU or measurements on a physical mobile phone. FPS targets are budgets, not measured claims; record frame-time, GPU, memory, and sustained-heat behavior on the target devices before final release.

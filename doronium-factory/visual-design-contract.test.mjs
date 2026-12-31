@@ -149,8 +149,20 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=5/);
-  assert.match(factory, /world3d\.js\?v=48/);
+  assert.match(factory, /world3d\.js\?v=50/);
   assert.match(html, /industrial-target-hint/);
+});
+
+test("high-quality factory reflections use a linear HDR environment with PMREM and a safe canvas fallback",async()=>{
+  const world=await read("./world3d.js");
+  assert.match(world,/new THREE\.DataTexture\(pixels,width,height,THREE\.RGBAFormat,THREE\.FloatType\)/);
+  assert.match(world,/hdrTexture\.mapping=THREE\.EquirectangularReflectionMapping/);
+  assert.match(world,/hdrTexture\.colorSpace=THREE\.NoColorSpace/);
+  assert.match(world,/new THREE\.PMREMGenerator\(renderer\)/);
+  assert.match(world,/generator\.fromEquirectangular\(hdrTexture\)/);
+  assert.match(world,/factoryEnvironmentHDR=true;factoryEnvironmentPMREM=true/);
+  assert.match(world,/scene\.environment=texture/);
+  assert.match(world,/factoryEnvironmentPMREM/);
 });
 
 test("industrial scene adds visible transport lane markings and the premium meat-tree collection model", async () => {
@@ -166,6 +178,19 @@ test("industrial scene adds visible transport lane markings and the premium meat
   assert.match(models, /0x72d9e5/);
 });
 
+
+test("the outdoor industrial yard uses shared concrete, asphalt PBR and detailed port, mine and market structures",async()=>{
+  const world=await read("./world3d.js");
+  assert.match(world,/function makeAsphaltCanvas\(/);
+  assert.match(world,/factoryAsphaltMaterial=new THREE\.MeshStandardMaterial/);
+  assert.match(world,/const asphalt=factoryAsphaltMaterial,walkway=factoryConcreteMaterial/);
+  assert.match(world,/const concrete=factoryConcreteMaterial/);
+  assert.match(world,/roller-shutter loading bay/);
+  assert.match(world,/Corrugated container ribs/);
+  assert.match(world,/Container-crane lattice/);
+  assert.match(world,/Reinforced steel portal/);
+  assert.match(world,/makeBox\(g,0,1\.0,z,7\.2,\.28,\.48,factoryGraphiteMaterial/);
+});
 
 test("the title menu uses a rotating 3D factory showcase and squared block-style controls", async () => {
   const html = await read("./index.html");

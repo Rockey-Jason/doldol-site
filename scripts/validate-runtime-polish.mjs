@@ -57,7 +57,7 @@ assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
   "The service worker must cache the 3D factory title scene and its visual fallback.");
-assert.ok(serviceWorker.includes("doldol-site-pwa-v122-home-doronium-outdoor-yard-20261230") &&
+assert.ok(serviceWorker.includes("doldol-site-pwa-v124-home-doronium-glb-offline-20261231") &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=140")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.css?v=43")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5")') &&
@@ -240,7 +240,7 @@ assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("gameSessionStarted&&!E2E_MODE&&isCoarsePointer()") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
-assert.ok(factory.includes('world3d.js?v=48') &&
+assert.ok(factory.includes('world3d.js?v=50') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");

@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=48";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=50";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=3";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
@@ -1733,6 +1733,9 @@ async function ensureRapierCargoEngine(){
  if(!rapierCargoLoadPromise){
   rapierCargoLoadPromise=(async()=>{
    const RAPIER=await loadRapierSingleton();
+   // A fresh world may not have initialized its optional physics save state yet.
+   // Rapier's initial synchronization requires the canonical state to exist first.
+   ensureCargoPhysicsState(S.runtime);
    const engine=createRapierCargoEngine(RAPIER,S.runtime,{solverIterations:8});
    engine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
    rapierCargoEngine=engine;rapierCargoLoadError=null;
@@ -3919,6 +3922,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
   power:()=>currentPower(),
   inspect3D:()=>world3d.inspect(),
   inspectPerformance:()=>world3d.inspectPerformance?.()||null,
+  validateFactoryMachineAsset:type=>world3d.validateFactoryMachineAsset(type),
   loadBeltVisual(id="ironOre",qty=8){
    const belt=S.buildings.find(b=>b.type==="belt");if(!belt||!RESOURCE[id])throw new Error("test belt/resource missing");
    belt.item={id,qty,meta:{quality:90,purity:90,synthetic:false}};belt.moveTimer=0;const refreshed=world3d.refreshCargoVisuals?.()||0;world3d.center(belt.x,belt.y);drawWorld();return {...world3d.inspect(),refreshedCargoGroups:refreshed};

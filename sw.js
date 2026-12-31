@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v122-home-doronium-outdoor-yard-20261230";
+const CACHE_NAME = "doldol-site-pwa-v124-home-doronium-glb-offline-20261231";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -13,7 +13,8 @@ const APP_SHELL = [
   scopedUrl("doronium-factory/factory.css?v=43"),
   scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5"),
   scopedUrl("doronium-factory/mobile-ux.css?v=2"),
-  scopedUrl("doronium-factory/world3d.js?v=48"),
+  scopedUrl("doronium-factory/world3d.js?v=50"),
+  scopedUrl("doronium-factory/factory-machine-glb-runtime.js?v=1"),
   scopedUrl("doronium-factory/physics-runtime.js?v=1"),
   scopedUrl("doronium-factory/rapier-cargo-runtime.js?v=1"),
   scopedUrl("doronium-factory/ownership-runtime.js?v=3"),
@@ -98,6 +99,10 @@ self.addEventListener("fetch", (event) => {
   const target = new URL(request.url);
   if (target.origin !== scope.origin || !target.pathname.startsWith(scope.pathname)) return;
 
+  const isFactoryMachineAsset =
+    target.pathname.includes("/doronium-factory/assets/models/machines/") &&
+    (target.pathname.endsWith(".glb") || target.pathname.endsWith("/manifest.json"));
+
   // Reuse pre-cached app-shell resources when offline; do not cache API responses.
   if (request.mode !== "navigate") {
     event.respondWith((async () => {
@@ -106,10 +111,10 @@ self.addEventListener("fetch", (event) => {
 
       try {
         const response = await fetch(request);
-        // Keep successfully downloaded same-origin images available for the
-        // next offline launch. API responses and cross-origin opaque responses
-        // are deliberately excluded.
-        if (request.destination === "image" && response.ok && response.type === "basic") {
+        // Keep successfully downloaded same-origin images and factory GLBs
+        // available for the next offline launch. API responses and cross-origin
+        // opaque responses are deliberately excluded.
+        if ((request.destination === "image" || isFactoryMachineAsset) && response.ok && response.type === "basic") {
           try {
             const cache = await caches.open(CACHE_NAME);
             await cache.put(request, response.clone());
@@ -121,9 +126,9 @@ self.addEventListener("fetch", (event) => {
         return response;
       } catch (error) {
         // A versioned image URL may still have a valid older app-shell entry.
-        if (request.destination === "image") {
-          const cachedImage = await caches.match(request, { ignoreSearch: true });
-          if (cachedImage) return cachedImage;
+        if (request.destination === "image" || isFactoryMachineAsset) {
+          const cachedAsset = await caches.match(request, { ignoreSearch: true });
+          if (cachedAsset) return cachedAsset;
         }
         throw error;
       }

@@ -110,6 +110,9 @@ jobs:
           node --test doronium-factory/meat-tree-runtime.test.mjs
           node --test doronium-factory/industrial-layout.test.mjs
           node --check doronium-factory/world3d.js
+          node --check doronium-factory/factory-machine-glb-runtime.js
+          node --check doronium-factory/factory-machine-glb-runtime.test.mjs
+          node --test doronium-factory/factory-machine-glb-runtime.test.mjs
           node --check doronium-factory/industrial-assets.test.mjs
           node --check doronium-factory/visual-design-contract.test.mjs
           node --test doronium-factory/visual-design-contract.test.mjs
@@ -167,6 +170,10 @@ jobs:
           test -s doronium-factory/delivery-runtime.js
           test -s doronium-factory/delivery-runtime.test.mjs
           test -s doronium-factory/world3d.js
+          test -s doronium-factory/factory-machine-glb-runtime.js
+          test -s doronium-factory/factory-machine-glb-runtime.test.mjs
+          test -s scripts/blender/build-doronium-factory-assets.py
+          test -s scripts/blender/validate-doronium-factory-glb.py
           test -s doronium-factory/premium-asset-models.js
           test -s doronium-factory/premium-asset-models.test.mjs
           test -s doronium-factory/story-cinematic-3d.js
@@ -243,7 +250,7 @@ jobs:
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'mobile-ux.css?v=2' doronium-factory/index.html
-          grep -q 'doldol-site-pwa-v122-home-doronium-outdoor-yard-20261230' sw.js
+          grep -q 'doldol-site-pwa-v124-home-doronium-glb-offline-20261231' sw.js
           grep -q 'doronium-factory/factory.js?v=140' sw.js
           grep -q 'doronium-factory/factory.css?v=43' sw.js
           grep -q 'doronium-factory/industrial-visual-upgrade.css?v=5' sw.js

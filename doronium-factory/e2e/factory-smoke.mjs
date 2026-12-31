@@ -23,10 +23,16 @@ const failures = [];
 function capture(page, label) {
   page.on("pageerror", error => failures.push(`[${label}] ${error.stack || error.message}`));
 }
+async function clickInPage(page, selector) {
+  const target=page.locator(selector);
+  const bounds=await target.boundingBox();
+  assert.ok(bounds,"Expected an on-screen control: "+selector);
+  await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+}
 async function openPanel(page, panel) {
   const panelRoot = page.locator('#control-column');
-  if (!(await panelRoot.isVisible())) await page.locator('#game-menu-toggle').click();
-  await page.locator('[data-panel="' + panel + '"]').click();
+  if (!(await panelRoot.isVisible())) await clickInPage(page,'#game-menu-toggle');
+  await clickInPage(page,'[data-panel="' + panel + '"]');
   await panelRoot.waitFor({ state: 'visible' });
 }
 async function boot(page) {
@@ -65,7 +71,7 @@ try {
   assert.notEqual(titlePointer.cursor, "none", "The desktop title menu must keep the real mouse pointer visible");
   assert.equal(titlePointer.locked, false, "The desktop title menu must not capture the mouse pointer");
   assert.equal(titlePointer.fullscreen, false, "The title menu must not force fullscreen");
-  await menuPage.locator("#new-game-button").click();
+  await clickInPage(menuPage,"#new-game-button");
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "The first story page must show its matching 2D illustration");
@@ -73,7 +79,7 @@ try {
   assert.ok(storyArt.includes("storyboard.svg"), "The story scene must render the bundled 2D art sprite");
   assert.equal(await menuPage.locator("#story-skip-button").isVisible(), true,
     "A first-time player must be able to skip the story");
-  await menuPage.locator("#story-skip-button").click();
+  await clickInPage(menuPage,"#story-skip-button");
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
 
@@ -85,17 +91,22 @@ try {
   }, { timeout: 45000 });
   assert.equal(await menuPage.locator("#main-menu-story-button").isVisible(), true,
     "The story replay option must appear after the first complete/skip");
-  await menuPage.locator("#main-menu-story-button").click();
+  const replayStoryBounds = await menuPage.locator("#main-menu-story-button").boundingBox();
+  assert.ok(replayStoryBounds, "The story replay control must have a real interactive hit area");
+  await menuPage.mouse.click(
+    replayStoryBounds.x + replayStoryBounds.width / 2,
+    replayStoryBounds.y + replayStoryBounds.height / 2
+  );
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "Replay must begin at the first illustrated scene");
   assert.equal(await menuPage.locator("#story-skip-button").textContent(), "메뉴로 돌아가기",
     "Skipping a replay must return to the title menu, not restart gameplay");
-  await menuPage.locator("#story-skip-button").click();
+  await clickInPage(menuPage,"#story-skip-button");
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.locator("#main-menu").waitFor({ state: "visible" });
 
-  await menuPage.locator("#continue-game-button").click();
+  await clickInPage(menuPage,"#continue-game-button");
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   await menuPage.reload({ waitUntil: "domcontentloaded", timeout: 45000 });
@@ -109,12 +120,12 @@ try {
     fullscreen: document.fullscreenElement?.id || document.fullscreenElement?.tagName || null
   }));
   console.log("DORONIUM_BEFORE_CONFIRMATION", JSON.stringify(beforeConfirmation));
-  await menuPage.locator("#new-game-button").click();
+  await clickInPage(menuPage,"#new-game-button");
   await menuPage.locator("#modal-overlay.show").waitFor({ state: "visible" });
   const modalLayer = await menuPage.locator("#modal-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
   const titleLayer = await menuPage.locator("#main-menu").evaluate(el => Number(getComputedStyle(el).zIndex));
   assert.ok(modalLayer > titleLayer, "New-game confirmation must be displayed above the title menu");
-  await menuPage.locator('[data-modal-action="1"]').click();
+  await clickInPage(menuPage,'[data-modal-action="1"]');
   await menuPage.locator("#main-menu").waitFor({ state: "hidden" });
   await menuPage.locator("#story-intro").waitFor({ state: "hidden" });
   const startedPointer = await menuPage.evaluate(() => ({
@@ -216,6 +227,44 @@ try {
     "Device profiling must choose a supported automatic quality tier");
   assert.ok(initialPerformance.deviceProfile && initialPerformance.pixelRatio > 0,
     "The renderer must expose device analysis and the active render resolution");
+  const blenderMachineAssets = await desktop.evaluate(async () => {
+    const samples = [
+      ["catalog_compressor","compressor"],["catalog_furnace","furnace"],
+      ["catalog_refinery","refinery"],["catalog_sorter","sorter"],
+      ["catalog_merger","merger"],["catalog_distributor","distributor"],
+      ["catalog_packager_1","packager"],["catalog_maglev_conveyor","conveyor"],
+      ["catalog_item_elevator","elevator"],["catalog_solar_panel","generator"],
+      ["catalog_energy_battery","battery"],["catalog_doronium_fusion","fusion"],
+      ["catalog_auto_miner","miner"]
+    ];
+    const results = await Promise.all(samples.map(async ([type]) => ({
+      type, ...(await window.__doroniumFactoryTest.validateFactoryMachineAsset(type))
+    })));
+    return {samples,results};
+  });
+  if (process.env.DORONIUM_EXPECT_FACTORY_GLB === "1") {
+    assert.equal(blenderMachineAssets.results.length,13,"All Blender machine families must be exercised by the browser");
+    for (const result of blenderMachineAssets.results) {
+      assert.equal(result.available,true,"The browser must load the generated Blender GLB for "+result.type);
+      assert.ok(result.meshCount >= 5,"The "+result.family+" model must contain separate visible components");
+      assert.ok(result.animatedPartCount >= 1,"The "+result.family+" model must expose an animated working part");
+      assert.ok(result.animationClipCount >= 1,"The "+result.family+" GLB must preserve at least one Blender-authored animation clip");
+      assert.ok(result.animationTrackCount >= 1,"The "+result.family+" GLB must contain usable animation tracks");
+      assert.equal(result.animationMixerAvailable,true,"The "+result.family+" GLB must be bound to a Three.js AnimationMixer");
+      assert.ok(result.animationActionCount >= 1,"The "+result.family+" GLB must create playable Three.js animation actions");
+      assert.equal(result.nativeAnimationMoves,true,"The "+result.family+" Blender-authored animation must move a real model part");
+      assert.ok(result.triangleCount >= 80,"The "+result.family+" model must contain triangle geometry");
+      assert.ok(result.materialCount >= 4,"The "+result.family+" model must preserve multiple PBR material slots");
+      assert.ok(result.texturedMaterialCount >= 1,"The "+result.family+" model must apply embedded PBR textures to actual Three.js materials");
+      assert.ok(result.textureMapCount >= 3,"The "+result.family+" model must bind albedo, roughness and normal texture maps");
+      assert.ok(result.bounds.height > 0 && result.bounds.height <= 26.5,
+        "The "+result.family+" model must fit the normalized factory tile budget");
+      assert.equal(result.grounded,true,"The "+result.family+" model must sit on the factory floor");
+    }
+  } else {
+    assert.ok(blenderMachineAssets.results.every(result=>result.available||result.reason==="load-failed"),
+      "Each optional GLB family must either load or report a recoverable procedural fallback");
+  }
   // Factory gameplay: real finite merger queue, upstream backpressure, FIFO release and control-room topology.
   const mergerSetup = await desktop.evaluate(() => window.__doroniumFactoryTest.setupMergerBackpressureTest());
   assert.equal(mergerSetup.accepted.length, 8, "Merger must accept eight finite input payloads");
