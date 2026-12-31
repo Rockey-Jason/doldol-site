@@ -306,7 +306,7 @@ async function testGlobalProfileLayout() {
         </script>
         <script src="/js/dori-global-profile.js?v=20261231-global-profile-1"></script>
       </body></html>`;
-    await context.route(url => /\\/(?:dori-profile\\.html|gamepage\\.html|dori-world\\/vip-lounge\\.html|dori-throw\\.html|doronium-factory\\/?|dori-life\\.html)$/i.test(new URL(url).pathname),
+    await context.route(url => new RegExp("(?:^|/)(?:dori-profile[.]html|gamepage[.]html|dori-world/vip-lounge[.]html|dori-throw[.]html|doronium-factory/?|dori-life[.]html)$", "i").test(new URL(url).pathname),
       route => route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: profileFixture }));
 
     const page = await context.newPage();
