@@ -153,6 +153,18 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(html, /industrial-target-hint/);
 });
 
+test("high-quality factory reflections use a linear HDR environment with PMREM and a safe canvas fallback",async()=>{
+  const world=await read("./world3d.js");
+  assert.match(world,/new THREE\.DataTexture\(pixels,width,height,THREE\.RGBAFormat,THREE\.FloatType\)/);
+  assert.match(world,/hdrTexture\.mapping=THREE\.EquirectangularReflectionMapping/);
+  assert.match(world,/hdrTexture\.colorSpace=THREE\.NoColorSpace/);
+  assert.match(world,/new THREE\.PMREMGenerator\(renderer\)/);
+  assert.match(world,/generator\.fromEquirectangular\(hdrTexture\)/);
+  assert.match(world,/factoryEnvironmentHDR=true;factoryEnvironmentPMREM=true/);
+  assert.match(world,/scene\.environment=texture/);
+  assert.match(world,/factoryEnvironmentPMREM/);
+});
+
 test("industrial scene adds visible transport lane markings and the premium meat-tree collection model", async () => {
   const world = await read("./world3d.js");
   const models = await read("./premium-asset-models.js");
