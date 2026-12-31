@@ -1048,8 +1048,10 @@ export function createWorld3D(canvas, getState) {
             }
             makeBox(g,0,y,19,3.8,.55,.55,factorySafetyMaterial,false);
           }
-          const trolley=makeBox(g,0,74,-13,9,2.4,7,factoryGraphiteMaterial);
-          for(const x of [-3.5,3.5])makeCyl(g,x,75,-13,.72,1.8,crane,"X"=== "X"?16:16);
+          makeBox(g,0,74,-13,9,2.4,7,factoryGraphiteMaterial);
+          for(const x of [-3.5,3.5]){
+            const wheel=makeCyl(g,x,75,-13,.72,1.8,crane,16);wheel.rotation.z=Math.PI/2;
+          }
           makeCyl(g,0,56,-13,.12,34,factoryStainlessMaterial,10);
           makeBox(g,0,39,-13,17,1.5,4,crane);
           for(const x of [-7,7])makeCyl(g,x,37.6,-13,.18,1.5,factorySafetyMaterial,10);
