@@ -179,6 +179,19 @@ test("industrial scene adds visible transport lane markings and the premium meat
 });
 
 
+test("the outdoor industrial yard uses shared concrete, asphalt PBR and detailed port, mine and market structures",async()=>{
+  const world=await read("./world3d.js");
+  assert.match(world,/function makeAsphaltCanvas\(/);
+  assert.match(world,/factoryAsphaltMaterial=new THREE\.MeshStandardMaterial/);
+  assert.match(world,/const asphalt=factoryAsphaltMaterial,walkway=factoryConcreteMaterial/);
+  assert.match(world,/const concrete=factoryConcreteMaterial/);
+  assert.match(world,/roller-shutter loading bay/);
+  assert.match(world,/Corrugated container ribs/);
+  assert.match(world,/Container-crane lattice/);
+  assert.match(world,/Reinforced steel portal/);
+  assert.match(world,/makeBox\(g,0,1\.0,z,7\.2,\.28,\.48,factoryGraphiteMaterial/);
+});
+
 test("the title menu uses a rotating 3D factory showcase and squared block-style controls", async () => {
   const html = await read("./index.html");
   const factory = await read("./factory.js");
