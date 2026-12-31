@@ -77,7 +77,8 @@ test("GLB PBR materials bind albedo roughness normal and emissive maps",()=>{
   class TestColor { constructor(r=0,g=0,b=0){this.r=r;this.g=g;this.b=b;} }
   class StandardMaterial { constructor(options){this.options=options;} }
   class PhysicalMaterial extends StandardMaterial {}
-  const THREE={Color:TestColor,MeshStandardMaterial:StandardMaterial,MeshPhysicalMaterial:PhysicalMaterial,DoubleSide:2,FrontSide:0};
+  class Vector2 { constructor(x,y){this.x=x;this.y=y;} }
+  const THREE={Color:TestColor,Vector2,MeshStandardMaterial:StandardMaterial,MeshPhysicalMaterial:PhysicalMaterial,DoubleSide:2,FrontSide:0};
   const byKey=new Map([
     ["0:color",{id:"albedo"}],["1:linear",{id:"roughness"}],
     ["2:linear",{id:"normal"}],["3:color",{id:"emissive"}]
@@ -88,11 +89,12 @@ test("GLB PBR materials bind albedo roughness normal and emissive maps",()=>{
       baseColorFactor:[.7,.7,.7,1],baseColorTexture:{index:0},
       metallicFactor:.82,roughnessFactor:.3,metallicRoughnessTexture:{index:1}
     },
-    normalTexture:{index:2},emissiveTexture:{index:3},emissiveFactor:[.1,.3,.8]
+    normalTexture:{index:2,scale:.24},emissiveTexture:{index:3},emissiveFactor:[.1,.3,.8]
   },resolve);
   assert.equal(material.options.map.id,"albedo");
   assert.equal(material.options.roughnessMap.id,"roughness");
   assert.equal(material.options.normalMap.id,"normal");
+  assert.deepEqual(material.options.normalScale,new Vector2(.24,.24),"Blender normal-map intensity must survive GLB material import");
   assert.equal(material.options.emissiveMap.id,"emissive");
   assert.equal(material.options.metalness,.82,"The scalar metallic factor must remain intact");
 });
