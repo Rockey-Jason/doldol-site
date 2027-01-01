@@ -168,7 +168,7 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
 assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v132-doronium-physical-sales-20270101"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v132-home-doronium-physical-sales-20270101"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The release must publish checksum and verification records.");
 assert.ok(androidBuildWorkflow.includes("uses: actions/attest@v4"), "The signed APK and AAB must receive GitHub build provenance attestations.");
