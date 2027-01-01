@@ -4713,12 +4713,14 @@ move:(dx,dy)=>movePlayer(dx,dy),
     playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
     S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
     if(!addItem("ironOre",5,{quality:97,purity:96,synthetic:false},false,"WORLD"))throw new Error("Raw sale inventory fixture failed");
+    if(!addItem("infinity",1,{quality:99,purity:99,synthetic:false},false,"WORLD"))throw new Error("Forbidden sale inventory fixture failed");
+    const forbiddenCargo=await createCargoFromInventory("infinity",1),forbiddenRetained=itemCount("infinity")===1;
     const rawPrice=Number(RESOURCE.ironOre.price)||0,moneyBeforeRaw=S.money;
     const rawCrate=await createCargoFromInventory("ironOre",5);
     const rawBody=rawCrate?.body||null;
     const rawPicked=!!rawBody&&pickUpCargoCrate(rawBody.id);
     const rawSale=rawPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"RAW_PICKUP_FAILED"};
-    const rawResult={created:!!rawCrate?.ok,picked:rawPicked,sold:!!rawSale.ok,moneyDelta:S.money-moneyBeforeRaw,
+    const rawResult={created:!!rawCrate?.ok,picked:rawPicked,sold:!!rawSale.ok,forbiddenRejected:!forbiddenCargo&&forbiddenRetained,moneyDelta:S.money-moneyBeforeRaw,
      expectedRevenue:rawPrice*5,inventory:itemCount("ironOre"),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
      receiptCount:S.physicalSalesLedger?.length||0,statsSold:S.stats.sold,
      custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
