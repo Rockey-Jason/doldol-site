@@ -794,7 +794,7 @@ try {
   assert.equal(physicalSales.carriedDepositPlaced, true, "The carried crate must be aligned over the real intake before being released");
   assert.equal(physicalSales.carriedDepositNotSoldImmediately, true, "Releasing a carried crate must not teleport it into the intake or pay before it falls");
   assert.ok(physicalSales.carriedDepositDropHeight > 28, "The carried crate must begin above the intake and enter under gravity");
-  assert.equal(physicalSales.carriedDepositSold, true, "The crate must be sold only after Rapier physics moves it into the physical intake volume");
+  assert.equal(physicalSales.carriedDepositSold, true, "The crate must be sold only after Rapier physics moves it into the physical intake volume: " + JSON.stringify(physicalSales.carriedDepositFinalState));
   assert.equal(physicalSales.carriedDepositRevenue, physicalSales.expectedCarriedDepositRevenue, "Carried cargo deposit must pay exactly once at the catalog unit price");
   assert.equal(physicalSales.harborSold, true, "A packaged crate entering the harbor intake must be sold automatically");
   assert.equal(physicalSales.harborRevenue, physicalSales.expectedHarborRevenue, "Harbor payout must preserve the packaged product's unit price");
