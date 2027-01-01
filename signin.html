@@ -1250,13 +1250,13 @@
     window.회원가입 = async function () {
 
       const name =
-        document.getElementById("name").value;
+        document.getElementById("name").value.trim();
 
       const login_id =
-        document.getElementById("id").value;
+        document.getElementById("id").value.trim();
 
       const email =
-        document.getElementById("email").value;
+        document.getElementById("email").value.trim().toLowerCase();
 
       const password =
         document.getElementById("password").value;
@@ -1295,20 +1295,15 @@
       signupButton.classList.add("loading");
       signupButton.querySelector(".button-text").textContent = "가입 처리 중...";
 
-      console.log(email);
-      console.log(JSON.stringify(email));
-
-      const { data: authData, error: authError } =
-        await supabase.auth.signUp({
+      try {
+        const { error: authError } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo:
-              new URL("./login.html", window.location.href).href,
-
+            emailRedirectTo: new URL("./login.html", window.location.href).href,
             data: {
-              name: name,
-              login_id: login_id,
+              name,
+              login_id,
               terms_accepted_at: new Date().toISOString(),
               terms_version: "2026-10-24-v1",
               privacy_accepted_at: new Date().toISOString(),
@@ -1317,28 +1312,29 @@
           }
         });
 
-      if (authError) {
+        if (authError) {
+          console.warn("[Dori Signup] Supabase signup rejected:", {
+            code: authError.code,
+            status: authError.status,
+            message: authError.message
+          });
+          alert("회원가입 실패: " + authError.message);
+          return;
+        }
+
+        alert("인증 이메일 발송 요청을 처리했습니다. 받은편지함과 스팸함을 확인하고, 이메일의 인증 버튼을 눌러 가입을 완료하세요.");
+      } catch (error) {
+        console.error("[Dori Signup] Request failed:", error);
         alert(
-          "회원가입 실패: " +
-          authError.message
+          error?.name === "TypeError"
+            ? "회원가입 서버에 연결하지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요."
+            : "회원가입 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
         );
-
-        console.error(authError);
-
+      } finally {
         signupButton.disabled = false;
         signupButton.classList.remove("loading");
         signupButton.querySelector(".button-text").textContent = "회원가입하기 →";
-
-        return;
       }
-
-      alert(
-        "인증 이메일이 발송되었습니다. 이메일의 '이메일 인증하기' 버튼을 눌러 회원가입을 완료하세요."
-      );
-
-      signupButton.disabled = false;
-      signupButton.classList.remove("loading");
-      signupButton.querySelector(".button-text").textContent = "회원가입하기 →";
     };
 
   </script>
