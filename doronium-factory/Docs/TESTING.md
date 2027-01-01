@@ -42,7 +42,7 @@ The browser runner requires Playwright/Chromium; follow `doronium-factory/e2e/pa
 ## Required new coverage under the master plan
 
 1. Canonical manifest and unknown-ID diagnostic tests.
-2. Explicit tick-stage handler contracts and deterministic replay/state-hash tests.
+2. Explicit tick-stage handler contracts and deterministic replay/state-hash tests (see `G2_SIMULATION_AND_ITEM_INVARIANTS.md`); whole-game command replay remains a gate blocker.
 3. Global ownership ledger, transaction rollback and property/fault-injection tests.
 4. Power graph, conveyor loop/deadlock/backpressure and fluid branch/conservation tests.
 5. Blueprint footprint/port/place/cancel/refund idempotency tests.
