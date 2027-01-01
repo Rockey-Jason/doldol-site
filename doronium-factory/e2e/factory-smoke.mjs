@@ -146,6 +146,24 @@ try {
   await menuPage.locator("#modal-x").press("Enter");
   await menuContext.close();
 
+  // A stalled authenticated-session lookup must not trap a first-time player on the title screen.
+  const timeoutContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const timeoutPage = await timeoutContext.newPage();
+  timeoutPage.setDefaultTimeout(15000);
+  capture(timeoutPage, "cloud-startup-timeout");
+  await timeoutPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm", route => route.fulfill({
+    status: 200,
+    contentType: "application/javascript",
+    body: 'export function createClient(){return {auth:{getSession(){return new Promise(()=>{})},onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}}}}}'
+  }));
+  await timeoutPage.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 45000 });
+  await timeoutPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
+  assert.equal(await timeoutPage.locator("#new-game-button").isDisabled(), false,
+    "A stalled cloud session lookup must not disable starting a local first game");
+  await timeoutPage.locator("#new-game-button").click();
+  await timeoutPage.locator("#story-intro").waitFor({ state: "visible", timeout: 10000 });
+  await timeoutContext.close();
+
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   desktop.setDefaultTimeout(120000);
   capture(desktop, "desktop");
