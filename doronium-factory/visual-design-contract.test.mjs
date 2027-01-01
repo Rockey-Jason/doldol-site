@@ -81,7 +81,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
   assert.match(html, /factory\.css\?v=44/);
-  assert.match(html, /factory\.js\?v=144/);
+  assert.match(html, /factory\.js\?v=145/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
