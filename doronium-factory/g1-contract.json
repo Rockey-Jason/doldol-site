@@ -520,7 +520,22 @@
         "whole-game replay using actual game command stream and saved RNG state",
         "explicit live tick implementation/delegation coverage for every canonical stage",
         "complete one-owner-per-item world custody audit and fault-injection coverage"
-      ]
+      ],
+      "liveTickCoverage": {
+        "explicitHandlers": 10,
+        "totalStages": 18,
+        "unhandledAtCoordinator": [
+          "RESERVATION_RESOLVE",
+          "SPEED_RESOLVE",
+          "TEMPERATURE_UPDATE",
+          "PRESSURE_UPDATE",
+          "QUALITY",
+          "WEAR",
+          "OUTPUT_QUALITY_PURITY",
+          "COMPLETION_BUFFER"
+        ],
+        "note": "Some production/environment work is grouped inside the existing machine tick call; these stages are not yet separately verified."
+      }
     }
   ]
 }
