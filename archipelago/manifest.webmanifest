@@ -1,0 +1,20 @@
+{
+  "name": "ARCHIPELAGO — 군도의 패권",
+  "short_name": "ARCHIPELAGO",
+  "description": "바다를 탐험하고 군도의 패권을 다투는 전략 게임",
+  "lang": "ko-KR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#061522",
+  "theme_color": "#071b2c",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

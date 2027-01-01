@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#071b2d" />
+<meta name="description" content="ARCHIPELAGO — 섬을 개척하고 항로·경제·외교 협정을 발전시켜 군도의 패권을 차지하는 턴제 전략 게임." />
+<meta name="application-name" content="ARCHIPELAGO" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
+<title>ARCHIPELAGO — 군도의 패권</title>
+<style>
+:root{--bg:#071522;--panel:#10283b;--panel2:#17364b;--line:#28516a;--gold:#f2c66d;--gold2:#ffe4a4;--mint:#73d7b2;--text:#edf5f7;--muted:#9db5c0;--danger:#ef8e84;--sea:#0b3850;--shadow:0 18px 48px #02091088}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% -15%,#17415a 0,#0a2133 48%,#06131e 100%);color:var(--text);font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif}button,select,input{font:inherit}button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}canvas{touch-action:none;-webkit-user-select:none;user-select:none}button:disabled{opacity:.42;cursor:not-allowed}
+.app{max-width:1600px;margin:0 auto;padding:18px 20px 28px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:44px;height:44px;border:1px solid #6996a7;border-radius:14px;background:linear-gradient(145deg,#1a5265,#0a283b);display:grid;place-items:center;font-size:23px;box-shadow:inset 0 1px #ffffff22,0 8px 24px #020a11aa}.brand h1{font-size:18px;letter-spacing:.16em;margin:0;font-weight:850}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.22em;margin-top:3px}.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pill{border:1px solid var(--line);background:#0b2232cc;color:#bfd0d8;border-radius:999px;padding:8px 12px;font-size:12px}.ghost,.primary,.action-btn,.small-btn{border:1px solid var(--line);border-radius:12px;color:var(--text);background:linear-gradient(180deg,#1a3a50,#102a3d);padding:10px 14px;font-weight:700;transition:.18s ease;box-shadow:0 4px 12px #0002}.ghost:hover,.action-btn:hover,.small-btn:hover{border-color:#6a9bad;transform:translateY(-1px)}.primary{border-color:#d9ad57;background:linear-gradient(180deg,#f4d58a,#dcae55);color:#30230c;box-shadow:0 8px 22px #bd8a2b30}.primary:hover{filter:brightness(1.06);transform:translateY(-1px)}.small-btn{padding:7px 10px;font-size:12px}.statusline{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.status-card{display:flex;align-items:center;gap:8px;border:1px solid #24485d;background:#0b2232cc;padding:9px 12px;border-radius:12px;min-height:43px;flex:1;min-width:110px}.status-card .ico{font-size:17px}.status-card .v{font-weight:850;font-variant-numeric:tabular-nums}.status-card .k{font-size:10px;color:var(--muted);display:block;margin-top:1px}.turn-badge{border-color:#8d7540;background:#3c321d88}.turn-badge strong{color:var(--gold2)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:stretch}.board-shell,.side-shell{background:linear-gradient(160deg,#102b3eec,#0a1d2ded);border:1px solid #28516a;border-radius:20px;box-shadow:var(--shadow);overflow:hidden}.board-head{padding:13px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #234459;background:#102b3dcc}.board-head strong{font-size:13px;letter-spacing:.04em}.board-head span{color:var(--muted);font-size:11px}.map-wrap{position:relative;background:radial-gradient(ellipse at 50% 50%,#12506a 0%,#0b344b 50%,#08293d 100%);min-height:500px}.map-wrap:after{content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(90deg,#06172212,transparent 24%,transparent 76%,#06172222)}canvas{width:100%;height:560px;display:block;touch-action:none}.map-hint{position:absolute;left:14px;bottom:12px;color:#c5d9df;font-size:11px;background:#061927aa;border:1px solid #47718466;border-radius:9px;padding:7px 10px;backdrop-filter:blur(8px)}.map-legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 15px;border-top:1px solid #234459;color:#a9c0ca;font-size:10px}.legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}.side-shell{display:flex;flex-direction:column;min-height:560px}.side-head{padding:15px 16px;border-bottom:1px solid #234459;display:flex;justify-content:space-between;align-items:center}.side-head h2{font-size:14px;margin:0}.side-content{padding:14px;overflow:auto;max-height:610px}.section-title{font-size:10px;color:#84a5b4;letter-spacing:.15em;font-weight:800;margin:4px 0 10px;text-transform:uppercase}.selected-card{background:linear-gradient(135deg,#193c50,#102a3e);border:1px solid #315d70;border-radius:14px;padding:13px;margin-bottom:13px}.selected-card h3{margin:0 0 5px;font-size:15px}.selected-card p{margin:0;color:#a9c0ca;font-size:11px;line-height:1.55}.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.mini-stat{background:#0b2131;border:1px solid #24475a;border-radius:9px;padding:8px}.mini-stat b{display:block;font-size:13px}.mini-stat span{font-size:10px;color:var(--muted)}.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:11px 0 15px}.action-btn{padding:11px 9px;text-align:left;min-height:66px;display:flex;flex-direction:column;justify-content:center;gap:4px}.action-btn .aico{font-size:19px}.action-btn strong{font-size:12px}.action-btn small{color:#99b2be;font-size:10px;font-weight:500}.action-btn.active{border-color:var(--gold);background:linear-gradient(180deg,#594824,#263348);box-shadow:0 0 0 1px #f2c66d22}.build-list{display:grid;gap:7px;margin:8px 0 12px}.build-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border:1px solid #294c60;border-radius:11px;background:#0b2233}.build-item .left{display:flex;align-items:center;gap:8px;min-width:0}.build-item .bi{font-size:20px}.build-item strong{display:block;font-size:11px}.build-item small{display:block;font-size:9px;color:#9bb2bd;margin-top:2px}.build-item button{flex-shrink:0}.cost{font-size:10px;color:#e3c98d;margin-top:3px}.log{border-top:1px solid #234459;margin-top:auto;padding:12px 14px 14px}.log-list{display:grid;gap:7px;max-height:155px;overflow:auto}.log-item{font-size:10px;color:#b4c8d0;line-height:1.45;display:flex;gap:7px}.log-item time{color:#6f96a8;white-space:nowrap}.bottom-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.bottom-actions button{flex:1;min-width:100px}
+.overlay{position:fixed;inset:0;background:#03101bdc;z-index:20;display:grid;place-items:center;padding:18px;backdrop-filter:blur(10px)}.dialog{width:min(760px,100%);max-height:min(90vh,900px);overflow:auto;background:linear-gradient(145deg,#15364b,#0a2031);border:1px solid #42687b;border-radius:24px;box-shadow:0 30px 90px #0009;padding:24px}.dialog.narrow{width:min(480px,100%)}.dialog h2{margin:0;font-size:23px;letter-spacing:.02em}.dialog .sub{font-size:12px;color:#a7bdc7;line-height:1.6;margin:8px 0 18px}.hero-kicker{color:var(--gold);font-size:10px;letter-spacing:.22em;font-weight:900;margin-bottom:9px}.setup-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:15px 0}.choice{border:1px solid #31586e;background:#0b2639;border-radius:12px;padding:10px 15px;color:#d6e5e9;font-weight:800}.choice.active{border-color:var(--gold);background:#4a3d25;color:#ffe6ac}.island-choices{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0 18px}.island-choice{border:1px solid #31576a;background:linear-gradient(145deg,#17384b,#102a3c);border-radius:13px;padding:12px;text-align:left;color:var(--text);min-height:106px}.island-choice.active{border-color:var(--gold);box-shadow:0 0 0 1px #f2c66d55;background:linear-gradient(145deg,#594727,#21394a)}.island-choice b{display:block;font-size:12px;margin-bottom:6px}.island-choice span{font-size:10px;color:#b3c9d2;line-height:1.55}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:11px;color:#adc1ca}.field select,.field input{width:100%;padding:11px 12px;border-radius:10px;background:#081e2d;border:1px solid #34586b;color:#edf5f7}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;background:#f1d18a;color:#30230d;border-radius:999px;padding:11px 18px;font-weight:800;font-size:12px;box-shadow:0 10px 30px #0006;transition:.22s}.toast.show{opacity:1;transform:translate(-50%,0)}.hidden{display:none!important}.tag{display:inline-flex;align-items:center;gap:5px;border:1px solid #34566a;background:#0a2435;border-radius:999px;padding:4px 8px;color:#b4cbd3;font-size:9px;margin:2px}.good{color:var(--mint)}.bad{color:var(--danger)}.player-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #203e51;font-size:11px}.player-name{display:flex;align-items:center;gap:7px}.player-swatch{width:9px;height:9px;border-radius:50%}.resource-line{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.resource-chip{font-size:10px;color:#c7d8de;background:#0a2232;border:1px solid #24475b;padding:5px 7px;border-radius:7px}.empty{font-size:11px;color:#8fa9b5;padding:10px 0}.footer-note{text-align:center;color:#668a9b;font-size:10px;margin:15px 0 0}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr) 290px}.app{padding:14px}.map-wrap{min-height:430px}canvas{height:470px}}
+@media(max-width:760px){.app{padding:10px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}.top{align-items:flex-start}.brand h1{font-size:15px}.top-right .pill{display:none}.layout{grid-template-columns:1fr}.map-wrap{min-height:340px}canvas{height:390px}.side-shell{min-height:auto}.side-content{max-height:none}.log-list{max-height:100px}.island-choices{grid-template-columns:1fr 1fr}.dialog{padding:19px}.status-card{min-width:calc(33.33% - 8px);padding:7px 8px}.status-card .k{font-size:9px}.bottom-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;position:sticky;bottom:calc(7px + env(safe-area-inset-bottom));z-index:12;padding:9px;border:1px solid #31566a;border-radius:16px;background:#071b2ded;box-shadow:0 12px 30px #0006;backdrop-filter:blur(14px)}.bottom-actions button{min-width:0;width:100%;min-height:58px;padding:8px 5px}.bottom-actions .action-btn{min-height:62px;align-items:center;text-align:center;gap:2px}.bottom-actions .action-btn .aico{font-size:17px}.bottom-actions .action-btn strong{font-size:10px}.bottom-actions .action-btn small{font-size:8px;line-height:1.2}.bottom-actions #endTurnBtn{font-size:11px} }
+@media(max-width:420px){.dialog{max-height:86dvh;padding:16px}.top-right button{padding:8px 9px;font-size:11px}.brand small{font-size:8px}.brand-mark{width:38px;height:38px}.top-right{gap:5px}.top-right button{padding:8px 9px;font-size:10px}.status-card{min-width:calc(50% - 6px)}.map-wrap{min-height:300px}canvas{height:340px}.island-choices{grid-template-columns:1fr 1fr}.bottom-actions button{min-width:0}}
+
+/* v0.3 visual-quality pass: preserve the strategy board, improve depth and touch clarity. */
+.app{max-width:1680px;padding:clamp(10px,1.5vw,24px) clamp(10px,1.8vw,28px) 30px}
+.board-shell,.side-shell{background:linear-gradient(155deg,rgba(17,48,67,.98),rgba(7,25,39,.98));border-color:#315d72;box-shadow:0 20px 65px #020a12a8,inset 0 1px #ffffff0a}
+.board-head{background:linear-gradient(100deg,#15394e,#102b3e);}
+.status-card{background:linear-gradient(145deg,#15394e,#0b2233);border-color:#2c5368;box-shadow:inset 0 1px #ffffff0a,0 5px 18px #0002}
+.status-card .v{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.action-btn{background:linear-gradient(155deg,#1b4258,#102a3d);border-color:#315c70;box-shadow:inset 0 1px #ffffff0b,0 6px 18px #0003}
+.action-btn:active,.primary:active,.ghost:active{transform:translateY(1px) scale(.985)}
+.island-choice{background:linear-gradient(145deg,#183d52,#0d283b);box-shadow:inset 0 1px #ffffff0b,0 8px 22px #0002;transition:transform .18s,border-color .18s,background .18s}
+.island-choice:hover{transform:translateY(-2px);border-color:#7ba7b8}
+.dialog{background:radial-gradient(ellipse at 90% 0%,#244c5e 0,transparent 42%),linear-gradient(145deg,#15384d,#091f30);border-color:#52798a;box-shadow:0 35px 110px #000b,inset 0 1px #ffffff12}
+.map-wrap{background:radial-gradient(ellipse at 50% 48%,#1a5a70 0%,#0d3a54 54%,#08283d 100%);isolation:isolate}
+.map-wrap:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 18% 28%,#72d4d01a,transparent 28%),radial-gradient(ellipse at 78% 72%,#d9b86a0c,transparent 32%);mix-blend-mode:screen}
+.map-wrap canvas{position:relative;z-index:1}
+.map-hint{z-index:2;border-color:#8bc6ce55;box-shadow:0 5px 18px #00101b88}
+.toast{box-shadow:0 12px 36px #0008,0 0 0 1px #fff2}
+@media(max-width:760px){.app{padding:9px 9px calc(18px + env(safe-area-inset-bottom))}.board-shell,.side-shell{border-radius:16px}.board-head{padding:11px 12px}.map-wrap{min-height:330px}canvas{height:390px}.bottom-actions{padding:8px;gap:6px}.bottom-actions button{min-height:60px}.dialog{max-height:calc(100dvh - 24px);padding:18px}.island-choices{gap:7px}.island-choice{min-height:98px;padding:10px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><div class="brand-mark">⚓</div><div><h1>ARCHIPELAGO</h1><small>군도의 패권 · ISLANDS AWAIT</small></div></div>
+    <div class="top-right"><span class="pill" id="mapPill">MAP —</span><button class="ghost" id="helpBtn" aria-label="게임 안내">안내</button><button class="ghost" id="saveBtn">저장</button><button class="ghost" id="loadBtn">불러오기</button><button class="ghost" id="newBtn">새 게임</button></div>
+  </header>
+  <section class="statusline" id="statusLine">
+    <div class="status-card turn-badge"><span class="ico">♟️</span><div><span class="v" id="turnText">시작 전</span><span class="k">현재 차례</span></div></div>
+    <div class="status-card"><span class="ico">🪵</span><div><span class="v" id="woodVal">—</span><span class="k">목재</span></div></div>
+    <div class="status-card"><span class="ico">🪨</span><div><span class="v" id="stoneVal">—</span><span class="k">석재</span></div></div>
+    <div class="status-card"><span class="ico">🌾</span><div><span class="v" id="foodVal">—</span><span class="k">식량</span></div></div>
+    <div class="status-card"><span class="ico">⛓️</span><div><span class="v" id="ironVal">—</span><span class="k">철광석</span></div></div>
+    <div class="status-card"><span class="ico">🪙</span><div><span class="v" id="goldVal">—</span><span class="k">금화</span></div></div>
+    <div class="status-card"><span class="ico">⭐</span><div><span class="v" id="repVal">—</span><span class="k">명성</span></div></div>
+  </section>
+  <main class="layout">
+    <section class="board-shell">
+      <div class="board-head"><div><strong>🌊 대군도 세계 지도</strong><br><span id="boardSubtitle">새로운 세계를 준비하고 있어요.</span></div><div style="display:flex;align-items:center;gap:6px"><span id="roundLabel">ROUND —</span><button class="small-btn" id="zoomOut" title="축소">−</button><button class="small-btn" id="zoomIn" title="확대">＋</button><button class="small-btn" id="zoomReset" title="초기화">⌂</button></div></div>
+      <div class="map-wrap"><canvas id="worldCanvas" aria-label="군도 전략 게임 지도"></canvas><div class="map-hint" id="mapHint">섬 선택 · 드래그 이동 · 휠/＋− 확대</div></div>
+      <div class="map-legend"><span><i class="legend-dot" style="background:#edc66d"></i>내 국가</span><span><i class="legend-dot" style="background:#e78075"></i>상대 국가</span><span><i class="legend-dot" style="background:#83c9b5"></i>미점령 섬</span><span>⚓ 항구</span><span>🚢 선박</span><span>🏘️ 마을</span></div>
+    </section>
+    <aside class="side-shell">
+      <div class="side-head"><h2>국가 운영실</h2><span class="tag" id="phaseTag">대기</span></div>
+      <div class="side-content" id="sideContent">
+        <div class="selected-card"><h3>새로운 군도를 기다리는 중</h3><p>새 게임을 시작하면 100가지 월드맵 중 하나가 펼쳐집니다. 나만의 섬을 선택하고 작은 마을에서 문명을 키워 보세요.</p></div>
+      </div>
+      <div class="log"><div class="section-title">항해 일지</div><div class="log-list" id="logList"><div class="empty">아직 기록이 없습니다.</div></div></div>
+    </aside>
+  </main>
+  <div class="bottom-actions">
+    <button class="action-btn" id="buildBtn" disabled><span class="aico">🏗️</span><strong>건설</strong><small>마을 · 항구 · 산업</small></button>
+    <button class="action-btn" id="upgradeBtn" disabled><span class="aico">⬆️</span><strong>업그레이드</strong><small>시설을 5레벨까지</small></button>
+    <button class="action-btn" id="shipBtn" disabled><span class="aico">🚢</span><strong>배 건조</strong><small>항구에서 선박 생산</small></button>
+    <button class="action-btn" id="exploreBtn" disabled><span class="aico">🧭</span><strong>탐험</strong><small>배로 새로운 섬 발견</small></button>
+    <button class="action-btn" id="marketBtn" disabled><span class="aico">🛒</span><strong>시장</strong><small>자원을 사고팔기</small></button>
+    <button class="action-btn" id="diplomacyBtn" disabled><span class="aico">🤝</span><strong>외교</strong><small>동맹과 협정 제안</small></button>
+    <button class="action-btn" id="conflictBtn" disabled><span class="aico">⚔️</span><strong>분쟁</strong><small>섬의 영향력 경쟁</small></button>
+    <button class="primary" id="endTurnBtn" disabled>턴 종료 →</button>
+  </div>
+  <div class="footer-note">ARCHIPELAGO v0.4.0 · THE SOVEREIGN TIDES</div>
+</div>
+
+<div class="overlay" id="setupOverlay">
+  <div class="dialog">
+    <div class="hero-kicker">A NEW WORLD IS CALLING</div>
+    <h2>군도의 새로운 시대를 시작하세요</h2>
+    <p class="sub">100가지 시드 기반 월드맵 중 하나가 선택됩니다. 거대한 주요 섬은 플레이어 수와 같으며, 각 주요 섬에는 고유 특산품이 없습니다. 먼저 인원을 고르고 마음에 드는 시작 섬을 선택하세요.</p>
+    <div class="setup-row"><strong style="font-size:12px">플레이어 수</strong><button class="choice active" data-count="2">2명</button><button class="choice" data-count="3">3명</button><button class="choice" data-count="4">4명</button><span class="pill" id="setupMapLabel">MAP_001</span><button class="small-btn" id="rerollMap">🎲 다른 맵</button></div>
+    <div class="section-title">시작할 주요 섬 선택</div>
+    <div class="island-choices" id="islandChoices"></div>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:10px;color:#9bb4bf">상대 국가는 AI가 조종합니다. 한 턴에 행동 1회를 선택하며, 내 차례는 항상 플레이어부터 시작합니다.</span><button class="primary" id="startGameBtn">이 섬에서 시작하기 →</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalOverlay"><div class="dialog narrow" id="modalContent"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const RES={wood:{name:'목재',icon:'🪵',base:3},stone:{name:'석재',icon:'🪨',base:3},food:{name:'식량',icon:'🌾',base:2},iron:{name:'철광석',icon:'⛓️',base:5},coal:{name:'석탄',icon:'⚫',base:4},clay:{name:'점토',icon:'🧱',base:3},gold:{name:'금화',icon:'🪙',base:6},spice:{name:'향신료',icon:'🌶️',base:9},silk:{name:'비단',icon:'🧵',base:10},salt:{name:'소금',icon:'🧂',base:6},pearl:{name:'진주',icon:'🦪',base:12},tea:{name:'차',icon:'🍵',base:7},dye:{name:'염료',icon:'🎨',base:8},gem:{name:'보석',icon:'💎',base:15},crystal:{name:'희귀 결정',icon:'🔮',base:18}};
+const SPECIALS=['spice','silk','salt','pearl','tea','dye','gem','crystal'];
+const TERRAIN={plain:{name:'평원',color:'#86a96e'},forest:{name:'숲',color:'#397b62'},hill:{name:'언덕',color:'#b99b62'},mountain:{name:'산지',color:'#8c9695'},river:{name:'강 주변',color:'#579b9a'},coast:{name:'해안',color:'#c9b67d'}};
+const BUILDINGS={village:{name:'마을',icon:'🏘️',desc:'인구와 국가 경제의 중심',cost:{wood:6,stone:4,food:2},rep:2},port:{name:'항구',icon:'⚓',desc:'배를 만들고 해상 무역을 시작',cost:{wood:4,stone:4,gold:2},rep:2},road:{name:'도로',icon:'🛤️',desc:'육상 물류와 시설 연결 효율 증가',cost:{wood:2,stone:1},rep:1},hydro:{name:'수력 발전기',icon:'💧',desc:'물을 이용해 전력을 안정적으로 생산',cost:{wood:3,stone:3,iron:2},rep:2},thermal:{name:'화력 발전소',icon:'🔥',desc:'석탄을 소비해 전력을 생산',cost:{wood:3,stone:2,iron:2},rep:2},farm:{name:'텃밭',icon:'🌾',desc:'식량을 자동 생산',cost:{wood:3,stone:1},rep:1},factory:{name:'공장',icon:'🏭',desc:'전력과 자원을 활용하는 고급 산업시설',cost:{wood:4,stone:3,iron:2,clay:2},rep:3}};
+const SHIP_COST={wood:5,iron:2,gold:3};
+const PLAYERS=[{name:'푸른 해안국',color:'#e9c36d',kind:'human',title:'나'},{name:'산호 왕국',color:'#e77f75',kind:'ai',style:'trade'},{name:'바람 제국',color:'#83c9b5',kind:'ai',style:'expand'},{name:'은빛 연방',color:'#a797e8',kind:'ai',style:'economy'}];
+const NAMES=['여울빛 섬','바람꽃 섬','푸른고래 섬','해오름 섬','산호의 품','달빛 군도','초록물결 섬','별모래 섬','은빛 해안','노을섬','진주바람 섬','청록의 땅','고요한 만','바다숲 섬','해무의 땅','파도끝 섬','황금갈매기 섬','유리바다 섬','청명한 섬','먼바다의 정원'];
+let setup={count:2,mapId:Math.floor(Math.random()*100)+1,world:null,selectedMain:0};
+let game=null;let selectedTileId=null;let actionMode=null;let pendingConflictIslandId=null;let toastTimer=null;let canvas=$('worldCanvas'),ctx=canvas.getContext('2d');let viewZoom=1,viewPan={x:0,y:0},pointerState=null;
+function rng(seed){let s=seed>>>0;return ()=>{s+=0x6D2B79F5;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;}}
+function pick(a,r){return a[Math.floor(r()*a.length)];}function key(q,r){return q+','+r;}function hexDist(a,b){return (Math.abs(a.q-b.q)+Math.abs(a.q+a.r-b.q-b.r)+Math.abs(a.r-b.r))/2;}
+function addCost(a,cost,sign=-1){for(const [k,v] of Object.entries(cost))a.resources[k]=(a.resources[k]||0)+v*sign;}
+function canPay(p,c){return Object.entries(c).every(([k,v])=>(p.resources[k]||0)>=v);}function costText(c){return Object.entries(c).map(([k,v])=>`${RES[k]?.icon||''}${v}`).join(' · ');}
+function generateWorld(mapId,count){const r=rng(mapId*99173+count*417);const tiles={},islands=[];const mainCenters=count===2?[[-5,0],[5,0]]:count===3?[[-5,-2],[5,-2],[0,3]]:[[-5,-2],[5,-2],[-5,2],[5,2]];const minorCenters=count===2?[[0,-4],[0,4],[-2,0],[2,0],[-4,3],[4,-3]]:count===3?[[0,-4],[-4,3],[4,3],[0,0],[-2,4],[2,-4]]:[[0,-4],[0,4],[0,0],[-2,0],[2,0],[-2,4],[2,-4]];let idCounter=0;
+ function makeIsland(type,center,index){const radius=type==='main'?2:(type==='medium'?(r()>.55?2:1):1);const island={id:'I'+String(islands.length+1).padStart(2,'0'),type,name:type==='main'?`대륙 ${String.fromCharCode(65+index)}`:pick(NAMES,r),center:{q:center[0],r:center[1]},tileIds:[],ownerId:null,discoveredBy:[],specialty:type==='main'?null:SPECIALS[(index*3+mapId+rInt(r,8))%SPECIALS.length],deposits:{}};
+ let candidates=[];for(let dq=-radius;dq<=radius;dq++)for(let dr=-radius;dr<=radius;dr++){if(hexDist({q:dq,r:dr},{q:0,r:0})<=radius)candidates.push([center[0]+dq,center[1]+dr]);}
+ if(type==='main'){for(let side=0;side<6;side++){if(r()>.43){const dirs=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];candidates.push([center[0]+dirs[side][0]*3,center[1]+dirs[side][1]*3]);}}}
+ for(const [q,rr] of candidates){const k=key(q,rr);if(tiles[k])continue;const boundary=!candidates.some(([oq,or])=>hexDist({q,rr},{q:oq,r:or})===1);let terrain;const t=r();if(t<.31)terrain='plain';else if(t<.54)terrain='forest';else if(t<.72)terrain='hill';else if(t<.86)terrain='mountain';else if(t<.94)terrain='river';else terrain='coast';if(boundary&&r()<.48)terrain='coast';let resource=terrain==='forest'?'wood':terrain==='mountain'?pick(['iron','coal','stone'],r):terrain==='hill'?pick(['stone','clay','iron'],r):terrain==='river'||terrain==='plain'?pick(['food','clay','wood'],r):pick(['wood','food','stone'],r);const tile={id:'T'+(++idCounter),q, r:rr,islandId:island.id,terrain,resource};tiles[k]=tile;island.tileIds.push(tile.id);island.deposits[resource]=(island.deposits[resource]||0)+1;}
+ const islandTiles=Object.values(tiles).filter(t=>t.islandId===island.id);if(islandTiles.length&&!islandTiles.some(t=>t.terrain==='coast')){const shore=islandTiles[0];if(island.deposits[shore.resource])island.deposits[shore.resource]--;shore.terrain='coast';shore.resource='wood';island.deposits.wood=(island.deposits.wood||0)+1;}
+ islands.push(island);
+ }
+ mainCenters.forEach((c,i)=>makeIsland('main',c,i));minorCenters.forEach((c,i)=>makeIsland(i%3===0?'medium':'small',c,i+count));
+ // Ensure every minor island has a specialty, with repeats intentionally allowed.
+ for(let i=count;i<islands.length;i++)if(!islands[i].specialty)islands[i].specialty=SPECIALS[(i+mapId)%SPECIALS.length];
+ return {id:mapId,code:'MAP_'+String(mapId).padStart(3,'0'),seed:mapId*99173+count*417,tiles,islands,playerCount:count};}
+function rInt(r,n){return Math.floor(r()*n);}
+function setupWorld(){setup.world=generateWorld(setup.mapId,setup.count);setup.selectedMain=0;$('setupMapLabel').textContent=setup.world.code;renderIslandChoices();drawMap(setup.world,null,true);}
+function renderIslandChoices(){const mains=setup.world.islands.filter(i=>i.type==='main');$('islandChoices').innerHTML=mains.map((island,i)=>{let res=Object.entries(island.deposits).slice(0,4).map(([k,v])=>`${RES[k].icon}${v}`).join(' ');return `<button class="island-choice ${setup.selectedMain===i?'active':''}" data-island="${i}"><b>🏝️ ${island.name}</b><span>면적 ${island.tileIds.length}타일<br>자원 분포 ${res}<br><em style="color:#8dd2be">특산품 없음 · 균형형</em></span></button>`;}).join('');document.querySelectorAll('[data-island]').forEach(b=>b.addEventListener('click',()=>{setup.selectedMain=+b.dataset.island;renderIslandChoices();}));}
+function createGame(){viewZoom=1;viewPan={x:0,y:0};const world=setup.world;const players=PLAYERS.slice(0,setup.count).map((p,i)=>({id:'P'+i,name:p.name,color:p.color,kind:i===0?'human':'ai',style:p.style||'balanced',mainIslandId:null,resources:{wood:8,stone:6,food:8,iron:4,coal:2,clay:2,gold:10},buildings:[],ships:[],reputation:0,population:4,relations:{},productionCount:0,tradeCount:0}));
+ players[0].name='나의 해양 연맹';for(let i=1;i<players.length;i++)players[i].name=PLAYERS[i].name;
+ const mains=world.islands.filter(i=>i.type==='main');const chosen=[mains[setup.selectedMain],...mains.filter((_,i)=>i!==setup.selectedMain)];
+ players.forEach((p,i)=>{const island=chosen[i];p.mainIslandId=island.id;island.ownerId=p.id;island.discoveredBy.push(p.id);const centerTile=world.tiles[key(island.center.q,island.center.r)]||world.tiles[island.tileIds[Math.floor(island.tileIds.length/2)]];p.buildings.push({id:'B'+p.id+'-1',type:'village',level:1,tileId:centerTile.id,islandId:island.id});p.reputation=3;});
+ const turnOrder=players.map(p=>p.id); // Human player always opens each round so the game is immediately controllable.
+ game={world,players,turnOrder,turnIndex:0,round:1,turnSerial:0,treaties:[],log:[],market:Object.fromEntries(Object.entries(RES).map(([k,v])=>[k,v.base])),gameOver:false,createdAt:Date.now()};selectedTileId=world.islands.find(i=>i.id===players[0].mainIslandId).tileIds[0];actionMode=null;players.forEach(p=>addLog(`${p.name}이(가) ${world.islands.find(i=>i.id===p.mainIslandId).name}에 첫 마을을 세웠습니다.`));$('setupOverlay').classList.add('hidden');updateUI();startTurn();}
+function activeTreaty(a,b,type){
+ if(!game||!Array.isArray(game.treaties))return null;
+ const aid=typeof a==='string'?a:a?.id,bid=typeof b==='string'?b:b?.id;
+ return game.treaties.find(t=>((t.a===aid&&t.b===bid)||(t.a===bid&&t.b===aid))&&(!type||t.type===type)&&t.expiresRound>=game.round)||null;
+}
+function hasNonAggression(a,b){return !!(activeTreaty(a,b,'alliance')||activeTreaty(a,b,'peace'));}
+function treatyDuration(type){return type==='alliance'?10:type==='trade'?8:6;}
+function treatyLabel(type){return type==='alliance'?'동맹':type==='trade'?'무역 협정':'불가침 조약';}
+function addTreaty(a,b,type){
+ if(!game.treaties)game.treaties=[];
+ game.treaties=game.treaties.filter(t=>!(((t.a===a&&t.b===b)||(t.a===b&&t.b===a))&&t.type===type));
+ const duration=treatyDuration(type),treaty={a,b,type,createdRound:game.round,expiresRound:game.round+duration-1};
+ game.treaties.push(treaty);return treaty;
+}
+function expireTreaties(){
+ if(!game||!Array.isArray(game.treaties))return;
+ const expired=game.treaties.filter(t=>t.expiresRound<game.round);
+ game.treaties=game.treaties.filter(t=>t.expiresRound>=game.round);
+ for(const t of expired){
+  const a=game.players.find(p=>p.id===t.a),b=game.players.find(p=>p.id===t.b);
+  if(a&&b){
+   if(a.relations?.[b.id]===t.type)a.relations[b.id]='neutral';
+   if(b.relations?.[a.id]===t.type)b.relations[a.id]='neutral';
+   addLog(treatyLabel(t.type)+' 종료 · '+a.name+' / '+b.name);
+  }
+ }
+}
+function tradePartnerCount(player){
+ if(!game||!Array.isArray(game.treaties))return 0;
+ const ids=new Set();
+ for(const t of game.treaties){
+  if(t.expiresRound<game.round||(t.type!=='trade'&&t.type!=='alliance'))continue;
+  const other=t.a===player.id?t.b:t.b===player.id?t.a:null;if(other)ids.add(other);
+ }
+ return ids.size;
+}
+function marketRate(player,side){
+ const discount=Math.min(.2,tradePartnerCount(player)*.05);
+ return side==='buy'?Math.max(.8,1-discount):Math.min(.93,.78+discount);
+}
+function shipRange(ship){return 5+Math.max(0,(ship.level||1)-1)*2;}
+function getAvailableShip(player,island){
+ return (player.ships||[]).filter(s=>s.islandId!==island.id&&(s.moves||0)<1).map(s=>({ship:s,from:findIsland(s.islandId),distance:findIsland(s.islandId)?hexDist(findIsland(s.islandId).center,island.center):Infinity})).filter(x=>x.from&&x.distance<=shipRange(x.ship)).sort((a,b)=>a.distance-b.distance)[0]?.ship||null;
+}
+function conflictStats(player,island){
+ const defender=game.players.find(p=>p.id===island.ownerId);if(!defender)return null;
+ const attack=player.ships.filter(s=>s.islandId===island.id).reduce((n,s)=>n+(s.level||1),0)+player.buildings.filter(b=>b.islandId===island.id).reduce((n,b)=>n+(b.level||1),0);
+ const defense=1+defender.buildings.filter(b=>b.islandId===island.id).reduce((n,b)=>n+(b.level||1),0)+defender.ships.filter(s=>s.islandId===island.id).reduce((n,s)=>n+(s.level||1),0);
+ return {attacker:attack,defender:defense,chance:Math.max(.15,Math.min(.85,.5+(attack-defense)*.1)),defenderPlayer:defender};
+}
+function renderTreatyOverview(owner){
+ const rows=game.players.filter(x=>x.id!==owner.id).map(other=>{
+  const active=(game.treaties||[]).filter(t=>((t.a===owner.id&&t.b===other.id)||(t.a===other.id&&t.b===owner.id))&&t.expiresRound>=game.round);
+  const names=active.map(t=>treatyLabel(t.type)+' · '+(t.expiresRound-game.round+1)+'라운드').join(' / ');
+  return '<div class="player-row"><span>'+escapeHtml(other.name)+'</span><span>'+(names||'중립')+'</span></div>';
+ }).join('');
+ return '<div class="section-title" style="margin-top:14px">외교 협정</div><div class="selected-card">'+(rows||'<p>외교 대상이 없습니다.</p>')+'</div>';
+}
+function addLog(msg){if(!game)return;game.log.unshift({round:game.round,msg,time:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})});game.log=game.log.slice(0,50);renderLog();}
+function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400);}
+function currentPlayer(){return game?.players.find(p=>p.id===game.turnOrder[game.turnIndex]);}function human(){return game?.players[0];}function activeHumanTurn(){return !!game&&!game.gameOver&&!game.awaitingNext&&currentPlayer()?.kind==='human';}function findIsland(id){return game.world.islands.find(i=>i.id===id);}function findTile(id){return Object.values(game.world.tiles).find(t=>t.id===id);}function ownedIslands(p){return game.world.islands.filter(i=>i.ownerId===p.id);}function buildingAt(tileId){return game.players.flatMap(p=>p.buildings.map(b=>({...b,ownerId:p.id}))).find(b=>b.tileId===tileId);}
+function autoSave(){if(!game)return;try{localStorage.setItem('archipelago-autosave-v1',JSON.stringify(game));}catch(e){}}
+function startTurn(){
+ if(!game||game.gameOver)return;
+ game.awaitingNext=false;game.turnSerial++;
+ if(game.turnIndex===0){expireTreaties();produceAll();}
+ const p=currentPlayer();
+ addLog(game.turnIndex===0?'라운드 '+game.round+' 시작 · 모든 국가가 자원을 생산했습니다.':'라운드 '+game.round+' · '+p.name+'의 차례가 시작되었습니다.');
+ updateUI();autoSave();
+ if(p.kind==='ai'){setMode(null);$('phaseTag').textContent='AI 진행';$('mapHint').textContent=p.name+'이(가) 상황을 분석하고 있습니다...';setTimeout(runAI,700);}
+ else{$('phaseTag').textContent='내 차례';$('mapHint').textContent='건설·탐험할 섬이나 타일을 선택하세요.';toast('내 차례입니다. 행동을 선택하세요!');}
+}function produceAll(){
+ for(const p of game.players){
+  p.productionCount=(p.productionCount||0)+1;p.power=0;
+  const islands=ownedIslands(p),ownedIds=new Set(islands.map(i=>i.id));
+  for(const island of islands){
+   for(const [res,n] of Object.entries(island.deposits)){const amount=Math.min(2,Math.max(1,Math.floor(n/7)));p.resources[res]=(p.resources[res]||0)+amount;}
+   if(island.specialty&&island.ownerId===p.id)p.resources[island.specialty]=(p.resources[island.specialty]||0)+1;
+   const bs=p.buildings.filter(b=>b.islandId===island.id);
+   for(const b of bs){
+    if(b.type==='village')p.resources.gold+=1+Math.floor(((b.level||1)-1)/2);
+    if(b.type==='port')p.resources.gold+=1;
+    if(b.type==='farm')p.resources.food+=2*(b.level||1);
+    if(b.type==='hydro')p.power+=2*(b.level||1);
+    if(b.type==='thermal'&&p.resources.coal>0){p.resources.coal-=1;p.power+=4*(b.level||1);}
+   }
+   const roads=bs.filter(b=>b.type==='road').reduce((n,b)=>n+(b.level||1),0);
+   if(roads){const richest=Object.entries(island.deposits).sort((a,b)=>b[1]-a[1])[0]?.[0];if(richest)p.resources[richest]+=Math.min(2,roads);}
+  }
+  // Calculate all power first so factory output is independent of building order.
+  for(const b of p.buildings.filter(b=>ownedIds.has(b.islandId)&&b.type==='factory')){
+   if(p.power>0&&p.resources.iron>0){p.power--;p.resources.iron--;p.resources.gold+=2*(b.level||1);}
+  }
+  const allies=(game.treaties||[]).filter(t=>t.type==='alliance'&&t.expiresRound>=game.round&&(t.a===p.id||t.b===p.id)).length;
+  p.resources.gold+=allies;
+  const popUse=Math.floor((p.population||0)/7);if(popUse>0)p.resources.food=Math.max(0,p.resources.food-popUse);
+  if(p.resources.food>2&&p.population<10&&p.productionCount%4===0)p.population++;
+  for(const k of Object.keys(p.resources))p.resources[k]=Math.max(0,Math.min(999,p.resources[k]));
+ }
+}function updateUI(){if(!game){return;}const p=human(),active=currentPlayer();$('mapPill').textContent=game.world.code;$('turnText').textContent=active.kind==='human'?'나':active.name;$('woodVal').textContent=p.resources.wood;$('stoneVal').textContent=p.resources.stone;$('foodVal').textContent=p.resources.food;$('ironVal').textContent=p.resources.iron;$('goldVal').textContent=p.resources.gold;$('repVal').textContent=p.reputation;$('roundLabel').textContent=`ROUND ${game.round} / 60`;$('boardSubtitle').textContent=`${game.world.islands.length}개 섬 · ${game.players.length}개 국가 · ${game.world.code}`;$('phaseTag').textContent=active.kind==='human'?'내 차례':'상대 차례';$('endTurnBtn').disabled=!activeHumanTurn();['buildBtn','upgradeBtn','shipBtn','exploreBtn','marketBtn','diplomacyBtn','conflictBtn'].forEach(id=>$(id).disabled=!activeHumanTurn());renderSide();drawMap(game.world,game,false);renderLog();}
+function renderLog(){$('logList').innerHTML=game?.log?.length?game.log.slice(0,12).map(x=>`<div class="log-item"><time>R${x.round}</time><span>${escapeHtml(x.msg)}</span></div>`).join(''):'<div class="empty">아직 기록이 없습니다.</div>';}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderSide(){if(!game)return;const p=human();const tile=findTile(selectedTileId);const island=tile?findIsland(tile.islandId):null;const building=tile?buildingAt(tile.id):null;let html='';
+ html+=`<div class="selected-card"><div class="section-title">선택한 지역</div><h3>${island?escapeHtml(island.name):'바다'}</h3><p>${island?`${island.type==='main'?'주요 섬':island.type==='medium'?'중형 섬':'소형 섬'} · ${island.tileIds.length}타일 · ${island.ownerId?escapeHtml(game.players.find(x=>x.id===island.ownerId)?.name||'미상'):'미점령'}`:'지도를 클릭해 섬을 선택하세요.'}</p>${island?`<div class="resource-line">${Object.entries(island.deposits).map(([k,v])=>`<span class="resource-chip">${RES[k].icon} ${v}</span>`).join('')}${island.specialty?`<span class="resource-chip">${RES[island.specialty].icon} 특산품</span>`:'<span class="resource-chip">특산품 없음</span>'}</div>`:''}${tile?`<div class="stat-grid"><div class="mini-stat"><b>${TERRAIN[tile.terrain].name}</b><span>지형</span></div><div class="mini-stat"><b>${RES[tile.resource].icon} ${RES[tile.resource].name}</b><span>타일 자원</span></div></div>`:''}</div>`;
+ if(building){const owner=game.players.find(x=>x.id===building.ownerId);html+=`<div class="selected-card"><div class="section-title">시설 정보</div><h3>${BUILDINGS[building.type].icon} ${BUILDINGS[building.type].name} · Lv.${building.level}</h3><p>${BUILDINGS[building.type].desc}</p><span class="tag" style="margin-top:8px">${owner?.id===p.id?'내 시설':owner?.name+' 소유'}</span></div>`;}else if(tile&&island){html+=`<div class="selected-card"><div class="section-title">건설 위치</div><h3>빈 타일</h3><p>${island.ownerId===p.id?'이곳에 새 시설을 건설할 수 있습니다.':'내 섬 또는 정착 권한이 있는 섬에서 건설할 수 있습니다.'}</p></div>`;}
+ html+=`<div class="section-title">보유 자원 상세</div><div class="resource-line">${Object.entries(RES).map(([k,v])=>`<span class="resource-chip">${v.icon} ${p.resources[k]||0}</span>`).join('')}</div><div class="section-title" style="margin-top:14px">빠른 행동</div><div class="action-grid"><button class="action-btn" onclick="window.archBuildMenu()"><span class="aico">🏗️</span><strong>시설 건설</strong><small>섬의 빈 타일 선택</small></button><button class="action-btn" onclick="window.archUpgradeMode()"><span class="aico">⬆️</span><strong>시설 업그레이드</strong><small>내 건물을 선택</small></button><button class="action-btn" onclick="window.archShip()"><span class="aico">🚢</span><strong>배 건조</strong><small>항구가 필요해요</small></button><button class="action-btn" onclick="window.archExplore()"><span class="aico">🧭</span><strong>섬 탐험</strong><small>배를 보내세요</small></button></div>`;
+ html+=`<div class="section-title">국가 현황</div><div class="player-list">${game.players.map(x=>`<div class="player-row"><span class="player-name"><i class="player-swatch" style="background:${x.color}"></i>${escapeHtml(x.name)} ${x.kind==='human'?'(나)':'(AI)'}</span><span>⭐ ${x.reputation} · 🏝️ ${ownedIslands(x).length}</span></div>`).join('')}</div>`;
+ if(actionMode?.type==='build'){html+=`<div class="selected-card" style="margin-top:12px"><h3>건설 모드: ${BUILDINGS[actionMode.building].name}</h3><p>지도에서 내 섬의 빈 육지 타일을 선택하세요.</p><button class="small-btn" onclick="window.archCancelMode()">취소</button></div>`;}
+ if(actionMode?.type==='explore'){html+=`<div class="selected-card" style="margin-top:12px"><h3>탐험 모드</h3><p>배가 있는 섬을 출발해 다른 섬을 클릭하세요. 발견한 섬은 지도에 기록됩니다.</p><button class="small-btn" onclick="window.archCancelMode()">취소</button></div>`;}
+ if(actionMode?.type==='upgrade'){html+=`<div class="selected-card" style="margin-top:12px"><h3>업그레이드 모드</h3><p>내가 소유한 시설을 지도에서 선택하세요.</p><button class="small-btn" onclick="window.archCancelMode()">취소</button></div>`;}
+ if(actionMode?.type==='conflict'){html+=`<div class="selected-card" style="margin-top:12px"><h3>영향력 경쟁 모드</h3><p>내 선박이 도착한 상대의 비주요 섬을 선택해 경쟁을 시작하세요.</p><button class="small-btn" onclick="window.archCancelMode()">취소</button></div>`;}
+ html+=renderTreatyOverview(p);$('sideContent').innerHTML=html;
+}
+function setMode(mode){if(mode&&!activeHumanTurn())return;actionMode=mode;document.querySelectorAll('.bottom-actions .action-btn').forEach(b=>b.classList.remove('active'));if(mode){const map={build:'buildBtn',upgrade:'upgradeBtn',explore:'exploreBtn',conflict:'conflictBtn'};if(map[mode.type])$(map[mode.type]).classList.add('active');$('mapHint').textContent=mode.type==='build'?`${BUILDINGS[mode.building].name}: 건설할 타일을 선택하세요.`:mode.type==='explore'?'탐험할 섬을 선택하세요.':mode.type==='upgrade'?'업그레이드할 내 시설을 선택하세요.':'영향력 경쟁을 진행할 상대 섬을 선택하세요.';}else{$('mapHint').textContent='섬과 타일을 클릭해 정보를 확인하세요.';}renderSide();drawMap(game.world,game,false);}
+function canBuildOn(p,island,tile,type){if(buildingAt(tile.id))return false;if(island.ownerId!==p.id&&!(type==='village'&&island.ownerId===null&&p.ships.some(s=>s.islandId===island.id)))return false;if(type==='port'){return tile.terrain==='coast'||island.tileIds.some(id=>{const t=findTile(id);return t.id!==tile.id&&hexDist(t,tile)===1&&t.terrain==='coast';})||tile.terrain==='river';}if(type==='hydro'&&tile.terrain!=='river')return false;if(island.ownerId===p.id)return true;return type==='village'&&island.ownerId===null&&p.ships.some(s=>s.islandId===island.id);}
+function doBuild(type,tile){const p=currentPlayer(),island=findIsland(tile.islandId),def=BUILDINGS[type];if(!canBuildOn(p,island,tile,type)){toast('이 위치에는 건설할 수 없습니다.');return;}if(!canPay(p,def.cost)){toast('자원이 부족합니다.');return;}if(island.ownerId&&island.ownerId!==p.id){toast('다른 국가의 섬입니다.');return;}if(island.type==='main'&&type==='village'&&p.mainIslandId!==island.id){toast('주요 섬에는 시작 국가의 마을만 지을 수 있습니다.');return;}addCost(p,def.cost);p.buildings.push({id:'B'+p.id+'-'+Date.now(),type,level:1,tileId:tile.id,islandId:island.id});if(type==='village'&&island.ownerId===null){island.ownerId=p.id;if(!island.discoveredBy.includes(p.id))island.discoveredBy.push(p.id);p.reputation+=8;addLog(`${p.name}이(가) ${island.name}에 새 정착지를 세워 섬을 확보했습니다.`);}else{p.reputation+=def.rep;addLog(`${p.name}이(가) ${island.name}에 ${def.name}을(를) 건설했습니다.`);}completeAction(`${def.name} 건설 완료`);}
+function buildMenu(){if(!activeHumanTurn())return;const p=currentPlayer();let html=`<div class="modal-head"><div><div class="hero-kicker">BUILD & DEVELOP</div><h2>시설 건설</h2><div class="sub">건설할 시설을 선택한 뒤 지도에서 내 섬의 빈 타일을 눌러주세요.</div></div><button class="ghost" onclick="window.archCloseModal()">✕</button></div><div class="build-list">`;
+ for(const [k,b] of Object.entries(BUILDINGS)){const afford=canPay(p,b.cost);html+=`<div class="build-item"><div class="left"><span class="bi">${b.icon}</span><div><strong>${b.name}</strong><small>${b.desc}</small><div class="cost">필요 자원: ${costText(b.cost)}</div></div></div><button class="small-btn" ${afford?'':'disabled'} onclick="window.archChooseBuild('${k}')">선택</button></div>`;}
+ html+=`</div><div class="modal-actions"><button class="ghost" onclick="window.archCloseModal()">닫기</button></div>`;openModal(html);}
+function chooseBuild(type){closeModal();setMode({type:'build',building:type});toast(`${BUILDINGS[type].name}을 지을 타일을 선택하세요.`);}
+function upgradeTile(tile){const p=currentPlayer(),b=p.buildings.find(x=>x.tileId===tile.id);if(b){if(b.level>=5){toast('이미 최고 레벨입니다.');return;}const cost=upgradeCost(b);if(!canPay(p,cost)){toast('업그레이드 자원이 부족합니다.');return;}addCost(p,cost);b.level++;p.reputation+=2;addLog(`${p.name}의 ${BUILDINGS[b.type].name}이(가) Lv.${b.level}로 성장했습니다.`);completeAction(`${BUILDINGS[b.type].name} Lv.${b.level} 업그레이드`);return;}const ship=p.ships.find(x=>x.islandId===tile.islandId);if(ship){if(ship.level>=5){toast('선박이 이미 최고 레벨입니다.');return;}const cost={wood:ship.level*3,iron:ship.level*2,gold:ship.level*4};if(!canPay(p,cost)){toast('선박 업그레이드 자원이 부족합니다.');return;}addCost(p,cost);ship.level++;p.reputation+=2;addLog(`${p.name}의 선박이 Lv.${ship.level}로 강화되었습니다.`);completeAction(`선박 Lv.${ship.level} 업그레이드`);return;}toast('내 건물 또는 선박이 있는 섬을 선택하세요.');}
+function upgradeCost(b){const base=BUILDINGS[b.type].cost;const mult=b.level;const c={};for(const [k,v] of Object.entries(base))c[k]=Math.max(1,Math.ceil(v*mult*.65));c.gold=(c.gold||0)+b.level*2;return c;}
+function buildShip(){if(!activeHumanTurn())return;const p=currentPlayer();const ports=p.buildings.filter(b=>b.type==='port');if(!ports.length){toast('먼저 항구를 건설해야 합니다.');return;}if(!canPay(p,SHIP_COST)){toast('배 건조 자원이 부족합니다.');return;}addCost(p,SHIP_COST);const port=ports[0];const ship={id:'S'+p.id+'-'+Date.now(),ownerId:p.id,level:1,islandId:port.islandId,cargo:{},moves:0};p.ships.push(ship);p.reputation+=2;addLog(`${p.name}이(가) ${findIsland(port.islandId).name}에서 새 선박을 건조했습니다.`);completeAction('새 선박 건조 완료');}
+function exploreIsland(tile){
+ const p=currentPlayer(),island=findIsland(tile.islandId);if(!island){toast('바다 타일입니다.');return;}
+ const ship=getAvailableShip(p,island);
+ if(!ship){
+  const ready=p.ships.filter(s=>(s.moves||0)<1&&findIsland(s.islandId));
+  if(!p.ships.length)toast('이동할 수 있는 선박이 없습니다. 항구에서 배를 건조하세요.');
+  else if(!ready.length)toast('모든 선박이 이번 라운드의 항해를 마쳤습니다.');
+  else{
+   const gap=Math.min(...ready.map(s=>hexDist(findIsland(s.islandId).center,island.center)-shipRange(s)));
+   toast('항해 거리 밖입니다. 중간 섬을 거쳐 이동하거나 선박을 강화하세요. 필요 거리 여유 '+Math.max(1,gap)+'헥스.');
+  }
+  return;
+ }
+ const from=findIsland(ship.islandId),distance=hexDist(from.center,island.center);
+ ship.islandId=island.id;ship.moves=(ship.moves||0)+1;
+ if(!island.discoveredBy.includes(p.id)){
+  island.discoveredBy.push(p.id);p.reputation+=2;
+  addLog(p.name+'의 선박이 '+island.name+'을(를) 발견했습니다. 특산품: '+(island.specialty?RES[island.specialty].name:'없음')+'. 항해 거리 '+distance+'.');
+  toast(island.name+' 발견! '+(island.specialty?RES[island.specialty].name+' 특산품':'새로운 항로'));
+ }else addLog(p.name+'의 선박이 '+island.name+'(으)로 이동했습니다. 항해 거리 '+distance+'.');
+ completeAction('선박 이동 및 탐험 완료');
+}function attemptConflict(tile){
+ const p=currentPlayer(),island=findIsland(tile.islandId);
+ if(!island||!island.ownerId||island.ownerId===p.id){toast('상대 국가가 소유한 섬을 선택하세요.');return;}
+ if(island.type==='main'){toast('주요 섬은 보호되는 지역입니다.');return;}
+ const defender=game.players.find(x=>x.id===island.ownerId);
+ if(!defender){toast('섬의 소유 국가를 확인할 수 없습니다.');return;}
+ if(hasNonAggression(p,defender)){toast('유효한 '+(activeTreaty(p,defender,'alliance')?'동맹':'불가침 조약')+'이 있어 분쟁을 시작할 수 없습니다.');return;}
+ if(!p.ships.some(s=>s.islandId===island.id)){toast('먼저 선박을 해당 섬으로 이동시켜야 합니다.');return;}
+ const stats=conflictStats(p,island);if(!stats)return;
+ pendingConflictIslandId=island.id;const percent=Math.round(stats.chance*100);
+ openModal('<div class="modal-head"><div><div class="hero-kicker">ISLAND CONTEST</div><h2>🏝️ '+escapeHtml(island.name)+' 영향력 경쟁</h2><div class="sub">양측의 영향력과 예상 결과를 확인한 뒤 결정하세요. 주요 섬과 유효한 동맹·불가침 협정 대상은 보호됩니다.</div></div><button class="ghost" onclick="window.archCancelConflict()">✕</button></div><div class="stat-grid"><div class="mini-stat"><b>'+stats.attacker+'</b><span>내 영향력</span></div><div class="mini-stat"><b>'+stats.defender+'</b><span>'+escapeHtml(defender.name)+' 방어 영향력</span></div><div class="mini-stat"><b>'+percent+'%</b><span>예상 승리 확률</span></div><div class="mini-stat"><b>'+defender.buildings.filter(b=>b.islandId===island.id).length+'</b><span>상대 시설 수</span></div></div><div class="selected-card" style="margin-top:12px"><p>승리하면 섬과 기존 시설이 내 국가로 이전됩니다. 실패해도 선박은 사라지지 않고 본거지로 후퇴합니다.</p></div><div class="modal-actions"><button class="ghost" onclick="window.archCancelConflict()">취소</button><button class="primary" onclick="window.archResolveConflict()">경쟁 시작</button></div>');
+}function completeAction(message){if(!game||game.awaitingNext)return;game.awaitingNext=true;setMode(null);updateUI();autoSave();toast(message);checkVictory();if(!game.gameOver)setTimeout(advanceTurn,480);}
+function advanceTurn(){if(!game||game.gameOver)return;game.turnIndex++;if(game.turnIndex>=game.turnOrder.length){game.turnIndex=0;game.round++;for(const p of game.players)for(const s of p.ships)s.moves=0;if(game.round>60){endByScore();return;}}startTurn();}
+function endByScore(){const winner=[...game.players].sort((a,b)=>b.reputation-a.reputation)[0];finishGame(winner,`${game.round-1}라운드 종료 · 명성 점수 ${winner.reputation}점`);}
+function checkVictory(){const p=game.players.find(x=>x.reputation>=100);if(p)finishGame(p,'명성 100점 달성');}
+function finishGame(p,reason){game.gameOver=true;addLog(`${p.name}이(가) 군도의 패권을 차지했습니다! (${reason})`);updateUI();openModal(`<div class="hero-kicker">THE ARCHIPELAGO IS YOURS</div><h2>🏆 ${escapeHtml(p.name)} 승리!</h2><p class="sub">${escapeHtml(reason)} · 총 ${game.round}라운드 진행</p><div class="selected-card"><h3>최종 국가 기록</h3>${game.players.sort((a,b)=>b.reputation-a.reputation).map((x,i)=>`<div class="player-row"><span>${i+1}위 · ${escapeHtml(x.name)}</span><strong>⭐ ${x.reputation}</strong></div>`).join('')}</div><div class="modal-actions"><button class="primary" onclick="window.archCloseModal();window.archNewGame()">새로운 세계 시작</button></div>`);}
+function marketModal(){if(!activeHumanTurn())return;const p=currentPlayer();let html=`<div class="modal-head"><div><div class="hero-kicker">NEUTRAL EXCHANGE</div><h2>군도 중앙 시장</h2><div class="sub">시장 가격은 기본 가격과 수요, 활성 무역 협정·동맹에 따라 달라집니다. 한 번의 거래 행동으로 한 종류의 자원을 거래할 수 있습니다.</div></div><button class="ghost" onclick="window.archCloseModal()">✕</button></div><div class="field"><label>거래 자원</label><select id="tradeResource">${Object.entries(RES).map(([k,v])=>`<option value="${k}">${v.icon} ${v.name} · 현재 ${p.resources[k]||0} · 가격 ${Math.round(game.market[k]||v.base)}G</option>`).join('')}</select></div><div class="field"><label>거래 방식</label><select id="tradeSide"><option value="buy">구매</option><option value="sell">판매</option></select></div><div class="field"><label>수량</label><input id="tradeAmount" type="number" value="2" min="1" max="20" /></div><div class="selected-card"><p id="tradePreview">자원을 선택하면 예상 금액이 표시됩니다.</p></div><div class="modal-actions"><button class="ghost" onclick="window.archCloseModal()">취소</button><button class="primary" onclick="window.archExecuteTrade()">거래하기</button></div>`;openModal(html);['tradeResource','tradeSide','tradeAmount'].forEach(id=>$(id).addEventListener('change',updateTradePreview));updateTradePreview();}
+function updateTradePreview(){
+ if(!$('tradeResource'))return;
+ const p=currentPlayer(),k=$('tradeResource').value,side=$('tradeSide').value,amount=Math.max(1,Math.min(20,+$('tradeAmount').value||1));
+ const price=Math.round(game.market[k]||RES[k].base),rate=marketRate(p,side),total=Math.ceil(price*rate*amount);
+ const partners=tradePartnerCount(p),benefit=Math.min(20,partners*5);$('tradePreview').textContent=(side==='buy'?'구매':'판매')+' '+RES[k].name+' '+amount+'개 · '+total+' 금화 '+(side==='buy'?'지불':'획득')+' · 무역 협정 혜택 '+(partners?benefit+'%':'없음')+'.';
+}function executeTrade(){
+ const p=currentPlayer(),k=$('tradeResource').value,side=$('tradeSide').value,amount=Math.max(1,Math.min(20,+$('tradeAmount').value||1));
+ const price=Math.round(game.market[k]||RES[k].base),rate=marketRate(p,side),total=Math.ceil(price*rate*amount);
+ if(side==='buy'){
+  if(p.resources.gold<total){toast('금화가 부족합니다.');return;}
+  p.resources.gold-=total;p.resources[k]=(p.resources[k]||0)+amount;game.market[k]=Math.min(RES[k].base*1.8,(game.market[k]||RES[k].base)+amount*.18);
+ }else{
+  if((p.resources[k]||0)<amount){toast('판매할 자원이 부족합니다.');return;}
+  p.resources[k]-=amount;p.resources.gold+=total;game.market[k]=Math.max(RES[k].base*.55,(game.market[k]||RES[k].base)-amount*.12);
+ }
+ p.reputation+=1;p.tradeCount++;addLog(p.name+'이(가) 시장에서 '+RES[k].name+' '+amount+'개를 '+(side==='buy'?'구매':'판매')+'했습니다. 협정 적용 단가 '+Math.round(price*rate)+'G.');
+ closeModal();completeAction('시장 거래 완료');
+}function diplomacyModal(){
+ if(!activeHumanTurn())return;
+ const p=currentPlayer(),others=game.players.filter(x=>x.id!==p.id);
+ let html='<div class="modal-head"><div><div class="hero-kicker">DIPLOMACY</div><h2>외교 사절단</h2><div class="sub">국가 성향과 명성 차이에 따라 수락률이 달라집니다. 협정은 정해진 기간이 지나면 자동 종료됩니다.</div></div><button class="ghost" onclick="window.archCloseModal()">✕</button></div>';
+ html+='<div class="field"><label>외교 대상</label><select id="dipTarget">'+others.map(x=>'<option value="'+x.id+'">'+escapeHtml(x.name)+'</option>').join('')+'</select></div>';
+ html+='<div class="field"><label>제안 종류</label><select id="dipType"><option value="alliance">동맹 · 10라운드</option><option value="trade">무역 협정 · 8라운드</option><option value="peace">불가침 조약 · 6라운드</option></select></div>';
+ html+='<div class="selected-card"><p><b>동맹</b>: 상호 분쟁 금지 및 라운드마다 금화 +1. <b>무역 협정</b>: 시장 구매·판매 가격 보정. <b>불가침</b>: 해당 국가와의 영향력 경쟁 금지.</p></div>';
+ html+='<div class="modal-actions"><button class="ghost" onclick="window.archCloseModal()">취소</button><button class="primary" onclick="window.archSendDiplomacy()">제안 보내기</button></div>';openModal(html);
+}function sendDiplomacy(){
+ if(!activeHumanTurn())return;
+ const p=currentPlayer(),target=game.players.find(x=>x.id===$('dipTarget').value),type=$('dipType').value;
+ if(!target){toast('외교 대상을 찾을 수 없습니다.');return;}
+ if(activeTreaty(p,target,type)){toast('이미 유효한 '+treatyLabel(type)+'이 있습니다.');return;}
+ const base=type==='alliance'?.48:type==='trade'?.62:.60;
+ const styles={trade:{alliance:.03,trade:.18,peace:.07},expand:{alliance:.02,trade:-.05,peace:-.10},economy:{alliance:.04,trade:.14,peace:.08}};
+ const bias=(styles[target.style]||{})[type]||0;
+ const reputationBias=Math.max(-.08,Math.min(.08,(p.reputation-target.reputation)*.002));
+ const relationBonus=p.relations[target.id]&&p.relations[target.id]!=='neutral'?.04:0;
+ const chance=Math.max(.12,Math.min(.88,base+bias+reputationBias+relationBonus)),accepted=Math.random()<chance;
+ if(accepted){
+  addTreaty(p.id,target.id,type);p.relations[target.id]=type;target.relations[p.id]=type;
+  p.reputation+=type==='alliance'?3:2;
+  addLog(target.name+'이(가) '+treatyLabel(type)+' 제안을 수락했습니다. '+treatyDuration(type)+'라운드 동안 유지됩니다.');
+  toast(target.name+'이(가) 제안을 수락했습니다!');
+ }else{
+  addLog(target.name+'이(가) '+treatyLabel(type)+' 제안을 거절했습니다. (예상 수락률 '+Math.round(chance*100)+'%)');
+  toast('제안이 거절되었습니다. 국가 성향과 명성 차이를 고려해 보세요.');
+ }
+ closeModal();completeAction('외교 협상 완료');
+}function cancelConflict(){pendingConflictIslandId=null;closeModal();}
+function resolveConflict(){
+ if(!activeHumanTurn())return;
+ const island=findIsland(pendingConflictIslandId);pendingConflictIslandId=null;closeModal();const p=currentPlayer();
+ if(!island||!island.ownerId||island.ownerId===p.id||island.type==='main'){toast('경쟁 대상이 더 이상 유효하지 않습니다.');return;}
+ const defender=game.players.find(x=>x.id===island.ownerId);
+ if(!defender||hasNonAggression(p,defender)||!p.ships.some(s=>s.islandId===island.id)){toast('외교 관계 또는 선박 상태가 변경되어 경쟁을 진행할 수 없습니다.');return;}
+ const stats=conflictStats(p,island),won=Math.random()<stats.chance;
+ if(won){
+  island.ownerId=p.id;
+  const captured=defender.buildings.filter(b=>b.islandId===island.id);
+  defender.buildings=defender.buildings.filter(b=>b.islandId!==island.id);p.buildings.push(...captured);
+  if(!captured.length){const free=island.tileIds.map(id=>findTile(id)).find(t=>!buildingAt(t.id));if(free)p.buildings.push({id:'B'+p.id+'-'+Date.now(),type:'village',level:1,tileId:free.id,islandId:island.id});}
+  defender.reputation=Math.max(0,defender.reputation-4);p.reputation+=6;
+  addLog(p.name+'이(가) '+island.name+' 영향력 경쟁에서 승리했습니다. 섬과 기존 시설이 소유 국가와 함께 이전되었습니다.');
+  toast('승리! 섬과 시설이 내 국가에 편입되었습니다.');
+ }else{
+  const ship=p.ships.filter(s=>s.islandId===island.id).sort((a,b)=>(a.level||1)-(b.level||1))[0];
+  if(ship){ship.islandId=p.mainIslandId;ship.moves=1;}
+  p.reputation=Math.max(0,p.reputation-1);
+  addLog(p.name+'이(가) '+island.name+' 영향력 경쟁에서 밀려 선박이 본거지로 후퇴했습니다.');
+  toast('경쟁에서 밀렸습니다. 선박은 본거지로 안전하게 후퇴했습니다.');
+ }
+ actionMode=null;completeAction('영향력 경쟁 결과 처리 완료');
+}
+function openModal(html){$('modalContent').innerHTML=html;$('modalOverlay').classList.remove('hidden');}function closeModal(){$('modalOverlay').classList.add('hidden');}function helpModal(){openModal(`<div class="modal-head"><div><div class="hero-kicker">CAPTAIN'S FIELD GUIDE</div><h2>군도 운영 안내</h2></div><button class="ghost" onclick="window.archCloseModal()">닫기 ✕</button></div><div class="selected-card"><h3>1. 섬을 선택하고 정착하세요</h3><p>지도에서 타일을 누르면 섬의 지형과 자원을 확인할 수 있습니다. 시작 섬에는 마을이 있고, 빈 타일에 추가 시설을 건설할 수 있습니다.</p></div><div class="selected-card"><h3>2. 한 턴에 행동은 한 번</h3><p>건설, 업그레이드, 선박 건조, 탐험, 시장 거래, 외교, 분쟁 중 한 가지를 실행하면 자동으로 다음 국가의 차례로 넘어갑니다. 매 라운드 시작에는 모든 국가가 생산합니다.</p></div><div class="selected-card"><h3>3. 바다를 개척하고 특산품을 확보하세요</h3><p>항구를 건설하고 배를 만든 다음 탐험 모드에서 섬을 선택하세요. 특산품이 있는 소형·중형 섬을 확보하면 경제가 빠르게 성장합니다.</p></div><div class="selected-card"><h3>4. 승리 조건</h3><p>명성 100점을 먼저 달성하거나 60라운드가 끝났을 때 가장 높은 명성을 보유하면 승리합니다. 시설을 건설하고, 섬을 발견하고, 외교와 거래로 명성을 쌓으세요.</p></div><p class="sub">모바일: 지도는 한 손가락으로 탭해 선택하고 드래그해 이동합니다. 확대·축소는 지도 위 버튼을 사용하세요. 게임은 이 브라우저 기기에 자동 저장됩니다.</p>`);} 
+
+function newGame(){game=null;actionMode=null;selectedTileId=null;viewZoom=1;viewPan={x:0,y:0};['buildBtn','upgradeBtn','shipBtn','exploreBtn','marketBtn','diplomacyBtn','conflictBtn','endTurnBtn'].forEach(id=>$(id).disabled=true);setup.mapId=Math.floor(Math.random()*100)+1;setupWorld();$('setupOverlay').classList.remove('hidden');$('turnText').textContent='시작 전';['woodVal','stoneVal','foodVal','ironVal','goldVal','repVal'].forEach(id=>$(id).textContent='—');$('sideContent').innerHTML='<div class="selected-card"><h3>새로운 군도를 기다리는 중</h3><p>월드맵을 선택하고 시작 섬을 정해보세요.</p></div>';drawMap(setup.world,null,true);}
+function saveGame(){if(!game){toast('저장할 게임이 없습니다.');return;}try{const raw=JSON.stringify(game);localStorage.setItem('archipelago-save-v1',raw);localStorage.setItem('archipelago-autosave-v1',raw);toast('게임을 이 기기에 저장했습니다.');}catch(e){toast('이 브라우저에서는 저장할 수 없습니다.');}}
+function loadGame(){const raw=localStorage.getItem('archipelago-save-v1')||localStorage.getItem('archipelago-autosave-v1');if(!raw){toast('저장된 게임이 없습니다.');return;}try{const loaded=JSON.parse(raw);if(!loaded.world||!loaded.players||!loaded.turnOrder)throw new Error('invalid');game=loaded;if(!Array.isArray(game.treaties))game.treaties=[];for(const player of game.players){player.relations=player.relations||{};player.ships=player.ships||[];player.buildings=player.buildings||[];}const resumePending=!!game.awaitingNext;game.awaitingNext=false;actionMode=null;selectedTileId=Object.values(game.world.tiles)[0]?.id; $('setupOverlay').classList.add('hidden');updateUI();toast('저장된 게임을 불러왔습니다.');if(!game.gameOver&&resumePending)setTimeout(advanceTurn,400);else if(!game.gameOver&&currentPlayer().kind==='ai')setTimeout(runAI,700);}catch(e){toast('저장 데이터를 읽지 못했습니다.');}}
+function chooseAIAction(p){
+ const options=[],islands=ownedIslands(p),freeTile=island=>island.tileIds.map(id=>findTile(id)).find(t=>t&&!buildingAt(t.id));
+ const offer=(score,label,run)=>options.push({score:score+Math.random()*.35,label,run});
+ const style=p.style||'balanced',expandBoost=style==='expand'?9:0,economyBoost=style==='economy'?7:0,tradeBoost=style==='trade'?8:0;
+ for(const ship of p.ships){
+  const current=findIsland(ship.islandId);
+  if(current&&current.type!=='main'&&!current.ownerId){const tile=freeTile(current);if(tile&&canPay(p,BUILDINGS.village.cost))offer(88+expandBoost,'새 섬 정착',()=>doBuildAI('village',tile));}
+  if((ship.moves||0)>=1)continue;
+  for(const target of game.world.islands){
+   if(target.type==='main'||target.ownerId===p.id||target.id===ship.islandId)continue;
+   if(game.players.some(other=>other.id!==p.id&&other.ships.some(os=>os.islandId===target.id)))continue;
+   const from=findIsland(ship.islandId);if(!from)continue;
+   const distance=hexDist(from.center,target.center);if(distance>shipRange(ship))continue;
+   const value=target.specialty?Math.min(5,(RES[target.specialty]?.base||5)/3):0;
+   offer(48+expandBoost+value-distance*.7,'항로 탐험',()=>{
+    ship.islandId=target.id;ship.moves=1;
+    if(!target.discoveredBy.includes(p.id)){target.discoveredBy.push(p.id);p.reputation+=2;}
+    addLog(p.name+'이(가) '+target.name+' 항로를 탐험했습니다.');
+   });
+  }
+ }
+ const hasPort=p.buildings.some(b=>b.type==='port');
+ if(!hasPort&&canPay(p,BUILDINGS.port.cost)){
+  for(const island of islands){const tile=island.tileIds.map(id=>findTile(id)).find(t=>t&&!buildingAt(t.id)&&(t.terrain==='coast'||t.terrain==='river'));if(tile){offer(72,'항구 건설',()=>doBuildAI('port',tile));break;}}
+ }
+ if(hasPort&&p.ships.length<2&&canPay(p,SHIP_COST))offer(55+expandBoost,'선박 건조',()=>{
+  const port=p.buildings.find(b=>b.type==='port');if(!port)return;
+  addCost(p,SHIP_COST);p.ships.push({id:'S'+p.id+'-'+Date.now(),ownerId:p.id,level:1,islandId:port.islandId,cargo:{},moves:0});
+  p.reputation+=2;addLog(p.name+'이(가) 새 선박을 건조했습니다.');
+ });
+ const farmCount=p.buildings.filter(b=>b.type==='farm').length;
+ if((p.resources.food<12||farmCount===0)&&farmCount<3&&canPay(p,BUILDINGS.farm.cost)){
+  for(const island of islands){const tile=freeTile(island);if(tile){offer((p.resources.food<6?68:44)+economyBoost,'식량 생산 확충',()=>doBuildAI('farm',tile));break;}}
+ }
+ const hasPower=p.buildings.some(b=>b.type==='hydro'||b.type==='thermal');
+ if(!hasPower&&canPay(p,BUILDINGS.hydro.cost)){
+  outer:for(const island of islands)for(const id of island.tileIds){const tile=findTile(id);if(tile?.terrain==='river'&&!buildingAt(tile.id)){offer(35+economyBoost,'수력 발전 설비',()=>doBuildAI('hydro',tile));break outer;}}
+ }
+ const factoryCount=p.buildings.filter(b=>b.type==='factory').length;
+ if(hasPower&&factoryCount<2&&canPay(p,BUILDINGS.factory.cost)){
+  for(const island of islands){const tile=freeTile(island);if(tile){offer(31+economyBoost,'산업 시설 건설',()=>doBuildAI('factory',tile));break;}}
+ }
+ for(const b of p.buildings){
+  if(b.level>=5)continue;const cost=upgradeCost(b);if(canPay(p,cost))offer(24+economyBoost+(b.type==='factory'?4:0),'시설 업그레이드',()=>{addCost(p,cost);b.level++;p.reputation+=2;addLog(p.name+'이(가) '+BUILDINGS[b.type].name+'을(를) Lv.'+b.level+'로 강화했습니다.');});
+ }
+ for(const ship of p.ships){
+  if((ship.level||1)>=5)continue;const cost={wood:ship.level*3,iron:ship.level*2,gold:ship.level*4};
+  if(canPay(p,cost))offer(27+expandBoost,'선박 항해 성능 개선',()=>{addCost(p,cost);ship.level++;p.reputation+=2;addLog(p.name+'의 선박이 Lv.'+ship.level+'로 강화되었습니다.');});
+ }
+ if(p.resources.gold<12){
+  const surplus=Object.keys(RES).filter(k=>!SPECIALS.includes(k)&&k!=='gold'&&(p.resources[k]||0)>10).sort((a,b)=>(p.resources[b]||0)-(p.resources[a]||0))[0];
+  if(surplus)offer(20+tradeBoost,'잉여 자원 거래',()=>{const amount=Math.min(5,p.resources[surplus]-6);p.resources[surplus]-=amount;p.resources.gold+=amount*Math.round(game.market[surplus]*.78);addLog(p.name+'이(가) 잉여 '+RES[surplus].name+'을(를) 거래했습니다.');});
+ }
+ options.sort((a,b)=>b.score-a.score);return options[0]||null;
+}
+function runAI(){
+ if(!game||game.gameOver||currentPlayer().kind!=='ai')return;
+ const p=currentPlayer(),choice=chooseAIAction(p);
+ if(choice){addLog(p.name+'의 전략 판단 · '+choice.label);choice.run();}
+ else addLog(p.name+'이(가) 이번 차례에는 자원을 보존하고 다음 라운드를 준비합니다.');
+ updateUI();checkVictory();if(!game.gameOver)setTimeout(advanceTurn,650);
+}function doBuildAI(type,tile){const p=currentPlayer();if(!canPay(p,BUILDINGS[type].cost))return;const island=findIsland(tile.islandId);addCost(p,BUILDINGS[type].cost);p.buildings.push({id:'B'+p.id+'-'+Date.now(),type,level:1,tileId:tile.id,islandId:tile.islandId});if(type==='village'&&island.ownerId===null){island.ownerId=p.id;if(!island.discoveredBy.includes(p.id))island.discoveredBy.push(p.id);p.reputation+=8;}else{p.reputation+=BUILDINGS[type].rep;}addLog(`${p.name}이(가) ${island.name}에 ${BUILDINGS[type].name}을(를) 건설했습니다.`);}
+function handleTileClick(tile){if(!game)return;if(!activeHumanTurn()){return;}selectedTileId=tile.id;const island=findIsland(tile.islandId);if(actionMode?.type==='build'){doBuild(actionMode.building,tile);return;}if(actionMode?.type==='upgrade'){const b=buildingAt(tile.id),hasShip=currentPlayer().ships.some(s=>s.islandId===tile.islandId);if((!b||b.ownerId!==currentPlayer().id)&&!hasShip){toast('내 시설 또는 선박이 있는 섬을 선택하세요.');renderSide();return;}upgradeTile(tile);return;}if(actionMode?.type==='explore'){exploreIsland(tile);return;}if(actionMode?.type==='conflict'){attemptConflict(tile);return;}renderSide();drawMap(game.world,game,false);}
+function drawMap(world,g,preview){
+ if(!canvas||!ctx||!world)return;
+ const rect=canvas.getBoundingClientRect(),dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+ const w=Math.max(320,rect.width),h=Math.max(280,rect.height);
+ canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const size=Math.min((w-42)/20,(h-34)/17)*viewZoom,origin={x:w/2+viewPan.x,y:h/2+viewPan.y};
+ const sea=ctx.createRadialGradient(w*.48,h*.43,8,w*.5,h*.5,Math.max(w,h)*.78);sea.addColorStop(0,'#1a6075');sea.addColorStop(.48,'#10435d');sea.addColorStop(1,'#06263d');ctx.fillStyle=sea;ctx.fillRect(0,0,w,h);
+ for(let i=0;i<24;i++){const yy=(i/24)*h+5;ctx.beginPath();ctx.moveTo(0,yy);ctx.bezierCurveTo(w*.25,yy-7,w*.62,yy+8,w,yy-3);ctx.strokeStyle=`rgba(140,218,218,${.025+(i%4)*.012})`;ctx.lineWidth=1;ctx.stroke();}
+ const pixel=t=>({x:origin.x+size*Math.sqrt(3)*(t.q+t.r/2),y:origin.y+size*1.5*t.r});
+ function hex(x,y,s){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30),px=x+s*Math.cos(a),py=y+s*Math.sin(a);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();}
+ function terrainArt(t,x,y,s,dim){ctx.save();ctx.globalAlpha=dim?.42:.88;const k=Math.max(7,s*.33);ctx.lineCap='round';ctx.lineJoin='round';
+  if(t.terrain==='forest'){
+   for(const [dx,dy,sc] of [[-.28,.08,.72],[.12,-.16,.9],[.34,.18,.62]]){const tx=x+dx*s,ty=y+dy*s,r=k*sc;ctx.fillStyle='#153f36';ctx.beginPath();ctx.arc(tx,ty+r*.1,r*.62,0,Math.PI*2);ctx.fill();ctx.fillStyle='#34765a';ctx.beginPath();ctx.moveTo(tx,ty-r);ctx.lineTo(tx-r*.7,ty+r*.45);ctx.lineTo(tx+r*.7,ty+r*.45);ctx.closePath();ctx.fill();ctx.fillStyle='#8dc08a';ctx.beginPath();ctx.arc(tx-r*.16,ty-r*.18,r*.14,0,Math.PI*2);ctx.fill();}
+  }else if(t.terrain==='mountain'){
+   ctx.fillStyle='#536a6a';ctx.strokeStyle='#d8e0cf';ctx.lineWidth=Math.max(1,s*.055);for(const [dx,dy,sc] of [[-.2,.1,1],[.23,.12,.72]]){const tx=x+dx*s,ty=y+dy*s;ctx.beginPath();ctx.moveTo(tx-k*sc,ty+k*.55);ctx.lineTo(tx,ty-k*sc);ctx.lineTo(tx+k*sc,ty+k*.55);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#f0e8d0';ctx.beginPath();ctx.moveTo(tx,ty-k*sc);ctx.lineTo(tx-k*.28*sc,ty-k*.18*sc);ctx.lineTo(tx+k*.18*sc,ty-k*.2*sc);ctx.closePath();ctx.fill();ctx.fillStyle='#536a6a';}
+  }else if(t.terrain==='hill'){
+   ctx.strokeStyle='#e5d2a1';ctx.lineWidth=Math.max(1,s*.07);for(let j=0;j<2;j++){ctx.beginPath();ctx.ellipse(x+(j-.5)*s*.28,y+j*s*.13,k*.85,k*.42,-.2,Math.PI,Math.PI*2);ctx.stroke();}
+  }else if(t.terrain==='river'){
+   ctx.strokeStyle='#c0e5dc';ctx.lineWidth=Math.max(1.5,s*.12);ctx.beginPath();ctx.moveTo(x-s*.5,y+s*.2);ctx.bezierCurveTo(x-s*.15,y-s*.42,x+s*.08,y+s*.44,x+s*.5,y-s*.2);ctx.stroke();ctx.strokeStyle='#4a9da0';ctx.lineWidth=Math.max(1,s*.055);ctx.stroke();
+  }else if(t.terrain==='coast'){
+   ctx.strokeStyle='#f1e3b5';ctx.lineWidth=Math.max(1,s*.06);for(let j=0;j<2;j++){ctx.beginPath();ctx.arc(x+(j-.5)*s*.3,y+s*.12,k*.42,Math.PI*1.05,Math.PI*1.9);ctx.stroke();}
+  }else{
+   ctx.strokeStyle='#d6e0a3';ctx.lineWidth=Math.max(1,s*.045);for(let j=0;j<3;j++){const gx=x+(j-1)*s*.22;ctx.beginPath();ctx.moveTo(gx,y+s*.22);ctx.lineTo(gx-s*.08,y-s*.03);ctx.moveTo(gx,y+s*.22);ctx.lineTo(gx+s*.07,y-s*.04);ctx.stroke();}
+  }
+  ctx.restore();
+ }
+ const tileValues=Object.values(world.tiles).sort((a,b)=>a.r-b.r||a.q-b.q);
+ for(const t of tileValues){
+  const pt=pixel(t),isl=world.islands.find(i=>i.id===t.islandId),owner=isl?.ownerId,player=g?.players.find(p=>p.id===owner);
+  const discovered=!g||!owner||isl.discoveredBy.includes('P0')||isl.type==='main';let fill=TERRAIN[t.terrain].color;if(!discovered)fill='#597775';else if(t.terrain==='coast')fill='#d7c48e';if(player)fill=blend(fill,player.color,.2);
+  ctx.save();ctx.shadowColor='#020e17aa';ctx.shadowBlur=Math.max(2,size*.2);ctx.shadowOffsetY=Math.max(1,size*.08);hex(pt.x,pt.y,size*.96);ctx.fillStyle=fill;ctx.fill();ctx.restore();
+  hex(pt.x,pt.y,size*.96);ctx.strokeStyle=player?blend(player.color,'#f7e7bd',.34):'#315f68';ctx.lineWidth=player?Math.max(1.2,size*.065):1.05;ctx.stroke();
+  ctx.save();hex(pt.x,pt.y,size*.87);ctx.clip();const sheen=ctx.createLinearGradient(pt.x-size,pt.y-size,pt.x+size,pt.y+size);sheen.addColorStop(0,'#ffffff24');sheen.addColorStop(.55,'#ffffff00');sheen.addColorStop(1,'#00131a18');ctx.fillStyle=sheen;ctx.fillRect(pt.x-size,pt.y-size,size*2,size*2);terrainArt(t,pt.x,pt.y,size,!!g&&!discovered);ctx.restore();
+  if(player){ctx.save();hex(pt.x,pt.y,size*.97);ctx.strokeStyle=player.color+'cc';ctx.lineWidth=Math.max(1.5,size*.09);ctx.stroke();ctx.restore();}
+  const b=g?buildingAt(t.id):null;if(b){const own=g.players.find(p=>p.id===b.ownerId);ctx.save();ctx.shadowColor='#001018';ctx.shadowBlur=5;ctx.fillStyle='#071b29eF';ctx.beginPath();ctx.arc(pt.x,pt.y,size*.43,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle=own?.color||'#e8d5a0';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#fff';ctx.font=`${Math.max(12,size*.78)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(BUILDINGS[b.type].icon,pt.x,pt.y-1);ctx.fillStyle=own?.color||'#fff';ctx.font=`900 ${Math.max(8,size*.29)}px system-ui`;ctx.fillText(''+b.level,pt.x+size*.36,pt.y-size*.34);ctx.restore();}
+  if(g&&t.id===selectedTileId){ctx.save();hex(pt.x,pt.y,size*1.04);ctx.shadowColor='#ffe3a0';ctx.shadowBlur=13;ctx.strokeStyle='#fff0bc';ctx.lineWidth=Math.max(2,size*.12);ctx.stroke();ctx.restore();}
+ }
+ for(const isl of world.islands){const c=pixel({q:isl.center.q,r:isl.center.r}),owner=g?.players.find(p=>p.id===isl.ownerId),seen=!g||isl.type==='main'||isl.discoveredBy.includes('P0')||owner?.id==='P0';
+  if(viewZoom>.78){ctx.textAlign='center';ctx.font=`800 ${Math.max(8,Math.min(11,size*.38))}px system-ui`;ctx.lineWidth=3;ctx.strokeStyle='#061724d9';ctx.strokeText(isl.name,c.x,c.y+size*1.55);ctx.fillStyle=seen?'#f4f5e7':'#bdcfca';ctx.fillText(isl.name,c.x,c.y+size*1.55);}
+  if(owner){ctx.save();ctx.beginPath();ctx.arc(c.x,c.y-size*1.18,size*.25,0,Math.PI*2);ctx.fillStyle=owner.color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();}else if(isl.type!=='main'&&seen){ctx.beginPath();ctx.arc(c.x,c.y-size*1.18,size*.16,0,Math.PI*2);ctx.fillStyle='#7cd2b9';ctx.fill();ctx.strokeStyle='#d9f4df';ctx.lineWidth=1;ctx.stroke();}
+ }
+ if(g){for(const p of g.players){for(const ship of p.ships){const isl=findIsland(ship.islandId);if(!isl)continue;const c=pixel({q:isl.center.q,r:isl.center.r}),offset=(p.id==='P0'?-1:p.id==='P1'?1:(p.id==='P2'?.45:-.45))*size*.32,sx=c.x+offset,sy=c.y-size*.66;
+   ctx.save();ctx.translate(sx,sy);ctx.fillStyle='#092334';ctx.strokeStyle=p.color;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-size*.42,-size*.02);ctx.lineTo(size*.38,-size*.02);ctx.lineTo(size*.22,size*.22);ctx.lineTo(-size*.23,size*.22);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(0,-size*.06);ctx.lineTo(0,-size*.55);ctx.strokeStyle='#f5e7c2';ctx.lineWidth=1.4;ctx.stroke();ctx.fillStyle=p.color;ctx.beginPath();ctx.moveTo(size*.03,-size*.5);ctx.lineTo(size*.31,-size*.32);ctx.lineTo(size*.03,-size*.23);ctx.closePath();ctx.fill();ctx.restore();
+  }}}
+ }
+function blend(hex1,hex2,amount){const a=hexToRgb(hex1),b=hexToRgb(hex2);if(!a||!b)return hex1;return '#'+[0,1,2].map(i=>Math.round(a[i]*(1-amount)+b[i]*amount).toString(16).padStart(2,'0')).join('');}function hexToRgb(h){const s=h.replace('#','');if(s.length!==6)return null;return [parseInt(s.slice(0,2),16),parseInt(s.slice(2,4),16),parseInt(s.slice(4,6),16)];}
+function canvasClick(e){const rect=canvas.getBoundingClientRect();const mx=e.clientX-rect.left,my=e.clientY-rect.top;const size=Math.min((rect.width-42)/20,(rect.height-34)/17)*viewZoom;let nearest=null,dist=Infinity;for(const t of Object.values(game?.world?.tiles||setup.world.tiles)){const x=rect.width/2+viewPan.x+size*Math.sqrt(3)*(t.q+t.r/2),y=rect.height/2+viewPan.y+size*1.5*t.r;const d=Math.hypot(x-mx,y-my);if(d<dist){dist=d;nearest=t;}}if(nearest&&dist<size*.95){if(game)handleTileClick(nearest);}}
+canvas.addEventListener('wheel',e=>{e.preventDefault();viewZoom=Math.max(.72,Math.min(1.55,viewZoom+(e.deltaY<0?.08:-.08)));drawMap(game?game.world:setup.world,game,false);},{passive:false});
+canvas.addEventListener('pointerdown',e=>{pointerState={id:e.pointerId,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,moved:false};try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(!pointerState||pointerState.id!==e.pointerId)return;const dx=e.clientX-pointerState.px,dy=e.clientY-pointerState.py;if(Math.abs(e.clientX-pointerState.x)+Math.abs(e.clientY-pointerState.y)>7)pointerState.moved=true;if(pointerState.moved){viewPan.x+=dx;viewPan.y+=dy;drawMap(game?game.world:setup.world,game,false);}pointerState.px=e.clientX;pointerState.py=e.clientY;});
+function finishMapPointer(e){if(!pointerState||pointerState.id!==e.pointerId)return;const state=pointerState;pointerState=null;if(!state.moved)canvasClick(e);try{if(canvas.hasPointerCapture?.(e.pointerId))canvas.releasePointerCapture(e.pointerId);}catch(_){}}
+canvas.addEventListener('pointerup',finishMapPointer);canvas.addEventListener('pointercancel',()=>{pointerState=null;});$('zoomIn').addEventListener('click',()=>{viewZoom=Math.min(1.55,viewZoom+.12);drawMap(game?game.world:setup.world,game,false);});$('zoomOut').addEventListener('click',()=>{viewZoom=Math.max(.72,viewZoom-.12);drawMap(game?game.world:setup.world,game,false);});$('zoomReset').addEventListener('click',()=>{viewZoom=1;viewPan={x:0,y:0};drawMap(game?game.world:setup.world,game,false);});window.addEventListener('resize',()=>{if(game)drawMap(game.world,game,false);else if(setup.world)drawMap(setup.world,null,true);});
+// Buttons and public callbacks used by inline game panels.
+document.querySelectorAll('[data-count]').forEach(b=>b.addEventListener('click',()=>{setup.count=+b.dataset.count;document.querySelectorAll('[data-count]').forEach(x=>x.classList.toggle('active',x===b));setupWorld();}));
+$('helpBtn').addEventListener('click',helpModal);$('rerollMap').addEventListener('click',()=>{let next=Math.floor(Math.random()*100)+1;if(next===setup.mapId)next=next%100+1;setup.mapId=next;setupWorld();});$('startGameBtn').addEventListener('click',createGame);
+$('buildBtn').addEventListener('click',buildMenu);$('upgradeBtn').addEventListener('click',()=>setMode({type:'upgrade'}));$('shipBtn').addEventListener('click',buildShip);$('exploreBtn').addEventListener('click',()=>{if(!currentPlayer().ships.length){toast('먼저 항구를 건설하고 배를 만드세요.');return;}setMode({type:'explore'});});$('marketBtn').addEventListener('click',marketModal);$('diplomacyBtn').addEventListener('click',diplomacyModal);$('conflictBtn').addEventListener('click',()=>setMode({type:'conflict'}));$('endTurnBtn').addEventListener('click',()=>{if(!activeHumanTurn())return;addLog('플레이어가 차례를 마쳤습니다.');advanceTurn();});$('saveBtn').addEventListener('click',saveGame);$('loadBtn').addEventListener('click',loadGame);$('newBtn').addEventListener('click',newGame);
+window.archBuildMenu=buildMenu;window.archChooseBuild=chooseBuild;window.archUpgradeMode=()=>setMode({type:'upgrade'});window.archShip=buildShip;window.archExplore=()=>{if(!currentPlayer()?.ships.length){toast('먼저 항구와 선박이 필요합니다.');return;}setMode({type:'explore'});};window.archCancelMode=()=>setMode(null);window.archCloseModal=closeModal;window.archExecuteTrade=executeTrade;window.archSendDiplomacy=sendDiplomacy;window.archResolveConflict=resolveConflict;window.archCancelConflict=cancelConflict;window.archNewGame=newGame;
+$('modalOverlay').addEventListener('click',e=>{if(e.target===$('modalOverlay'))closeModal();});
+setupWorld();
+window.addEventListener('error',e=>{try{toast('게임 실행 중 오류가 발생했습니다. 새로고침 후 다시 시도해 주세요.');}catch(_){}});
+})();
+</script>
+<script>
+// Installable/offline mode is enabled when this folder is hosted over HTTPS (for example, GitHub Pages or Cloudflare Pages).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
