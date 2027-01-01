@@ -6,7 +6,7 @@ const PACKAGED_ITEM = /^pack([123])_/;
 const FORBIDDEN_SALES_KINDS = new Set(["machine","equipment","armor","ammo","tool"]);
 const finiteInt = value => Number.isSafeInteger(Number(value)) ? Number(value) : null;
 
-export function classifyPhysicalSale({ destination, itemID, itemKind = "raw", quantity, unitPrice } = {}) {
+export function classifyPhysicalSale({ destination, itemID, itemKind = "raw", quantity, unitPrice, bayStage = null } = {}) {
   const id = String(itemID || "");
   const qty = finiteInt(quantity);
   const price = finiteInt(unitPrice);
@@ -22,6 +22,7 @@ export function classifyPhysicalSale({ destination, itemID, itemKind = "raw", qu
   }
   if (destination === "harbor") {
     if (!match || itemKind !== "packaged") return { ok: false, reason: "HARBOR_REQUIRES_PACKAGED_ITEM" };
+    if (bayStage !== null && Number(bayStage) !== Number(match[1])) return { ok: false, reason: "WRONG_PACKAGE_BAY" };
     return { ok: true, destination, itemID: id, quantity: qty, unitPrice: price, revenue: qty * price, packageStage: Number(match[1]) };
   }
   return { ok: false, reason: "UNKNOWN_DESTINATION" };
