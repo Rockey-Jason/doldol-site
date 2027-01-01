@@ -161,6 +161,8 @@ try {
   assert.equal(await timeoutPage.locator("#new-game-button").isDisabled(), false,
     "A stalled cloud session lookup must not disable starting a local first game");
   await timeoutPage.locator("#new-game-button").click({ noWaitAfter: true });
+  await timeoutPage.waitForTimeout(300);
+  console.log("DORONIUM_STALLED_SESSION_START_STATE", JSON.stringify(await timeoutPage.evaluate(() => ({storyHidden:document.querySelector("#story-intro")?.hidden,menuHidden:document.querySelector("#main-menu")?.hidden,modalVisible:document.querySelector("#modal-overlay")?.classList.contains("show"),newGameDisabled:document.querySelector("#new-game-button")?.disabled,storySeen:localStorage.getItem("doronium_factory_infinite_industry_v1_story_seen_v1"),saveKeys:Object.keys(localStorage).filter(key=>key.includes("doronium_factory")),cloudState:document.querySelector("#cloud-status")?.textContent||null,storyTitle:document.querySelector("#story-scene-title")?.textContent||null}))));
   await timeoutPage.locator("#story-intro").waitFor({ state: "visible", timeout: 10000 });
   await timeoutContext.close();
 
