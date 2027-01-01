@@ -6,7 +6,8 @@ Status values: CONFIRMED / NEEDS REPRODUCTION / DOCUMENTED GAP / SPEC CONFLICT /
 
 | ID | Severity | Type | Area | Finding / reproduction | Required resolution | Status |
 |---|---|---|---|---|---|---|
-| DF-PHYS-001 | P1 | Confirmed defect | Rapier cargo timing | A 250ms frame delta is 15× 60Hz steps, but baseline accumulator is capped at eight steps before stepping; seven steps (~116.7ms) are silently discarded. | Retain bounded backlog, preserve eight-step/frame budget, expose overload dropped-time telemetry, add regression tests. | FIXED-TEST-PENDING |
+| DF-PHYS-001 | P2 | Confirmed API edge case | Rapier cargo timing | A direct 250ms engine delta is 15× 60Hz steps, but baseline accumulator was capped at eight steps; seven steps (~116.7ms) were discarded. Current animationFrame clamps input to 80ms, so this direct reproduction is not reachable through the ordinary main-loop path. | Retain bounded backlog, preserve eight-step/frame budget, expose overload dropped-time telemetry, add regression tests. | FIXED-TEST-PENDING |
+| DF-SALES-001 | P1 | Confirmed defect | Physical sales intake | The ground-level intake helper used `Math.abs(y) <= height`, so a crate below the ground plane could be accepted when its negative Y magnitude remained within the intake height. | Require `0 <= y <= intakeHeight`; add a negative-Y regression case. | FIXED-TEST-PENDING |
 | DF-OWN-001 | P1 | Documented gap | Global item ownership | Current docs state full ownership/provenance across inventory, machines, belts, warehouses, packaging, pallets and shipments is incomplete. | Single authoritative owner ledger, atomic transfer, conservation invariant, rollback and fault-injection/property tests. | DOCUMENTED GAP |
 | DF-LOG-001 | P1 | Documented gap | Logistics | Sorter/splitter/merger, loop/deadlock, backpressure and large-network routing policies incomplete. | Deterministic graph routing and bounded queue policies; cyclic occupancy and recovery tests. | DOCUMENTED GAP |
 | DF-PWR-001 | P1 | Documented gap | Power | Full NetworkID/port topology, transmission loss and deterministic graph behavior incomplete. | Explicit network graph, port compatibility, battery and loss accounting tests. | DOCUMENTED GAP |
@@ -28,7 +29,9 @@ Status values: CONFIRMED / NEEDS REPRODUCTION / DOCUMENTED GAP / SPEC CONFLICT /
 
 ## Current first fix
 
-DF-PHYS-001 is addressed in the working branch with bounded backlog retention and dropped-time diagnostics. It remains FIXED-TEST-PENDING until the exact branch commit passes the Doronium Factory validation workflow and the relevant Rapier regression tests.
+DF-PHYS-001 is addressed in the working branch with bounded backlog retention and dropped-time diagnostics. Its API-level regression tests passed the static/unit validation job; the full browser regression remains required. The ordinary animation loop's 80ms delta clamp means it is recorded as defensive hardening, not an observed production-frame failure.
+
+DF-SALES-001 is corrected in the working branch by rejecting negative-Y cargo at the ground-level sales intake. It remains FIXED-TEST-PENDING until the exact branch commit passes focused tests and the full browser regression.
 
 ## Closure rule
 

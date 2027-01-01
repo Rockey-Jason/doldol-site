@@ -30,6 +30,7 @@ export function isInsideSalesIntake(body, position, radius = PHYSICAL_SALES_INTA
   const x = Number(body.x), y = Number(body.y), z = Number(body.z);
   const targetX = Number(position.x), targetZ = Number(position.z);
   if (![x, y, z, targetX, targetZ].every(Number.isFinite)) return false;
-  if (Math.abs(y) > PHYSICAL_SALES_INTAKE_HEIGHT) return false;
+  // The sales intake is above the factory ground plane; below-ground crates must never be accepted.
+  if (y < 0 || y > PHYSICAL_SALES_INTAKE_HEIGHT) return false;
   return Math.hypot(x - targetX, z - targetZ) <= Math.max(1, Number(radius) || PHYSICAL_SALES_INTAKE_RADIUS);
 }

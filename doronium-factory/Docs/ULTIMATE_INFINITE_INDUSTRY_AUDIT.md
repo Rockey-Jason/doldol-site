@@ -32,6 +32,7 @@ Verified:
 - PR #166 (physical parcel-style sales) remains open on a branch that is 77 commits ahead and 2 behind main. Main already contains a separately integrated physical-sales commit. Do not merge the stale PR blindly; compare behavior and patches first to avoid duplicate or conflicting implementations.
 - PR #165 (cloud-startup recovery) is closed and its integration commit is present in main.
 - PR #149 (logistics transactions, canonical manifest, power/fluid branches and Blender LOD) is open and substantially divergent from main (58 commits ahead, 78 behind at audit). Treat as an evidence source, not a merge candidate; cherry-pick or reimplement only after file-level review and tests.
+- Other relevant legacy factory PRs are also highly divergent: #128 (295 ahead / 101 behind), #117 (162 / 118), #106 (45 / 127), #100 (12 / 132), #56 (16 / 278), #54 (139 / 337), #50 (18 / 426), and older #11/#10/#9 branches are hundreds of commits behind. Their code must be mined selectively; never merge whole branches into current main.
 - PR #153 and #154 are open visual pipeline work. Their physical-device/GPU acceptance remains distinct from CI.
 - Older factory PRs also remain open. They must be classified as superseded, partially integrated, or still valuable before any merge.
 
@@ -97,12 +98,20 @@ A gate advances only with exact-commit evidence. CI/browser emulation is not phy
 ### DF-PHYS-001 — Rapier frame-stall time is discarded too aggressively
 - Severity: P1 (physics correctness and perceived cargo quality).
 - File: `rapier-cargo-runtime.js`.
-- Baseline behavior: the accumulator is capped at `RAPIER_CARGO_STEP * RAPIER_MAX_SUBSTEPS` before the frame processes its maximum eight 60Hz steps.
-- Reproduction: one 250ms frame delta represents 15 fixed physics steps. The old cap retained only eight steps, silently discarding the remaining seven steps (about 116.7ms).
-- Impact: after a short render/main-thread stall, cargo physics can fall behind game time. On weak hardware this can appear as slow or inconsistent crate motion and undermine physical handling.
-- Planned/implemented correction: retain up to 0.5 seconds of bounded physics debt; keep the per-frame eight-step CPU budget; process retained debt over following frames; expose any time discarded after the bounded backlog saturates in runtime diagnostics.
+- Baseline behavior: the accumulator was capped at `RAPIER_CARGO_STEP * RAPIER_MAX_SUBSTEPS` before the frame processed its maximum eight 60Hz steps.
+- API-level reproduction: one direct 250ms engine delta represents 15 fixed physics steps. The old cap retained only eight steps and discarded about 116.7ms.
+- Production call-path qualification: the current `animationFrame()` clamps `rawFrameMs` to 80ms before calling `advanceCargoPhysics()`, so the direct 250ms reproduction is not reachable through the ordinary current animation-frame path. This is defensive API hardening, not proof of an observed live-player slowdown.
+- Correction: retain up to 0.5 seconds of bounded physics debt; keep the per-frame eight-step CPU budget; process retained debt over following frames; expose any time discarded after the bounded backlog saturates in runtime diagnostics.
 - Regression tests: a 250ms stall must process eight steps, retain seven, then consume those seven on a zero-delta follow-up; sustained overload must keep backlog bounded and report discarded time.
 - Rollback: revert only the accumulator/diagnostic change; no save schema or persistent game data changes.
+
+### DF-SALES-001 — Below-ground cargo could satisfy the sales-intake vertical test
+- Severity: P1 (sale correctness / physical-world integrity).
+- File: `physical-sales-runtime.js`.
+- Baseline defect: the intake helper used `Math.abs(y) <= height`, which accepted negative Y values even though the sales intake is on the ground plane. A crate below the floor but still within the absolute vertical threshold could be classified as inside the intake.
+- Correction: require `0 <= y <= PHYSICAL_SALES_INTAKE_HEIGHT` and add a negative-Y regression case.
+- Save compatibility: no schema or persisted state changes.
+- Status: FIXED-TEST-PENDING until the exact branch validation and browser regression complete.
 
 ## 7. Bug register discipline
 

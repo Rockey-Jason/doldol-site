@@ -45,5 +45,6 @@ test("intake trigger only accepts uncarried ground cargo within its 3D zone", ()
   assert.equal(isInsideSalesIntake({ x: 100, y: 10, z: 200 }, position), true);
   assert.equal(isInsideSalesIntake({ x: 100 + PHYSICAL_SALES_INTAKE_RADIUS + 1, y: 10, z: 200 }, position), false);
   assert.equal(isInsideSalesIntake({ x: 100, y: 29, z: 200 }, position), false);
+  assert.equal(isInsideSalesIntake({ x: 100, y: -1, z: 200 }, position), false, "below-ground cargo cannot enter a ground-level sales intake");
   assert.equal(isInsideSalesIntake({ x: 100, y: 10, z: 200, carried: true }, position), false);
 });
