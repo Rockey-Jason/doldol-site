@@ -22,6 +22,7 @@ import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwn
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
+import { settlePhysicalSale } from "./physical-sales-runtime.js?v=1";
 import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
@@ -587,7 +588,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,mainCampaignVersion:2,firstEnchantedIngredientCollected:false,mainCampaignCompleted:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),pallets:[],blueprints:[],selectedBlueprintID:null,money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:Object.fromEntries(Object.values(INDUSTRIAL_OUTDOOR_SITES).map(({x,z})=>[x+","+z,true])),research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,mainCampaignVersion:2,firstEnchantedIngredientCollected:false,mainCampaignCompleted:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),pallets:[],blueprints:[],selectedBlueprintID:null,money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},physicalSalesLedger:[],buildings:[],nodes:world.nodes,sites:world.sites,seen:Object.fromEntries(Object.values(INDUSTRIAL_OUTDOOR_SITES).map(({x,z})=>[x+","+z,true])),research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -596,6 +597,7 @@ let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={n
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
 const adventureKeys=new Set();
+const inventoryCargoCreationInFlight=new Set();
 let mobileMoveVector={x:0,y:0},mobileMapMoveCooldown=0;
 let mineHeld=false,mineCooldown=0,lookPointer=null,adventureHudClock=0,adventureTarget=null;
 function resetMobileJoystick(){
@@ -1864,7 +1866,8 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
  const fromOwner="MACHINE_OUTPUT:"+uid;
- if(!canRecordCustodyTransfer(S.runtime,{itemID:payload.id,quantity:payload.qty,fromOwner,toOwner:"GROUND_DROP"}))return false;
+ const predictedCrateID="CR-"+ensureCargoPhysicsState(S.runtime).nextBodyId;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:payload.id,quantity:payload.qty,fromOwner,toOwner:"CRATE:"+predictedCrateID}))return false;
  const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
  let dx=playerX-buildingX,dz=playerZ-buildingZ,length=Math.hypot(dx,dz);
  if(length<1){dx=-Math.sin(playerMotion.yaw);dz=-Math.cos(playerMotion.yaw);length=1}
@@ -1875,8 +1878,9 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
   toast(created.reason==="BODY_LIMIT"?"동시에 운반할 수 있는 화물 상자 수는 48개입니다. 기존 상자를 창고로 옮기세요.":"출력물을 화물 상자로 전환하지 못했습니다.","warn");
   return false;
  }
- if(!recordCustody(payload.id,payload.qty,fromOwner,"CRATE:"+created.id,"OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs||[])){
-  removeCargoCrate(S.runtime,created.id);if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
+ const crateID=created.body?.id;
+ if(!crateID||crateID!==predictedCrateID||!recordCustody(payload.id,payload.qty,fromOwner,"CRATE:"+crateID,"OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs||[])){
+  if(crateID)removeCargoCrate(S.runtime,crateID);if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
  }
  clearCompletionBuffer(building);building.status="IDLE";
  log("실물 화물 상자 생성 · "+(RESOURCE[payload.id]?.name||payload.id)+" × "+fmt(payload.qty));
@@ -1891,7 +1895,7 @@ function syncCargoActionControls(){
  const body=id?physics.bodies.find(row=>row.id===id):null;
  const visible=!!body&&gameSessionStarted&&adventureMode()&&S.player.layer!=="mine";
  root.hidden=!visible;
- if(status)status.textContent=body?(RESOURCE[body.itemID]?.name||body.itemID)+" × "+fmt(body.quantity):"화물 운반 중";
+ if(status)status.textContent=body?(RESOURCE[body.itemID]?.name||CATALOG_ITEMS[body.itemID]?.name||body.itemID)+" × "+fmt(body.quantity)+" · 판매소/항구에 넣기":"화물 운반 중";
  for(const [buttonID,label] of [["cargo-drop-button","화물 상자 내려놓기"],["cargo-throw-button","화물 상자 던지기"],["cargo-rotate-button","화물 상자 90도 회전"]]){
   const button=$(buttonID);if(!button)continue;
   button.disabled=!visible;
