@@ -129,3 +129,16 @@ G1 does **not** claim that all 12 feature areas are complete, that actual player
 ## 8. Rollback
 
 G1 adds a machine-readable design contract, a test, and documentation/workflow references only. It does not change the game runtime or persistent data. Rollback consists of reverting the G1 contract/test/docs/workflow commit(s); no user save migration or production database rollback is needed.
+
+
+## 9. G1 closure evidence
+
+- Status: **VALIDATED** (contract and traceability gate only).
+- Exact implementation commit tested: `33fed8c74c92de42a197f93f0c33fdbc4f222088`.
+- GitHub Actions run: [53155123931](https://github.com/Rockey-Jason/doldol-site/actions/runs/53155123931).
+- `validate-web-game`: completed — success.
+- `browser-regression`: completed — success (WebGL, interaction, and virtual-time regression workflow).
+- Closure record commit: `26d3d47c57b201f612a6f73957e3b0cc6dfd7f50` (records the successful exact-commit evidence in the machine-readable contract).
+- The evidence-only closure record is followed by a fresh exact-head workflow run; its result is recorded separately and is required to confirm this final documentation commit.
+
+This closes G1's requirements/architecture/save-safety foundation. It does not close G2–G11, certify physical-device/low-end hardware performance, or claim production deployment. All feature-area statuses remain partial where end-to-end acceptance is still outstanding.
