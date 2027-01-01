@@ -2997,7 +2997,7 @@ function openHarborSales(){
   const prefix="pack"+stage+"_";
   const rows=Object.entries(CATALOG_ITEMS).filter(([id])=>id.startsWith(prefix)).map(([id,item])=>{
    const qty=availableItemCount(S,id),price=Math.max(1,Math.floor(Number(item.price)||0));
-   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
+   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><b>직접 투입</b></div>';
   }).join("");
   return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
  }).join("");
@@ -3110,8 +3110,6 @@ function wireControls(){
   $("modal-card").addEventListener("click",event=>{
    const shop=event.target.closest("[data-shop-buy]");
    if(shop){if(buyShopItem(shop.dataset.shopBuy))openSalesShop();return}
-   const harbor=event.target.closest("[data-harbor-sell]");
-   if(harbor){sellHarborProduct(harbor.dataset.harborSell);openHarborSales();return}
    const floorSelect=event.target.closest("[data-industrial-floor-select]");
    if(floorSelect){
     const next=Math.max(0,Math.floor(Number(floorSelect.dataset.industrialFloorSelect)||0));
@@ -3141,7 +3139,7 @@ function wireControls(){
   const focus=event.target.closest("[data-focus-factory-building]");
   if(focus)focusFactoryBuilding(focus.dataset.focusFactoryBuilding);
  });
- $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
+ $("sell-button").onclick=sellItems;
  $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
  $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
  $("catalog-search")?.addEventListener("input",renderCatalog);
