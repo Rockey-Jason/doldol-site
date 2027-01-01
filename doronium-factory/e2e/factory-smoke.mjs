@@ -160,7 +160,7 @@ try {
   await timeoutPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
   assert.equal(await timeoutPage.locator("#new-game-button").isDisabled(), false,
     "A stalled cloud session lookup must not disable starting a local first game");
-  await timeoutPage.locator("#new-game-button").click();
+  await timeoutPage.locator("#new-game-button").click({ noWaitAfter: true });
   await timeoutPage.locator("#story-intro").waitFor({ state: "visible", timeout: 10000 });
   await timeoutContext.close();
 
