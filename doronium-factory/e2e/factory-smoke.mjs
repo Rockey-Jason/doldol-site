@@ -71,6 +71,8 @@ try {
     "The first story page must show its matching 2D illustration");
   const storyArt = await menuPage.locator("#story-scene-art").evaluate(el => getComputedStyle(el).backgroundImage);
   assert.ok(storyArt.includes("storyboard.svg"), "The story scene must render the bundled 2D art sprite");
+  assert.equal(await menuPage.locator("#story-scene-art .story-cinematic-canvas").count(), 0,
+    "First-game entry must show the bundled storyboard immediately and defer heavyweight 3D cinematic startup until the player explicitly starts the story");
   assert.equal(await menuPage.locator("#story-skip-button").isVisible(), true,
     "A first-time player must be able to skip the story");
   await menuPage.locator("#story-skip-button").click();
