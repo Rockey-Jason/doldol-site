@@ -2033,10 +2033,6 @@ function settleCargoAtDestination(destination,bayStage=null,bodyId=null,quiet=fa
  const itemKind=item.kind||"raw",unitPrice=Math.max(0,Math.floor(Number(item.price)||0));
  const ownerFrom=body.carried?"CARRIED:"+body.id:"CRATE:"+body.id;
  const ownerTo=destination==="salesShop"?"MARKET_SOLD":"HARBOR_SOLD";
- if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:ownerFrom,toOwner:ownerTo})){
-  if(!quiet)toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");
-  return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
- }
  const saleData={
   saleID:"PHYSICAL-SALE:"+body.id,destination,itemID:body.itemID,itemKind,
   quantity:body.quantity,unitPrice,bayStage,tick:S.tick,
@@ -2053,6 +2049,10 @@ function settleCargoAtDestination(destination,bayStage=null,bodyId=null,quiet=fa
  const eligibility=classifyPhysicalSale(saleData);
  if(!eligibility.ok){if(!quiet)toast(messages[eligibility.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");return eligibility}
  if(Array.isArray(S.physicalSalesLedger)&&S.physicalSalesLedger.some(row=>row?.saleID===saleData.saleID))return {ok:false,reason:"DUPLICATE_SALE"};
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:ownerFrom,toOwner:ownerTo})){
+  if(!quiet)toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");
+  return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
+ }
  const stateBefore=structuredClone(S);
  const result=settlePhysicalSale(S,saleData);
  if(!result.ok){
