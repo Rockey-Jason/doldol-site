@@ -4676,6 +4676,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const rawSale=rawPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"RAW_PICKUP_FAILED"};
     const rawResult={created:!!rawCrate?.ok,picked:rawPicked,sold:!!rawSale.ok,moneyDelta:S.money-moneyBeforeRaw,
      expectedRevenue:rawPrice*5,inventory:itemCount("ironOre"),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
+     receiptCount:S.physicalSalesLedger?.length||0,statsSold:S.stats.sold,
      custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
     const packagedID=Object.keys(CATALOG_ITEMS).find(id=>/^pack1_/.test(id));
     if(!packagedID)throw new Error("No first-stage packaged product is registered");
@@ -4696,6 +4697,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const harborResult={created:!!packedCrate?.ok,picked:packedPicked,wrongDestinationRejected:!wrongDestination.ok&&wrongDestination.reason==="PACKAGED_ITEMS_REQUIRE_HARBOR",
      wrongBayRejected:!wrongBay.ok&&wrongBay.reason==="WRONG_PACKAGE_BAY",crateRetained:retainedAfterWrongBay,sold:!!harborSale.ok,moneyDelta:S.money-moneyBeforePacked,
      expectedRevenue:packedPrice*3,inventory:itemCount(packagedID),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
+     receiptCount:S.physicalSalesLedger?.length||0,statsSold:S.stats.sold,
      custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
     return {raw:rawResult,harbor:harborResult,packagedID};
    }finally{
