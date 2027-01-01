@@ -494,7 +494,9 @@ function resetGameForNewCampaign(){
  playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
  camera.x=S.player.x;camera.y=S.player.y;camera.zoom=1;
  restorePlayerToSafePosition();revealAround();markSceneDirty();markDirty();
- renderAll();setViewMode(S.player.viewMode);updateMainMenu();
+ // Do not synchronously render every panel and the full 3D world from the title-button click.
+ // The animation loop will rebuild the scene; visible HUD/panels are rendered on session/panel entry.
+ world3d.setViewMode?.(S.player.viewMode);world3d.center?.(S.player.x,S.player.y);
  if(hasViewedStory())startGameSession({preservePause:false});
  else showStoryIntro("new");
 }
