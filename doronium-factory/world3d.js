@@ -891,7 +891,7 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,0,42,-2,26,3,2,gold);
           // Visible physical intake tray: players carry crates to this counter and insert them.
           const intake=mat(0x45cdb0,.34,.32,0x155d50),tray=mat(0x183b48,.48,.5);
-          makeBox(g,0,2,27,30,3,14,tray);
+          makeBox(g,0,.5,27,30,1,14,tray);
           makeBox(g,0,4,34,24,1.2,2,gold);
           for(const x of [-13,13])makeBox(g,x,7,28,2,10,2,intake);
           makeBox(g,0,5,28,18,1,9,mat(0x102a36,.18,.78));
@@ -905,7 +905,7 @@ export function createWorld3D(canvas, getState) {
           // Three distinct physical receiving lanes correspond to package tiers 1–3.
           const tier1=mat(0x5bb7a1,.32,.4,0x174b40),tier2=mat(0x4f9fca,.32,.4,0x163e5d),tier3=mat(0xd6ad5e,.32,.4,0x70501b);
           for(const [stage,x,color] of [[1,-18,tier1],[2,0,tier2],[3,18,tier3]]){
-            const bay=makeBox(g,x,4,25,15,1.2,13,color);bay.userData.targetKind={kind:"harbor",packageStage:stage};
+            const bay=makeBox(g,x,.5,25,15,1,13,color);bay.userData.targetKind={kind:"harbor",packageStage:stage};
             makeBox(g,x-7,6,25,1.2,3,14,crane);makeBox(g,x+7,6,25,1.2,3,14,crane);
             makeBox(g,x,5,31,12,1,1.2,mat(0xe8f1f2,.3,.35));
           }
