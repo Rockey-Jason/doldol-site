@@ -166,21 +166,6 @@ try {
   assert.deepEqual(pressureResult.before, pressureResult.after,
     "Severe frame pressure must not modify the active device visual profile");
   assert.equal(pressureResult.after.adaptiveVisualDegrade, false);
-  const beforePressure = await desktop.evaluate(() => window.__doroniumFactoryTest.performanceAudit());
-  assert.ok(beforePressure?.visualProfile, "The WebGL renderer must expose its immutable initial visual profile");
-  assert.equal(beforePressure.visualProfile.tier, beforePressure.initialTier,
-    "The displayed visual profile must match the device's initial graphics profile");
-  assert.equal(beforePressure.visualProfile.adaptiveVisualDegrade, false,
-    "Runtime load pressure must not be permitted to lower render quality");
-  assert.ok(beforePressure.sharedMaterialCacheCount > 0, "Machine standard materials must be shared by material key");
-  assert.ok(beforePressure.sharedTorusCacheCount > 0, "Repeated ring geometries must use a shared cache");
-  assert.ok(beforePressure.pipeGeometryShared, "Machine pipe segments must share their cylinder geometry");
-  assert.equal(beforePressure.animationFrustumCulling, true, "Off-screen animation calculations must be culled by the camera frustum");
-  const pressureResult = await desktop.evaluate(() => window.__doroniumFactoryTest.performancePressureTest(55, 80));
-  assert.ok(pressureResult, "The pressure regression must execute");
-  assert.deepEqual(pressureResult.before, pressureResult.after,
-    "The active device visual profile must remain identical while the performance governor observes severe stalls");
-  assert.equal(pressureResult.after.adaptiveVisualDegrade, false);
   const initialSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().player);
   assert.equal(initialSpawn.yaw, 0, "A new game must face into the production hall instead of looking out through the gate");
   const initialCameraPose = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
