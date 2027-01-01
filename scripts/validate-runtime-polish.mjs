@@ -47,7 +47,7 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   "The game directory must expose the Doronium Factory profile and a real entry link.");
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
   factoryIndex.includes('href="./factory.css?v=44"') &&
-  factoryIndex.includes('src="./factory.js?v=146"'),
+  factoryIndex.includes('src="./factory.js?v=147"'),
   "The title-menu canvas host and its versioned runtime assets must be present.");
 assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
   factoryTitleScene.includes("new THREE.WebGLRenderer") &&
