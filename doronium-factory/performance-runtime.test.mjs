@@ -52,10 +52,12 @@ test("weak CPU, memory, GPU and data-saver signals lower the initial profile", (
   assert.ok(profile.reasons.length >= 3);
 });
 
-test("sustained poor frame time downgrades quality in controlled steps", () => {
+test("sustained poor frame time updates diagnostics without changing the initial visual profile", () => {
   const profile = analyzeDeviceProfile({viewportWidth: 1920, cpuCores: 12, memoryGB: 16});
   const governor = createAdaptivePerformanceGovernor(profile);
   assert.equal(governor.snapshot().tier, "high");
+  const lockedVisualProfile = PERFORMANCE_TIERS.find(tier => tier.id === governor.snapshot().initialTier);
+  const visualSignature = JSON.stringify(lockedVisualProfile);
   feedWindow(governor, 34);
   assert.equal(governor.snapshot().tier, "high", "One ordinary bad window should not cause a flicker downgrade");
   feedWindow(governor, 34);
@@ -64,6 +66,9 @@ test("sustained poor frame time downgrades quality in controlled steps", () => {
   feedWindow(governor, 33);
   assert.equal(governor.snapshot().tier, "performance");
   assert.equal(governor.snapshot().totalDowngrades, 2);
+  assert.equal(governor.snapshot().initialTier, "high");
+  assert.equal(JSON.stringify(lockedVisualProfile), visualSignature,
+    "The immutable initial render profile must remain unchanged while diagnostic tiers move");
 });
 
 test("GPU-limited rendered FPS is detected even when the browser animation loop stays smooth", () => {

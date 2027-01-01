@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=48";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=49";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=3";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
@@ -2952,7 +2952,7 @@ function updatePerformanceSettingsUI(){
  set("performance-frame-latency",worstP95>0?worstP95.toFixed(1)+" ms":"측정 중");
  set("performance-simulation-cost",Number(stats.lastSimulationCostMs||0).toFixed(1)+" ms");
  set("performance-draw-calls",Number(stats.drawCalls||0).toLocaleString("ko-KR"));
- const stateLabel=stats.state==="부하 감지"?"부하 감지 · 품질 자동 조절":stats.state==="안정"?"안정":"성능 상태 관찰 중";
+ const stateLabel=stats.state==="부하 감지"?"부하 감지 · 화면 품질 유지":stats.state==="안정"?"안정":"성능 상태 관찰 중";
  set("performance-state",stateLabel);
  const status=$("performance-state");if(status)status.className="performance-state "+(stats.state==="부하 감지"?"warning":stats.state==="안정"?"stable":"");
 }
@@ -3496,6 +3496,8 @@ if(E2E_MODE){
   },
   snapshot:()=>structuredClone(S),
   musicStatus:()=>factoryMusic.getState(),
+  performanceAudit:()=>world3d.getPerformanceStatus?.()||null,
+  performancePressureTest:(frameMs,samples)=>world3d.simulatePerformancePressureForTest?.(frameMs,samples)||null,
   backend:world3d.backend,
   cargoAudit:()=>validateCargoPhysicsState(S.runtime),
   rapierStatus:()=>cargoPhysicsStatus(),

@@ -125,7 +125,7 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
     const measuredFrameMs = Math.min(250, frameMs);
     renderFrameWindow.push(measuredFrameMs);
     renderWindowDuration += measuredFrameMs;
-    if (renderFrameWindow.length > 240) renderFrameWindow.shift();
+    if (renderFrameWindow.length > 240) renderWindowDuration -= renderFrameWindow.shift();
   }
 
   function pushFrame(frameMs) {
@@ -133,7 +133,7 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
     const measuredFrameMs = Math.min(250, frameMs);
     frameWindow.push(measuredFrameMs);
     windowDuration += measuredFrameMs;
-    if (frameWindow.length > 240) frameWindow.shift();
+    if (frameWindow.length > 240) windowDuration -= frameWindow.shift();
     if (windowDuration < windowDurationMs || frameWindow.length < 12) return null;
 
     const sampleCount = frameWindow.length;
@@ -159,7 +159,7 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
         totalDowngrades++;
         changed = true;
         badWindows = 0;
-        lastChangeReason = "프레임 지연이 지속되어 그래픽 부하를 낮췄습니다.";
+        lastChangeReason = "프레임 지연이 지속됩니다. 현재 그래픽 프로필은 유지합니다.";
       }
     } else if (comfortablyStable && tierIndex > maximumTierIndex) {
       goodWindows++;
@@ -169,7 +169,7 @@ export function createAdaptivePerformanceGovernor(profile = analyzeDeviceProfile
         totalRecoveries++;
         changed = true;
         goodWindows = 0;
-        lastChangeReason = "프레임 여유가 충분해 그래픽 품질을 한 단계 복구했습니다.";
+        lastChangeReason = "프레임 여유가 회복되었습니다. 현재 그래픽 프로필을 유지합니다.";
       }
     } else {
       badWindows = Math.max(0, badWindows - 1);

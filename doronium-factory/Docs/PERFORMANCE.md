@@ -1,37 +1,41 @@
-# Performance and stability targets
+# Doronium Factory performance and visual-quality contract
 
-## Current safeguards
+## Visual quality stays fixed after device initialization
 
-The game uses a 0.1-second fixed simulation step with a separate rendering loop. The adaptive device governor profiles viewport class, CPU core count, reported memory, device pixel ratio, save-data preference and available WebGL capability hints. It then monitors raw requestAnimationFrame frame intervals and render FPS, and adjusts pixel ratio, render cadence, shadow maps, camera distance and decorative animation frequency. Simulation ticks remain deterministic and are never dropped. Existing safeguards also include indexed building lookups, bounded visual cargo models, terrain chunk culling/instancing and Playwright browser scenarios.
+The renderer chooses the same startup profile that it already uses for the detected device. That profile is then locked for the current session:
+- Runtime FPS pressure no longer lowers pixel ratio, shadow state, render interval, animation stride/range, fog density or camera far plane.
+- The current UI, scene assets, geometry detail and camera framing remain unchanged.
+- The governor continues measuring frame time and can update diagnostics, but it cannot apply a lower visual tier after startup.
+- WebGL antialiasing retains the existing initial device decision. This change does not force additional MSAA cost onto weaker GPUs.
+- The 2D compatibility renderer likewise does not dynamically lower its pixel ratio after startup.
 
-## Targets are not measurements
+## CPU, GPU and allocation work reductions
 
-- 60 FPS PC and 60/30 FPS mobile are goals, not measured release guarantees.
-- The 36,000-tick virtual scenario is not a wall-clock 60-minute soak.
-- Chromium mobile emulation is not a physical phone/tablet test.
-- A small starter world is not representative of a large automated factory.
+- Repeated machine standard materials are interned in a shared cache; the factory lamp material that has a unique animated emissive intensity uses a distinct clone.
+- Machine pipe segments use one unit cylinder geometry scaled and rotated per segment instead of allocating one cylinder vertex buffer per pipe.
+- Repeated torus/ring models reuse shared geometries.
+- Machine animation calculations use the active camera's view frustum. Off-screen machine groups remain in the scene and keep the same far plane; only their CPU animation updates are skipped. Bounds are built once at machine creation with a conservative expansion.
+- Wild Dori animation updates use a dedicated set rather than scanning every node group.
+- Sleeping, non-carried physical crates avoid redundant transforms while their physics bodies remain asleep.
+- Ground-drop model reconciliation runs at a bounded simulation cadence rather than on each rendered frame.
+- Material and geometry disposal paths protect shared resources from accidental disposal during scene rebuilds.
 
-## Required device and workload matrix
+## Deterministic simulation and gameplay
 
-Before release, identify actual devices by model, CPU/GPU, RAM, OS/browser and screen resolution. Test:
-1. Small early-game save.
-2. Medium factory with several power, conveyor and fluid networks.
-3. Large factory near the building limit with full production, storage and delivery.
-4. Dense mine/terrain view with resource instances and camera movement.
-5. Reload of a large multi-slot save, then extended play with repeated open/close of panels and network overlays.
+The fixed simulation step, machine operations, item custody, belt logistics, save/load and production logic are not deliberately shortened to hide a slow frame. The performance governor remains available for telemetry, not runtime visual downgrades.
 
-Capture:
-- Frame-time p50/p95/p99 and sustained frame rate. The in-game governor currently uses rolling RAF p50/p95 and actual rendered FPS to make reversible tier changes.
-- Main-thread long tasks, simulation tick duration and catch-up backlog.
-- Heap/RSS trend, GPU memory where available, object/geometry/material counts and cleanup after scene transitions.
-- Page load/first interactive time and save/load latency.
-- Power/thermal throttling during a wall-clock 60-minute session.
-- Mobile touch latency, orientation/safe-area layout and background/resume behavior.
+## Required real-hardware benchmark matrix
 
-## Budgets and gating
+These are targets, not verified guarantees. Measure exact CPU/GPU/RAM, operating system, browser, screen resolution and power/thermal state:
+1. Starter factory.
+2. Mid-size power/conveyor/fluid networks.
+3. Dense factory near its building limit with active production, storage and dispatch.
+4. Full camera distance through factory grounds and mine.
+5. Dense physical-cargo scene, repeated cargo interactions, and repeated build/remove cycles.
+6. Large save load followed by at least 60 minutes of play to measure thermal throttling and memory growth.
 
-Set final numerical budgets only after the target device tiers are approved. Every optimization must be backed by a repeatable before/after profile and must not change deterministic simulation results or item/resource conservation. Do not hide slow simulation by dropping ticks. If the device cannot keep up, use an explicit, tested load-shedding or pause/recovery policy.
+Record frame-time p50/p95/p99, sustained FPS, main-thread long tasks, simulation-step cost, browser heap, GPU-process memory where available, renderer geometry/material/texture counts, save/load latency and input latency.
 
-## Current verification boundary
+## Verification boundary
 
-The 2026-12-19 GitHub Actions baseline passed desktop and mobile-emulation Playwright tests. Physical devices, large-factory hardware profiling, memory growth and wall-clock soak remain unverified.
+GitHub Actions and Playwright/SwiftShader can verify code paths and regression tests but cannot prove performance on a user's physical low-spec PC. Smooth 60 FPS on every CPU/GPU/RAM combination must not be promised until the workload matrix has been tested on those real machines.
