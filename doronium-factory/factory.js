@@ -1888,6 +1888,44 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  markDirty();renderMachineDetails();renderInventory();drawWorld();
  return true;
 }
+
+async function createCargoFromInventory(itemID,quantity){
+ const id=String(itemID||""),qty=Math.floor(Number(quantity)||0);
+ if(inventoryCargoCreationInFlight.has(id))return false;
+ if(!RESOURCE[id]&&!CATALOG_ITEMS[id]){toast("알 수 없는 아이템입니다.","warn");return false}
+ if(!Number.isSafeInteger(qty)||qty<=0||qty>5000||availableItemCount(S,id)<qty){toast("화물 상자로 만들 수 있는 수량이 부족하거나 올바르지 않습니다.","warn");return false}
+ if(world3d.backend!=="webgl"){toast("실물 화물 상자는 WebGL 3D 모드에서만 만들 수 있습니다.","warn");return false}
+ inventoryCargoCreationInFlight.add(id);
+ try{
+  toast("화물 물리 엔진을 준비하고 있습니다…");
+  await ensureRapierCargoEngine();
+  if(availableItemCount(S,id)<qty){toast("준비하는 동안 사용 가능한 재고가 변경되어 취소했습니다.","warn");return false}
+  const stateBefore=structuredClone(S);
+  const predictedCrateID="CR-"+ensureCargoPhysicsState(S.runtime).nextBodyId;
+  const details=takeItemDetailed(id,qty,"CRATE:"+predictedCrateID);
+  if(!details){toast("재고를 안전하게 화물로 옮기지 못했습니다. 재고는 유지됩니다.","warn");return false}
+  const packageMatch=/^pack([123])_/.exec(id);
+  const meta={quality:details.quality,purity:details.purity,synthetic:details.synthetic,
+   sourceStackIDs:details.sourceStackIDs||[],packaging:packageMatch?{stage:Number(packageMatch[1])}:null};
+  const forwardX=-Math.sin(playerMotion.yaw),forwardZ=-Math.cos(playerMotion.yaw);
+  const created=createCargoCrate(S.runtime,{id,qty,meta},
+   {x:playerMotion.x*32+forwardX*34,y:14,z:playerMotion.z*32+forwardZ*34},
+   {mass:8+Math.min(22,qty*.08),halfX:11,halfY:11,halfZ:11});
+  const crateID=created.body?.id;
+  if(!created.ok||!crateID||crateID!==predictedCrateID){
+   S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   toast(created.reason==="BODY_LIMIT"?"화물 상자가 너무 많습니다. 기존 상자를 먼저 정리하세요.":"화물 상자를 생성하지 못해 재고 차감을 되돌렸습니다.","warn");return false;
+  }
+  if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+  log("창고 재고 화물화 · "+(RESOURCE[id]?.name||CATALOG_ITEMS[id]?.name||id)+" × "+fmt(qty));
+  toast((RESOURCE[id]?.name||CATALOG_ITEMS[id]?.name||id)+" "+fmt(qty)+"개를 물리 화물 상자로 만들었습니다. 가까이 조준해 E로 집으세요.");
+  markDirty();renderInventory();renderHud();drawWorld();
+  return {ok:true,body:created.body};
+ }catch(error){
+  console.error("Inventory cargo creation failed",error);
+  toast("화물 물리 엔진을 준비하지 못했습니다. 재고는 차감되지 않았습니다.","warn");return false;
+ }finally{inventoryCargoCreationInFlight.delete(id)}
+}
 function syncCargoActionControls(){
  const root=$("cargo-action-controls"),status=$("cargo-action-status");
  if(!root)return;
