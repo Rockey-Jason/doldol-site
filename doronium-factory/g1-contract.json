@@ -480,9 +480,9 @@
   ],
   "g1ExitStatus": "validated",
   "g1ValidationEvidence": {
-    "testedCommit": "33fed8c74c92de42a197f93f0c33fdbc4f222088",
-    "workflowRunId": 53155123931,
-    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53155123931",
+    "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+    "workflowRunId": 53155958187,
+    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53155958187",
     "jobs": [
       {
         "name": "validate-web-game",
@@ -495,6 +495,32 @@
         "conclusion": "success"
       }
     ],
-    "note": "This evidence validates the exact tested commit before this evidence-only closure update. The evidence update itself is revalidated by a new workflow run."
-  }
+    "note": "The evidence-recording commit itself was revalidated on the exact head commit; both validation and browser-regression jobs succeeded."
+  },
+  "gateExecution": [
+    {
+      "id": "G1",
+      "status": "validated",
+      "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+      "workflowRunId": 53155958187
+    },
+    {
+      "id": "G2",
+      "status": "in-progress",
+      "branch": "codex/doronium-g2-simulation-invariants-20270102",
+      "parentCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+      "implemented": [
+        "explicit tick-stage contracts and strict handler preflight",
+        "deterministic replay and per-tick FNV-1a state hashes",
+        "cross-domain item quantity conservation audit",
+        "ownership transaction rollback failure reporting",
+        "focused Node tests wired into canonical validation workflow"
+      ],
+      "blockers": [
+        "whole-game replay using actual game command stream and saved RNG state",
+        "explicit live tick implementation/delegation coverage for every canonical stage",
+        "complete one-owner-per-item world custody audit and fault-injection coverage"
+      ]
+    }
+  ]
 }
