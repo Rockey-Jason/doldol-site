@@ -2073,6 +2073,7 @@ function tryAutoSellDroppedCargo(){
   if(Math.abs(body.x-shopX)<=14&&Math.abs(body.z-shopZ)<=10){
    const result=settleCargoAtDestination("salesShop",null,body.id,true);
    if(result.ok)toast("화물 상자가 판매소 투입구에 들어가 자동 판매되었습니다. +"+fmt(result.receipt.revenue)+" D");
+   else if(result.reason&&body.saleRejectReason!==result.reason){body.saleRejectReason=result.reason;toast(result.reason==="PACKAGED_ITEMS_REQUIRE_HARBOR"?"포장품은 항구로 보내야 합니다.":"판매소에서 받지 않는 품목입니다.","warn")}
    continue;
   }
   const harbor=INDUSTRIAL_OUTDOOR_SITES.harbor;
@@ -2081,6 +2082,7 @@ function tryAutoSellDroppedCargo(){
    if(Math.abs(body.x-(harborX+offset))>6.5||Math.abs(body.z-harborZ)>6.5)continue;
    const result=settleCargoAtDestination("harbor",stage,body.id,true);
    if(result.ok)toast("항구 "+stage+"차 출하 구역에 화물이 접수되었습니다. +"+fmt(result.receipt.revenue)+" D");
+   else if(result.reason&&body.saleRejectReason!==result.reason){body.saleRejectReason=result.reason;toast(result.reason==="WRONG_PACKAGE_BAY"?"포장 단계와 다른 항구 투입구입니다. 알맞은 색상 구역으로 옮기세요.":"항구에는 포장 완료 제품만 넣을 수 있습니다.","warn")}
    break;
   }
  }
