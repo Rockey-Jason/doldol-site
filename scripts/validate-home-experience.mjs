@@ -24,7 +24,7 @@ assert.equal(new URL("login.html", githubPagesProfileRoot).href, "https://rockey
   "The profile login route must retain the GitHub Pages project base path.");
 assert.equal(new URL("login.html", cloudflareProfileRoot).href, "https://doldol.pages.dev/login.html",
   "The profile login route must work on the Cloudflare root domain.");
-assert.ok(worker.includes("doldol-site-pwa-v132-doronium-physical-sales-20270101"),
+assert.ok(worker.includes("doldol-site-pwa-v132-home-doronium-physical-sales-20270101"),
   "The installed PWA must receive the fixed profile navigation code.");
 
 
