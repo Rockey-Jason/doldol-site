@@ -4531,6 +4531,54 @@ move:(dx,dy)=>movePlayer(dx,dy),
     S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
    }
   },
+  async physicalSalesFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};S.money=10000;S.paused=false;S.victory=false;
+    S.player={...S.player,x:57,y:80,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    await ensureRapierCargoEngine();
+    if(!addItem("wood",5,{quality:94,purity:96,synthetic:false},false,"E2E_PHYSICAL_SALES_FIXTURE"))throw new Error("Could not seed raw sale stock");
+    const rawUnitPrice=RESOURCE.wood.price,rawMoneyBefore=S.money;
+    if(!createCargoFromInventory("wood",3))throw new Error("Inventory could not be packed into a physical crate");
+    let body=ensureCargoPhysicsState(S.runtime).bodies[0];
+    const rawCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.salesShop.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.salesShop.z*32+34;body.vx=body.vy=body.vz=0;
+    processAutomaticSalesIntakes();
+    const rawSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===rawCrateID);
+    const rawRevenue=S.money-rawMoneyBefore;
+    const packageID=Object.keys(CATALOG_ITEMS).find(id=>id.startsWith("pack1_"));
+    if(!packageID)throw new Error("Catalog has no first-stage packaged product for the physical harbor fixture");
+    if(!addItem(packageID,2,{quality:98,purity:97,synthetic:false,packaging:{stage:1}},false,"E2E_PHYSICAL_HARBOR_FIXTURE"))throw new Error("Could not seed packaged harbor stock");
+    const harborMoneyBefore=S.money;
+    if(!createCargoFromInventory(packageID,2))throw new Error("Packaged inventory could not be packed into a physical crate");
+    body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
+    const harborCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.harbor.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.harbor.z*32+34;body.vx=body.vy=body.vz=0;
+    processAutomaticSalesIntakes();
+    const harborSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===harborCrateID);
+    const harborRevenue=S.money-harborMoneyBefore;
+    if(!addItem("wood",1,{quality:90,purity:90,synthetic:false},false,"E2E_WRONG_STATION_FIXTURE"))throw new Error("Could not seed wrong-station fixture");
+    if(!createCargoFromInventory("wood",1))throw new Error("Could not create wrong-station fixture crate");
+    body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
+    const rejectedCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.harbor.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.harbor.z*32+34;body.vx=body.vy=body.vz=0;
+    const wrongStationMoneyBefore=S.money;processAutomaticSalesIntakes();
+    const wrongStationPreserved=ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===rejectedCrateID);
+    const custody=validateCustodyLedger(S.runtime),ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    return {
+     rawSold,rawRevenue,expectedRawRevenue:rawUnitPrice*3,harborSold,harborRevenue,
+     expectedHarborRevenue:Math.floor(Number(CATALOG_ITEMS[packageID].price)*2),
+     wrongStationPreserved,wrongStationMoneyUnchanged:S.money===wrongStationMoneyBefore,
+     receipts:S.runtime.physicalSalesLedger?.receipts?.length||0,
+     receiptStations:(S.runtime.physicalSalesLedger?.receipts||[]).map(row=>row.station),
+     custodyValid:custody.valid,ownershipValid:ownership.valid,
+     rawInventory:itemCount("wood"),packagedInventory:itemCount(packageID),
+     remainingCargo:ensureCargoPhysicsState(S.runtime).bodies.length
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();
+   }
+  },
   async prepareCargoTouchControlsTest(){
    gameSessionStarted=true;
    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.paused=false;S.victory=false;
