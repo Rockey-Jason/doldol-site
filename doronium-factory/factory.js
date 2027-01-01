@@ -1960,11 +1960,12 @@ function processAutomaticSalesIntakes(){
   }
  }
 }
-function createCargoFromInventory(itemID,quantity){
+async function createCargoFromInventory(itemID,quantity){
  if(world3d.backend!=="webgl"){toast("실물 화물 포장은 3D 모드에서 사용할 수 있습니다.","warn");return false}
  const amount=Math.floor(Number(quantity)||0);
  if(!itemID||!Number.isSafeInteger(amount)||amount<1||availableItemCount(S,itemID)<amount){toast("포장할 수 있는 수량이 부족합니다.","warn");return false}
  if(ensureCargoPhysicsState(S.runtime).carriedBodyId){toast("먼저 들고 있는 화물 상자를 내려놓거나 투입하세요.","warn");return false}
+ await ensureRapierCargoEngine();
  const before=structuredClone(S);
  const pendingOwner="CARGO_PACKING:"+String(ensureCargoPhysicsState(S.runtime).nextBodyId);
  const meta=takeItemDetailed(itemID,amount,pendingOwner);
@@ -3077,7 +3078,7 @@ function settingsModal(){
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
-function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"포장 수량이 부족합니다.","warn");return}createCargoFromInventory(id,qty)}
+function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"포장 수량이 부족합니다.","warn");return}void createCargoFromInventory(id,qty).catch(error=>{console.error(error);toast("화물 상자 포장을 완료하지 못했습니다.","warn")})}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
@@ -3151,7 +3152,7 @@ function wireControls(){
   if(focus)focusFactoryBuilding(focus.dataset.focusFactoryBuilding);
  });
  $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
- $("panel-inventory").addEventListener("click",e=>{const pack=e.target.closest("[data-cargo-pack]");if(pack){const id=pack.dataset.cargoPack,available=availableItemCount(S,id),item=RESOURCE[id]||CATALOG_ITEMS[id];if(!item||available<1)return;showModal("화물 상자 포장",'<p>'+item.name+'을(를) 몇 개 담을까요? 포장 후 상자를 직접 들고 옮길 수 있습니다.</p><label class="cargo-pack-label" for="cargo-pack-amount">포장 수량</label><input id="cargo-pack-amount" class="modal-input" type="number" min="1" max="'+available+'" step="1" value="1" inputmode="numeric"><small>사용 가능 재고 '+fmt(available)+'개</small>',[{label:"취소",cls:"secondary"},{label:"상자 만들기",cls:"primary",action:()=>{const amount=Math.floor(Number($("cargo-pack-amount")?.value)||0);if(amount<1||amount>available){toast("포장 수량을 다시 확인하세요.","warn");return}closeModal();createCargoFromInventory(id,amount)}}]);return}const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
+ $("panel-inventory").addEventListener("click",e=>{const pack=e.target.closest("[data-cargo-pack]");if(pack){const id=pack.dataset.cargoPack,available=availableItemCount(S,id),item=RESOURCE[id]||CATALOG_ITEMS[id];if(!item||available<1)return;showModal("화물 상자 포장",'<p>'+item.name+'을(를) 몇 개 담을까요? 포장 후 상자를 직접 들고 옮길 수 있습니다.</p><label class="cargo-pack-label" for="cargo-pack-amount">포장 수량</label><input id="cargo-pack-amount" class="modal-input" type="number" min="1" max="'+available+'" step="1" value="1" inputmode="numeric"><small>사용 가능 재고 '+fmt(available)+'개</small>',[{label:"취소",cls:"secondary"},{label:"상자 만들기",cls:"primary",action:()=>{const amount=Math.floor(Number($("cargo-pack-amount")?.value)||0);if(amount<1||amount>available){toast("포장 수량을 다시 확인하세요.","warn");return}closeModal();void createCargoFromInventory(id,amount).catch(error=>{console.error(error);toast("화물 상자 포장을 완료하지 못했습니다.","warn")})}}]);return}const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
  $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
  $("catalog-search")?.addEventListener("input",renderCatalog);
  $("catalog-mode")?.addEventListener("change",renderCatalog);
@@ -4540,7 +4541,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     await ensureRapierCargoEngine();
     if(!addItem("wood",5,{quality:94,purity:96,synthetic:false},false,"E2E_PHYSICAL_SALES_FIXTURE"))throw new Error("Could not seed raw sale stock");
     const rawUnitPrice=RESOURCE.wood.price,rawMoneyBefore=S.money;
-    if(!createCargoFromInventory("wood",3))throw new Error("Inventory could not be packed into a physical crate");
+    if(!await createCargoFromInventory("wood",3))throw new Error("Inventory could not be packed into a physical crate");
     let body=ensureCargoPhysicsState(S.runtime).bodies[0];
     const rawCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.salesShop.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.salesShop.z*32+34;body.vx=body.vy=body.vz=0;
     processAutomaticSalesIntakes();
@@ -4550,14 +4551,14 @@ move:(dx,dy)=>movePlayer(dx,dy),
     if(!packageID)throw new Error("Catalog has no first-stage packaged product for the physical harbor fixture");
     if(!addItem(packageID,2,{quality:98,purity:97,synthetic:false,packaging:{stage:1}},false,"E2E_PHYSICAL_HARBOR_FIXTURE"))throw new Error("Could not seed packaged harbor stock");
     const harborMoneyBefore=S.money;
-    if(!createCargoFromInventory(packageID,2))throw new Error("Packaged inventory could not be packed into a physical crate");
+    if(!await createCargoFromInventory(packageID,2))throw new Error("Packaged inventory could not be packed into a physical crate");
     body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
     const harborCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.harbor.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.harbor.z*32+34;body.vx=body.vy=body.vz=0;
     processAutomaticSalesIntakes();
     const harborSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===harborCrateID);
     const harborRevenue=S.money-harborMoneyBefore;
     if(!addItem("wood",1,{quality:90,purity:90,synthetic:false},false,"E2E_WRONG_STATION_FIXTURE"))throw new Error("Could not seed wrong-station fixture");
-    if(!createCargoFromInventory("wood",1))throw new Error("Could not create wrong-station fixture crate");
+    if(!await createCargoFromInventory("wood",1))throw new Error("Could not create wrong-station fixture crate");
     body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
     const rejectedCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.harbor.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.harbor.z*32+34;body.vx=body.vy=body.vz=0;
     const wrongStationMoneyBefore=S.money;processAutomaticSalesIntakes();
