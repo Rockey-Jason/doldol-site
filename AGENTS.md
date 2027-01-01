@@ -2,6 +2,9 @@
 
 이 저장소를 수정하는 모든 AI 에이전트는 작업 전에 다음 문서를 읽습니다.
 
+- docs/PROFESSIONAL_DEVELOPMENT_SYSTEM.md
+- docs/PROFESSIONAL_QUALITY_GATES.md
+
 - README.md
 - docs/AI_CONTEXT.md
 - docs/SITE_ARCHITECTURE.md
