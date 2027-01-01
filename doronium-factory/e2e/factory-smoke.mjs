@@ -150,6 +150,22 @@ try {
   desktop.setDefaultTimeout(120000);
   capture(desktop, "desktop");
   const backend = await boot(desktop);
+  const beforePressure = await desktop.evaluate(() => window.__doroniumFactoryTest.performanceAudit());
+  assert.ok(beforePressure?.visualProfile, "The WebGL renderer must expose its immutable initial visual profile");
+  assert.equal(beforePressure.visualProfile.tier, beforePressure.initialTier,
+    "The displayed visual profile must match the device's initial graphics profile");
+  assert.equal(beforePressure.visualProfile.adaptiveVisualDegrade, false,
+    "Runtime load pressure must not be permitted to lower render quality");
+  assert.ok(beforePressure.sharedMaterialCacheCount > 0, "Machine standard materials must be shared by material key");
+  assert.ok(beforePressure.sharedTorusCacheCount > 0, "Repeated ring geometries must use a shared cache");
+  assert.ok(beforePressure.pipeGeometryShared, "Machine pipe segments must share their cylinder geometry");
+  assert.equal(beforePressure.animationFrustumCulling, true,
+    "Off-screen animation calculations must be culled by the camera frustum");
+  const pressureResult = await desktop.evaluate(() => window.__doroniumFactoryTest.performancePressureTest(55, 80));
+  assert.ok(pressureResult, "The frame-pressure regression must execute");
+  assert.deepEqual(pressureResult.before, pressureResult.after,
+    "Severe frame pressure must not modify the active device visual profile");
+  assert.equal(pressureResult.after.adaptiveVisualDegrade, false);
   const initialSpawn = await desktop.evaluate(() => window.__doroniumFactoryTest.snapshot().player);
   assert.equal(initialSpawn.yaw, 0, "A new game must face into the production hall instead of looking out through the gate");
   const initialCameraPose = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
@@ -1259,6 +1275,7 @@ try {
     "The complete campaign must scroll inside the compact mission panel");
   await mobile.screenshot({ path: path.join(artifactDir, "doronium-mobile-mission-panel.png"), fullPage: true });
   await mobile.locator("#panel-close").click();
+  await mobile.evaluate(() => window.__doroniumFactoryTest.setupMovementTest());
   const moveChoice = await mobile.evaluate(() => {
     const api = window.__doroniumFactoryTest;
     const s = api.snapshot();
@@ -1269,8 +1286,8 @@ try {
   });
   assert.ok(moveChoice, "There must be at least one walkable adjacent tile for mobile movement");
   const beforeTouchMove = await mobile.evaluate(() => {
-    const s = window.__doroniumFactoryTest.snapshot();
-    return { x: s.player.x, y: s.player.y };
+    const motion = window.__doroniumFactoryTest.motion();
+    return { x: motion.x, z: motion.z };
   });
   const joystickGesture = await mobile.evaluate(moveChoice => {
     const base = document.querySelector("#move-stick-base");
@@ -1286,7 +1303,10 @@ try {
     base.dispatchEvent(new PointerEvent("pointerdown",{...common,clientX:center.x,clientY:center.y}));
     base.dispatchEvent(new PointerEvent("pointermove",{...common,clientX:target.x,clientY:target.y}));
   }, joystickGesture);
-  await mobile.waitForTimeout(500);
+  await mobile.waitForFunction(({x,z}) => {
+    const motion = window.__doroniumFactoryTest.motion();
+    return Math.abs(motion.x-x)+Math.abs(motion.z-z)>.15;
+  }, beforeTouchMove, { timeout: 1800 }).catch(() => {});
   await mobile.evaluate(({target}) => {
     document.querySelector("#move-stick-base").dispatchEvent(new PointerEvent("pointerup",{
       bubbles:true,cancelable:true,pointerId:41,pointerType:"touch",isPrimary:true,button:0,buttons:0,
@@ -1294,10 +1314,10 @@ try {
     }));
   }, joystickGesture);
   const moved = await mobile.evaluate(() => {
-    const s = window.__doroniumFactoryTest.snapshot();
-    return { x: s.player.x, y: s.player.y, released: document.querySelector("#mobile-joystick").dataset.moving === "false" };
+    const motion = window.__doroniumFactoryTest.motion();
+    return { x: motion.x, z: motion.z, released: document.querySelector("#mobile-joystick").dataset.moving === "false" };
   });
-  assert.ok(moved.x !== beforeTouchMove.x || moved.y !== beforeTouchMove.y,
+  assert.ok(Math.abs(moved.x-beforeTouchMove.x)+Math.abs(moved.z-beforeTouchMove.z)>.15,
     "Dragging the analog thumbstick must move the engineer in the selected direction");
   assert.equal(moved.released, true, "Releasing the joystick must stop its movement vector immediately");
   const cargoTouchSetup = await mobile.evaluate(() => window.__doroniumFactoryTest.prepareCargoTouchControlsTest());

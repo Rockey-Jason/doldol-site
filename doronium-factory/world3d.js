@@ -1,6 +1,6 @@
 /* DORONIUM FACTORY — topographic 3D world, underground mine and industrial renderer */
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, biomeAt, terrainHeightAt, mineFloorY, mineTunnelAt, mineGeologyForLevel, biomeGroundColor } from "./terrain-system.js?v=8";
-import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=1";
+import { PERFORMANCE_TIERS, analyzeDeviceProfile, createAdaptivePerformanceGovernor } from "./performance-runtime.js?v=2";
 import { INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_TILE_METERS, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_GATE, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_OUTDOOR_YARD, INDUSTRIAL_OUTDOOR_SITES, calculateIndustrialPlotPrice } from "./industrial-layout.js?v=5";
 import { resolveMachinePresentation, getMachineSignalIntensity } from "./machine-presentation.js?v=3";
 import { attachProfessionalMachineModel } from "./industrial-machine-models.js?v=1";
@@ -234,14 +234,11 @@ function createFallbackWorld(canvas) {
     updateRenderRate();
   }
   function adaptPerformanceFrame(frameMs){
-    const before=governor.snapshot().tier;
     governor.pushFrame(frameMs);
-    const next=governor.snapshot().tier;
-    if(next!==before)currentTier=governor.currentTier();
     return governor.snapshot();
   }
   function getPerformanceStatus(){
-    return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0};
+    return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0,visualProfile:{tier:governor.snapshot().initialTier,tierLabel:currentTier.label,targetFps:currentTier.targetFps,pixelRatio:currentTier.maxPixelRatio,renderIntervalMs:currentTier.renderIntervalMs,animationStride:currentTier.animationStride,animationRange:currentTier.animationRange,shadows:false,fogDensity:currentTier.fogDensity,cameraFar:currentTier.cameraFar,adaptiveVisualDegrade:false}};
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
   return {
@@ -358,6 +355,14 @@ export function createCrystalViewer(canvas,id,appearance={}){
 }
 
 export function createWorld3D(canvas, getState) {
+  const torusGeometryCache=new Map();
+  let sharedGeometry=null;
+  function getTorusGeometry(radius,tube,radialSegments=8,tubularSegments=40){
+    const key=[radius,tube,radialSegments,tubularSegments].map(Number).join("|");
+    let geometry=torusGeometryCache.get(key);
+    if(!geometry){geometry=new THREE.TorusGeometry(radius,tube,radialSegments,tubularSegments);torusGeometryCache.set(key,geometry);if(sharedGeometry)sharedGeometry.add(geometry);}
+    return geometry;
+  }
   if (!THREE) return createFallbackWorld(canvas);
   const scene = new THREE.Scene();
   // Daylight industrial presentation: bright neutral sky, soft atmospheric depth.
@@ -371,7 +376,7 @@ export function createWorld3D(canvas, getState) {
   let performanceGovernor=createAdaptivePerformanceGovernor(deviceProfile);
   let currentTierConfig=performanceGovernor.currentTier();
   let currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
-  let basePixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,1.2));
+  let basePixelRatio=currentPixelRatio;
   let renderCount=0,rebuildCount=0,measuredRenderFps=0,lastRenderTimestamp=0;
   let renderWindowStart=performance.now(),renderWindowCount=0;
   let renderer;
@@ -385,6 +390,7 @@ export function createWorld3D(canvas, getState) {
   performanceGovernor=createAdaptivePerformanceGovernor(deviceProfile);
   currentTierConfig=performanceGovernor.currentTier();
   currentPixelRatio=Math.max(.45,Math.min(deviceProfile.devicePixelRatio,currentTierConfig.maxPixelRatio));
+  basePixelRatio=currentPixelRatio;
   renderer.setPixelRatio(currentPixelRatio);
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -402,6 +408,11 @@ export function createWorld3D(canvas, getState) {
   let zoom = 1, width = 1, height = 1, lastSignature = "", yaw = 0.68, pitch = 0.73;
   const raycaster = new THREE.Raycaster();
   const cameraCollisionRaycaster = new THREE.Raycaster();
+  const animationFrustum=new THREE.Frustum();
+  const animationViewProjection=new THREE.Matrix4();
+  const animationBoundsScratch=new THREE.Sphere(new THREE.Vector3(),1);
+  const isAnimationVisible=(position,radius=1)=>{animationBoundsScratch.center.copy(position);animationBoundsScratch.radius=radius;return animationFrustum.intersectsSphere(animationBoundsScratch);};
+  let animatedMachineCount=0,culledMachineAnimationCount=0;
   let stateLayerForPicking="surface";
   const pointer = new THREE.Vector2();
   const groundPick = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W*32,WORLD_H*32), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,colorWrite:false}));
@@ -415,13 +426,15 @@ export function createWorld3D(canvas, getState) {
   let cameraCollisionBuildingByCell = new Map();
   const nodeRoot = new THREE.Group(); scene.add(nodeRoot);
   const nodeGroupsByKey = new Map();
+  const wildDoriGroups = new Set();
   const nodeDropGroups = new Map();
+  let lastMeatDropSyncAt=0;
   let nodeBatches=null,nodeHitMesh=null;
   const nodeBatchMeshes=[];
   const nodeBatchedKeys=new Set();
   const markerRoot = new THREE.Group(); scene.add(markerRoot);
   const selectionRoot = new THREE.Group(); scene.add(selectionRoot);
-  const selectionRing = new THREE.Mesh(new THREE.TorusGeometry(15,.65,8,48),new THREE.MeshBasicMaterial({color:0x70e7e9}));
+  const selectionRing = new THREE.Mesh(getTorusGeometry(15,.65,8,48),new THREE.MeshBasicMaterial({color:0x70e7e9}));
   selectionRing.rotation.x=Math.PI/2;selectionRoot.add(selectionRing);selectionRoot.visible=false;
   const mineRoot = new THREE.Group(); scene.add(mineRoot);
   const hoverRoot = new THREE.Group(); scene.add(hoverRoot);
@@ -452,7 +465,14 @@ export function createWorld3D(canvas, getState) {
   }
 
   const fill = new THREE.DirectionalLight(0xdceeff,1.05); fill.position.set(520,320,-560); scene.add(fill);
-  const mat = (color, metalness=0.25, roughness=0.58, emissive=0x000000) => new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:0.24});
+  const standardMaterialCache=new Map();
+  let sharedMaterials=new Set();
+  const mat=(color,metalness=0.25,roughness=0.58,emissive=0x000000)=>{
+    const key=[color,metalness,roughness,emissive,.24].map(String).join("|");
+    let material=standardMaterialCache.get(key);
+    if(!material){material=new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.24});standardMaterialCache.set(key,material);sharedMaterials.add(material);}
+    return material;
+  };
   const mats = {
     steel:mat(0xb9c5c8,0.76,0.34), dark:mat(0x556168,0.46,0.48), trim:mat(0xe1e8e9,0.64,0.3),
     cyan:mat(0x168ca8,0.42,0.28,0x063c4c), gold:mat(0xf0ba35,0.42,0.38,0x5a3b08),
@@ -476,7 +496,9 @@ export function createWorld3D(canvas, getState) {
   };
   const makeSphere=(parent,x,y,z,r,material)=>{const m=new THREE.Mesh(sphereGeo,material);m.position.set(x,y,z);m.scale.set(r,r,r);m.castShadow=true;parent.add(m);return m};
   const makePolySphere=(parent,x,y,z,r,material,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(treeLeafGeometry,material);m.position.set(x,y,z);m.scale.set(r*sx,r*sy,r*sz);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
-  const sharedGeometry=new Set([boxGeo,cylGeo,sphereGeo,coneGeo,treeLeafGeometry,treeBranchGeometry]);
+  sharedGeometry=new Set([boxGeo,cylGeo,sphereGeo,coneGeo,treeLeafGeometry,treeBranchGeometry]);
+  for(const geometry of torusGeometryCache.values())sharedGeometry.add(geometry);
+  const sharedPipeGeometry=new THREE.CylinderGeometry(1,1,1,10);sharedGeometry.add(sharedPipeGeometry);
   // Smooth vertex-coloured heightfield; no stacked tile cubes.
   const terrainTileMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.97,vertexColors:true,flatShading:false});
   const firstPersonRig=new THREE.Group();gameCamera.add(firstPersonRig);
@@ -488,7 +510,7 @@ export function createWorld3D(canvas, getState) {
   makeBox(firstPersonRig,.52,-.30,-.74,.92,.13,.14,mats.gold);
   makeBox(firstPersonRig,.52,-.20,-.74,.10,.38,.13,mats.trim);
 
-  const sharedMaterials=new Set(Object.values(mats));
+  for(const material of Object.values(mats))sharedMaterials.add(material);
   sharedMaterials.add(terrainTileMaterial);
   function makeConcreteCanvas(){
     const c=document.createElement("canvas");c.width=512;c.height=512;
@@ -536,7 +558,7 @@ export function createWorld3D(canvas, getState) {
   const factoryWallMaterial=mat(0xe2e8e8,.12,.82),factoryFrameMaterial=mat(0x9caeb3,.72,.34);
   const factoryBlueMaterial=mat(0x276a88,.38,.42),factoryGraphiteMaterial=mat(0x46545a,.46,.55);
   const factorySafetyMaterial=mat(0xf5c13a,.34,.46),factoryGlassMaterial=new THREE.MeshPhysicalMaterial({color:0xb6e2ec,metalness:.05,roughness:.18,transparent:true,opacity:.36,transmission:.3,side:THREE.DoubleSide,depthWrite:false});
-  const factoryLampMaterial=mat(0xfff0cf,.03,.28,0xffd894);factoryLampMaterial.emissiveIntensity=.68;
+  const factoryLampMaterial=mat(0xfff0cf,.03,.28,0xffd894).clone();sharedMaterials.add(factoryLampMaterial);factoryLampMaterial.emissiveIntensity=.68;
   const factorySignCanvas=document.createElement("canvas");factorySignCanvas.width=1024;factorySignCanvas.height=256;
   const factorySignContext=factorySignCanvas.getContext("2d");factorySignContext.fillStyle="#f5f7f6";factorySignContext.fillRect(0,0,1024,256);
   factorySignContext.fillStyle="#1e333b";factorySignContext.font="700 72px Arial,sans-serif";factorySignContext.textAlign="center";factorySignContext.fillText("DORONIUM WORKS",512,118);
@@ -774,7 +796,7 @@ export function createWorld3D(canvas, getState) {
     const addLift=(x,kind)=>{
       const g=new THREE.Group();g.position.set(x*32,floorY,12*32);g.userData={cell:{x,z:12},targetKind:{kind}};mineRoot.add(g);
       makeBox(g,0,4,0,19,8,19,mats.dark);makeCyl(g,0,14,0,5,20,mats.trim,10);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(10,.65,8,36),new THREE.MeshBasicMaterial({color:kind==="mineExit"?0x7ed9c3:0xf0c76c}));ring.rotation.x=Math.PI/2;ring.position.y=24;g.add(ring);
+      const ring=new THREE.Mesh(getTorusGeometry(10,.65,8,36),new THREE.MeshBasicMaterial({color:kind==="mineExit"?0x7ed9c3:0xf0c76c}));ring.rotation.x=Math.PI/2;ring.position.y=24;g.add(ring);
       const light=new THREE.PointLight(kind==="mineExit"?0x6ed6c1:0xf2bd65,1.15,76,2);light.position.y=23;g.add(light);
     };
     addLift(3,"mineExit");addLift(36,"mineDescend");
@@ -823,7 +845,7 @@ export function createWorld3D(canvas, getState) {
     for(const [key,node] of Object.entries(state.nodes||{})){
       const existing=nodeGroupsByKey.get(key),visible=!!state.seen?.[key],alive=node.amount>0||node.type==="meatTree";
       if(!visible||!alive){
-        if(existing){nodeRoot.remove(existing);clear(existing);nodeGroupsByKey.delete(key);}
+        if(existing){nodeRoot.remove(existing);clear(existing);nodeGroupsByKey.delete(key);wildDoriGroups.delete(existing);}
         continue;
       }
       if(existing||nodeBatchedKeys.has(key))continue;
@@ -845,7 +867,7 @@ export function createWorld3D(canvas, getState) {
       }else{
         const g=new THREE.Group();g.position.set(worldX,y,worldZ);
         g.userData={cell:{x,z},targetKind:node.type==="mineEntrance"?{kind:"mineEntrance"}:node.type==="wildDori"?{kind:"wildDori",x,z}:node.type==="salesShop"?{kind:"salesShop"}:node.type==="harbor"?{kind:"harbor"}:node.type==="factoryDoor"?{kind:"factoryDoor"}:{kind:"resource",type:node.type},wildDori:null};
-        nodeRoot.add(g);nodeGroupsByKey.set(key,g);
+        nodeRoot.add(g);nodeGroupsByKey.set(key,g);if(node.type==="wildDori")wildDoriGroups.add(g);
         if(node.type==="salesShop"){
           const body=mat(0x29495d,.55,.36),roof=mat(0x162c3b,.68,.3),gold=mat(0xd4ad63,.68,.26),glass=mat(0x58b9cf,.35,.16,0x123d4c);
           makeBox(g,0,15,0,34,25,27,body);makeBox(g,0,29,0,39,4,32,roof);
@@ -919,6 +941,7 @@ export function createWorld3D(canvas, getState) {
     });
   }
   function syncMeatDropModels(state){
+    const now=performance.now();if(now-lastMeatDropSyncAt<80)return;lastMeatDropSyncAt=now;
     const active=new Set();
     if(state?.player?.layer!=="mine"){
       for(const [treeKey,node] of Object.entries(state?.nodes||{})){
@@ -993,9 +1016,12 @@ export function createWorld3D(canvas, getState) {
         cargoRoot.remove(group);disposeCargoCrateModel(group);cargoGroupsById.delete(body.id);
         group=createCargoCrateModel(body);cargoRoot.add(group);cargoGroupsById.set(body.id,group);
       }
-      group.position.set(Number(body.x)||0,Number(body.y)||0,Number(body.z)||0);
-      if(body.rotationQuat&&Number.isFinite(Number(body.rotationQuat.w)))group.quaternion.set(Number(body.rotationQuat.x)||0,Number(body.rotationQuat.y)||0,Number(body.rotationQuat.z)||0,Number(body.rotationQuat.w)||1);
-      else group.rotation.set(0,Number(body.angleY)||0,0);
+      if(!body.sleeping||body.carried||!group.userData.syncedTransform){
+        group.position.set(Number(body.x)||0,Number(body.y)||0,Number(body.z)||0);
+        if(body.rotationQuat&&Number.isFinite(Number(body.rotationQuat.w)))group.quaternion.set(Number(body.rotationQuat.x)||0,Number(body.rotationQuat.y)||0,Number(body.rotationQuat.z)||0,Number(body.rotationQuat.w)||1);
+        else group.rotation.set(0,Number(body.angleY)||0,0);
+        group.userData.syncedTransform=true;
+      }
       group.visible=true;
     }
     for(const [id,group] of cargoGroupsById){
@@ -1008,7 +1034,7 @@ export function createWorld3D(canvas, getState) {
       if(object.geometry&&object.geometry!==boxGeo)object.geometry.dispose();
       if(object.material&&object.material!==mats.woodTrunk&&object.material!==mats.trim){
         const list=Array.isArray(object.material)?object.material:[object.material];
-        for(const material of list){const texture=material.map;if(texture&&!Array.from(cargoLabelTextures.values()).includes(texture))texture.dispose();material.dispose();}
+        for(const material of list){if(sharedMaterials.has(material))continue;const texture=material.map;if(texture&&!Array.from(cargoLabelTextures.values()).includes(texture))texture.dispose();material.dispose();}
       }
     });
   }
@@ -1194,7 +1220,7 @@ export function createWorld3D(canvas, getState) {
       makeCyl(tank,0,58,0,13.4,2,factoryStainlessMaterial,36);
       const dome=new THREE.Mesh(new THREE.SphereGeometry(13,32,16,0,Math.PI*2,0,Math.PI/2),factoryStainlessMaterial);
       dome.position.y=58.6;dome.castShadow=true;dome.receiveShadow=true;tank.add(dome);
-      for(const y of [12,28,44]){const band=new THREE.Mesh(new THREE.TorusGeometry(12.9,.55,8,36),factoryFrameMaterial);band.rotation.x=Math.PI/2;band.position.y=y;tank.add(band);}
+      for(const y of [12,28,44]){const band=new THREE.Mesh(getTorusGeometry(12.9,.55,8,36),factoryFrameMaterial);band.rotation.x=Math.PI/2;band.position.y=y;tank.add(band);}
       for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
         const lx=Math.cos(a)*9.5,lz=Math.sin(a)*9.5;
         makeBox(tank,lx,14,lz,2.2,25,2.2,factoryGraphiteMaterial,false);
@@ -1241,7 +1267,7 @@ export function createWorld3D(canvas, getState) {
     makeBox(pump,-8,13,0,16,17,17,factoryBlueMaterial);
     makeCyl(pump,3,13,0,7.5,16,factoryWallMaterial,20);
     makeCyl(pump,3,22,0,5,2.2,factorySafetyMaterial,16);
-    const pumpWheel=new THREE.Mesh(new THREE.TorusGeometry(7,1,8,28),factoryFrameMaterial);pumpWheel.rotation.x=Math.PI/2;pumpWheel.position.set(3,13,0);pump.add(pumpWheel);
+    const pumpWheel=new THREE.Mesh(getTorusGeometry(7,1,8,28),factoryFrameMaterial);pumpWheel.rotation.x=Math.PI/2;pumpWheel.position.set(3,13,0);pump.add(pumpWheel);
     makeCyl(pump,16,11,0,2.2,11,factorySafetyMaterial,12).rotation.z=Math.PI/2;
     makeCyl(pump,-17,11,0,2.2,11,factoryBlueMaterial,12).rotation.z=Math.PI/2;
     for(const x of [-16,16])for(const z of [-10,10])makeCyl(pump,x,5,z,2.2,4,factoryFrameMaterial,10);
@@ -1546,7 +1572,7 @@ export function createWorld3D(canvas, getState) {
   }
   function rebuild(state){
     factoryBuildEpoch++;
-    clear(worldRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);terrainChunks.length=0;nodeGroupsByKey.clear();nodeDropGroups.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
+    clear(worldRoot);clear(machineRoot);clear(nodeRoot);clear(markerRoot);clear(mineRoot);terrainChunks.length=0;nodeGroupsByKey.clear();wildDoriGroups.clear();nodeDropGroups.clear();nodeBatches=null;nodeHitMesh=null;nodeBatchMeshes.length=0;nodeBatchedKeys.clear();selectionRoot.visible=false;
     if(state.industrialWorldEnabled)buildIndustrialEstate(state);
     else{
       const chunkSize=32;
@@ -1558,7 +1584,7 @@ export function createWorld3D(canvas, getState) {
         worldRoot.add(terrain);terrainChunks.push(terrain);
       }
     }
-    addSeenNodeModels(state);lastVisibilityRevision=state.visibilityRevision;
+    addSeenNodeModels(state);lastVisibilityRevision=state.visibilityRevision;lastMeatDropSyncAt=0;
     for(const key of Object.keys(state.foundation||{})){if(!state.foundation[key])continue;const [x,z]=key.split(",").map(Number);const h=surfaceY(state,x,z);makeBox(worldRoot,x*32,h+1.2,z*32,29,2.2,29,mat(0x65727a,.62,.55),false);}
     for(const key of Object.keys(state.flattened||{})){if(!state.flattened[key])continue;const [x,z]=key.split(",").map(Number);const h=surfaceY(state,x,z);const marker=new THREE.Mesh(new THREE.BoxGeometry(30,.45,30),new THREE.MeshBasicMaterial({color:0x87c4aa,transparent:true,opacity:.12,depthWrite:false}));marker.position.set(x*32,h+.15,z*32);worldRoot.add(marker);}
     for(const b of state.buildings||[])addBuilding(b,state);
@@ -1566,7 +1592,7 @@ export function createWorld3D(canvas, getState) {
       const cell=group.userData?.cell;return cell?[Math.max(0,Math.floor(Number(cell.floor)||0))+":"+cell.x+","+cell.z,group]:null;
     }).filter(Boolean));
     addPlayer(state);
-    playerRing=new THREE.Mesh(new THREE.TorusGeometry(7,.35,8,40),new THREE.MeshBasicMaterial({color:0xf2d28a,transparent:true,opacity:.7}));playerRing.rotation.x=Math.PI/2;markerRoot.add(playerRing);
+    playerRing=new THREE.Mesh(getTorusGeometry(7,.35,8,40),new THREE.MeshBasicMaterial({color:0xf2d28a,transparent:true,opacity:.7}));playerRing.rotation.x=Math.PI/2;markerRoot.add(playerRing);
 
 
     buildMine(state);
@@ -1583,13 +1609,13 @@ export function createWorld3D(canvas, getState) {
     const anim={uid:b.uid,type:b.type,fan:null,spin:null,rollers:[],rings:[],arms:[],pistons:[],particles:[],orb:null,glow:null,itemGroup:null,outputMesh:null,adaptiveSlope:null,statusBeacon:null};
     const pipe=(x1,y1,z1,x2,y2,z2,r=1,material=light)=>{
       const a=new THREE.Vector3(x1,y1,z1),c=new THREE.Vector3(x2,y2,z2),d=new THREE.Vector3().subVectors(c,a);
-      const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),material);
-      m.position.copy(a).add(c).multiplyScalar(.5);
+      const m=new THREE.Mesh(sharedPipeGeometry,material);
+      m.position.copy(a).add(c).multiplyScalar(.5);m.scale.set(r,d.length(),r);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
       m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
     };
     const ring=(radius,tube,y,material=mats.cyan)=>{
-      const m=new THREE.Mesh(new THREE.TorusGeometry(radius,tube,9,48),material);
+      const m=new THREE.Mesh(getTorusGeometry(radius,tube,9,48),material);
       m.rotation.x=Math.PI/2;m.position.y=y;g.add(m);anim.rings.push(m);return m;
     };
     const lamp=(x,y,z,color=0x65dce8,power=.5)=>{
@@ -1668,7 +1694,7 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,x,19,0,2.2,27,3,mats.trim);
           makeCyl(g,x,19,-2,2,2.2,light,10);makeCyl(g,x,19,2,2,2.2,light,10);
         }
-        const loopTop=new THREE.Mesh(new THREE.TorusGeometry(8,1.15,8,24),mats.gold);
+        const loopTop=new THREE.Mesh(getTorusGeometry(8,1.15,8,24),mats.gold);
         loopTop.position.set(0,28,0);loopTop.rotation.z=Math.PI/2;g.add(loopTop);
       }
       if(wide){makeBox(deck,-10,8,0,2,2,25,mats.gold);makeBox(deck,10,8,0,2,2,25,mats.gold);}
@@ -1782,7 +1808,7 @@ export function createWorld3D(canvas, getState) {
       makeCyl(g,0,15,0,10,24,main,18);
       makeCyl(g,0,27,0,10.3,1.5,mats.trim,18);
       makeCyl(g,0,3,0,10.3,1.4,dark,18);
-      for(const y of [8,21]){const band=new THREE.Mesh(new THREE.TorusGeometry(9.9,.72,8,36),mats.gold);band.position.y=y;band.rotation.x=Math.PI/2;g.add(band);}
+      for(const y of [8,21]){const band=new THREE.Mesh(getTorusGeometry(9.9,.72,8,36),mats.gold);band.position.y=y;band.rotation.x=Math.PI/2;g.add(band);}
       makeCyl(g,0,30,0,2,5,mats.trim,10);
       pipe(0,24,0,0,30,0,1.4,mats.gold);
       lamp(0,17,0,0x54d9e7,.36);
@@ -1790,7 +1816,7 @@ export function createWorld3D(canvas, getState) {
       const brass=mat(0xc18b45,.72,.25);
       pipe(-16,5,0,16,5,0,1.8,mats.cyan);
       makeCyl(g,0,5,0,4,5,brass,12);
-      const wheel=new THREE.Mesh(new THREE.TorusGeometry(5,.8,8,24),new THREE.MeshStandardMaterial({color:b.valveOpen===false?0xd46d67:0x5bd6a9,metalness:.68,roughness:.28}));
+      const wheel=new THREE.Mesh(getTorusGeometry(5,.8,8,24),new THREE.MeshStandardMaterial({color:b.valveOpen===false?0xd46d67:0x5bd6a9,metalness:.68,roughness:.28}));
       wheel.rotation.x=Math.PI/2;wheel.position.y=11;g.add(wheel);
       makeCyl(g,0,9,0,.8,4,mats.trim,8);
       lamp(0,12,0,b.valveOpen===false?0xe56c63:0x58dfb0,.32);
@@ -1801,7 +1827,7 @@ export function createWorld3D(canvas, getState) {
       makeCyl(g,0,28,0,3,2,mats.gold,12);
       pipe(-16,5,0,-7,5,0,2,mats.cyan);
       pipe(7,5,0,16,5,0,2,mats.cyan);
-      const rotor=new THREE.Mesh(new THREE.TorusGeometry(6,.7,8,24),new THREE.MeshStandardMaterial({color:0x59dce9,metalness:.55,roughness:.28}));
+      const rotor=new THREE.Mesh(getTorusGeometry(6,.7,8,24),new THREE.MeshStandardMaterial({color:0x59dce9,metalness:.55,roughness:.28}));
       rotor.position.y=19;rotor.rotation.x=Math.PI/2;g.add(rotor);anim.rings.push(rotor);
       lamp(0,22,0,0x48cfe5,.52);
     } else if(b.type==="pallet"){
@@ -1891,11 +1917,12 @@ export function createWorld3D(canvas, getState) {
         fault:createLens(0xff6874,24.0)
       };
     }
-    const glow=new THREE.Mesh(new THREE.TorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:active?0x5de5d4:0x496c7c,transparent:true,opacity:active ? .88 : .2}));
+    const glow=new THREE.Mesh(getTorusGeometry(b.type==="fusion"?15:11,.65,8,40),new THREE.MeshBasicMaterial({color:active?0x5de5d4:0x496c7c,transparent:true,opacity:active ? .88 : .2}));
     glow.rotation.x=Math.PI/2;glow.position.y=5;g.add(glow);anim.glow=glow;
     if(anim.orb)anim.orb.userData.baseScale=anim.orb.scale.clone();
     syncOutputVisual(g,anim,b);
     g.userData={...anim,stateRef:b,cell:{x:b.x,z:b.y,floor:Math.max(0,Math.floor(Number(b.floor)||0))},targetKind:{kind:"building",type:b.type,uid:b.uid}};
+    const animationBounds=new THREE.Box3().setFromObject(g);g.userData.animationBounds=animationBounds.getBoundingSphere(new THREE.Sphere());g.userData.animationBounds.radius+=64;
   }
   function addPlayer(state){
     const g=new THREE.Group();g.position.set(state.player.x*32,(state.player.layer==="mine"?mineFloorY(state.player.mineLevel):surfaceY(state,state.player.x,state.player.y)+Math.max(0,Math.floor(Number(state.player.floor)||0))*38)+1,state.player.y*32);markerRoot.add(g);playerModel=g;
@@ -1953,13 +1980,14 @@ export function createWorld3D(canvas, getState) {
       }
       factoryVentBladeMesh.instanceMatrix.needsUpdate=true;
     }
-    const animationOrigin=activeViewMode==="map"?target:gameCamera.position;
-    const animationRange=Math.max(600,Number(currentTierConfig.animationRange)||1350);
-    const animationRangeSquared=animationRange*animationRange;
+    camera.updateMatrixWorld(true);
+    animationViewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    animationFrustum.setFromProjectionMatrix(animationViewProjection);
+    animatedMachineCount=0;culledMachineAnimationCount=0;
     if(!inMine&&!state.paused)machineRoot.children.forEach(g=>{
-      const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
-      if(dx*dx+dz*dz>animationRangeSquared)return;
       const a=g.userData||{},b=a.stateRef;if(!b)return;
+      if(a.animationBounds&&!animationFrustum.intersectsSphere(a.animationBounds)){culledMachineAnimationCount++;return;}
+      animatedMachineCount++;
       syncBeltItemVisual(a,b);syncOutputVisual(g,a,b);
       const presentation=resolveMachinePresentation({status:b.status,condition:b.condition});
       if(a.statusBeacon){
@@ -1992,10 +2020,8 @@ export function createWorld3D(canvas, getState) {
       }
       if(a.itemGroup&&b.item){const p=clamp((b.moveTimer||0)/.75,0,1),n=a.itemGroup.children.length,cols=Math.min(6,n),rows=Math.ceil(n/cols);for(let i=0;i<n;i++){const m=a.itemGroup.children[i];m.position.x=((i%cols)-(cols-1)/2)*3.0;m.position.z=-((Math.floor(i/cols)-(rows-1)/2)*3.0)-(p-.5)*18;m.position.y=8.6+Math.sin(t*5+i)*.18;m.rotation.y=t*1.5+i*.45;m.rotation.x=Math.sin(t*2+i)*.1;}}
     });
-    if(animateDecorations&&!inMine&&!state.paused)nodeGroupsByKey.forEach(g=>{
-      const d=g.userData?.wildDori;if(!d)return;
-      const dx=g.position.x-animationOrigin.x,dz=g.position.z-animationOrigin.z;
-      if(dx*dx+dz*dz>animationRangeSquared)return;
+    if(animateDecorations&&!inMine&&!state.paused)wildDoriGroups.forEach(g=>{
+      const d=g.userData?.wildDori;if(!d||!isAnimationVisible(g.position,64))return;
       const t=performance.now()*.001,angle=t*.52+d.phase;
       const distance=d.hostile?11:34;
       if(!d.stationary){
@@ -2023,11 +2049,7 @@ export function createWorld3D(canvas, getState) {
     }
   }
   function adaptPerformanceFrame(frameMs){
-    const changed=performanceGovernor.pushFrame(frameMs);
-    if(changed){
-      const nextTier=PERFORMANCE_TIERS.find(tier=>tier.id===changed.tier);
-      if(nextTier)applyPerformanceTier(nextTier);
-    }
+    performanceGovernor.pushFrame(frameMs);
     return getPerformanceStatus();
   }
   function recordSimulationCost(costMs){performanceGovernor.recordSimulationCost(costMs);}
@@ -2040,6 +2062,8 @@ export function createWorld3D(canvas, getState) {
       shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,
       triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,
       textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,
+      visualProfile:{tier:performanceGovernor.snapshot().initialTier,tierLabel:currentTierConfig.label,targetFps:currentTierConfig.targetFps,pixelRatio:basePixelRatio,renderIntervalMs:currentTierConfig.renderIntervalMs,animationStride:currentTierConfig.animationStride,animationRange:currentTierConfig.animationRange,shadows:renderer.shadowMap.enabled,fogDensity:currentTierConfig.fogDensity,cameraFar:currentTierConfig.cameraFar,adaptiveVisualDegrade:false},
+      animationFrustumCulling:true,animatedMachineCount,culledMachineAnimationCount,sharedMaterialCacheCount:standardMaterialCache.size,sharedGeometryCacheCount:sharedGeometry.size,sharedTorusCacheCount:torusGeometryCache.size,pipeGeometryShared:true,
       nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,
       nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount
     };
@@ -2051,5 +2075,5 @@ export function createWorld3D(canvas, getState) {
   function orbit(dx,dy){yaw-=dx*0.004;pitch=clamp(pitch+dy*0.003,0.42,1.25);cameraUpdate();}
   applyPerformanceTier(currentTierConfig);
   resize();cameraUpdate();
-  return {backend:"webgl",render,pickTile,pickTarget,pickTargetAt,projectWorldPoint,pan,orbit,setZoom,center,refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,lockedPlotWallMeshes:lockedWallHitMeshes.length,factoryVisualAudit:{...factoryVisualAudit},factoryGateLeafCount:factoryGateLeaves.length,factoryGateProgress:factoryGateLeaves.length?factoryGateLeaves.reduce((sum,leaf)=>sum+leaf.progress,0)/factoryGateLeaves.length:0,factoryGateLeafPositions:factoryGateLeaves.map(leaf=>Number(leaf.group.position.x.toFixed(2))),groundMeatPickupCount:nodeDropGroups.size,groundMeatPickupIDs:[...nodeDropGroups.keys()],cargoCrateCount:cargoGroupsById.size,cargoCrateIDs:[...cargoGroupsById.keys()],carriedCargoCount:[...cargoGroupsById.values()].filter(group=>group.userData?.carried).length,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
+  return {backend:"webgl",render,pickTile,pickTarget,pickTargetAt,projectWorldPoint,pan,orbit,setZoom,center,simulatePerformancePressureForTest(frameMs=55,samples=80){const before=getPerformanceStatus().visualProfile;for(let i=0;i<samples;i++)adaptPerformanceFrame(frameMs);return {before,after:getPerformanceStatus().visualProfile,tier:getPerformanceStatus().tier};},refreshCargoVisuals(){let refreshed=0;for(const group of machineRoot.children){const anim=group.userData||{},building=anim.stateRef;if(!building)continue;if(anim.itemGroup)syncBeltItemVisual(anim,building);syncOutputVisual(group,anim,building);refreshed++;}return refreshed;},setViewMode(mode){activeViewMode=mode==="map"?"map":mode==="third"?"third":"first";if(activeViewMode==="map"){camera=mapCamera;cameraUpdate();}else{camera=gameCamera;gameCamera.fov=74;gameCamera.updateProjectionMatrix();}},adaptPerformanceFrame,recordSimulationCost,getRenderIntervalMs:()=>currentTierConfig.renderIntervalMs,getPerformanceStatus,inspect(){const belts=machineRoot.children.filter(g=>g.userData?.itemGroup);return {machineCount:machineRoot.children.length,beltCount:belts.length,beltItemMeshes:belts.reduce((n,g)=>n+g.userData.itemGroup.children.length,0),beltItemPositions:belts.flatMap(g=>g.userData.itemGroup.children.map(m=>m.position.z)),adaptiveBeltTilts:machineRoot.children.filter(g=>g.userData?.type==="beltAdaptive").map(g=>g.userData.adaptiveSlope),viewMode:activeViewMode,lockedPlotWallMeshes:lockedWallHitMeshes.length,factoryVisualAudit:{...factoryVisualAudit},factoryGateLeafCount:factoryGateLeaves.length,factoryGateProgress:factoryGateLeaves.length?factoryGateLeaves.reduce((sum,leaf)=>sum+leaf.progress,0)/factoryGateLeaves.length:0,factoryGateLeafPositions:factoryGateLeaves.map(leaf=>Number(leaf.group.position.x.toFixed(2))),groundMeatPickupCount:nodeDropGroups.size,groundMeatPickupIDs:[...nodeDropGroups.keys()],cargoCrateCount:cargoGroupsById.size,cargoCrateIDs:[...cargoGroupsById.keys()],carriedCargoCount:[...cargoGroupsById.values()].filter(group=>group.userData?.carried).length,cameraCollision:{...cameraCollisionState,position:{x:gameCamera.position.x,y:gameCamera.position.y,z:gameCamera.position.z}},playerVisible:!!playerModel?.visible,firstPersonHandsVisible:!!firstPersonRig.visible,worldWidth:WORLD_W,worldHeight:WORLD_H,mineLevels:5,terrainChunkCount:terrainChunks.length,terrainGeometryType:terrainChunks[0]?.geometry?.type||"",terrainSurfaceModel:terrainChunks[0]?.geometry?.userData?.surfaceModel||"",terrainVertexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.attributes?.position?.count||0),0),terrainIndexCount:terrainChunks.reduce((n,m)=>n+(m.geometry?.index?.count||0),0),terrainSubdivisionsPerTile:terrainChunks[0]?.geometry?.userData?.subdivisionsPerTile||0,terrainSampleHeight:terrainHeightAt(32.173,52.417),treeCanopyLayers:nodeBatches?.meatTreeCrownTop?3:nodeBatches?.woodCrownTop?3:0,doriCanopyLayers:nodeBatches?.meatTreeCrownTop?3:0,renderCount,rebuildCount,pixelRatio:renderer.getPixelRatio(),basePixelRatio,shadowEnabled:renderer.shadowMap.enabled,qualityTier:currentTierConfig.id,deviceProfile:{...deviceProfile},undergroundResourceNodes:mineRoot.children.filter(g=>g.userData?.targetKind?.kind==="resource").length,nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0)};},inspectPerformance(){return getPerformanceStatus();},get zoom(){return zoom;}};
 }

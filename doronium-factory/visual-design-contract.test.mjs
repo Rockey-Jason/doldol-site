@@ -81,7 +81,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
   assert.match(html, /factory\.css\?v=43/);
-  assert.match(html, /factory\.js\?v=141/);
+  assert.match(html, /factory\.js\?v=142/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -161,7 +161,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=5/);
-  assert.match(factory, /world3d\.js\?v=48/);
+  assert.match(factory, /world3d\.js\?v=49/);
   assert.match(html, /industrial-target-hint/);
 });
 
@@ -190,4 +190,16 @@ test("the title menu uses a rotating 3D factory showcase and squared block-style
   assert.match(titleScene, /new THREE\.WebGLRenderer/);
   assert.match(titleScene, /world\.rotation\.y \+= delta \* 0\.036/);
   assert.match(titleScene, /dispose\(\)/);
+});
+
+test("performance settings report the fixed startup visual profile without promising runtime quality downgrades", async () => {
+  const factory = await read("./factory.js");
+  const renderer = await read("./world3d.js");
+  assert.match(factory, /visualProfile\.tierLabel\|\|"기기 기본 프로필"/);
+  assert.match(factory, /visualProfile\.targetFps\|\|stats\.targetFps/);
+  assert.match(factory, /기기 기본 화질 유지 · 성능 실시간 감시/);
+  assert.match(factory, /처음 선택된 픽셀 비율·그림자·렌더 거리·애니메이션 프로필을 플레이 중 자동 하향하지 않습니다/);
+  assert.doesNotMatch(factory, /화질은 자동으로 낮아졌다가 프레임 여유가 충분히 유지되면 다시 복구됩니다/);
+  assert.match(renderer, /visualProfile:\{tier:performanceGovernor\.snapshot\(\)\.initialTier,tierLabel:currentTierConfig\.label,targetFps:currentTierConfig\.targetFps/);
+  assert.match(renderer, /visualProfile:\{tier:governor\.snapshot\(\)\.initialTier,tierLabel:currentTier\.label,targetFps:currentTier\.targetFps/);
 });
