@@ -1997,7 +1997,7 @@ function releaseCarriedCargo(throwForce=0){
  return true;
 }
 
-function sellCarriedCargoAtDestination(destination){
+function sellCarriedCargoAtDestination(destination,bayStage=null){
  const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId);
  if(!body){toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARRIED_CARGO"}}
  const site=destination==="salesShop"?INDUSTRIAL_OUTDOOR_SITES.salesShop:destination==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:null;
@@ -2014,7 +2014,7 @@ function sellCarriedCargoAtDestination(destination){
  }
  const result=settlePhysicalSale(S,{
   saleID:"PHYSICAL-SALE:"+body.id,destination,itemID:body.itemID,itemKind,
-  quantity:body.quantity,unitPrice,tick:S.tick,
+  quantity:body.quantity,unitPrice,bayStage,tick:S.tick,
   quality:body.payload?.meta?.quality,purity:body.payload?.meta?.purity,
   synthetic:body.payload?.meta?.synthetic,sourceStackIDs:body.payload?.meta?.sourceStackIDs||[]
  });
@@ -2023,6 +2023,7 @@ function sellCarriedCargoAtDestination(destination){
    PACKAGED_ITEMS_REQUIRE_HARBOR:"포장 제품은 판매소가 아닌 항구의 1·2·3차 출하 구역에 넣어야 합니다.",
    HARBOR_REQUIRES_PACKAGED_ITEM:"항구에는 1·2·3차 포장이 완료된 제품만 넣을 수 있습니다.",
    ITEM_NOT_ACCEPTED:"이 품목은 해당 판매소에서 받지 않습니다.",
+   WRONG_PACKAGE_BAY:"이 포장품은 다른 단계의 항구 투입구에 넣어야 합니다.",
    INVALID_PRICE:"판매 가격이 등록되지 않았습니다."
   };
   toast(messages[result.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");
@@ -2191,7 +2192,7 @@ function performAdventureAction(){
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
   }
   if(target?.kind==="salesShop"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("salesShop");return}openSalesShop();return}
-  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("harbor");return}openHarborSales();return}
+  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("harbor",target.packageStage??null);return}openHarborSales();return}
   if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
@@ -4677,9 +4678,11 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const wrongDestination=packedPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"PACKED_PICKUP_FAILED"};
     const retainedAfterWrong=!!ensureCargoPhysicsState(S.runtime).carriedBodyId;
     playerMotion.x=harbor.x;playerMotion.z=harbor.z;S.player.x=harbor.x;S.player.y=harbor.z;
-    const harborSale=retainedAfterWrong?sellCarriedCargoAtDestination("harbor"):{ok:false,reason:"PACKED_CRATE_NOT_RETAINED"};
+    const wrongBay=retainedAfterWrong?sellCarriedCargoAtDestination("harbor",2):{ok:false,reason:"PACKED_CRATE_NOT_RETAINED"};
+    const retainedAfterWrongBay=!!ensureCargoPhysicsState(S.runtime).carriedBodyId;
+    const harborSale=retainedAfterWrongBay?sellCarriedCargoAtDestination("harbor",1):{ok:false,reason:"PACKED_CRATE_NOT_RETAINED"};
     const harborResult={created:!!packedCrate?.ok,picked:packedPicked,wrongDestinationRejected:!wrongDestination.ok&&wrongDestination.reason==="PACKAGED_ITEMS_REQUIRE_HARBOR",
-     crateRetained:retainedAfterWrong,sold:!!harborSale.ok,moneyDelta:S.money-moneyBeforePacked,
+     wrongBayRejected:!wrongBay.ok&&wrongBay.reason==="WRONG_PACKAGE_BAY",crateRetained:retainedAfterWrongBay,sold:!!harborSale.ok,moneyDelta:S.money-moneyBeforePacked,
      expectedRevenue:packedPrice*3,inventory:itemCount(packagedID),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
      custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
     return {raw:rawResult,harbor:harborResult,packagedID};
