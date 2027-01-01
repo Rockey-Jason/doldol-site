@@ -240,7 +240,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=145' doronium-factory/index.html
+          grep -q 'factory.js?v=146' doronium-factory/index.html
           grep -q 'meat-tree-production.css?v=2' doronium-factory/index.html
           grep -q 'meat-tree-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'advanceMeatTreeProductionInGame' doronium-factory/factory.js
@@ -261,8 +261,8 @@ jobs:
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'mobile-ux.css?v=3' doronium-factory/index.html
-          grep -q 'doldol-site-pwa-v132-home-doronium-physical-sales-20270101' sw.js
-          grep -q 'doronium-factory/factory.js?v=145' sw.js
+          grep -q 'doldol-site-pwa-v133-home-doronium-physical-sales-startup-20270101' sw.js
+          grep -q 'doronium-factory/factory.js?v=146' sw.js
           grep -q 'doronium-factory/world3d.js?v=51' sw.js
           grep -q 'doronium-factory/walk-camera-motion.js?v=1' sw.js
           grep -q 'doronium-factory/factory.css?v=44' sw.js
