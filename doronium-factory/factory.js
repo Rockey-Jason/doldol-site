@@ -1068,6 +1068,14 @@ function renderInventory(){
  const sel=$("sell-resource"),old=sel.value;
  sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+(RESOURCE[id]?.name||CATALOG_ITEMS[id]?.name||id)+" ("+fmt(n)+")</option>").join("");
  if(items.some(([id])=>id===old))sel.value=old;
+ const receiptRoot=$("physical-sales-receipts");
+ if(receiptRoot){
+  const receipts=(Array.isArray(S.physicalSalesLedger)?S.physicalSalesLedger:[]).slice(-5).reverse();
+  receiptRoot.innerHTML=receipts.map(row=>{
+   const item=RESOURCE[row.itemID]||CATALOG_ITEMS[row.itemID],destination=row.destination==="salesShop"?"판매소":"항구 "+(row.packageStage||0)+"차";
+   return '<div class="physical-sales-receipt"><span>'+destination+'</span><strong>'+(item?.name||row.itemID)+' × '+fmt(row.quantity)+'</strong><b>+'+fmt(row.revenue)+' D</b><small>운영 틱 '+fmt(row.tick)+'</small></div>';
+  }).join("")||'<p class="muted-small">아직 실물 판매 기록이 없습니다.</p>';
+ }
  updateMarketEstimate();renderDeliveryContracts();
 }
 
