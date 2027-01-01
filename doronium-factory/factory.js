@@ -2033,6 +2033,7 @@ function sellCarriedCargoAtDestination(destination,bayStage=null){
   S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
   toast("판매 정산을 완료하지 못했습니다. 화물과 자금을 원래대로 복구했습니다.","warn");return {ok:false,reason:"SALE_TRANSACTION_ROLLED_BACK"};
  }
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
  const productName=item.name||body.itemID;
  const destinationName=destination==="salesShop"?"판매소":"항구 "+result.receipt.packageStage+"차 출하";
  log(destinationName+" 실물 판매 · "+productName+" × "+fmt(body.quantity)+" · +"+fmt(result.receipt.revenue)+" D","good");
@@ -2192,7 +2193,7 @@ function performAdventureAction(){
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
   }
   if(target?.kind==="salesShop"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("salesShop");return}openSalesShop();return}
-  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("harbor",target.packageStage??null);return}openHarborSales();return}
+  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){if(!Number.isInteger(Number(target.packageStage))){toast("항구의 1·2·3차 색상 투입구 중 알맞은 곳을 정확히 조준하세요.","warn");return}sellCarriedCargoAtDestination("harbor",Number(target.packageStage));return}openHarborSales();return}
   if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
