@@ -134,11 +134,11 @@ G1 adds a machine-readable design contract, a test, and documentation/workflow r
 ## 9. G1 closure evidence
 
 - Status: **VALIDATED** (contract and traceability gate only).
-- Exact implementation commit tested: `33fed8c74c92de42a197f93f0c33fdbc4f222088`.
-- GitHub Actions run: [53155123931](https://github.com/Rockey-Jason/doldol-site/actions/runs/53155123931).
+- Exact closure commit tested: `1dbf72687e243f28e187b6e64a90534447cfb414`.
+- GitHub Actions run: [53155958187](https://github.com/Rockey-Jason/doldol-site/actions/runs/53155958187).
 - `validate-web-game`: completed — success.
 - `browser-regression`: completed — success (WebGL, interaction, and virtual-time regression workflow).
-- Closure record commit: `26d3d47c57b201f612a6f73957e3b0cc6dfd7f50` (records the successful exact-commit evidence in the machine-readable contract).
-- The evidence-only closure record is followed by a fresh exact-head workflow run; its result is recorded separately and is required to confirm this final documentation commit.
+- Machine-readable contract and this document now record the exact closure evidence.
+- The exact evidence-recording commit passed both workflow jobs; G1 is closed.
 
 This closes G1's requirements/architecture/save-safety foundation. It does not close G2–G11, certify physical-device/low-end hardware performance, or claim production deployment. All feature-area statuses remain partial where end-to-end acceptance is still outstanding.
