@@ -367,6 +367,10 @@ jobs:
           grep -q 'physicsBodies:S.runtime?.physics?.bodies' doronium-factory/factory.js
           grep -q 'cargoCrateFlowTest' doronium-factory/factory.js
           grep -q 'cargoCrateFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'physicalSalesFlowTest' doronium-factory/factory.js
+          grep -q 'physicalSalesFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'inventory-pack-button' doronium-factory/factory.css
+          grep -q 'data-cargo-pack' doronium-factory/factory.js
           grep -q 'id="cargo-action-controls"' doronium-factory/index.html
           grep -q 'function syncCargoActionControls' doronium-factory/factory.js
           grep -q 'bindCargoButton("cargo-throw-button"' doronium-factory/factory.js
