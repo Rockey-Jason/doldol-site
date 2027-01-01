@@ -333,7 +333,14 @@ export function transferOwnershipAtomically({
   const rollback = reasonCode => {
     if (before !== undefined && !restoreAttempted) {
       restoreAttempted = true;
-      restore(before);
+      try {
+        restore(before);
+      } catch (rollbackError) {
+        return {
+          ok: false, reason: "ROLLBACK_FAILED", failureReason: reasonCode,
+          rollbackError: String(rollbackError?.message || rollbackError)
+        };
+      }
     }
     return { ok: false, reason: reasonCode };
   };
@@ -371,7 +378,10 @@ export function transferOwnershipAtomically({
     }
     return { ok: true, transferred: qty, stacks: stacks.map(stack => ({ ...stack })), source };
   } catch (error) {
-    rollback("TRANSFER_EXCEPTION");
+    const rolledBack = rollback("TRANSFER_EXCEPTION");
+    if (rolledBack.reason === "ROLLBACK_FAILED") {
+      return { ...rolledBack, error: String(error?.message || error) };
+    }
     return { ok: false, reason: "TRANSFER_EXCEPTION", error: String(error?.message || error) };
   }
 }
