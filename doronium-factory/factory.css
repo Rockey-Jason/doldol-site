@@ -1132,3 +1132,33 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
  .main-tab>span{font-size:14px}
  .chapter-chip{padding:7px}
 }
+
+/* Physical parcel-style sales: prepare, carry and load real cargo crates. */
+.inventory-item{min-width:0}
+.inventory-item>div:first-of-type{min-width:0;flex:1}
+.inventory-cargo-tools{display:flex;align-items:center;gap:5px;min-width:0}
+.inventory-cargo-tools input{width:48px;min-width:0;height:29px;padding:0 5px;border:1px solid #34566a;border-radius:6px;background:#071a29;color:#e7f3f7;font-size:9px;text-align:center}
+.inventory-cargo-tools button{min-height:29px;padding:0 8px;border:1px solid #398575;border-radius:6px;background:linear-gradient(180deg,#1b6b62,#12443f);color:#d9fff2;font-size:8px;font-weight:800;white-space:nowrap}
+.inventory-cargo-tools button:hover:not(:disabled){border-color:#82d9bf;box-shadow:0 0 14px #52c8a733}
+.inventory-cargo-tools button:disabled{opacity:.4;cursor:not-allowed}
+.industrial-harbor-item>b{padding:6px 8px;border:1px solid rgba(104,194,174,.35);border-radius:7px;background:rgba(34,113,96,.18);color:#9de4cc;font-size:9px;white-space:nowrap}
+.industrial-harbor-stage:nth-child(1)>header strong{color:#8fddc4}
+.industrial-harbor-stage:nth-child(2)>header strong{color:#8bc9ed}
+.industrial-harbor-stage:nth-child(3)>header strong{color:#f1d18a}
+@media(max-width:420px){
+ .inventory-item{grid-template-columns:25px minmax(0,1fr) auto;gap:6px}
+ .inventory-item>b{grid-column:3;grid-row:1}
+ .inventory-cargo-tools{grid-column:2 / -1;grid-row:2;justify-content:flex-start}
+ .inventory-cargo-tools input{width:56px}
+ .inventory-cargo-tools button{flex:1}
+}
+
+.physical-sales-history{margin-top:13px;padding-top:11px;border-top:1px solid #2c4658}
+.physical-sales-receipts{display:grid;gap:5px}
+.physical-sales-receipt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:8px 9px;border:1px solid rgba(91,147,160,.22);border-radius:8px;background:linear-gradient(110deg,rgba(19,54,65,.55),rgba(12,31,45,.72))}
+.physical-sales-receipt>span{font-size:8px;color:#8bd7c0}
+.physical-sales-receipt>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d8eaf0;font-size:9px}
+.physical-sales-receipt>b{color:#f0d08a;font-size:9px;white-space:nowrap}
+.physical-sales-receipt>small{grid-column:2 / -1;color:#7894a8;font-size:7px}
+
+.inventory-no-cargo{font-size:8px;color:#667f91;white-space:nowrap}

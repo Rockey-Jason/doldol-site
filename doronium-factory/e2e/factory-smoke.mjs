@@ -146,6 +146,31 @@ try {
   await menuPage.locator("#modal-x").press("Enter");
   await menuContext.close();
 
+  // A stalled authenticated-session lookup must not trap a first-time player on the title screen.
+  const timeoutContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const timeoutPage = await timeoutContext.newPage();
+  timeoutPage.setDefaultTimeout(15000);
+  capture(timeoutPage, "cloud-startup-timeout");
+  await timeoutPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm", route => route.fulfill({
+    status: 200,
+    contentType: "application/javascript",
+    body: 'export function createClient(){return {auth:{getSession(){return new Promise(()=>{})},onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}}}}}'
+  }));
+  await timeoutPage.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 45000 });
+  await timeoutPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
+  assert.equal(await timeoutPage.locator("#new-game-button").isDisabled(), false,
+    "A stalled cloud session lookup must not disable starting a local first game");
+  await timeoutPage.locator("#new-game-button").click({ noWaitAfter: true });
+  await timeoutPage.locator("#main-menu").waitFor({ state: "hidden", timeout: 15000 });
+  await timeoutPage.waitForFunction(() => {
+    const intro = document.querySelector("#story-intro");
+    return !!intro && getComputedStyle(intro).display !== "none" && intro.getBoundingClientRect().width > 0;
+  }, null, { timeout: 15000 }).catch(async () => {
+    const menuVisible = await timeoutPage.locator("#main-menu").isVisible();
+    if (menuVisible) throw new Error("The first-time player remained on the title screen after starting a new game");
+  });
+  await timeoutContext.close();
+
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   desktop.setDefaultTimeout(120000);
   capture(desktop, "desktop");
@@ -762,6 +787,40 @@ try {
   assert.equal(palletFlow.ownershipValid, true, "Pallet loading and unloading must reconcile global item ownership");
   assert.equal(palletFlow.palletOwnerQuantity, 0, "No cargo may remain owned by the pallet after unload");
   assert.equal(palletFlow.groundDropQuantity, 5, "Unloaded cargo must be owned by the physical crate in the world");
+
+  const physicalSales = await desktop.evaluate(() => window.__doroniumFactoryTest.physicalSalesFlowTest());
+  assert.equal(physicalSales.raw.created, true, "Inventory stock must be converted into a real Rapier cargo crate");
+  assert.equal(physicalSales.raw.picked, true, "The player must pick up inventory-created cargo");
+  assert.equal(physicalSales.raw.sold, true, "Raw cargo must settle only after physical delivery to the outdoor sales shop");
+  assert.equal(physicalSales.raw.forbiddenRejected, true, "Infinity Doronium must not be offered as a regular sales cargo crate");
+  assert.equal(physicalSales.raw.moneyDelta, physicalSales.raw.expectedRevenue, "The sales shop must pay the registered price exactly once");
+  assert.equal(physicalSales.raw.inventory, 0, "Crating must remove the exact sold quantity from inventory");
+  assert.equal(physicalSales.raw.remainingCrates, 0, "A sold cargo crate must be removed from the world");
+  assert.equal(physicalSales.raw.receiptCount, 1, "The sales shop must persist a receipt for the physical delivery");
+  assert.equal(physicalSales.raw.statsSold, 5, "Physical sale quantity must update the sold statistic");
+  assert.equal(physicalSales.raw.custodyValid, true, "Physical sales must preserve the custody journal");
+  assert.equal(physicalSales.raw.ownershipValid, true, "Physical sales must reconcile item ownership");
+  assert.equal(physicalSales.harbor.created, true, "Packaged stock must also become a physical cargo crate");
+  assert.equal(physicalSales.harbor.picked, true, "The packaged crate must be physically carried");
+  assert.equal(physicalSales.harbor.wrongDestinationRejected, true, "Packaged cargo must be rejected by the raw-material sales shop");
+  assert.equal(physicalSales.harbor.wrongBayRejected, true, "A package must be rejected by the wrong tier intake bay");
+  assert.equal(physicalSales.harbor.crateRetained, true, "A rejected shipment must keep its cargo and must not pay");
+  assert.equal(physicalSales.harbor.sold, true, "A valid packaged crate must settle at the harbor");
+  assert.equal(physicalSales.harbor.moneyDelta, physicalSales.harbor.expectedRevenue, "The harbor must pay the package-tier price exactly once");
+  assert.equal(physicalSales.harbor.inventory, 0, "Harbor settlement must remove the packaged stock from inventory");
+  assert.equal(physicalSales.harbor.remainingCrates, 0, "A shipped package must be removed from the world");
+  assert.equal(physicalSales.harbor.receiptCount, 1, "The harbor must persist a package shipment receipt");
+  assert.equal(physicalSales.harbor.statsSold, 3, "Harbor shipment quantity must update the sold statistic");
+  assert.equal(physicalSales.harbor.custodyValid, true, "Harbor sales must preserve custody accounting");
+  assert.equal(physicalSales.harbor.ownershipValid, true, "Harbor sales must reconcile item ownership");
+
+  assert.equal(physicalSales.autoDrop.created, true, "The sales intake throw test must create a physical crate");
+  assert.equal(physicalSales.autoDrop.picked, true, "The player must pick up the crate before throwing it");
+  assert.equal(physicalSales.autoDrop.released, true, "The player must be able to release and throw the crate into the intake");
+  assert.equal(physicalSales.autoDrop.sold, true, "A crate that lands inside the sales intake must be accepted automatically");
+  assert.equal(physicalSales.autoDrop.moneyDelta, physicalSales.autoDrop.expectedRevenue, "Automatic intake must pay the exact registered price");
+  assert.equal(physicalSales.autoDrop.remainingCrates, 0, "Automatically accepted cargo must be removed from the world");
+  assert.equal(physicalSales.autoDrop.custodyValid, true, "Automatic intake must preserve the cargo custody journal");
 
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");

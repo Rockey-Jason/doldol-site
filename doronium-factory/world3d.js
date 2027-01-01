@@ -686,6 +686,7 @@ export function createWorld3D(canvas, getState) {
       if(hit.distance>maxDistance)continue;
       const instanceTarget=hit.object.userData?.targets?.[hit.instanceId];
       if(instanceTarget)return {...instanceTarget,distance:hit.distance};
+      if(hit.object.userData?.targetKind)return {...hit.object.userData.targetKind,distance:hit.distance};
       if(hit.object===nodeHitMesh){
         const target=nodeHitMesh.userData.targets?.[hit.instanceId];
         if(target)return {...target.targetKind,...target.cell,distance:hit.distance};
@@ -888,6 +889,12 @@ export function createWorld3D(canvas, getState) {
           makeBox(g,0,22,14,20,12,1.4,glass);makeBox(g,0,35,0,31,3,3,gold);
           for(const x of [-12,12])makeBox(g,x,11,-15,3,22,3,gold);
           makeBox(g,0,42,-2,26,3,2,gold);
+          // Visible physical intake tray: players carry crates to this counter and insert them.
+          const intake=mat(0x45cdb0,.34,.32,0x155d50),tray=mat(0x183b48,.48,.5);
+          makeBox(g,0,.5,27,30,1,14,tray);
+          makeBox(g,0,4,34,24,1.2,2,gold);
+          for(const x of [-13,13])makeBox(g,x,7,28,2,10,2,intake);
+          makeBox(g,0,5,28,18,1,9,mat(0x102a36,.18,.78));
           if(highEndDevice){const lamp=new THREE.PointLight(0x68d9e9,.65,80,2);lamp.position.set(0,27,18);g.add(lamp);}
         }else if(node.type==="harbor"){
           const dock=mat(0x4c6571,.42,.7),containerA=mat(0x1f6680,.55,.38),containerB=mat(0x9b5d36,.62,.42),crane=mat(0xd0a75e,.68,.28);
@@ -895,6 +902,13 @@ export function createWorld3D(canvas, getState) {
           for(let row=0;row<2;row++)for(let col=0;col<3;col++)makeBox(g,-17+col*17,13+row*18,-8+row*13,15,17,13,(row+col)%2?containerA:containerB);
           makeBox(g,0,43,19,4,70,4,crane);makeBox(g,0,77,0,4,4,42,crane);makeBox(g,0,59,-16,2,34,2,crane);
           makeCyl(g,0,42,-16,1.2,32,crane,10);
+          // Three distinct physical receiving lanes correspond to package tiers 1–3.
+          const tier1=mat(0x5bb7a1,.32,.4,0x174b40),tier2=mat(0x4f9fca,.32,.4,0x163e5d),tier3=mat(0xd6ad5e,.32,.4,0x70501b);
+          for(const [stage,x,color] of [[1,-18,tier1],[2,0,tier2],[3,18,tier3]]){
+            const bay=makeBox(g,x,.5,25,15,1,13,color);bay.userData.targetKind={kind:"harbor",packageStage:stage};
+            makeBox(g,x-7,6,25,1.2,3,14,crane);makeBox(g,x+7,6,25,1.2,3,14,crane);
+            makeBox(g,x,5,31,12,1,1.2,mat(0xe8f1f2,.3,.35));
+          }
           if(highEndDevice){const lamp=new THREE.PointLight(0x5cc8e3,.55,100,2);lamp.position.set(0,28,24);g.add(lamp);}
         }else if(node.type==="factoryDoor"){
           const frame=mat(0x8da8b5,.72,.26),door=mat(0x24465a,.6,.3),signal=mat(0x54c4d8,.35,.2,0x14556b);

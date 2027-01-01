@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=50";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=51";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=3";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
@@ -22,6 +22,7 @@ import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwn
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
+import { classifyPhysicalSale, settlePhysicalSale } from "./physical-sales-runtime.js?v=1";
 import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
@@ -74,6 +75,7 @@ const nonNegativeFluid=value=>Math.max(0,Number.isFinite(Number(value))?Number(v
 const fmt = (n)=>Math.floor(Number(n)||0).toLocaleString("ko-KR");
 const short = (n)=>{n=Number(n)||0;return n>=1e9?(n/1e9).toFixed(1)+"B":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":fmt(n)};
 const nowISO=()=>new Date().toISOString();
+function withTimeout(promise,milliseconds,label){let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out")),milliseconds)})]).finally(()=>clearTimeout(timer));}
 function syncFactoryMusicVolume(state){
  const slider=$("setting-music-volume");
  const value=$("setting-music-volume-value");
@@ -382,7 +384,7 @@ function updateMainMenu(){
  const continueButton=$("continue-game-button"),newGameButton=$("new-game-button"),storyButton=$("main-menu-story-button");
  if(!continueButton)return;
  continueButton.disabled=!hasExistingSave||saveBlockedForFutureSchema||!cloudBootReady;
- if(newGameButton)newGameButton.disabled=!!saveBlockedForFutureSchema||!cloudBootReady;
+ if(newGameButton)newGameButton.disabled=!!saveBlockedForFutureSchema;
  if(storyButton)storyButton.hidden=!hasViewedStory();
  updateSaveSlotMenu();
  const detail=$("continue-game-detail"),status=$("main-menu-status");
@@ -497,7 +499,7 @@ function resetGameForNewCampaign(){
  else showStoryIntro("new");
 }
 function startNewGame(){
- if(!cloudBootReady&&!E2E_MODE){toast("계정 저장 데이터 확인이 끝난 뒤 새 게임을 시작할 수 있습니다.","warn");return}
+ if(!cloudBootReady&&!E2E_MODE&&hasExistingSave){toast("계정 저장 데이터 확인 중입니다. 기존 저장 데이터 보호를 위해 잠시만 기다려 주세요.","warn");return}
  if(saveBlockedForFutureSchema){toast("더 최신 버전의 저장 데이터는 현재 버전에서 덮어쓸 수 없습니다.","warn");return}
  const begin=()=>resetGameForNewCampaign();
  if(hasExistingSave){
@@ -586,7 +588,7 @@ function makeWorld(seed=827142){
 }
 function freshState(seed=827142){
  const worldSeed=(Number(seed)>>>0)||827142,world=makeWorld(worldSeed);
- const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,mainCampaignVersion:2,firstEnchantedIngredientCollected:false,mainCampaignCompleted:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),pallets:[],blueprints:[],selectedBlueprintID:null,money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},buildings:[],nodes:world.nodes,sites:world.sites,seen:Object.fromEntries(Object.values(INDUSTRIAL_OUTDOOR_SITES).map(({x,z})=>[x+","+z,true])),research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
+ const state={runtime:createRuntimeState(),version:1,worldVersion:WORLD_GENERATION_VERSION,seed:worldSeed,player:{x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,viewMode:"first",yaw:0,pitch:-0.12,layer:"surface",mineLevel:1,floor:0,surfacePosition:null},industrialWorldEnabled:true,industrial:createIndustrialState(),tools:{pickaxe:true},activeTool:"pickaxe",mineDeposits:world.mineDeposits,flattened:{},foundation:{},campaign:{introSeen:false,started:false,storySeenEver:false,mainCampaignVersion:2,firstEnchantedIngredientCollected:false,mainCampaignCompleted:false},factoryAutomationPaused:false,mineElevatorBuffers:{},warehouseStorage:createWarehouseStorageState(),pallets:[],blueprints:[],selectedBlueprintID:null,money:1100,inventory:{wood:85,stone:55,ironOre:24,copperOre:18,coal:24,water:32,quartz:2},meta:{},physicalSalesLedger:[],buildings:[],nodes:world.nodes,sites:world.sites,seen:Object.fromEntries(Object.values(INDUSTRIAL_OUTDOOR_SITES).map(({x,z})=>[x+","+z,true])),research:[],activeResearch:null,researchProgress:0,questIndex:0,day:1,seconds:8*3600,tick:0,simSpeed:1,paused:false,logs:[],stats:{gathered:{},built:{},produced:{},sold:0,delivered:0,deliveryRevenue:0,deliveryLosses:0,deliveryInsuranceSpend:0,deliveryInsuranceClaims:0,deliveryCompensation:0,energyProduced:0},deliveryClaims:[],deliveryLedger:[],fusionJob:null,fusionDone:false,fusionDiagnostics:null,fusionMigrationNotice:false,victory:false,skills:createSkillState(),settings:{sound:true,reducedMotion:false},lastSavedAt:null};
  ensureMeatTreeProductionState(state.nodes,state.seconds);ensureItemStacks(state);ensureCustodyLedger(state.runtime);return state;
 }
 let S=freshState(), dirty=false, sceneRevision=1, visibilityRevision=1, frameRenderAccumulator=0, worldFrameHandle=0, selectedBuild=null, selectedBuilding=null, activeCategory="all", activePanel="build", controlPanelOpen=false, camera={x:INDUSTRIAL_START_POSITION.x,y:INDUSTRIAL_START_POSITION.z,zoom:1}, hoverCell=null, canvasRect=null, dpr=1, cloudClient=null, authSession=null, cloudUpdatedAt=null, cloudBusy=false, saveTimer=null, pollTimer=null, lastFrame=0, accumulator=0, drawTime=0, soundCtx=null, crystalViewer=null;
@@ -595,6 +597,7 @@ let activeCooldownKeys=new Set(),cooldownNodeSource=null,fluidNetworkSnapshot={n
 let buildingIndex=new Map(),buildingIndexSource=null,buildingIndexRevision=-1,buildingIndexLength=-1;
 let playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:Number(S.player.yaw)||0,pitch:Number(S.player.pitch??-.12),path:[],moving:false,facing:0,onArrive:null};
 const adventureKeys=new Set();
+const inventoryCargoCreationInFlight=new Set();
 let mobileMoveVector={x:0,y:0},mobileMapMoveCooldown=0;
 let mineHeld=false,mineCooldown=0,lookPointer=null,adventureHudClock=0,adventureTarget=null;
 function resetMobileJoystick(){
@@ -1052,7 +1055,30 @@ function startDeliveryContract(contractId,routeId="standard",insured=false){
  toast("포장 완료 · 화물이 배송 중입니다.");
  markDirty();renderAll();return result;
 }
-function renderInventory(){const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&RESOURCE[id]&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id)).sort((a,b)=>(RESOURCE[a[0]]?.kind||"").localeCompare(RESOURCE[b[0]]?.kind||""));const kinds=items.length;$("inventory-slots").textContent=kinds+" 종류";$("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';$("inventory-grid").innerHTML=items.map(([id,n])=>'<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+RESOURCE[id].name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(availableItemCount(S,id))+' · 예약 '+fmt(Math.max(0,n-availableItemCount(S,id)))+'</small></div>'+'<b>'+fmt(n)+'</b></div>').join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';$("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+RESOURCE[id].name+" ("+fmt(n)+")</option>").join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts()}
+function renderInventory(){
+ const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&(RESOURCE[id]||CATALOG_ITEMS[id])&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id)).sort((a,b)=>(RESOURCE[a[0]]?.kind||CATALOG_ITEMS[a[0]]?.kind||"").localeCompare(RESOURCE[b[0]]?.kind||CATALOG_ITEMS[b[0]]?.kind||""));
+ const kinds=items.length;
+ $("inventory-slots").textContent=kinds+" 종류";
+ $("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';
+ $("inventory-grid").innerHTML=items.map(([id,n])=>{
+  const item=RESOURCE[id]||CATALOG_ITEMS[id],available=availableItemCount(S,id),route=physicalSaleRouteForItem(id);
+  const cargoControls=route?'<div class="inventory-cargo-tools"><input type="number" min="1" max="'+available+'" value="'+Math.min(available,20)+'" data-cargo-quantity aria-label="화물 상자 수량"><button type="button" data-create-cargo="'+id+'" '+(available>0?"":"disabled")+'>판매 화물 만들기</button></div>':'<span class="inventory-no-cargo">판매 불가</span>';
+  return '<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+item.name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(available)+' · 예약 '+fmt(Math.max(0,n-available))+'</small></div>'+cargoControls+'<b>'+fmt(n)+'</b></div>';
+ }).join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';
+ $("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';
+ const sel=$("sell-resource"),old=sel.value;
+ sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+(RESOURCE[id]?.name||CATALOG_ITEMS[id]?.name||id)+" ("+fmt(n)+")</option>").join("");
+ if(items.some(([id])=>id===old))sel.value=old;
+ const receiptRoot=$("physical-sales-receipts");
+ if(receiptRoot){
+  const receipts=(Array.isArray(S.physicalSalesLedger)?S.physicalSalesLedger:[]).slice(-5).reverse();
+  receiptRoot.innerHTML=receipts.map(row=>{
+   const item=RESOURCE[row.itemID]||CATALOG_ITEMS[row.itemID],destination=row.destination==="salesShop"?"판매소":"항구 "+(row.packageStage||0)+"차";
+   return '<div class="physical-sales-receipt"><span>'+destination+'</span><strong>'+(item?.name||row.itemID)+' × '+fmt(row.quantity)+'</strong><b>+'+fmt(row.revenue)+' D</b><small>운영 틱 '+fmt(row.tick)+'</small></div>';
+  }).join("")||'<p class="muted-small">아직 실물 판매 기록이 없습니다.</p>';
+ }
+ updateMarketEstimate();renderDeliveryContracts();
+}
 
 function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
 
@@ -1804,8 +1830,9 @@ async function ensureRapierCargoEngine(){
 }
 function advanceCargoPhysics(deltaSeconds){
  const environment=cargoPhysicsEnvironment();
- if(rapierCargoEngine)return rapierCargoEngine.advance(S.runtime,deltaSeconds,environment);
- return stepCargoPhysics(S.runtime,deltaSeconds,environment);
+ const result=rapierCargoEngine?rapierCargoEngine.advance(S.runtime,deltaSeconds,environment):stepCargoPhysics(S.runtime,deltaSeconds,environment);
+ tryAutoSellDroppedCargo();
+ return result;
 }
 function cargoPhysicsStatus(){
  return rapierCargoEngine?.inspect?.()||{backend:"aabb-fallback",rapierVersion:RAPIER_VERSION,loading:!!rapierCargoLoadPromise,error:rapierCargoLoadError};
@@ -1863,7 +1890,8 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  const output=building.output,uid=String(building.uid||building.type);
  const payload={id:output.id,qty:output.qty,meta:{...(output.meta||{})},stackID:output.stackID||null};
  const fromOwner="MACHINE_OUTPUT:"+uid;
- if(!canRecordCustodyTransfer(S.runtime,{itemID:payload.id,quantity:payload.qty,fromOwner,toOwner:"GROUND_DROP"}))return false;
+ const predictedCrateID="CR-"+ensureCargoPhysicsState(S.runtime).nextBodyId;
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:payload.id,quantity:payload.qty,fromOwner,toOwner:"CRATE:"+predictedCrateID}))return false;
  const playerX=playerMotion.x*32,playerZ=playerMotion.z*32,buildingX=Number(building.x)*32,buildingZ=Number(building.y)*32;
  let dx=playerX-buildingX,dz=playerZ-buildingZ,length=Math.hypot(dx,dz);
  if(length<1){dx=-Math.sin(playerMotion.yaw);dz=-Math.cos(playerMotion.yaw);length=1}
@@ -1874,14 +1902,62 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
   toast(created.reason==="BODY_LIMIT"?"동시에 운반할 수 있는 화물 상자 수는 48개입니다. 기존 상자를 창고로 옮기세요.":"출력물을 화물 상자로 전환하지 못했습니다.","warn");
   return false;
  }
- if(!recordCustody(payload.id,payload.qty,fromOwner,"CRATE:"+created.id,"OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs||[])){
-  removeCargoCrate(S.runtime,created.id);if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
+ const crateID=created.body?.id;
+ if(!crateID||crateID!==predictedCrateID||!recordCustody(payload.id,payload.qty,fromOwner,"CRATE:"+crateID,"OUTPUT_CRATED",payload.meta,payload.meta.sourceStackIDs||[])){
+  if(crateID)removeCargoCrate(S.runtime,crateID);if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
  }
  clearCompletionBuffer(building);building.status="IDLE";
  log("실물 화물 상자 생성 · "+(RESOURCE[payload.id]?.name||payload.id)+" × "+fmt(payload.qty));
  toast("화물 상자를 바닥에 내렸습니다. 가까이 조준하고 E 키로 들어 올리세요.");
  markDirty();renderMachineDetails();renderInventory();drawWorld();
  return true;
+}
+
+function physicalSaleRouteForItem(itemID){
+ const id=String(itemID||""),item=RESOURCE[id]||CATALOG_ITEMS[id];
+ if(!item||id==="infinity")return null;
+ if(/^pack[123]_/.test(id))return item.kind==="packaged"?"harbor":null;
+ if(item.kind==="packaged"||["machine","equipment","armor","ammo","tool"].includes(String(item.kind)))return null;
+ return "salesShop";
+}
+async function createCargoFromInventory(itemID,quantity){
+ const id=String(itemID||""),qty=Math.floor(Number(quantity)||0);
+ if(inventoryCargoCreationInFlight.has(id))return false;
+ if(!physicalSaleRouteForItem(id)){toast("판매 화물로 접수할 수 없는 품목입니다.","warn");return false}
+ if(!Number.isSafeInteger(qty)||qty<=0||qty>5000||availableItemCount(S,id)<qty){toast("화물 상자로 만들 수 있는 수량이 부족하거나 올바르지 않습니다.","warn");return false}
+ if(world3d.backend!=="webgl"){toast("실물 화물 상자는 WebGL 3D 모드에서만 만들 수 있습니다.","warn");return false}
+ inventoryCargoCreationInFlight.add(id);
+ let stateBefore=null;
+ try{
+  toast("화물 물리 엔진을 준비하고 있습니다…");
+  await ensureRapierCargoEngine();
+  if(availableItemCount(S,id)<qty){toast("준비하는 동안 사용 가능한 재고가 변경되어 취소했습니다.","warn");return false}
+  stateBefore=structuredClone(S);
+  const predictedCrateID="CR-"+ensureCargoPhysicsState(S.runtime).nextBodyId;
+  const details=takeItemDetailed(id,qty,"CRATE:"+predictedCrateID);
+  if(!details){toast("재고를 안전하게 화물로 옮기지 못했습니다. 재고는 유지됩니다.","warn");return false}
+  const packageMatch=/^pack([123])_/.exec(id);
+  const meta={quality:details.quality,purity:details.purity,synthetic:details.synthetic,
+   sourceStackIDs:details.sourceStackIDs||[],packaging:packageMatch?{stage:Number(packageMatch[1])}:null};
+  const forwardX=-Math.sin(playerMotion.yaw),forwardZ=-Math.cos(playerMotion.yaw);
+  const created=createCargoCrate(S.runtime,{id,qty,meta},
+   {x:playerMotion.x*32+forwardX*34,y:14,z:playerMotion.z*32+forwardZ*34},
+   {mass:8+Math.min(22,qty*.08),halfX:11,halfY:11,halfZ:11});
+  const crateID=created.body?.id;
+  if(!created.ok||!crateID||crateID!==predictedCrateID){
+   S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+   toast(created.reason==="BODY_LIMIT"?"화물 상자가 너무 많습니다. 기존 상자를 먼저 정리하세요.":"화물 상자를 생성하지 못해 재고 차감을 되돌렸습니다.","warn");return false;
+  }
+  if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+  log("창고 재고 화물화 · "+(RESOURCE[id]?.name||CATALOG_ITEMS[id]?.name||id)+" × "+fmt(qty));
+  toast((RESOURCE[id]?.name||CATALOG_ITEMS[id]?.name||id)+" "+fmt(qty)+"개를 물리 화물 상자로 만들었습니다. 가까이 조준해 E로 집으세요.");
+  markDirty();renderInventory();renderHud();drawWorld();
+  return {ok:true,body:created.body};
+ }catch(error){
+  console.error("Inventory cargo creation failed",error);
+  if(stateBefore){S=stateBefore;try{if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment())}catch(syncError){console.error("Cargo rollback synchronization failed",syncError)}}
+  toast("화물 물리 엔진을 준비하지 못했습니다. 재고 변경을 되돌렸습니다.","warn");return false;
+ }finally{inventoryCargoCreationInFlight.delete(id)}
 }
 function syncCargoActionControls(){
  const root=$("cargo-action-controls"),status=$("cargo-action-status");
@@ -1890,7 +1966,7 @@ function syncCargoActionControls(){
  const body=id?physics.bodies.find(row=>row.id===id):null;
  const visible=!!body&&gameSessionStarted&&adventureMode()&&S.player.layer!=="mine";
  root.hidden=!visible;
- if(status)status.textContent=body?(RESOURCE[body.itemID]?.name||body.itemID)+" × "+fmt(body.quantity):"화물 운반 중";
+ if(status)status.textContent=body?(RESOURCE[body.itemID]?.name||CATALOG_ITEMS[body.itemID]?.name||body.itemID)+" × "+fmt(body.quantity)+" · 판매소/항구에 넣기":"화물 운반 중";
  for(const [buttonID,label] of [["cargo-drop-button","화물 상자 내려놓기"],["cargo-throw-button","화물 상자 던지기"],["cargo-rotate-button","화물 상자 90도 회전"]]){
   const button=$(buttonID);if(!button)continue;
   button.disabled=!visible;
@@ -1939,6 +2015,96 @@ function releaseCarriedCargo(throwForce=0){
  toast(throwForce>0?"화물 상자를 던졌습니다.":"화물 상자를 바닥에 내려놓았습니다.");
  return true;
 }
+
+function settleCargoAtDestination(destination,bayStage=null,bodyId=null,quiet=false){
+ const physics=ensureCargoPhysicsState(S.runtime);
+ const body=bodyId?physics.bodies.find(row=>row.id===bodyId):physics.bodies.find(row=>row.id===physics.carriedBodyId);
+ if(!body){if(!quiet)toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARGO"}}
+ if(bodyId&&body.carried){if(!quiet)toast("운반 중인 화물은 내려놓은 뒤 투입구에 넣어 주세요.","warn");return {ok:false,reason:"CARGO_STILL_CARRIED"}}
+ if(!bodyId&&!body.carried){if(!quiet)toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARRIED_CARGO"}}
+ const site=destination==="salesShop"?INDUSTRIAL_OUTDOOR_SITES.salesShop:destination==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:null;
+ if(!site){if(!quiet)toast("판매 목적지를 확인할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_DESTINATION"}}
+ if(!bodyId){
+  const distance=Math.hypot(site.x*32-playerMotion.x*32,site.z*32-playerMotion.z*32);
+  if(distance>190){if(!quiet)toast("화물 투입구 가까이 이동해 주세요.","warn");return {ok:false,reason:"TOO_FAR"}}
+ }
+ const item=RESOURCE[body.itemID]||CATALOG_ITEMS[body.itemID];
+ if(!item){if(!quiet)toast("등록되지 않은 품목은 판매할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_ITEM"}}
+ const itemKind=item.kind||"raw",unitPrice=Math.max(0,Math.floor(Number(item.price)||0));
+ const ownerFrom=body.carried?"CARRIED:"+body.id:"CRATE:"+body.id;
+ const ownerTo=destination==="salesShop"?"MARKET_SOLD":"HARBOR_SOLD";
+ const saleData={
+  saleID:"PHYSICAL-SALE:"+body.id,destination,itemID:body.itemID,itemKind,
+  quantity:body.quantity,unitPrice,bayStage,tick:S.tick,
+  quality:body.payload?.meta?.quality,purity:body.payload?.meta?.purity,
+  synthetic:body.payload?.meta?.synthetic,sourceStackIDs:body.payload?.meta?.sourceStackIDs||[]
+ };
+ const messages={
+  PACKAGED_ITEMS_REQUIRE_HARBOR:"포장 제품은 판매소가 아닌 항구의 1·2·3차 출하 구역에 넣어야 합니다.",
+  HARBOR_REQUIRES_PACKAGED_ITEM:"항구에는 1·2·3차 포장이 완료된 제품만 넣을 수 있습니다.",
+  ITEM_NOT_ACCEPTED:"이 품목은 해당 판매소에서 받지 않습니다.",
+  WRONG_PACKAGE_BAY:"이 포장품은 다른 단계의 항구 투입구에 넣어야 합니다.",
+  INVALID_PRICE:"판매 가격이 등록되지 않았습니다."
+ };
+ const eligibility=classifyPhysicalSale(saleData);
+ if(!eligibility.ok){if(!quiet)toast(messages[eligibility.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");return eligibility}
+ if(Array.isArray(S.physicalSalesLedger)&&S.physicalSalesLedger.some(row=>row?.saleID===saleData.saleID))return {ok:false,reason:"DUPLICATE_SALE"};
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:ownerFrom,toOwner:ownerTo})){
+  if(!quiet)toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");
+  return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
+ }
+ const stateBefore=structuredClone(S);
+ const result=settlePhysicalSale(S,saleData);
+ if(!result.ok){
+  if(!quiet)toast(messages[result.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");
+  return result;
+ }
+ if(!recordCustody(body.itemID,body.quantity,ownerFrom,ownerTo,"PHYSICAL_SALE",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])||!removeCargoCrate(S.runtime,body.id)){
+  S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+  if(!quiet)toast("판매 정산을 완료하지 못했습니다. 화물과 자금을 원래대로 복구했습니다.","warn");
+  return {ok:false,reason:"SALE_TRANSACTION_ROLLED_BACK"};
+ }
+ try{if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment())}catch(error){
+  console.error("Physical sale physics sync failed",error);S=stateBefore;
+  try{if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment())}catch(rollbackError){console.error("Physical sale physics rollback sync failed",rollbackError)}
+  if(!quiet)toast("물리 화물 정리에 실패해 판매를 취소했습니다. 화물이 복구되었습니다.","warn");
+  return {ok:false,reason:"SALE_PHYSICS_SYNC_FAILED"};
+ }
+ const productName=item.name||body.itemID;
+ const destinationName=destination==="salesShop"?"판매소":"항구 "+result.receipt.packageStage+"차 출하";
+ questCheck();
+ log(destinationName+" 실물 판매 · "+productName+" × "+fmt(body.quantity)+" · +"+fmt(result.receipt.revenue)+" D","good");
+ if(!quiet)toast(destinationName+" 투입 완료 · "+productName+" "+fmt(body.quantity)+"개 · +"+fmt(result.receipt.revenue)+" D");
+ playTone(760,.12,"triangle");syncCargoActionControls();markDirty();renderAll();drawWorld();
+ return result;
+}
+function sellCarriedCargoAtDestination(destination,bayStage=null){
+ return settleCargoAtDestination(destination,bayStage,null,false);
+}
+function tryAutoSellDroppedCargo(){
+ const physics=ensureCargoPhysicsState(S.runtime);
+ for(const body of [...physics.bodies]){
+  if(body.carried||!body.grounded||body.y>40)continue;
+  const shop=INDUSTRIAL_OUTDOOR_SITES.salesShop;
+  const shopX=shop.x*32,shopZ=shop.z*32+27;
+  if(Math.abs(body.x-shopX)<=14&&Math.abs(body.z-shopZ)<=10){
+   const result=settleCargoAtDestination("salesShop",null,body.id,true);
+   if(result.ok)toast("화물 상자가 판매소 투입구에 들어가 자동 판매되었습니다. +"+fmt(result.receipt.revenue)+" D");
+   else if(result.reason&&body.saleRejectReason!==result.reason){body.saleRejectReason=result.reason;toast(result.reason==="PACKAGED_ITEMS_REQUIRE_HARBOR"?"포장품은 항구로 보내야 합니다.":"판매소에서 받지 않는 품목입니다.","warn")}
+   continue;
+  }
+  const harbor=INDUSTRIAL_OUTDOOR_SITES.harbor;
+  const harborX=harbor.x*32,harborZ=harbor.z*32+25;
+  for(const [stage,offset] of [[1,-18],[2,0],[3,18]]){
+   if(Math.abs(body.x-(harborX+offset))>6.5||Math.abs(body.z-harborZ)>6.5)continue;
+   const result=settleCargoAtDestination("harbor",stage,body.id,true);
+   if(result.ok)toast("항구 "+stage+"차 출하 구역에 화물이 접수되었습니다. +"+fmt(result.receipt.revenue)+" D");
+   else if(result.reason&&body.saleRejectReason!==result.reason){body.saleRejectReason=result.reason;toast(result.reason==="WRONG_PACKAGE_BAY"?"포장 단계와 다른 항구 투입구입니다. 알맞은 색상 구역으로 옮기세요.":"항구에는 포장 완료 제품만 넣을 수 있습니다.","warn")}
+   break;
+  }
+ }
+}
+
 function syncPalletBuildingProjection(building){
  if(!building||building.type!=="pallet")return null;
  const pallet=ensurePalletRecord(S,building);
@@ -2090,8 +2256,8 @@ function performAdventureAction(){
    S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
   }
-  if(target?.kind==="salesShop"){openSalesShop();return}
-  if(target?.kind==="harbor"){openHarborSales();return}
+  if(target?.kind==="salesShop"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("salesShop");return}openSalesShop();return}
+  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){if(!Number.isInteger(Number(target.packageStage))){toast("항구의 1·2·3차 색상 투입구 중 알맞은 곳을 정확히 조준하세요.","warn");return}sellCarriedCargoAtDestination("harbor",Number(target.packageStage));return}openHarborSales();return}
   if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
@@ -2898,6 +3064,7 @@ function openSalesShop(){
  showModal("산업 판매소",' <p>공장 운영에 필요한 각종 원료와 부품, 비포장 도로늄을 구매할 수 있습니다.</p><div class="industrial-shop-grid">'+cards+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function sellHarborProduct(itemID){
+ toast("항구 판매는 포장품을 화물 상자로 만들어 직접 투입해야 합니다.","warn");return false;
  const item=CATALOG_ITEMS[itemID]||RESOURCE[itemID],quantity=availableItemCount(S,itemID);
  if(!item||quantity<=0){toast("판매 가능한 포장 제품이 없습니다.","warn");return false}
  const unitPrice=Math.max(1,Math.floor(Number(item.price)||0)),revenue=unitPrice*quantity;
@@ -2911,11 +3078,11 @@ function openHarborSales(){
   const prefix="pack"+stage+"_";
   const rows=Object.entries(CATALOG_ITEMS).filter(([id])=>id.startsWith(prefix)).map(([id,item])=>{
    const qty=availableItemCount(S,id),price=Math.max(1,Math.floor(Number(item.price)||0));
-   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
+   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><b>직접 투입</b></div>';
   }).join("");
   return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
  }).join("");
- showModal("항구 · 제품 출하",'<p>포장 단계를 선택해 제품을 개별 출하할 수 있습니다. 비포장 제품은 항구에서 판매할 수 없습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
+ showModal("항구 · 실물 화물 출하",'<p>창고에서 1·2·3차 포장품을 화물 상자로 만든 뒤, 해당 포장 구역을 조준하고 E 키로 넣으세요. 비포장 제품은 항구에서 받지 않습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function openIndustrialExpansion(){
  const floor=activeFactoryFloor(),unlockedFloors=Math.max(1,Math.floor(Number(S.industrial?.unlockedFloors)||1)),nextFloorCost=calculateIndustrialFloorPrice(unlockedFloors);
@@ -2982,7 +3149,7 @@ function settingsModal(){
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
-function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;questCheck();log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
+function sellItems(){toast("즉시 판매는 종료되었습니다. 재고를 화물 상자로 만들어 월드의 판매소 또는 항구에 직접 넣어 주세요.","warn");return false}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
@@ -3024,8 +3191,6 @@ function wireControls(){
   $("modal-card").addEventListener("click",event=>{
    const shop=event.target.closest("[data-shop-buy]");
    if(shop){if(buyShopItem(shop.dataset.shopBuy))openSalesShop();return}
-   const harbor=event.target.closest("[data-harbor-sell]");
-   if(harbor){sellHarborProduct(harbor.dataset.harborSell);openHarborSales();return}
    const floorSelect=event.target.closest("[data-industrial-floor-select]");
    if(floorSelect){
     const next=Math.max(0,Math.floor(Number(floorSelect.dataset.industrialFloorSelect)||0));
@@ -3055,8 +3220,8 @@ function wireControls(){
   const focus=event.target.closest("[data-focus-factory-building]");
   if(focus)focusFactoryBuilding(focus.dataset.focusFactoryBuilding);
  });
- $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
- $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
+ $("sell-button").onclick=sellItems;
+ $("panel-inventory").addEventListener("click",e=>{const cargo=e.target.closest("[data-create-cargo]");if(cargo){const row=cargo.closest(".inventory-item"),quantity=Number(row?.querySelector("[data-cargo-quantity]")?.value);void createCargoFromInventory(cargo.dataset.createCargo,quantity);return}const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
  $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
  $("catalog-search")?.addEventListener("input",renderCatalog);
  $("catalog-mode")?.addEventListener("change",renderCatalog);
@@ -3346,20 +3511,20 @@ function loadLocal(){
 }
 function setSaveMessage(value){$("save-message").textContent=value}
 function saveLocal(){if(saveBlockedForFutureSchema){setSaveMessage("최신 버전에서 생성된 저장 데이터는 이 버전에서 덮어쓸 수 없습니다.");return null}const savedAt=nowISO();S.lastSavedAt=savedAt;try{const audit=validateRuntimeState(S);if(!audit.valid)throw new Error("저장 전 인벤토리 검증 실패: "+audit.errors.join(", "));const skills=validateSkillState(S.skills);if(!skills.valid)throw new Error("저장 전 스킬 검증 실패: "+skills.errors.join(", "));const custody=validateCustodyLedger(S.runtime);if(!custody.valid)throw new Error("저장 전 소유권 원장 검증 실패: "+custody.errors.join(", "));const cargo=validateCargoPhysicsState(S.runtime);if(!cargo.valid)throw new Error("저장 전 화물 물리 상태 검증 실패: "+cargo.errors.join(", "));const warehouse=validateWarehouseStorage(S);if(!warehouse.valid)throw new Error("저장 전 창고 재고 검증 실패: "+warehouse.errors.join(", "));const ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));if(!ownership.valid)throw new Error("저장 전 아이템 소유권 스냅샷 검증 실패: "+ownership.errors.join(", "));const snapshot=requestSaveSnapshot(S);S.runtime.saveSnapshotRequested=false;writeSaveEnvelope(localStorage,activeLocalKey,snapshot,savedAt);return savedAt}catch(e){setSaveMessage("저장 검증 또는 저장 공간 오류");console.error(e);return null}}
-async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return false;setCloud("syncing","클라우드 확인");try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);;setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");;return true}console.error("Cloud load failed",e);setCloud("error","클라우드 오류");setSaveMessage("로컬 저장 사용 중");return false}}
+async function loadCloudForUser(session){if(!cloudClient||!session?.user?.id)return null;setCloud("syncing","클라우드 확인");try{const {data,error}=await withTimeout(cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle(),6000,"Cloud save read");if(error)throw error;if(!data){cloudUpdatedAt=null;setCloud("online","계정 연결됨");updateMainMenu();return false}const envelope=data.storage_value||{};if(!envelope.state)throw new Error("저장 형식이 올바르지 않습니다.");const remoteValidation=validateSaveEnvelope(envelope);if(!remoteValidation.valid)throw new Error("클라우드 저장 데이터 검증 실패: "+remoteValidation.reason);const remoteTime=Date.parse(data.updated_at||envelope.savedAt||0),localTime=Date.parse(S.lastSavedAt||0);cloudUpdatedAt=data.updated_at||envelope.savedAt||null;if(gameSessionStarted||dirty){setCloud("online","클라우드 저장 데이터 보존");updateMainMenu();return true}if(remoteTime>localTime){hydrateState(envelope.state);S.lastSavedAt=cloudUpdatedAt;hasExistingSave=saveHasProgress();savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,cloudUpdatedAt);renderAll();setViewMode(S.player.viewMode);setCloud("online","클라우드 동기화")}else{hasExistingSave=true;updateMainMenu();setCloud("online","클라우드 연결됨");if(localTime>remoteTime)await saveGame(true)}return true}catch(e){if(String(e).includes("UNSUPPORTED_FUTURE_SCHEMA")){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("클라우드 저장 데이터가 더 최신 버전입니다. 덮어쓰기를 차단했습니다.");;return true}console.error("Cloud load failed; preserving local and remote saves",e);setCloud("error","로컬 저장 사용 중");setSaveMessage("클라우드 응답 지연 · 이 기기 저장 사용");return null}}
 async function initCloud(){
  try{
-  const mod=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm");
+  const mod=await withTimeout(import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm"),7000,"Supabase module load");
   createClient=mod.createClient;
   cloudClient=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"sb-scttowfhygcpdirrekqm-auth-token"}});
-  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
+  const {data,error}=await withTimeout(cloudClient.auth.getSession(),5000,"Supabase session lookup");if(error)throw error;
   authSession=data.session;
   if(authSession){
    activeSaveSlot=readActiveSaveSlotPreference();activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
    const accountLocal=loadLocal();
    if(!accountLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
    const found=await loadCloudForUser(authSession);
-   if(!found){renderAll();await saveGame(true)}
+   if(found===false){renderAll();await saveGame(true)}else if(found===null){setCloud("error","로컬 저장 사용");setSaveMessage("클라우드 조회 실패 · 기존 데이터 보존")}
   }else{setCloud("","로그인 필요")}
   cloudBootReady=true;updateMainMenu();
   cloudClient.auth.onAuthStateChange((event,session)=>{
@@ -3370,7 +3535,7 @@ async function initCloud(){
      const accountLocal=loadLocal();
      if(!accountLocal){S=freshState();savedPauseStateBeforeMenu=false}else savedPauseStateBeforeMenu=!!S.paused;
      dirty=false;const found=await loadCloudForUser(session);
-     if(!found){renderAll();await saveGame(true)}
+     if(found===false){renderAll();await saveGame(true)}else if(found===null){setCloud("error","로컬 저장 사용");setSaveMessage("클라우드 조회 실패 · 기존 데이터 보존")}
      updateMainMenu();
     }else if(!session){
      activeSaveSlot=readActiveSaveSlotPreference();activeLocalKey=localKeyForSlot(activeSaveSlot);activeCloudKey=cloudKeyForSlot(activeSaveSlot);saveBlockedForFutureSchema=false;
@@ -3387,7 +3552,7 @@ async function initCloud(){
   cloudBootReady=true;updateMainMenu();return false;
  }
 }
-async function saveGame(force=false,allowSlotSwitch=false){if(saveSlotSwitchBusy&&!allowSlotSwitch)return;if(!force&&!dirty)return;if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:activeCloudKey,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");}finally{cloudBusy=false}}
+async function saveGame(force=false,allowSlotSwitch=false){if(saveSlotSwitchBusy&&!allowSlotSwitch)return;if(!force&&!dirty)return;if(!cloudBootReady){saveLocal();return}if(cloudBusy){saveLocal();return}const savedAt=saveLocal();if(!savedAt)return;dirty=false;setSaveMessage("이 기기 저장 완료");if(!cloudClient||!authSession?.user?.id){setCloud("","로그인 필요");return}cloudBusy=true;setCloud("syncing","클라우드 저장");try{const envelope=createSaveEnvelope(requestSaveSnapshot(S),savedAt);const {error}=await cloudClient.from("dori_cloud_storage").upsert({user_id:authSession.user.id,storage_key:activeCloudKey,storage_value:envelope,is_deleted:false,updated_at:savedAt},{onConflict:"user_id,storage_key"});if(error)throw error;cloudUpdatedAt=savedAt;setCloud("online","모든 기기 동기화");setSaveMessage("계정 클라우드 저장 완료")}catch(e){console.error("Cloud save failed",e);setCloud("error","로컬 저장됨");setSaveMessage("클라우드 오류 · 로컬 보존");}finally{cloudBusy=false}}
 async function pollCloud(){if(!cloudClient||!authSession?.user?.id||cloudBusy||saveSlotSwitchBusy)return;try{const {data,error}=await cloudClient.from("dori_cloud_storage").select("storage_value,updated_at").eq("storage_key",activeCloudKey).eq("is_deleted",false).maybeSingle();if(error)throw error;if(!data)return;const remote=data.updated_at||data.storage_value?.savedAt;if(!remote||remote===cloudUpdatedAt)return;if(dirty){setCloud("syncing","다른 기기 변경 감지");;return}const envelope=data.storage_value;if(envelope?.state){const validation=validateSaveEnvelope(envelope);if(validation.reason==="UNSUPPORTED_FUTURE_SCHEMA"){saveBlockedForFutureSchema=true;setCloud("error","최신 버전 필요");setSaveMessage("더 최신 클라우드 저장 데이터가 있어 저장을 잠갔습니다.");;return}if(validation.valid){hydrateState(envelope.state);S.lastSavedAt=remote;cloudUpdatedAt=remote;hasExistingSave=saveHasProgress();if(!gameSessionStarted)savedPauseStateBeforeMenu=!!S.paused;writeSaveEnvelope(localStorage,activeLocalKey,S,remote);renderAll();setViewMode(S.player.viewMode);updateMainMenu();setCloud("online","다른 기기와 동기화");}}}catch(e){console.warn("Cloud polling error",e)}}
 function scheduleWorldFrame(){
  if(worldFrameHandle||document.hidden)return;
@@ -4548,6 +4713,67 @@ move:(dx,dy)=>movePlayer(dx,dy),
      recipeRollback:{rejected:recipeRejected,inventoryBefore:recipeInventoryBefore,inventoryAfter:itemCount("coal"),bufferBefore:recipeBufferBefore,bufferAfter:recipeMachine.input.ironOre}
     };
    }finally{S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
+  },
+  async physicalSalesFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   try{
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);S.paused=false;S.victory=false;
+    const shop=INDUSTRIAL_OUTDOOR_SITES.salesShop;
+    playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    if(!addItem("ironOre",5,{quality:97,purity:96,synthetic:false},false,"WORLD"))throw new Error("Raw sale inventory fixture failed");
+    if(!addItem("infinity",1,{quality:99,purity:99,synthetic:false},false,"WORLD"))throw new Error("Forbidden sale inventory fixture failed");
+    const forbiddenCargo=await createCargoFromInventory("infinity",1),forbiddenRetained=itemCount("infinity")===1;
+    const rawPrice=Number(RESOURCE.ironOre.price)||0,moneyBeforeRaw=S.money;
+    const rawCrate=await createCargoFromInventory("ironOre",5);
+    const rawBody=rawCrate?.body||null;
+    const rawPicked=!!rawBody&&pickUpCargoCrate(rawBody.id);
+    const rawSale=rawPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"RAW_PICKUP_FAILED"};
+    const rawResult={created:!!rawCrate?.ok,picked:rawPicked,sold:!!rawSale.ok,forbiddenRejected:!forbiddenCargo&&forbiddenRetained,moneyDelta:S.money-moneyBeforeRaw,
+     expectedRevenue:rawPrice*5,inventory:itemCount("ironOre"),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
+     receiptCount:S.physicalSalesLedger?.length||0,statsSold:S.stats.sold,
+     custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
+    const packagedID=Object.keys(CATALOG_ITEMS).find(id=>/^pack1_/.test(id));
+    if(!packagedID)throw new Error("No first-stage packaged product is registered");
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);S.paused=false;S.victory=false;
+    const harbor=INDUSTRIAL_OUTDOOR_SITES.harbor;
+    playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    if(!addItem(packagedID,3,{quality:99,purity:98,synthetic:false},false,"WORLD"))throw new Error("Packaged sale inventory fixture failed");
+    const packedPrice=Number(CATALOG_ITEMS[packagedID].price)||0,moneyBeforePacked=S.money;
+    const packedCrate=await createCargoFromInventory(packagedID,3),packedBody=packedCrate?.body||null;
+    const packedPicked=!!packedBody&&pickUpCargoCrate(packedBody.id);
+    const wrongDestination=packedPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"PACKED_PICKUP_FAILED"};
+    const retainedAfterWrong=!!ensureCargoPhysicsState(S.runtime).carriedBodyId;
+    playerMotion.x=harbor.x;playerMotion.z=harbor.z;S.player.x=harbor.x;S.player.y=harbor.z;
+    const wrongBay=retainedAfterWrong?sellCarriedCargoAtDestination("harbor",2):{ok:false,reason:"PACKED_CRATE_NOT_RETAINED"};
+    const retainedAfterWrongBay=!!ensureCargoPhysicsState(S.runtime).carriedBodyId;
+    const harborSale=retainedAfterWrongBay?sellCarriedCargoAtDestination("harbor",1):{ok:false,reason:"PACKED_CRATE_NOT_RETAINED"};
+    const harborResult={created:!!packedCrate?.ok,picked:packedPicked,wrongDestinationRejected:!wrongDestination.ok&&wrongDestination.reason==="PACKAGED_ITEMS_REQUIRE_HARBOR",
+     wrongBayRejected:!wrongBay.ok&&wrongBay.reason==="WRONG_PACKAGE_BAY",crateRetained:retainedAfterWrongBay,sold:!!harborSale.ok,moneyDelta:S.money-moneyBeforePacked,
+     expectedRevenue:packedPrice*3,inventory:itemCount(packagedID),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
+     receiptCount:S.physicalSalesLedger?.length||0,statsSold:S.stats.sold,
+     custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);S.paused=false;S.victory=false;
+    playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    addItem("ironOre",2,{quality:95,purity:94,synthetic:false},false,"WORLD");
+    const autoPrice=Number(RESOURCE.ironOre.price)||0,autoMoneyBefore=S.money;
+    const autoCrate=await createCargoFromInventory("ironOre",2),autoBody=autoCrate?.body||null;
+    const autoPicked=!!autoBody&&pickUpCargoCrate(autoBody.id);
+    const autoReleased=autoPicked&&releaseCarriedCargo(0);
+    const dropped=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===autoBody?.id);
+    if(dropped){dropped.x=shop.x*32;dropped.z=shop.z*32+27;dropped.y=11;dropped.grounded=true;dropped.sleeping=true;dropped.vx=dropped.vy=dropped.vz=0;}
+    tryAutoSellDroppedCargo();
+    const autoDropResult={created:!!autoCrate?.ok,picked:autoPicked,released:autoReleased,
+     sold:!!S.physicalSalesLedger?.length,moneyDelta:S.money-autoMoneyBefore,expectedRevenue:autoPrice*2,
+     remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,custodyValid:validateCustodyLedger(S.runtime).valid};
+    return {raw:rawResult,harbor:harborResult,autoDrop:autoDropResult,packagedID};
+   }finally{
+    S=previous;playerMotion=previousMotion;
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();drawWorld();
+   }
   },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
