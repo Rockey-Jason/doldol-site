@@ -318,3 +318,51 @@ test("conservation audit rejects unsafe or negative quantities without mutating 
   assert.ok(result.errors.includes("invalid-conservation-quantity:created:ironPlate"));
   assert.equal(JSON.stringify({ before, after, created }), snapshot);
 });
+
+
+test("atomic transfer rolls back domain state and custody journal when journal commit fails midway", () => {
+  const runtime = { custodyLedger: {
+    schemaVersion: 1, nextEventID: Number.MAX_SAFE_INTEGER - 1,
+    totalEventCount: 0, events: []
+  } };
+  let state = { source: 2, destination: 0 };
+  const initialLedger = structuredClone(runtime.custodyLedger);
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "ironPlate", quantity: 2,
+    fromOwner: "WAREHOUSE:W-1", toOwner: "INVENTORY",
+    snapshot: () => ({ state: structuredClone(state), ledger: structuredClone(runtime.custodyLedger) }),
+    restore: before => { state = before.state; runtime.custodyLedger = before.ledger; },
+    withdraw: () => {
+      state.source -= 2;
+      return { ok: true, stacks: [
+        { stackID: "WH-A", itemID: "ironPlate", quantity: 1 },
+        { stackID: "WH-B", itemID: "ironPlate", quantity: 1 }
+      ] };
+    },
+    deposit: stack => { state.destination += stack.quantity; return true; }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "CUSTODY_COMMIT_FAILED");
+  assert.deepEqual(state, { source: 2, destination: 0 });
+  assert.deepEqual(runtime.custodyLedger, initialLedger);
+});
+
+test("atomic transfer reports rollback failure rather than hiding a partial-state risk", () => {
+  const runtime = { custodyLedger: {
+    schemaVersion: 1, nextEventID: 1, totalEventCount: 0, events: []
+  } };
+  let source = 3;
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "wire", quantity: 3,
+    fromOwner: "INVENTORY", toOwner: "WAREHOUSE:W-1",
+    snapshot: () => ({ source }),
+    restore: () => { throw new Error("restore fixture failed"); },
+    withdraw: () => { source = 0; return { ok: true, stacks: [{ itemID: "wire", quantity: 3 }] }; },
+    deposit: () => false
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "ROLLBACK_FAILED");
+  assert.equal(result.failureReason, "DESTINATION_REJECTED");
+  assert.match(result.rollbackError, /restore fixture failed/);
+  assert.equal(source, 0);
+});
