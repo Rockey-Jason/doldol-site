@@ -22,7 +22,7 @@ import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwn
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
 import { ensurePalletRecord, palletUsedUnits, canLoadPalletStack, pushPalletStack, popPalletTopStack, validatePalletRecord, PALLET_MAX_STACKS, PALLET_MAX_UNITS } from "./pallet-runtime.js?v=1";
 import { resolveMaintenancePlan, createMaintenanceJob, advanceMaintenanceJob, validateMaintenanceJob } from "./maintenance-runtime.js?v=1";
-import { settlePhysicalSale } from "./physical-sales-runtime.js?v=1";
+import { classifyPhysicalSale, settlePhysicalSale } from "./physical-sales-runtime.js?v=1";
 import { captureFactoryBlueprint, validateFactoryBlueprint, planFactoryBlueprintPlacement, BLUEPRINT_MAX_COUNT } from "./blueprint-runtime.js?v=1";
 import { MERGER_QUEUE_CAPACITY, enqueueMergerPayload, dequeueMergerPayload, sanitizeMergerQueue, normalizeSorterRule, matchesSorterRule, analyzeFactoryOverview } from "./factory-overview-runtime.js?v=1";
 import { SAVE_SCHEMA_VERSION } from "./save-store.js?v=3";
@@ -2033,25 +2033,29 @@ function settleCargoAtDestination(destination,bayStage=null,bodyId=null,quiet=fa
  const itemKind=item.kind||"raw",unitPrice=Math.max(0,Math.floor(Number(item.price)||0));
  const ownerFrom=body.carried?"CARRIED:"+body.id:"CRATE:"+body.id;
  const ownerTo=destination==="salesShop"?"MARKET_SOLD":"HARBOR_SOLD";
- const stateBefore=structuredClone(S);
  if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:ownerFrom,toOwner:ownerTo})){
   if(!quiet)toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");
   return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
  }
- const result=settlePhysicalSale(S,{
+ const saleData={
   saleID:"PHYSICAL-SALE:"+body.id,destination,itemID:body.itemID,itemKind,
   quantity:body.quantity,unitPrice,bayStage,tick:S.tick,
   quality:body.payload?.meta?.quality,purity:body.payload?.meta?.purity,
   synthetic:body.payload?.meta?.synthetic,sourceStackIDs:body.payload?.meta?.sourceStackIDs||[]
- });
+ };
+ const messages={
+  PACKAGED_ITEMS_REQUIRE_HARBOR:"포장 제품은 판매소가 아닌 항구의 1·2·3차 출하 구역에 넣어야 합니다.",
+  HARBOR_REQUIRES_PACKAGED_ITEM:"항구에는 1·2·3차 포장이 완료된 제품만 넣을 수 있습니다.",
+  ITEM_NOT_ACCEPTED:"이 품목은 해당 판매소에서 받지 않습니다.",
+  WRONG_PACKAGE_BAY:"이 포장품은 다른 단계의 항구 투입구에 넣어야 합니다.",
+  INVALID_PRICE:"판매 가격이 등록되지 않았습니다."
+ };
+ const eligibility=classifyPhysicalSale(saleData);
+ if(!eligibility.ok){if(!quiet)toast(messages[eligibility.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");return eligibility}
+ if(Array.isArray(S.physicalSalesLedger)&&S.physicalSalesLedger.some(row=>row?.saleID===saleData.saleID))return {ok:false,reason:"DUPLICATE_SALE"};
+ const stateBefore=structuredClone(S);
+ const result=settlePhysicalSale(S,saleData);
  if(!result.ok){
-  const messages={
-   PACKAGED_ITEMS_REQUIRE_HARBOR:"포장 제품은 판매소가 아닌 항구의 1·2·3차 출하 구역에 넣어야 합니다.",
-   HARBOR_REQUIRES_PACKAGED_ITEM:"항구에는 1·2·3차 포장이 완료된 제품만 넣을 수 있습니다.",
-   ITEM_NOT_ACCEPTED:"이 품목은 해당 판매소에서 받지 않습니다.",
-   WRONG_PACKAGE_BAY:"이 포장품은 다른 단계의 항구 투입구에 넣어야 합니다.",
-   INVALID_PRICE:"판매 가격이 등록되지 않았습니다."
-  };
   if(!quiet)toast(messages[result.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");
   return result;
  }
