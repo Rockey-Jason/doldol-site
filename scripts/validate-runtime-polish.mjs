@@ -242,7 +242,7 @@ assert.ok(factory.includes("function updateSelectedMachineTelemetry()") &&
   factory.includes("if(!gameSessionStarted||document.hidden)return;") &&
   factory.includes("data-machine-progress-fill"),
   "The selected machine telemetry must refresh at a bounded cadence without rebuilding the full inspector.");
-assert.ok(factory.includes('world3d.js?v=49') &&
+assert.ok(factory.includes('world3d.js?v=50') &&
   factoryWorld.includes('machine-status-beacon') &&
   factoryWorld.includes('getMachineSignalIntensity'),
   "The machine renderer must load the shared status animation and physical beacon.");
