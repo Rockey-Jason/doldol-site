@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v131-doronium-cloud-startup-recovery-20270101";
+const CACHE_NAME = "doldol-site-pwa-v131-home-doronium-cloud-startup-recovery-20270101";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
