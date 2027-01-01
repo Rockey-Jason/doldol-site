@@ -53,11 +53,11 @@ const response = await fetch(functionUrl, {
     "Content-Type": "application/json",
     "X-Client-Info": "supabase-js/2.117.2; runtime=web",
   },
-  body: JSON.stringify({}),
+  body: JSON.stringify({ loginId: "__dori_login_health_probe_not_a_real_account__" }),
   signal: AbortSignal.timeout(20_000),
 });
 
-assert.equal(response.status, 400, "A validly authenticated empty lookup should return the expected validation error.");
+assert.equal(response.status, 401, "A validly authenticated unknown login ID should reach account lookup and return the generic credential error.");
 assert.equal(
   response.headers.get("access-control-allow-origin"),
   "*",
@@ -65,6 +65,7 @@ assert.equal(
 );
 const payload = await response.json();
 assert.equal(payload.success, false);
+assert.match(payload.message, /아이디 또는 비밀번호/);
 assert.ok(typeof payload.message === "string" && payload.message.length > 0);
 
 console.log("Live login Edge Function preflight and POST smoke tests passed.");
