@@ -49,6 +49,8 @@ try {
   await menuPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm", route => route.abort());
   await menuPage.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 45000 });
   await menuPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
+  assert.equal(await menuPage.locator("#main-menu-backdrop .factory-title-scene-canvas").count(), 0,
+    "The first title screen must remain interactive before the deferred Three.js showcase is constructed");
   await menuPage.waitForFunction(() => {
     const button = document.querySelector("#new-game-button");
     return button && !button.disabled;
