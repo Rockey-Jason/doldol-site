@@ -813,6 +813,14 @@ try {
   assert.equal(physicalSales.harbor.custodyValid, true, "Harbor sales must preserve custody accounting");
   assert.equal(physicalSales.harbor.ownershipValid, true, "Harbor sales must reconcile item ownership");
 
+  assert.equal(physicalSales.autoDrop.created, true, "The sales intake throw test must create a physical crate");
+  assert.equal(physicalSales.autoDrop.picked, true, "The player must pick up the crate before throwing it");
+  assert.equal(physicalSales.autoDrop.released, true, "The player must be able to release and throw the crate into the intake");
+  assert.equal(physicalSales.autoDrop.sold, true, "A crate that lands inside the sales intake must be accepted automatically");
+  assert.equal(physicalSales.autoDrop.moneyDelta, physicalSales.autoDrop.expectedRevenue, "Automatic intake must pay the exact registered price");
+  assert.equal(physicalSales.autoDrop.remainingCrates, 0, "Automatically accepted cargo must be removed from the world");
+  assert.equal(physicalSales.autoDrop.custodyValid, true, "Automatic intake must preserve the cargo custody journal");
+
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
   assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
