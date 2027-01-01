@@ -17,6 +17,7 @@ import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, delivery
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
+import { resolvePhysicalSale, isInsideSalesIntake } from "./physical-sales-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
@@ -1053,7 +1054,14 @@ function startDeliveryContract(contractId,routeId="standard",insured=false){
  toast("포장 완료 · 화물이 배송 중입니다.");
  markDirty();renderAll();return result;
 }
-function renderInventory(){const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&RESOURCE[id]&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id)).sort((a,b)=>(RESOURCE[a[0]]?.kind||"").localeCompare(RESOURCE[b[0]]?.kind||""));const kinds=items.length;$("inventory-slots").textContent=kinds+" 종류";$("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';$("inventory-grid").innerHTML=items.map(([id,n])=>'<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+RESOURCE[id].name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(availableItemCount(S,id))+' · 예약 '+fmt(Math.max(0,n-availableItemCount(S,id)))+'</small></div>'+'<b>'+fmt(n)+'</b></div>').join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';$("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+RESOURCE[id].name+" ("+fmt(n)+")</option>").join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts()}
+function renderInventory(){
+ const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&(RESOURCE[id]||CATALOG_ITEMS[id])&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id)).sort((a,b)=>((RESOURCE[a[0]]||CATALOG_ITEMS[a[0]])?.kind||"").localeCompare(((RESOURCE[b[0]]||CATALOG_ITEMS[b[0]])?.kind||"")));
+ const kinds=items.length;$("inventory-slots").textContent=kinds+" 종류";
+ $("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';
+ $("inventory-grid").innerHTML=items.map(([id,n])=>{const item=RESOURCE[id]||CATALOG_ITEMS[id]||{name:id},available=availableItemCount(S,id);return '<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+item.name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(available)+' · 예약 '+fmt(Math.max(0,n-available))+'</small></div><b>'+fmt(n)+'</b><button type="button" class="inventory-pack-button" data-cargo-pack="'+id+'" '+(available>0?'':'disabled')+'>상자 포장</button></div>'}).join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';
+ $("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';
+ const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity"&&RESOURCE[id]).map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+RESOURCE[id].name+" ("+fmt(n)+")</option>").join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts();
+}
 
 function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
 
@@ -1884,6 +1892,92 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  markDirty();renderMachineDetails();renderInventory();drawWorld();
  return true;
 }
+function physicalSalesStationPosition(station){
+ const site=station==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:INDUSTRIAL_OUTDOOR_SITES.salesShop;
+ return {x:site.x*32,z:site.z*32+34};
+}
+function completePhysicalCargoSale(body,station,fromOwner=null,{quiet=false}={}){
+ if(!body||!["salesShop","harbor"].includes(station))return false;
+ const sale=resolvePhysicalSale(body.itemID,body.quantity,station,{resources:RESOURCE,catalog:CATALOG_ITEMS});
+ if(!sale.ok){
+  if(!quiet)toast(sale.reason==="PACKAGED_REQUIRES_HARBOR"?"포장 제품은 항구의 전용 출하 투입구에 넣어 주세요.":sale.reason==="HARBOR_REQUIRES_PACKAGED"?"항구는 1·2·3차 포장 제품만 받습니다.":"이 판매 구역에서 받을 수 없는 품목입니다. 상자는 그대로 유지됩니다.","warn");
+  return false;
+ }
+ const source=String(fromOwner||(body.carried?"CARRIED:"+body.id:"CRATE:"+body.id));
+ const destination=station==="harbor"?"HARBOR_SOLD":"MARKET_SOLD";
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:source,toOwner:destination}))return false;
+ const before=structuredClone(S);
+ if(!recordCustody(body.itemID,body.quantity,source,destination,station==="harbor"?"PHYSICAL_HARBOR_SALE":"PHYSICAL_MARKET_SALE",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
+  if(!quiet)toast("판매 소유권 기록에 실패했습니다. 화물과 재고를 보존했습니다.","warn");
+  return false;
+ }
+ if(!removeCargoCrate(S.runtime,body.id)){
+  S=before;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+  if(!quiet)toast("화물 회수에 실패해 판매를 취소했습니다.","warn");
+  return false;
+ }
+ S.money=Math.max(0,Number(S.money)||0)+sale.revenue;
+ S.stats.sold=Math.max(0,Math.floor(Number(S.stats.sold)||0))+sale.quantity;
+ if(station==="harbor")S.stats.deliveryRevenue=Math.max(0,Number(S.stats.deliveryRevenue)||0)+sale.revenue;
+ const runtime=S.runtime;
+ if(!runtime.physicalSalesLedger||typeof runtime.physicalSalesLedger!=="object")runtime.physicalSalesLedger={nextReceiptID:1,totalCount:0,totalRevenue:0,receipts:[]};
+ const ledger=runtime.physicalSalesLedger;
+ if(!Array.isArray(ledger.receipts))ledger.receipts=[];
+ ledger.receipts.push({id:"SALE-"+String(ledger.nextReceiptID++).padStart(6,"0"),station,itemID:body.itemID,quantity:sale.quantity,unitPrice:sale.unitPrice,revenue:sale.revenue,tick:Math.max(0,Math.floor(Number(S.tick)||0))});
+ if(ledger.receipts.length>100)ledger.receipts.splice(0,ledger.receipts.length-100);
+ ledger.totalCount=Math.max(0,Math.floor(Number(ledger.totalCount)||0))+1;
+ ledger.totalRevenue=Math.max(0,Number(ledger.totalRevenue)||0)+sale.revenue;
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ const item=RESOURCE[body.itemID]||CATALOG_ITEMS[body.itemID];
+ const label=station==="harbor"?"항구 출하":"산업 판매소 판매";
+ log(label+" · "+(item?.name||body.itemID)+" × "+fmt(sale.quantity)+" · +"+fmt(sale.revenue)+" D","good");
+ if(!quiet)toast((item?.name||body.itemID)+" "+fmt(sale.quantity)+"개 판매 완료 · +"+fmt(sale.revenue)+" D");
+ questCheck();syncCargoActionControls();markDirty();renderInventory();renderHud();drawWorld();
+ return {ok:true,...sale,station};
+}
+function sellCarriedCargoAtStation(station){
+ const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
+ const body=physics.bodies.find(row=>row.id===id);
+ if(!body)return false;
+ const site=station==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:INDUSTRIAL_OUTDOOR_SITES.salesShop;
+ const distance=Math.hypot(site.x*32-playerMotion.x*32,site.z*32-playerMotion.z*32);
+ if(distance>190){toast("판매 투입구 가까이 이동한 뒤 상자를 넣어 주세요.","warn");return false}
+ return !!completePhysicalCargoSale(body,station,"CARRIED:"+body.id);
+}
+function processAutomaticSalesIntakes(){
+ const bodies=[...(S.runtime?.physics?.bodies||[])];
+ for(const body of bodies){
+  if(!body||body.carried||Number(body.y)>26)continue;
+  for(const station of ["salesShop","harbor"]){
+   if(!isInsideSalesIntake(body,physicalSalesStationPosition(station)))continue;
+   const result=completePhysicalCargoSale(body,station,"CRATE:"+body.id,{quiet:true});
+   if(result?.ok)break;
+   const last=Number(body.lastSalesRejectTick)||-99999;
+   if(S.tick-last>30){
+    const sale=resolvePhysicalSale(body.itemID,body.quantity,station,{resources:RESOURCE,catalog:CATALOG_ITEMS});
+    if(!sale.ok){body.lastSalesRejectTick=S.tick;toast(station==="harbor"?"항구 투입구는 포장 제품만 받습니다.":"포장 제품은 항구로, 비포장 제품은 산업 판매소로 옮겨 주세요.","warn");}
+   }
+  }
+ }
+}
+function createCargoFromInventory(itemID,quantity){
+ if(world3d.backend!=="webgl"){toast("실물 화물 포장은 3D 모드에서 사용할 수 있습니다.","warn");return false}
+ const amount=Math.floor(Number(quantity)||0);
+ if(!itemID||!Number.isSafeInteger(amount)||amount<1||availableItemCount(S,itemID)<amount){toast("포장할 수 있는 수량이 부족합니다.","warn");return false}
+ if(ensureCargoPhysicsState(S.runtime).carriedBodyId){toast("먼저 들고 있는 화물 상자를 내려놓거나 투입하세요.","warn");return false}
+ const before=structuredClone(S);
+ const pendingOwner="CARGO_PACKING:"+String(ensureCargoPhysicsState(S.runtime).nextBodyId);
+ const meta=takeItemDetailed(itemID,amount,pendingOwner);
+ if(!meta){toast("인벤토리 재고를 화물로 옮기지 못했습니다.","warn");return false}
+ const forwardX=-Math.sin(playerMotion.yaw),forwardZ=-Math.cos(playerMotion.yaw);
+ const created=createCargoCrate(S.runtime,{id:itemID,qty:amount,stackID:meta.sourceStackIDs?.[0]||null,meta:{quality:meta.quality,purity:meta.purity,synthetic:meta.synthetic,sourceStackIDs:meta.sourceStackIDs||[]}},{x:playerMotion.x*32+forwardX*62,y:14,z:playerMotion.z*32+forwardZ*62},{mass:Math.max(5,Math.min(28,amount*.4)),halfX:11,halfY:11,halfZ:11,restitution:.08});
+ if(!created.ok||!recordCustody(itemID,amount,pendingOwner,"CRATE:"+created.id,"INVENTORY_CARGO_PACKED",meta,meta.sourceStackIDs||[])){
+  S=before;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());syncLegacyInventory(S);renderInventory();toast("화물 상자 생성에 실패해 재고를 원상 복구했습니다.","warn");return false;
+ }
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ markDirty();renderInventory();drawWorld();toast((RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID)+" "+fmt(amount)+"개를 화물 상자로 포장했습니다. 가까이 가서 E로 들 수 있습니다.");
+ return true;
+}
 function syncCargoActionControls(){
  const root=$("cargo-action-controls"),status=$("cargo-action-status");
  if(!root)return;
@@ -2091,8 +2185,8 @@ function performAdventureAction(){
    S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
   }
-  if(target?.kind==="salesShop"){openSalesShop();return}
-  if(target?.kind==="harbor"){openHarborSales();return}
+  if(target?.kind==="salesShop"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtStation("salesShop");return}openSalesShop();return}
+  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtStation("harbor");return}openHarborSales();return}
   if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
@@ -3057,7 +3151,7 @@ function wireControls(){
   if(focus)focusFactoryBuilding(focus.dataset.focusFactoryBuilding);
  });
  $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
- $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
+ $("panel-inventory").addEventListener("click",e=>{const pack=e.target.closest("[data-cargo-pack]");if(pack){const id=pack.dataset.cargoPack,available=availableItemCount(S,id),item=RESOURCE[id]||CATALOG_ITEMS[id];if(!item||available<1)return;showModal("화물 상자 포장",'<p>'+item.name+'을(를) 몇 개 담을까요? 포장 후 상자를 직접 들고 옮길 수 있습니다.</p><label class="cargo-pack-label" for="cargo-pack-amount">포장 수량</label><input id="cargo-pack-amount" class="modal-input" type="number" min="1" max="'+available+'" step="1" value="1" inputmode="numeric"><small>사용 가능 재고 '+fmt(available)+'개</small>',[{label:"취소",cls:"secondary"},{label:"상자 만들기",cls:"primary",action:()=>{const amount=Math.floor(Number($("cargo-pack-amount")?.value)||0);if(amount<1||amount>available){toast("포장 수량을 다시 확인하세요.","warn");return}closeModal();createCargoFromInventory(id,amount)}}]);return}const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
  $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
  $("catalog-search")?.addEventListener("input",renderCatalog);
  $("catalog-mode")?.addEventListener("change",renderCatalog);
@@ -3420,6 +3514,7 @@ function animationFrame(time){
   updateCarriedCargoAnchor();
   const cargoAdvance=advanceCargoPhysics(elapsed);
   if(cargoAdvance.steps&&S.runtime.physics?.bodies?.some(body=>!body.carried&&!body.sleeping))markDirty();
+  processAutomaticSalesIntakes();
  }
  const simulationStart=performance.now();
  if(gameSessionStarted&&!S.paused&&!S.victory){accumulator+=elapsed*S.simSpeed;while(accumulator>=STEP){tick(STEP);accumulator-=STEP}}
