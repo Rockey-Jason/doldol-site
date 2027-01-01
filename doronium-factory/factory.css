@@ -1132,3 +1132,20 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-beha
  .main-tab>span{font-size:14px}
  .chapter-chip{padding:7px}
 }
+
+
+/* Physical parcel-style selling and inventory-to-cargo packing. */
+.inventory-pack-button{
+  align-self:center;min-height:30px;padding:5px 10px;border:1px solid rgba(90,205,191,.42);
+  border-radius:8px;background:linear-gradient(145deg,#17483f,#102d35);color:#c5fff0;
+  font-size:10px;white-space:nowrap;transition:transform .16s,border-color .16s,background .16s;
+}
+.inventory-pack-button:hover:not(:disabled){transform:translateY(-1px);border-color:#6fe0c6;background:linear-gradient(145deg,#216453,#143d42)}
+.inventory-pack-button:disabled{opacity:.35;cursor:not-allowed}
+.cargo-pack-label{display:block;margin:12px 0 5px;color:#c9dce8;font-size:11px}
+#cargo-pack-amount{width:100%;min-height:42px;padding:9px 11px;border:1px solid #42647a;border-radius:9px;background:#091b2a;color:#f1f7fb;font:inherit;font-size:15px}
+.inventory-item{grid-template-columns:auto minmax(0,1fr) auto auto}
+@media(max-width:560px){
+  .inventory-item{grid-template-columns:auto minmax(0,1fr) auto}
+  .inventory-pack-button{grid-column:2/4;justify-self:end;min-height:32px}
+}
