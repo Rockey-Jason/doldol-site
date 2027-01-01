@@ -42,6 +42,10 @@ assert.match(
 assert.match(edgeFunction, /req\.method\s*===\s*"OPTIONS"/, "Edge Function must answer browser preflight.");
 assert.match(edgeFunction, /\.\.\.corsHeaders/, "Every JSON response must include CORS headers.");
 assert.match(edgeFunction, /\.eq\("login_id",\s*loginId\)/, "Account lookup must use login_id.");
+assert.match(edgeFunction, /const isEmailLogin = loginId\.includes\("@"/, "Login lookup must recognize email sign-in.");
+assert.match(edgeFunction, /\.eq\("email",\s*loginId\)/, "Legacy accounts without login IDs must be able to look up by email.");
+assert.match(loginHtml, /maxlength="254"/, "Login input must support full email addresses.");
+assert.match(loginHtml, /아이디 또는 가입 이메일을 입력하세요/, "Login UI must explain email fallback.");
 assert.match(edgeFunction, /select\("email"\)/, "Account lookup must return only the email needed for Auth.");
 assert.doesNotMatch(edgeFunction, /SUPABASE_SERVICE_ROLE_KEY[^\n]*console\.(?:log|error)/);
 
