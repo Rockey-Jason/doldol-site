@@ -46,7 +46,7 @@ test("architecture decisions explicitly protect the existing runtime and user da
     assert.ok(decision.reason&&decision.consequence);
   }
   assert.ok(contract.productInvariants.some(v=>v.includes("Three.js")));
-  assert.ok(contract.productInvariants.some(v=>v.includes("player data")));
+  assert.ok(contract.productInvariants.some(v=>v.includes("account data")));
   assert.ok(contract.productInvariants.some(v=>v.includes("feature branch")));
 });
 
