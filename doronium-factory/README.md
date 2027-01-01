@@ -103,6 +103,8 @@
 ## 개발 및 QA 문서
 
 - [전체 게임 마스터 계획](Docs/MASTER_PLAN.md)
+- [G1 설계·요구사항 추적성·저장 데이터 안전](Docs/G1_DESIGN_AND_TRACEABILITY.md)
+- [G0–G11 기계 판독형 요구사항 계약](g1-contract.json)
 - [제품 결정 장부](Docs/PRODUCT_DECISIONS.md)
 - [사양 차이 및 완료 게이트](Docs/SPEC_GAP_MATRIX.md)
 - [프로젝트 감사](Docs/PROJECT_AUDIT.md)
