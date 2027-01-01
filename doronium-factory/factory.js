@@ -1060,10 +1060,10 @@ function renderInventory(){
  $("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';
  $("inventory-grid").innerHTML=items.map(([id,n])=>{const item=RESOURCE[id]||CATALOG_ITEMS[id]||{name:id},available=availableItemCount(S,id);return '<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+item.name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(available)+' · 예약 '+fmt(Math.max(0,n-available))+'</small></div><b>'+fmt(n)+'</b><button type="button" class="inventory-pack-button" data-cargo-pack="'+id+'" '+(available>0?'':'disabled')+'>상자 포장</button></div>'}).join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';
  $("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';
- const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity"&&RESOURCE[id]).map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+RESOURCE[id].name+" ("+fmt(n)+")</option>").join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts();
+ const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>{const item=RESOURCE[id]||CATALOG_ITEMS[id];return '<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+(item?.name||id)+" ("+fmt(n)+")</option>"}).join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts();
 }
 
-function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
+function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0)),item=RESOURCE[id]||CATALOG_ITEMS[id];$("market-estimate").textContent="투입 시 예상 수익 "+fmt(n*Math.max(0,Math.floor(Number(item?.price)||0)))+" D · 투입 전까지 판매되지 않습니다."}
 
 function renderFactory(){
  const p=currentPower(),built=S.buildings.length;
@@ -1625,7 +1625,7 @@ function setViewMode(mode){
  $("world-frame").classList.toggle("adventure-active",next!=="map");
  if($("adventure-crosshair"))$("adventure-crosshair").hidden=next==="map";
  syncCargoActionControls();
- if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>화물: E 집기/투입 · Z/Q/R 조작 (모바일은 화물 버튼 표시)</span><span>마우스 시점 회전 · 좌클릭 채집/사용 · V 시점 전환 · M 지도 · B/O/I/C/T/J 메뉴</span>";
+ if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>화물: E 집기/투입 · Z/Q/R 조작 (모바일은 화물 버튼 표시)</span><span>판매: 원료·비포장 → 판매소 / 1·2·3차 포장 → 항구 투입구</span><span>마우스 시점 회전 · 좌클릭 채집/사용 · V 시점 전환 · M 지도 · B/O/I/C/T/J 메뉴</span>";
  renderHud();drawWorld();markDirty();
 }
 function isAdventureCellFree(x,z,allowCurrentCell=true){
@@ -1757,7 +1757,7 @@ function updateAdventureHud(){
  const target=world3d.pickTarget(190);adventureTarget=target;
  renderMeatTreeStatus(target);
  const geology=S.player.layer==="mine"?mineGeologyForLevel(S.player.mineLevel):null;
- const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="meatDrop"?"돌이고기 · E 키로 수집":target.kind==="resource"&&target.type==="meatTree"?"돌이 나무 · 바닥 생산 확인":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
+ const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="meatDrop"?"돌이고기 · E 키로 수집":target.kind==="resource"&&target.type==="meatTree"?"돌이 나무 · 바닥 생산 확인":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="salesShop"?"산업 판매소 · 원료 판매 투입구":target.kind==="harbor"?"항구 · 포장 제품 출하 투입구":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
  const mode=S.player.viewMode;$("view-first")?.classList.toggle("active",mode==="first");$("view-third")?.classList.toggle("active",mode==="third");$("view-map")?.classList.toggle("active",mode==="map");
 }
 function enterMine(){if(S.player.layer==="mine")return;clearAdventureInput();lookPointer=null;S.player.surfacePosition={x:playerMotion.x,y:playerMotion.z,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
@@ -3006,11 +3006,11 @@ function openHarborSales(){
   const prefix="pack"+stage+"_";
   const rows=Object.entries(CATALOG_ITEMS).filter(([id])=>id.startsWith(prefix)).map(([id,item])=>{
    const qty=availableItemCount(S,id),price=Math.max(1,Math.floor(Number(item.price)||0));
-   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
+   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><b class="harbor-pack-status">'+(qty>0?"상자 포장 후 투입":"재고 없음")+'</b></div>';
   }).join("");
   return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
  }).join("");
- showModal("항구 · 제품 출하",'<p>포장 단계를 선택해 제품을 개별 출하할 수 있습니다. 비포장 제품은 항구에서 판매할 수 없습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
+ showModal("항구 · 제품 출하",'<p>1·2·3차 포장 제품만 받습니다. 인벤토리에서 제품을 화물 상자로 포장한 뒤, 상자를 직접 들어 이 항구의 빛나는 투입구에 던지거나 넣어 주세요.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function openIndustrialExpansion(){
  const floor=activeFactoryFloor(),unlockedFloors=Math.max(1,Math.floor(Number(S.industrial?.unlockedFloors)||1)),nextFloorCost=calculateIndustrialFloorPrice(unlockedFloors);
@@ -3077,7 +3077,7 @@ function settingsModal(){
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
-function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;questCheck();log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
+function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"포장 수량이 부족합니다.","warn");return}createCargoFromInventory(id,qty)}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;questCheck();log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
