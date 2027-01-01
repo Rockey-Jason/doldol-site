@@ -1829,8 +1829,9 @@ async function ensureRapierCargoEngine(){
 }
 function advanceCargoPhysics(deltaSeconds){
  const environment=cargoPhysicsEnvironment();
- if(rapierCargoEngine)return rapierCargoEngine.advance(S.runtime,deltaSeconds,environment);
- return stepCargoPhysics(S.runtime,deltaSeconds,environment);
+ const result=rapierCargoEngine?rapierCargoEngine.advance(S.runtime,deltaSeconds,environment):stepCargoPhysics(S.runtime,deltaSeconds,environment);
+ tryAutoSellDroppedCargo();
+ return result;
 }
 function cargoPhysicsStatus(){
  return rapierCargoEngine?.inspect?.()||{backend:"aabb-fallback",rapierVersion:RAPIER_VERSION,loading:!!rapierCargoLoadPromise,error:rapierCargoLoadError};
@@ -2007,20 +2008,27 @@ function releaseCarriedCargo(throwForce=0){
  return true;
 }
 
-function sellCarriedCargoAtDestination(destination,bayStage=null){
- const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId);
- if(!body){toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARRIED_CARGO"}}
+function settleCargoAtDestination(destination,bayStage=null,bodyId=null,quiet=false){
+ const physics=ensureCargoPhysicsState(S.runtime);
+ const body=bodyId?physics.bodies.find(row=>row.id===bodyId):physics.bodies.find(row=>row.id===physics.carriedBodyId);
+ if(!body){if(!quiet)toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARGO"}}
+ if(bodyId&&body.carried){if(!quiet)toast("운반 중인 화물은 내려놓은 뒤 투입구에 넣어 주세요.","warn");return {ok:false,reason:"CARGO_STILL_CARRIED"}}
+ if(!bodyId&&!body.carried){if(!quiet)toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARRIED_CARGO"}}
  const site=destination==="salesShop"?INDUSTRIAL_OUTDOOR_SITES.salesShop:destination==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:null;
- if(!site){toast("판매 목적지를 확인할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_DESTINATION"}}
- const distance=Math.hypot(site.x*32-playerMotion.x*32,site.z*32-playerMotion.z*32);
- if(distance>190){toast("화물 투입구 가까이 이동해 주세요.","warn");return {ok:false,reason:"TOO_FAR"}}
+ if(!site){if(!quiet)toast("판매 목적지를 확인할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_DESTINATION"}}
+ if(!bodyId){
+  const distance=Math.hypot(site.x*32-playerMotion.x*32,site.z*32-playerMotion.z*32);
+  if(distance>190){if(!quiet)toast("화물 투입구 가까이 이동해 주세요.","warn");return {ok:false,reason:"TOO_FAR"}}
+ }
  const item=RESOURCE[body.itemID]||CATALOG_ITEMS[body.itemID];
- if(!item){toast("등록되지 않은 품목은 판매할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_ITEM"}}
+ if(!item){if(!quiet)toast("등록되지 않은 품목은 판매할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_ITEM"}}
  const itemKind=item.kind||"raw",unitPrice=Math.max(0,Math.floor(Number(item.price)||0));
- const ownerFrom="CARRIED:"+body.id,ownerTo=destination==="salesShop"?"MARKET_SOLD":"HARBOR_SOLD";
+ const ownerFrom=body.carried?"CARRIED:"+body.id:"CRATE:"+body.id;
+ const ownerTo=destination==="salesShop"?"MARKET_SOLD":"HARBOR_SOLD";
  const stateBefore=structuredClone(S);
  if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:ownerFrom,toOwner:ownerTo})){
-  toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
+  if(!quiet)toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");
+  return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
  }
  const result=settlePhysicalSale(S,{
   saleID:"PHYSICAL-SALE:"+body.id,destination,itemID:body.itemID,itemKind,
@@ -2036,22 +2044,48 @@ function sellCarriedCargoAtDestination(destination,bayStage=null){
    WRONG_PACKAGE_BAY:"이 포장품은 다른 단계의 항구 투입구에 넣어야 합니다.",
    INVALID_PRICE:"판매 가격이 등록되지 않았습니다."
   };
-  toast(messages[result.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");
+  if(!quiet)toast(messages[result.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");
   return result;
  }
  if(!recordCustody(body.itemID,body.quantity,ownerFrom,ownerTo,"PHYSICAL_SALE",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])||!removeCargoCrate(S.runtime,body.id)){
   S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
-  toast("판매 정산을 완료하지 못했습니다. 화물과 자금을 원래대로 복구했습니다.","warn");return {ok:false,reason:"SALE_TRANSACTION_ROLLED_BACK"};
+  if(!quiet)toast("판매 정산을 완료하지 못했습니다. 화물과 자금을 원래대로 복구했습니다.","warn");
+  return {ok:false,reason:"SALE_TRANSACTION_ROLLED_BACK"};
  }
  if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
  const productName=item.name||body.itemID;
  const destinationName=destination==="salesShop"?"판매소":"항구 "+result.receipt.packageStage+"차 출하";
  questCheck();
  log(destinationName+" 실물 판매 · "+productName+" × "+fmt(body.quantity)+" · +"+fmt(result.receipt.revenue)+" D","good");
- toast(destinationName+" 투입 완료 · "+productName+" "+fmt(body.quantity)+"개 · +"+fmt(result.receipt.revenue)+" D");
+ if(!quiet)toast(destinationName+" 투입 완료 · "+productName+" "+fmt(body.quantity)+"개 · +"+fmt(result.receipt.revenue)+" D");
  playTone(760,.12,"triangle");syncCargoActionControls();markDirty();renderAll();drawWorld();
  return result;
 }
+function sellCarriedCargoAtDestination(destination,bayStage=null){
+ return settleCargoAtDestination(destination,bayStage,null,false);
+}
+function tryAutoSellDroppedCargo(){
+ const physics=ensureCargoPhysicsState(S.runtime);
+ for(const body of [...physics.bodies]){
+  if(body.carried||!body.grounded||body.y>40)continue;
+  const shop=INDUSTRIAL_OUTDOOR_SITES.salesShop;
+  const shopX=shop.x*32,shopZ=shop.z*32+27;
+  if(Math.abs(body.x-shopX)<=14&&Math.abs(body.z-shopZ)<=10){
+   const result=settleCargoAtDestination("salesShop",null,body.id,true);
+   if(result.ok)toast("화물 상자가 판매소 투입구에 들어가 자동 판매되었습니다. +"+fmt(result.receipt.revenue)+" D");
+   continue;
+  }
+  const harbor=INDUSTRIAL_OUTDOOR_SITES.harbor;
+  const harborX=harbor.x*32,harborZ=harbor.z*32+25;
+  for(const [stage,offset] of [[1,-18],[2,0],[3,18]]){
+   if(Math.abs(body.x-(harborX+offset))>6.5||Math.abs(body.z-harborZ)>6.5)continue;
+   const result=settleCargoAtDestination("harbor",stage,body.id,true);
+   if(result.ok)toast("항구 "+stage+"차 출하 구역에 화물이 접수되었습니다. +"+fmt(result.receipt.revenue)+" D");
+   break;
+  }
+ }
+}
+
 function syncPalletBuildingProjection(building){
  if(!building||building.type!=="pallet")return null;
  const pallet=ensurePalletRecord(S,building);
