@@ -791,7 +791,10 @@ try {
   const physicalSales = await desktop.evaluate(() => window.__doroniumFactoryTest.physicalSalesFlowTest());
   assert.equal(physicalSales.rawSold, true, "A ground crate entering the industrial sales intake must be sold automatically");
   assert.equal(physicalSales.rawRevenue, physicalSales.expectedRawRevenue, "Raw-material sale revenue must match the catalog price and exact crate quantity");
-  assert.equal(physicalSales.carriedDepositSold, true, "A carried crate must be physically placed at the intake before the sale is completed");
+  assert.equal(physicalSales.carriedDepositPlaced, true, "The carried crate must be aligned over the real intake before being released");
+  assert.equal(physicalSales.carriedDepositNotSoldImmediately, true, "Releasing a carried crate must not teleport it into the intake or pay before it falls");
+  assert.ok(physicalSales.carriedDepositDropHeight > 28, "The carried crate must begin above the intake and enter under gravity");
+  assert.equal(physicalSales.carriedDepositSold, true, "The crate must be sold only after Rapier physics moves it into the physical intake volume");
   assert.equal(physicalSales.carriedDepositRevenue, physicalSales.expectedCarriedDepositRevenue, "Carried cargo deposit must pay exactly once at the catalog unit price");
   assert.equal(physicalSales.harborSold, true, "A packaged crate entering the harbor intake must be sold automatically");
   assert.equal(physicalSales.harborRevenue, physicalSales.expectedHarborRevenue, "Harbor payout must preserve the packaged product's unit price");
