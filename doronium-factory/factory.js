@@ -2054,7 +2054,11 @@ function pickUpCargoCrate(bodyId){
  if(!recordCustody(body.itemID,body.quantity,fromOwner,toOwner,"CRATE_PICKUP",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
   S.runtime=runtimeBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
  }
- updateCarriedCargoAnchor();syncCargoActionControls();markDirty();drawWorld();
+ updateCarriedCargoAnchor();
+ // Switch the Rapier body to kinematic immediately on pickup. Waiting for the
+ // next animation frame can leave a just-picked crate in its old dynamic pose.
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ syncCargoActionControls();markDirty();drawWorld();
  toast((RESOURCE[body.itemID]?.name||body.itemID)+" "+fmt(body.quantity)+"개 상자 운반 중 · Z 내려놓기 / Q 던지기 / R 회전");
  return true;
 }
@@ -2071,6 +2075,10 @@ function releaseCarriedCargo(throwForce=0){
  if(!setCargoCarried(S.runtime,id,false))return false;
  body.carryYawOffset=0;
  body.owner="GROUND_DROP";
+ // Restore the dynamic body at the exact held position before applying a
+ // throw impulse or allowing gravity to act. This also prevents one-frame
+ // stale-position releases when a player acts immediately after pickup.
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
  if(throwForce>0){
   applyCargoImpulse(S.runtime,id,{x:forwardX*throwForce,y:Math.min(420,throwForce*.28),z:forwardZ*throwForce,angularY:throwForce*.12});
  }else{
