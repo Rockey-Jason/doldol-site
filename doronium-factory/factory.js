@@ -4565,6 +4565,17 @@ move:(dx,dy)=>movePlayer(dx,dy),
     processAutomaticSalesIntakes();
     const rawSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===rawCrateID);
     const rawRevenue=S.money-rawMoneyBefore;
+    if(!addItem("wood",1,{quality:94,purity:96,synthetic:false},false,"E2E_CARRIED_DEPOSIT_FIXTURE"))throw new Error("Could not seed carried-deposit fixture");
+    if(!await createCargoFromInventory("wood",1))throw new Error("Could not create carried-deposit fixture crate");
+    body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
+    const carriedDepositID=body.id;
+    if(!pickUpCargoCrate(carriedDepositID))throw new Error("Could not pick up carried-deposit fixture");
+    const salesIntake=physicalSalesStationPosition("salesShop");
+    playerMotion.x=salesIntake.x/32;playerMotion.z=salesIntake.z/32+1;playerMotion.yaw=0;
+    S.player.x=Math.round(playerMotion.x);S.player.y=Math.round(playerMotion.z);
+    const carriedDepositMoneyBefore=S.money;
+    const carriedDepositSold=sellCarriedCargoAtStation("salesShop");
+    const carriedDepositRevenue=S.money-carriedDepositMoneyBefore;
     const packageID=Object.keys(CATALOG_ITEMS).find(id=>id.startsWith("pack1_"));
     if(!packageID)throw new Error("Catalog has no first-stage packaged product for the physical harbor fixture");
     if(!addItem(packageID,2,{quality:98,purity:97,synthetic:false,packaging:{stage:1}},false,"E2E_PHYSICAL_HARBOR_FIXTURE"))throw new Error("Could not seed packaged harbor stock");
@@ -4583,8 +4594,9 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const wrongStationPreserved=ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===rejectedCrateID);
     const custody=validateCustodyLedger(S.runtime),ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
     return {
-     rawSold,rawRevenue,expectedRawRevenue:rawUnitPrice*3,harborSold,harborRevenue,
-     expectedHarborRevenue:Math.floor(Number(CATALOG_ITEMS[packageID].price)*2),
+     rawSold,rawRevenue,expectedRawRevenue:rawUnitPrice*3,
+     carriedDepositSold,carriedDepositRevenue,expectedCarriedDepositRevenue:rawUnitPrice,
+     harborSold,harborRevenue,expectedHarborRevenue:Math.floor(Number(CATALOG_ITEMS[packageID].price)*2),
      wrongStationPreserved,wrongStationMoneyUnchanged:S.money===wrongStationMoneyBefore,
      receipts:S.runtime.physicalSalesLedger?.receipts?.length||0,
      receiptStations:(S.runtime.physicalSalesLedger?.receipts||[]).map(row=>row.station),
