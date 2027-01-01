@@ -686,6 +686,7 @@ export function createWorld3D(canvas, getState) {
       if(hit.distance>maxDistance)continue;
       const instanceTarget=hit.object.userData?.targets?.[hit.instanceId];
       if(instanceTarget)return {...instanceTarget,distance:hit.distance};
+      if(hit.object.userData?.targetKind)return {...hit.object.userData.targetKind,distance:hit.distance};
       if(hit.object===nodeHitMesh){
         const target=nodeHitMesh.userData.targets?.[hit.instanceId];
         if(target)return {...target.targetKind,...target.cell,distance:hit.distance};
@@ -903,8 +904,8 @@ export function createWorld3D(canvas, getState) {
           makeCyl(g,0,42,-16,1.2,32,crane,10);
           // Three distinct physical receiving lanes correspond to package tiers 1–3.
           const tier1=mat(0x5bb7a1,.32,.4,0x174b40),tier2=mat(0x4f9fca,.32,.4,0x163e5d),tier3=mat(0xd6ad5e,.32,.4,0x70501b);
-          for(const [x,color] of [[-18,tier1],[0,tier2],[18,tier3]]){
-            makeBox(g,x,4,25,15,1.2,13,color);
+          for(const [stage,x,color] of [[1,-18,tier1],[2,0,tier2],[3,18,tier3]]){
+            const bay=makeBox(g,x,4,25,15,1.2,13,color);bay.userData.targetKind={kind:"harbor",packageStage:stage};
             makeBox(g,x-7,6,25,1.2,3,14,crane);makeBox(g,x+7,6,25,1.2,3,14,crane);
             makeBox(g,x,5,31,12,1,1.2,mat(0xe8f1f2,.3,.35));
           }
