@@ -1061,8 +1061,9 @@ function renderInventory(){
  $("inventory-slots").textContent=kinds+" 종류";
  $("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';
  $("inventory-grid").innerHTML=items.map(([id,n])=>{
-  const item=RESOURCE[id]||CATALOG_ITEMS[id],available=availableItemCount(S,id);
-  return '<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+item.name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(available)+' · 예약 '+fmt(Math.max(0,n-available))+'</small></div><div class="inventory-cargo-tools"><input type="number" min="1" max="'+available+'" value="'+Math.min(available,20)+'" data-cargo-quantity aria-label="화물 상자 수량"><button type="button" data-create-cargo="'+id+'" '+(available>0?"":"disabled")+'>화물 상자 만들기</button></div><b>'+fmt(n)+'</b></div>';
+  const item=RESOURCE[id]||CATALOG_ITEMS[id],available=availableItemCount(S,id),route=physicalSaleRouteForItem(id);
+  const cargoControls=route?'<div class="inventory-cargo-tools"><input type="number" min="1" max="'+available+'" value="'+Math.min(available,20)+'" data-cargo-quantity aria-label="화물 상자 수량"><button type="button" data-create-cargo="'+id+'" '+(available>0?"":"disabled")+'>판매 화물 만들기</button></div>':'<span class="inventory-no-cargo">판매 불가</span>';
+  return '<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+item.name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(available)+' · 예약 '+fmt(Math.max(0,n-available))+'</small></div>'+cargoControls+'<b>'+fmt(n)+'</b></div>';
  }).join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';
  $("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';
  const sel=$("sell-resource"),old=sel.value;
@@ -1912,10 +1913,17 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  return true;
 }
 
+function physicalSaleRouteForItem(itemID){
+ const id=String(itemID||""),item=RESOURCE[id]||CATALOG_ITEMS[id];
+ if(!item||id==="infinity")return null;
+ if(/^pack[123]_/.test(id))return item.kind==="packaged"?"harbor":null;
+ if(item.kind==="packaged"||["machine","equipment","armor","ammo","tool"].includes(String(item.kind)))return null;
+ return "salesShop";
+}
 async function createCargoFromInventory(itemID,quantity){
  const id=String(itemID||""),qty=Math.floor(Number(quantity)||0);
  if(inventoryCargoCreationInFlight.has(id))return false;
- if(!RESOURCE[id]&&!CATALOG_ITEMS[id]){toast("알 수 없는 아이템입니다.","warn");return false}
+ if(!physicalSaleRouteForItem(id)){toast("판매 화물로 접수할 수 없는 품목입니다.","warn");return false}
  if(!Number.isSafeInteger(qty)||qty<=0||qty>5000||availableItemCount(S,id)<qty){toast("화물 상자로 만들 수 있는 수량이 부족하거나 올바르지 않습니다.","warn");return false}
  if(world3d.backend!=="webgl"){toast("실물 화물 상자는 WebGL 3D 모드에서만 만들 수 있습니다.","warn");return false}
  inventoryCargoCreationInFlight.add(id);
