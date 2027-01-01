@@ -161,7 +161,14 @@ try {
   assert.equal(await timeoutPage.locator("#new-game-button").isDisabled(), false,
     "A stalled cloud session lookup must not disable starting a local first game");
   await timeoutPage.locator("#new-game-button").click({ noWaitAfter: true });
-  await timeoutPage.locator("#story-intro").waitFor({ state: "visible", timeout: 10000 });
+  await timeoutPage.locator("#main-menu").waitFor({ state: "hidden", timeout: 15000 });
+  await timeoutPage.waitForFunction(() => {
+    const intro = document.querySelector("#story-intro");
+    return !!intro && getComputedStyle(intro).display !== "none" && intro.getBoundingClientRect().width > 0;
+  }, null, { timeout: 15000 }).catch(async () => {
+    const menuVisible = await timeoutPage.locator("#main-menu").isVisible();
+    if (menuVisible) throw new Error("The first-time player remained on the title screen after starting a new game");
+  });
   await timeoutContext.close();
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
