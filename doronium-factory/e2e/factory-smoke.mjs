@@ -596,7 +596,7 @@ try {
     const motion = window.__doroniumFactoryTest.motion();
     const shake = window.__doroniumFactoryTest.inspect3D().walkCameraShake;
     return motion.speed > 3 && shake && shake.intensity > 0.4;
-  }, { timeout: 4000, polling: 50 });
+  }, null, { timeout: 4000, polling: 50 });
   const walkingCamera = await desktop.evaluate(() => ({
     speed: window.__doroniumFactoryTest.motion().speed,
     shake: window.__doroniumFactoryTest.inspect3D().walkCameraShake
@@ -620,7 +620,7 @@ try {
   await desktop.keyboard.up("Shift");
   await desktop.keyboard.up("w");
   await desktop.waitForFunction(() => window.__doroniumFactoryTest.motion().speed < 0.1,
-    { timeout: 2000, polling: 50 });
+    null, { timeout: 2000, polling: 50 });
   await desktop.waitForFunction(runningIntensity =>
     window.__doroniumFactoryTest.inspect3D().walkCameraShake.intensity < runningIntensity * 0.1,
     runningCamera.shake.intensity,
