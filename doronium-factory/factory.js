@@ -4733,7 +4733,21 @@ move:(dx,dy)=>movePlayer(dx,dy),
      expectedRevenue:packedPrice*3,inventory:itemCount(packagedID),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
      receiptCount:S.physicalSalesLedger?.length||0,statsSold:S.stats.sold,
      custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
-    return {raw:rawResult,harbor:harborResult,packagedID};
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);S.paused=false;S.victory=false;
+    playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    addItem("ironOre",2,{quality:95,purity:94,synthetic:false},false,"WORLD");
+    const autoPrice=Number(RESOURCE.ironOre.price)||0,autoMoneyBefore=S.money;
+    const autoCrate=await createCargoFromInventory("ironOre",2),autoBody=autoCrate?.body||null;
+    const autoPicked=!!autoBody&&pickUpCargoCrate(autoBody.id);
+    const autoReleased=autoPicked&&releaseCarriedCargo(0);
+    const dropped=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===autoBody?.id);
+    if(dropped){dropped.x=shop.x*32;dropped.z=shop.z*32+27;dropped.y=11;dropped.grounded=true;dropped.sleeping=true;dropped.vx=dropped.vy=dropped.vz=0;}
+    tryAutoSellDroppedCargo();
+    const autoDropResult={created:!!autoCrate?.ok,picked:autoPicked,released:autoReleased,
+     sold:!!S.physicalSalesLedger?.length,moneyDelta:S.money-autoMoneyBefore,expectedRevenue:autoPrice*2,
+     remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,custodyValid:validateCustodyLedger(S.runtime).valid};
+    return {raw:rawResult,harbor:harborResult,autoDrop:autoDropResult,packagedID};
    }finally{
     S=previous;playerMotion=previousMotion;
     if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
