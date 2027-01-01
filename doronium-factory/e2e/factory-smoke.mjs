@@ -65,7 +65,7 @@ try {
   assert.notEqual(titlePointer.cursor, "none", "The desktop title menu must keep the real mouse pointer visible");
   assert.equal(titlePointer.locked, false, "The desktop title menu must not capture the mouse pointer");
   assert.equal(titlePointer.fullscreen, false, "The title menu must not force fullscreen");
-  await menuPage.locator("#new-game-button").click();
+  await menuPage.locator("#new-game-button").click({ noWaitAfter: true });
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "The first story page must show its matching 2D illustration");
