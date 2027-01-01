@@ -98,3 +98,32 @@ These blockers are deliberate. They prevent a unit-level test harness from being
 **IN PROGRESS — NOT CLOSED.**
 
 G2 implementation now provides explicit tick-stage contracts, strict preflight, deterministic replay/hash primitives, conservation auditing, and stronger custody rollback. Gate closure requires exact-commit CI/browser evidence and the remaining live-tick/whole-game replay/custody integration criteria above.
+
+
+### 2.5 Live coordinator coverage snapshot
+
+The current `factory.js` tick call explicitly supplies these ten handlers:
+
+- `STATE_READ`
+- `PRODUCTION_STATE`
+- `POWER_RESOLVE`
+- `PRODUCTION_PROGRESS`
+- `FAILURE_CHECK`
+- `FAILURE_RESOLUTION`
+- `POWER_STABILITY`
+- `CONVEYOR_TRANSFER`
+- `METRICS`
+- `SAVE_SNAPSHOT_REQUEST`
+
+These eight canonical stages do not yet have independent handlers at the coordinator boundary:
+
+- `RESERVATION_RESOLVE`
+- `SPEED_RESOLVE`
+- `TEMPERATURE_UPDATE`
+- `PRESSURE_UPDATE`
+- `QUALITY`
+- `WEAR`
+- `OUTPUT_QUALITY_PURITY`
+- `COMPLETION_BUFFER`
+
+Some process/environment behavior is performed inside the existing machine-production call path, but the coordinator does not expose those responsibilities as separately verified stages. The strict mode and stage-result trace make this gap explicit; they do not pretend the production path is already split. G2 remains open until each stage has a tested handler or a documented, executable delegation contract.
