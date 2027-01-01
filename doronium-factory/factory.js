@@ -2038,6 +2038,7 @@ function sellCarriedCargoAtDestination(destination,bayStage=null){
  if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
  const productName=item.name||body.itemID;
  const destinationName=destination==="salesShop"?"판매소":"항구 "+result.receipt.packageStage+"차 출하";
+ questCheck();
  log(destinationName+" 실물 판매 · "+productName+" × "+fmt(body.quantity)+" · +"+fmt(result.receipt.revenue)+" D","good");
  toast(destinationName+" 투입 완료 · "+productName+" "+fmt(body.quantity)+"개 · +"+fmt(result.receipt.revenue)+" D");
  playTone(760,.12,"triangle");syncCargoActionControls();markDirty();renderAll();drawWorld();
