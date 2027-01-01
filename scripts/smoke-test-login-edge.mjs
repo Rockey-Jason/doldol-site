@@ -53,7 +53,7 @@ const response = await fetch(functionUrl, {
     "Content-Type": "application/json",
     "X-Client-Info": "supabase-js/2.117.2; runtime=web",
   },
-  body: JSON.stringify({ loginId: "__dori_login_health_probe_not_a_real_account__" }),
+  body: JSON.stringify({ loginId: "__dori_probe_2027__" }),
   signal: AbortSignal.timeout(20_000),
 });
 
