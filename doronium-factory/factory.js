@@ -1910,11 +1910,12 @@ async function createCargoFromInventory(itemID,quantity){
  if(!Number.isSafeInteger(qty)||qty<=0||qty>5000||availableItemCount(S,id)<qty){toast("화물 상자로 만들 수 있는 수량이 부족하거나 올바르지 않습니다.","warn");return false}
  if(world3d.backend!=="webgl"){toast("실물 화물 상자는 WebGL 3D 모드에서만 만들 수 있습니다.","warn");return false}
  inventoryCargoCreationInFlight.add(id);
+ let stateBefore=null;
  try{
   toast("화물 물리 엔진을 준비하고 있습니다…");
   await ensureRapierCargoEngine();
   if(availableItemCount(S,id)<qty){toast("준비하는 동안 사용 가능한 재고가 변경되어 취소했습니다.","warn");return false}
-  const stateBefore=structuredClone(S);
+  stateBefore=structuredClone(S);
   const predictedCrateID="CR-"+ensureCargoPhysicsState(S.runtime).nextBodyId;
   const details=takeItemDetailed(id,qty,"CRATE:"+predictedCrateID);
   if(!details){toast("재고를 안전하게 화물로 옮기지 못했습니다. 재고는 유지됩니다.","warn");return false}
@@ -1937,7 +1938,8 @@ async function createCargoFromInventory(itemID,quantity){
   return {ok:true,body:created.body};
  }catch(error){
   console.error("Inventory cargo creation failed",error);
-  toast("화물 물리 엔진을 준비하지 못했습니다. 재고는 차감되지 않았습니다.","warn");return false;
+  if(stateBefore){S=stateBefore;try{if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment())}catch(syncError){console.error("Cargo rollback synchronization failed",syncError)}}
+  toast("화물 물리 엔진을 준비하지 못했습니다. 재고 변경을 되돌렸습니다.","warn");return false;
  }finally{inventoryCargoCreationInFlight.delete(id)}
 }
 function syncCargoActionControls(){
