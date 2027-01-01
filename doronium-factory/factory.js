@@ -4648,6 +4648,47 @@ move:(dx,dy)=>movePlayer(dx,dy),
     };
    }finally{S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;markSceneDirty();renderAll()}
   },
+  async physicalSalesFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+   try{
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);S.paused=false;S.victory=false;
+    const shop=INDUSTRIAL_OUTDOOR_SITES.salesShop;
+    playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    if(!addItem("ironOre",5,{quality:97,purity:96,synthetic:false},false,"WORLD"))throw new Error("Raw sale inventory fixture failed");
+    const rawPrice=Number(RESOURCE.ironOre.price)||0,moneyBeforeRaw=S.money;
+    const rawCrate=await createCargoFromInventory("ironOre",5);
+    const rawBody=rawCrate?.body||null;
+    const rawPicked=!!rawBody&&pickUpCargoCrate(rawBody.id);
+    const rawSale=rawPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"RAW_PICKUP_FAILED"};
+    const rawResult={created:!!rawCrate?.ok,picked:rawPicked,sold:!!rawSale.ok,moneyDelta:S.money-moneyBeforeRaw,
+     expectedRevenue:rawPrice*5,inventory:itemCount("ironOre"),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
+     custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
+    const packagedID=Object.keys(CATALOG_ITEMS).find(id=>/^pack1_/.test(id));
+    if(!packagedID)throw new Error("No first-stage packaged product is registered");
+    S=freshState();S.runtime=createRuntimeState();S.inventory={};S.meta={};ensureItemStacks(S);S.paused=false;S.victory=false;
+    const harbor=INDUSTRIAL_OUTDOOR_SITES.harbor;
+    playerMotion={...playerMotion,x:shop.x,z:shop.z,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    S.player={...S.player,x:shop.x,y:shop.z,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    if(!addItem(packagedID,3,{quality:99,purity:98,synthetic:false},false,"WORLD"))throw new Error("Packaged sale inventory fixture failed");
+    const packedPrice=Number(CATALOG_ITEMS[packagedID].price)||0,moneyBeforePacked=S.money;
+    const packedCrate=await createCargoFromInventory(packagedID,3),packedBody=packedCrate?.body||null;
+    const packedPicked=!!packedBody&&pickUpCargoCrate(packedBody.id);
+    const wrongDestination=packedPicked?sellCarriedCargoAtDestination("salesShop"):{ok:false,reason:"PACKED_PICKUP_FAILED"};
+    const retainedAfterWrong=!!ensureCargoPhysicsState(S.runtime).carriedBodyId;
+    playerMotion.x=harbor.x;playerMotion.z=harbor.z;S.player.x=harbor.x;S.player.y=harbor.z;
+    const harborSale=retainedAfterWrong?sellCarriedCargoAtDestination("harbor"):{ok:false,reason:"PACKED_CRATE_NOT_RETAINED"};
+    const harborResult={created:!!packedCrate?.ok,picked:packedPicked,wrongDestinationRejected:!wrongDestination.ok&&wrongDestination.reason==="PACKAGED_ITEMS_REQUIRE_HARBOR",
+     crateRetained:retainedAfterWrong,sold:!!harborSale.ok,moneyDelta:S.money-moneyBeforePacked,
+     expectedRevenue:packedPrice*3,inventory:itemCount(packagedID),remainingCrates:ensureCargoPhysicsState(S.runtime).bodies.length,
+     custodyValid:validateCustodyLedger(S.runtime).valid,ownershipValid:validateOwnershipSnapshot(snapshotOwnershipByDomain(S)).valid};
+    return {raw:rawResult,harbor:harborResult,packagedID};
+   }finally{
+    S=previous;playerMotion=previousMotion;
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();drawWorld();
+   }
+  },
   syntheticGuard(){
    S=freshState();S.inventory={doriMeat:10};S.meta={doriMeat:{quality:90,purity:90,synthetic:true}};S.runtime=createRuntimeState();ensureItemStacks(S);
    const b={uid:"test-reactor",type:"reactor",x:1,y:1,dir:1,progress:0,input:{},inputMeta:{},output:null,activeMeta:null,temp:25,pressure:0,status:"IDLE"};
