@@ -296,23 +296,35 @@ let storySceneIndex=0;
 let storyCinematic3D=null,storyCinematicActivationTimer=0,storyCinematicActivationPending=false;
 let factoryTitleScene=null;
 let factoryTitleScenePromise=null;
+let factoryTitleSceneActivationTimer=0;
 function syncFactoryTitleScene(visible){
  if(!visible){
+  if(factoryTitleSceneActivationTimer){clearTimeout(factoryTitleSceneActivationTimer);factoryTitleSceneActivationTimer=0;}
   if(factoryTitleScene){factoryTitleScene.dispose?.();factoryTitleScene=null;}
   return;
  }
- if(factoryTitleScene||factoryTitleScenePromise)return;
+ if(factoryTitleScene||factoryTitleScenePromise||factoryTitleSceneActivationTimer)return;
  const host=$("main-menu-backdrop");
  if(!host)return;
- factoryTitleScenePromise=import("./title-scene.js?v=1")
-  .then(({createFactoryTitleScene})=>createFactoryTitleScene(host))
-  .then(scene=>{
-   if(!scene)return;
-   if($("main-menu")?.hidden){scene.dispose?.();return;}
-   factoryTitleScene=scene;
-  })
-  .catch(error=>console.warn("Factory title showcase failed; the artwork fallback remains active.",error))
-  .finally(()=>{factoryTitleScenePromise=null;});
+ // The static title artwork and controls become interactive first. Building the
+ // full Three.js showcase creates many meshes synchronously, so defer it until
+ // the title screen has remained idle; leaving the menu cancels this timer.
+ factoryTitleSceneActivationTimer=window.setTimeout(()=>{
+  factoryTitleSceneActivationTimer=0;
+  if($("main-menu")?.hidden||factoryTitleScene||factoryTitleScenePromise)return;
+  factoryTitleScenePromise=import("./title-scene.js?v=1")
+   .then(({createFactoryTitleScene})=>{
+    if($("main-menu")?.hidden)return null;
+    return createFactoryTitleScene(host);
+   })
+   .then(scene=>{
+    if(!scene)return;
+    if($("main-menu")?.hidden){scene.dispose?.();return;}
+    factoryTitleScene=scene;
+   })
+   .catch(error=>console.warn("Factory title showcase failed; the artwork fallback remains active.",error))
+   .finally(()=>{factoryTitleScenePromise=null;});
+ },6000);
 }
 const DORONIUM_PROLOGUE=[
  {art:1,icon:"🏭",eyebrow:"THE FACTORY AWAKENS",title:"버려진 생산 기지가 다시 깨어났습니다",text:"오랫동안 멈춰 있던 산업 단지가 새로운 운영자를 기다리고 있었습니다. 설비와 전력망을 다시 연결하면 도로늄 생산을 시작할 수 있습니다.",speaker:"산업 기록",line:"“시설을 복구하고 생산 라인을 연결하세요. 이곳을 가장 정교한 공장으로 만들어 봅시다.”"},
