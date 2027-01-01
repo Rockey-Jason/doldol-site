@@ -37,7 +37,7 @@ Deno.serve(async (req: Request) => {
 
   const loginId =
     body && typeof body === "object" && "loginId" in body
-      ? String((body as { loginId?: unknown }).loginId ?? "").trim()
+      ? String((body as { loginId?: unknown }).loginId ?? "").trim().toLowerCase()
       : "";
 
   if (!loginId || loginId.length > 30) {
