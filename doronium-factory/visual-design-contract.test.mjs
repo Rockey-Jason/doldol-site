@@ -81,7 +81,7 @@ test("machine-state presentation remains tied to real simulation status", async 
   const presentation = await read("./machine-presentation.js");
   const machineModels = await read("./industrial-machine-models.js");
   assert.match(html, /factory\.css\?v=43/);
-  assert.match(html, /factory\.js\?v=142/);
+  assert.match(html, /factory\.js\?v=143/);
   assert.match(factory, /machine-operating-card/);
   assert.match(factory, /resolveMachinePresentation/);
   assert.match(factory, /function updateSelectedMachineTelemetry\(\)/);
@@ -161,7 +161,7 @@ test("locked plots render price-labelled instanced walls and the factory entranc
   assert.match(factory, /toggleFactoryGate/);
   assert.match(factory, /purchaseIndustrialPlotFromWall/);
   assert.match(factory, /industrial-layout\.js\?v=5/);
-  assert.match(factory, /world3d\.js\?v=49/);
+  assert.match(factory, /world3d\.js\?v=50/);
   assert.match(html, /industrial-target-hint/);
 });
 

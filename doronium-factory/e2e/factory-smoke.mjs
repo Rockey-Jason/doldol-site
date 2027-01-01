@@ -590,6 +590,43 @@ try {
   const afterKeyboardMove = await desktop.evaluate(() => window.__doroniumFactoryTest.motion());
   assert.ok(afterKeyboardMove.z < beforeKeyboardMove.z,
     "A real browser WASD keydown/keyup pair must move the engineer through a clear tile");
+
+  await desktop.keyboard.down("w");
+  await desktop.waitForFunction(() => {
+    const motion = window.__doroniumFactoryTest.motion();
+    const shake = window.__doroniumFactoryTest.inspect3D().walkCameraShake;
+    return motion.speed > 3 && shake && shake.intensity > 0.4;
+  }, null, { timeout: 4000, polling: 50 });
+  const walkingCamera = await desktop.evaluate(() => ({
+    speed: window.__doroniumFactoryTest.motion().speed,
+    shake: window.__doroniumFactoryTest.inspect3D().walkCameraShake
+  }));
+  await desktop.keyboard.down("Shift");
+  await desktop.waitForFunction(walkingSpeed => {
+    const motion = window.__doroniumFactoryTest.motion();
+    const shake = window.__doroniumFactoryTest.inspect3D().walkCameraShake;
+    return motion.speed > walkingSpeed + 1.5 && shake && shake.intensity > 0.85;
+  }, walkingCamera.speed, { timeout: 4000, polling: 50 });
+  const runningCamera = await desktop.evaluate(() => ({
+    speed: window.__doroniumFactoryTest.motion().speed,
+    shake: window.__doroniumFactoryTest.inspect3D().walkCameraShake
+  }));
+  assert.ok(runningCamera.speed > walkingCamera.speed + 1.5,
+    "Holding Shift must increase the measured player movement speed");
+  assert.ok(runningCamera.shake.intensity > walkingCamera.shake.intensity,
+    "Running must make the camera shake more intense than walking");
+  assert.ok(runningCamera.shake.frequency > walkingCamera.shake.frequency,
+    "Running must increase the camera gait cadence");
+  await desktop.keyboard.up("Shift");
+  await desktop.keyboard.up("w");
+  await desktop.waitForFunction(() => window.__doroniumFactoryTest.motion().speed < 0.1,
+    null, { timeout: 2000, polling: 50 });
+  await desktop.waitForFunction(runningIntensity =>
+    window.__doroniumFactoryTest.inspect3D().walkCameraShake.intensity < runningIntensity * 0.1,
+    runningCamera.shake.intensity,
+    { timeout: 3000, polling: 50 }
+  );
+
   await desktop.keyboard.down("Space");
   assert.ok((await desktop.evaluate(() => window.__doroniumFactoryTest.heldKeys())).includes(" "),
     "The physical Space key must be normalized into the jump action state");

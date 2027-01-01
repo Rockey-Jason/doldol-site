@@ -27,6 +27,9 @@ jobs:
       - name: Parse game JavaScript
         run: |
           node --check doronium-factory/factory.js
+          node --check doronium-factory/walk-camera-motion.js
+          node --check doronium-factory/walk-camera-motion.test.mjs
+          node --test doronium-factory/walk-camera-motion.test.mjs
           node --check sw.js
           node -e 'const fs=require("node:fs"); const m=JSON.parse(fs.readFileSync("doronium-factory/manifest.json","utf8")); if(m.orientation!=="landscape"||m.scope!=="./") throw new Error("Doronium PWA must be scoped to this game and request landscape orientation")'
           grep -q 'id="move-stick-base"' doronium-factory/index.html
@@ -143,6 +146,8 @@ jobs:
           grep -q 'function continueSavedGame' doronium-factory/factory.js
           test -s doronium-factory/factory.css
           test -s doronium-factory/factory.js
+          test -s doronium-factory/walk-camera-motion.js
+          test -s doronium-factory/walk-camera-motion.test.mjs
           test -s doronium-factory/music-runtime.js
           test -s doronium-factory/music-runtime.test.mjs
           test -s doronium-factory/performance-runtime.js
@@ -230,7 +235,7 @@ jobs:
           grep -q 'function renderFactory' doronium-factory/factory.js
           grep -q 'id="factory-overview"' doronium-factory/index.html
           grep -q 'id="factory-topology-map"' doronium-factory/index.html
-          grep -q 'factory.js?v=142' doronium-factory/index.html
+          grep -q 'factory.js?v=143' doronium-factory/index.html
           grep -q 'meat-tree-production.css?v=2' doronium-factory/index.html
           grep -q 'meat-tree-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'advanceMeatTreeProductionInGame' doronium-factory/factory.js
@@ -251,8 +256,10 @@ jobs:
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'mobile-ux.css?v=3' doronium-factory/index.html
-          grep -q 'doldol-site-pwa-v129-home-profile-doronium-quality-preserving-20270101' sw.js
-          grep -q 'doronium-factory/factory.js?v=142' sw.js
+          grep -q 'doldol-site-pwa-v130-home-profile-doronium-walk-camera-shake-20270101' sw.js
+          grep -q 'doronium-factory/factory.js?v=143' sw.js
+          grep -q 'doronium-factory/world3d.js?v=50' sw.js
+          grep -q 'doronium-factory/walk-camera-motion.js?v=1' sw.js
           grep -q 'doronium-factory/factory.css?v=43' sw.js
           grep -q 'doronium-factory/industrial-visual-upgrade.css?v=5' sw.js
           grep -q 'doronium-factory/mobile-ux.css?v=3' sw.js
@@ -290,6 +297,10 @@ jobs:
           grep -q 'function startFusion' doronium-factory/factory.js
           grep -q 'function recipeHasSyntheticInput' doronium-factory/factory.js
           grep -q 'function updatePlayerMotion' doronium-factory/factory.js
+          grep -q 'playerMotion.speed' doronium-factory/factory.js
+          grep -q 'walkCameraShake' doronium-factory/world3d.js
+          grep -q 'updateWalkCameraMotion' doronium-factory/world3d.js
+          grep -q 'walkCameraShake' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'isIndustrialMovementBlocked' doronium-factory/factory.js
           grep -q 'ADVENTURE_PLAYER_COLLISION_RADIUS = 0.28' doronium-factory/factory.js
           grep -q 'setupPlayerFootprintCollisionTest' doronium-factory/e2e/factory-smoke.mjs

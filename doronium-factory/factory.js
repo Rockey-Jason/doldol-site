@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=49";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=50";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=3";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
@@ -603,7 +603,7 @@ function resetMobileJoystick(){
  if(thumb)thumb.style.transform="translate(-50%,-50%)";
  if(pad){pad.classList.remove("is-active");pad.dataset.moving="false";}
 }
-function clearAdventureInput(){adventureKeys.clear();mineHeld=false;resetMobileJoystick();}
+function clearAdventureInput(){adventureKeys.clear();mineHeld=false;resetMobileJoystick();playerMotion.moving=false;playerMotion.speed=0;}
 const canvas=$("world-canvas"),world3d=createWorld3D(canvas,()=>S);
 const toast=(message,type="")=>{const el=document.createElement("div");el.className="toast "+type;el.textContent=message;$("toast-stack").append(el);setTimeout(()=>el.remove(),2800)};
 function log(message,type="info"){S.logs.unshift({message,type,time:S.seconds});S.logs=S.logs.slice(0,18);if(!E2E_MODE)renderEvents();dirty=true}
@@ -1682,7 +1682,7 @@ function restorePlayerToSafePosition({persist=true}={}){
  return changed;
 }
 function updatePlayerMotion(dt){
- if(S.paused){playerMotion.moving=false;return}
+ if(S.paused){playerMotion.moving=false;playerMotion.speed=0;return}
  if(!adventureMode()){
   const stickStrength=Math.min(1,Math.hypot(mobileMoveVector.x,mobileMoveVector.y));
   if(stickStrength>.18){
@@ -1696,15 +1696,18 @@ function updatePlayerMotion(dt){
     mobileMapMoveCooldown=.2+(1-stickStrength)*.16;
    }
   }else mobileMapMoveCooldown=0;
-  if(!playerMotion.path.length){playerMotion.moving=false;return}
-  let remaining=Math.max(0,dt)*4.2;playerMotion.moving=true;
+  if(!playerMotion.path.length){playerMotion.moving=false;playerMotion.speed=0;return}
+  const pathStartX=playerMotion.x,pathStartZ=playerMotion.z,pathElapsed=Math.max(0,Number(dt)||0);
+  let remaining=pathElapsed*4.2;playerMotion.moving=true;
   while(remaining>0&&playerMotion.path.length){
    const target=playerMotion.path[0],dx=target.x-playerMotion.x,dz=target.y-playerMotion.z,dist=Math.hypot(dx,dz);
    if(dist<.0001||remaining>=dist){playerMotion.x=target.x;playerMotion.z=target.y;remaining-=dist;playerMotion.path.shift();S.player.x=target.x;S.player.y=target.y;revealAround();markDirty()}
    else{playerMotion.x+=dx/dist*remaining;playerMotion.z+=dz/dist*remaining;remaining=0}
    if(Math.abs(dx)+Math.abs(dz)>.0001)playerMotion.facing=Math.atan2(dx,dz)
   }
-  if(!playerMotion.path.length){playerMotion.moving=false;const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}
+  playerMotion.speed=pathElapsed>0?Math.hypot(playerMotion.x-pathStartX,playerMotion.z-pathStartZ)/pathElapsed:0;
+  playerMotion.moving=playerMotion.speed>0.005;
+  if(!playerMotion.path.length){playerMotion.moving=false;playerMotion.speed=0;const fn=playerMotion.onArrive;playerMotion.onArrive=null;if(fn)fn()}
   return;
  }
  const forward=(adventureKeys.has("w")||adventureKeys.has("arrowup")?1:0)-(adventureKeys.has("s")||adventureKeys.has("arrowdown")?1:0)+mobileMoveVector.y;
@@ -1715,6 +1718,7 @@ function updatePlayerMotion(dt){
  const dx=(fx*forward+Math.cos(playerMotion.yaw)*side)/length*speed;
  const dz=(fz*forward-Math.sin(playerMotion.yaw)*side)/length*speed;
  let moved=false;
+ const movementStartX=playerMotion.x,movementStartZ=playerMotion.z;
  const estateOrigin=S.industrial?.origin||INDUSTRIAL_ORIGIN,estateTiles=INDUSTRIAL_ESTATE_TILE_SIZE,gateRoadEnd=estateOrigin.z+estateTiles+18-.35;const minX=S.player.layer==="mine"?.35:S.industrialWorldEnabled?estateOrigin.x+.35:.35,maxX=S.player.layer==="mine"?MINE_W-.35:S.industrialWorldEnabled?estateOrigin.x+estateTiles-.35:WORLD_W-.35,minZ=S.player.layer==="mine"?.35:S.industrialWorldEnabled?estateOrigin.z+.35:.35,maxZ=S.player.layer==="mine"?MINE_H-.35:S.industrialWorldEnabled?gateRoadEnd:WORLD_H-.35;
  // Substep long frame deltas so a resumed or delayed frame cannot tunnel through an occupied tile.
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.2));
@@ -1727,7 +1731,10 @@ function updatePlayerMotion(dt){
   const stepZ=S.player.layer==="mine"?0:Math.abs(surfaceElevation(playerMotion.x,nextZ)-surfaceElevation(playerMotion.x,playerMotion.z));
   const blockedZ=S.industrialWorldEnabled&&S.player.layer!=="mine"&&isIndustrialMovementBlocked(S.industrial,playerMotion.x,playerMotion.z,playerMotion.x,nextZ,activeFactoryFloor());if(!blockedZ&&isAdventurePlayerFootprintFree(playerMotion.x,nextZ)&&stepZ<=(playerMotion.y>7?18:12)&&Math.abs(nextZ-playerMotion.z)>.0001){playerMotion.z=nextZ;moved=true}
  }
- playerMotion.moving=moved;if(moved)playerMotion.facing=Math.atan2(dx,dz);
+ const movementElapsed=Math.max(0,Number(dt)||0);
+ playerMotion.speed=movementElapsed>0?Math.hypot(playerMotion.x-movementStartX,playerMotion.z-movementStartZ)/movementElapsed:0;
+ playerMotion.moving=playerMotion.speed>0.005;
+ if(playerMotion.moving)playerMotion.facing=Math.atan2(dx,dz);
  if(adventureKeys.has(" ")&&playerMotion.grounded){playerMotion.velocityY=34;playerMotion.grounded=false}
  if(!playerMotion.grounded){playerMotion.velocityY-=72*dt;playerMotion.y+=playerMotion.velocityY*dt;if(playerMotion.y<=0){playerMotion.y=0;playerMotion.velocityY=0;playerMotion.grounded=true}}
  const tileX=clamp(Math.floor(playerMotion.x+.5),0,(S.player.layer==="mine"?MINE_W:WORLD_W)-1),tileZ=clamp(Math.floor(playerMotion.z+.5),0,(S.player.layer==="mine"?MINE_H:WORLD_H)-1);
@@ -3503,7 +3510,7 @@ if(E2E_MODE){
   cargoAudit:()=>validateCargoPhysicsState(S.runtime),
   rapierStatus:()=>cargoPhysicsStatus(),
   ownershipAudit:()=>reconcileWorldOwnership(S),
-  motion:()=>({x:playerMotion.x,z:playerMotion.z,y:playerMotion.y,velocityY:playerMotion.velocityY,grounded:playerMotion.grounded,path:playerMotion.path.length,moving:playerMotion.moving,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
+  motion:()=>({x:playerMotion.x,z:playerMotion.z,y:playerMotion.y,velocityY:playerMotion.velocityY,grounded:playerMotion.grounded,path:playerMotion.path.length,moving:playerMotion.moving,speed:Number(playerMotion.speed)||0,yaw:playerMotion.yaw,pitch:playerMotion.pitch}),
   heldKeys:()=>[...adventureKeys],
   holdKeyForTest:key=>adventureKeys.add(String(key).toLowerCase()),
   viewMode:()=>S.player.viewMode,
