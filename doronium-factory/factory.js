@@ -1,4 +1,4 @@
-import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=50";
+import { createWorld3D, createCrystalViewer, DORONIUM_CRYSTAL_MODELS, DORONIUM_CRYSTAL_MODEL_SHAPES } from "./world3d.js?v=51";
 import { resolveMachinePresentation } from "./machine-presentation.js?v=3";
 import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, MEAT_TREE_DROP_CAPACITY, MEAT_TREE_PICKUP_RADIUS, advanceMeatTreeProduction, ensureMeatTreeProductionState, findMeatDropById, findNearestMeatDrop, removeMeatDrop } from "./meat-tree-runtime.js?v=1";
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
@@ -17,6 +17,7 @@ import { DELIVERY_CONTRACTS, DELIVERY_ROUTES, advanceDeliveryShipments, delivery
 import { calculateFailureRisks, calculateFailureHazard, rollMachineFailure, advanceFailureExposure, validateFailureProfile } from "./failure-runtime.js?v=2";
 import { ensureCustodyLedger, canRecordCustodyTransfer, recordCustodyTransfer, validateCustodyLedger } from "./custody-runtime.js?v=2";
 import { createCargoCrate, ensureCargoPhysicsState, setCargoCarried, removeCargoCrate, applyCargoImpulse, rotateCargoCrate, stepCargoPhysics, validateCargoPhysicsState } from "./physics-runtime.js?v=1";
+import { resolvePhysicalSale, isInsideSalesIntake } from "./physical-sales-runtime.js?v=1";
 import { loadRapierSingleton, createRapierCargoEngine, RAPIER_VERSION } from "./rapier-cargo-runtime.js?v=1";
 import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js?v=3";
 import { createWarehouseStorageState, ensureWarehouseStorageState, depositWarehousePayload, withdrawWarehouseItems, warehouseItemCount, warehouseTotals, warehouseUsedCapacity, listWarehouseStacks, validateWarehouseStorage } from "./warehouse-runtime.js?v=1";
@@ -292,26 +293,38 @@ function notifyNewMission(q){
  hud.classList.remove("mission-hud-visible");void hud.offsetWidth;hud.classList.add("mission-hud-visible");
 }
 let storySceneIndex=0;
-let storyCinematic3D=null;
+let storyCinematic3D=null,storyCinematicActivationTimer=0,storyCinematicActivationPending=false;
 let factoryTitleScene=null;
 let factoryTitleScenePromise=null;
+let factoryTitleSceneActivationTimer=0;
 function syncFactoryTitleScene(visible){
  if(!visible){
+  if(factoryTitleSceneActivationTimer){clearTimeout(factoryTitleSceneActivationTimer);factoryTitleSceneActivationTimer=0;}
   if(factoryTitleScene){factoryTitleScene.dispose?.();factoryTitleScene=null;}
   return;
  }
- if(factoryTitleScene||factoryTitleScenePromise)return;
+ if(factoryTitleScene||factoryTitleScenePromise||factoryTitleSceneActivationTimer)return;
  const host=$("main-menu-backdrop");
  if(!host)return;
- factoryTitleScenePromise=import("./title-scene.js?v=1")
-  .then(({createFactoryTitleScene})=>createFactoryTitleScene(host))
-  .then(scene=>{
-   if(!scene)return;
-   if($("main-menu")?.hidden){scene.dispose?.();return;}
-   factoryTitleScene=scene;
-  })
-  .catch(error=>console.warn("Factory title showcase failed; the artwork fallback remains active.",error))
-  .finally(()=>{factoryTitleScenePromise=null;});
+ // The static title artwork and controls become interactive first. Building the
+ // full Three.js showcase creates many meshes synchronously, so defer it until
+ // the title screen has remained idle; leaving the menu cancels this timer.
+ factoryTitleSceneActivationTimer=window.setTimeout(()=>{
+  factoryTitleSceneActivationTimer=0;
+  if($("main-menu")?.hidden||factoryTitleScene||factoryTitleScenePromise)return;
+  factoryTitleScenePromise=import("./title-scene.js?v=1")
+   .then(({createFactoryTitleScene})=>{
+    if($("main-menu")?.hidden)return null;
+    return createFactoryTitleScene(host);
+   })
+   .then(scene=>{
+    if(!scene)return;
+    if($("main-menu")?.hidden){scene.dispose?.();return;}
+    factoryTitleScene=scene;
+   })
+   .catch(error=>console.warn("Factory title showcase failed; the artwork fallback remains active.",error))
+   .finally(()=>{factoryTitleScenePromise=null;});
+ },6000);
 }
 const DORONIUM_PROLOGUE=[
  {art:1,icon:"🏭",eyebrow:"THE FACTORY AWAKENS",title:"버려진 생산 기지가 다시 깨어났습니다",text:"오랫동안 멈춰 있던 산업 단지가 새로운 운영자를 기다리고 있었습니다. 설비와 전력망을 다시 연결하면 도로늄 생산을 시작할 수 있습니다.",speaker:"산업 기록",line:"“시설을 복구하고 생산 라인을 연결하세요. 이곳을 가장 정교한 공장으로 만들어 봅시다.”"},
@@ -412,9 +425,13 @@ function renderPrologueScene(){
  if(art){
   art.dataset.scene=String(scene.art);
   art.setAttribute("aria-label",scene.title+" 실시간 3D 시네마틱 장면");
-  if(!storyCinematic3D)storyCinematic3D=createDoroniumStoryCinematic(art);
-  storyCinematic3D.setScene(storySceneIndex);
-  storyCinematic3D.setVisible(true);
+  // Show the bundled storyboard immediately. Heavy 3D scene construction is
+  // deferred until the player explicitly starts the cinematic, so New Game
+  // stays responsive even while cloud-session lookup is stalled.
+  if(storyCinematic3D){
+   storyCinematic3D.setScene(storySceneIndex);
+   if(!storyCinematicActivationPending)storyCinematic3D.setVisible(true);
+  }
  }
  $("story-scene-eyebrow").textContent=scene.eyebrow;
  $("story-scene-count").textContent="PROLOGUE · "+String(storySceneIndex+1).padStart(2,"0")+" / "+String(DORONIUM_PROLOGUE.length).padStart(2,"0");
@@ -442,6 +459,19 @@ function startCampaign(){
  $("story-start-button").hidden=true;
  $("story-next-button").hidden=false;
  $("story-skip-button").hidden=false;
+ const art=$("story-scene-art");
+ if(art&&!storyCinematic3D)storyCinematic3D=createDoroniumStoryCinematic(art);
+ if(storyCinematic3D&&!storyCinematicActivationPending){
+  storyCinematicActivationPending=true;
+  storyCinematicActivationTimer=window.setTimeout(()=>{
+   storyCinematicActivationTimer=0;
+   storyCinematicActivationPending=false;
+   if(!$("story-intro")?.hidden&&storyCinematic3D){
+    storyCinematic3D.setScene(storySceneIndex);
+    storyCinematic3D.setVisible(true);
+   }
+  },1400);
+ }
  playTone(560,.16,"sine");
 }
 function advancePrologue(){
@@ -469,6 +499,7 @@ function startGameSession(options={}){
 function finishCampaignIntro(){
  const storyOverlay=$("story-intro");
  if(storyOverlay){storyOverlay.hidden=true;storyOverlay.style.display="none";}
+ if(storyCinematicActivationTimer){clearTimeout(storyCinematicActivationTimer);storyCinematicActivationTimer=0;storyCinematicActivationPending=false;}
  storyCinematic3D?.setVisible(false);
  S.campaign??={};S.campaign.introSeen=true;S.campaign.prologueVersion=2;
  markStoryViewed();markDirty();
@@ -493,7 +524,9 @@ function resetGameForNewCampaign(){
  playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
  camera.x=S.player.x;camera.y=S.player.y;camera.zoom=1;
  restorePlayerToSafePosition();revealAround();markSceneDirty();markDirty();
- renderAll();setViewMode(S.player.viewMode);updateMainMenu();
+ // Do not synchronously render every panel and the full 3D world from the title-button click.
+ // The animation loop will rebuild the scene; visible HUD/panels are rendered on session/panel entry.
+ world3d.setViewMode?.(S.player.viewMode);world3d.center?.(S.player.x,S.player.y);
  if(hasViewedStory())startGameSession({preservePause:false});
  else showStoryIntro("new");
 }
@@ -1053,9 +1086,16 @@ function startDeliveryContract(contractId,routeId="standard",insured=false){
  toast("포장 완료 · 화물이 배송 중입니다.");
  markDirty();renderAll();return result;
 }
-function renderInventory(){const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&RESOURCE[id]&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id)).sort((a,b)=>(RESOURCE[a[0]]?.kind||"").localeCompare(RESOURCE[b[0]]?.kind||""));const kinds=items.length;$("inventory-slots").textContent=kinds+" 종류";$("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';$("inventory-grid").innerHTML=items.map(([id,n])=>'<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+RESOURCE[id].name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(availableItemCount(S,id))+' · 예약 '+fmt(Math.max(0,n-availableItemCount(S,id)))+'</small></div>'+'<b>'+fmt(n)+'</b></div>').join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';$("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>'<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+RESOURCE[id].name+" ("+fmt(n)+")</option>").join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts()}
+function renderInventory(){
+ const items=Object.entries(S.inventory).filter(([id,n])=>n>0&&(RESOURCE[id]||CATALOG_ITEMS[id])&&!["treeNutrition","treeGrowthAccelerator","treePermanentGrowthCatalyst"].includes(id)).sort((a,b)=>((RESOURCE[a[0]]||CATALOG_ITEMS[a[0]])?.kind||"").localeCompare(((RESOURCE[b[0]]||CATALOG_ITEMS[b[0]])?.kind||"")));
+ const kinds=items.length;$("inventory-slots").textContent=kinds+" 종류";
+ $("inventory-summary").innerHTML='<div><small>아이템 종류</small><strong>'+kinds+'</strong></div><div><small>총 보유 수량</small><strong>'+short(items.reduce((a,[,n])=>a+n,0))+'</strong></div><div><small>특수 결정</small><strong>'+short(VARIANTS.reduce((a,id)=>a+itemCount(id),0))+'</strong></div>';
+ $("inventory-grid").innerHTML=items.map(([id,n])=>{const item=RESOURCE[id]||CATALOG_ITEMS[id]||{name:id},available=availableItemCount(S,id);return '<div class="inventory-item"><span class="res-icon">'+renderIndustrialItemIcon(id,36)+'</span><div><strong>'+item.name+'</strong><small>Q '+Math.round(quality(S,id))+' · P '+Math.round(purity(S,id))+(synthetic(S,id)?" · 합성":" · 비합성")+' · 사용 가능 '+fmt(available)+' · 예약 '+fmt(Math.max(0,n-available))+'</small></div><b>'+fmt(n)+'</b><button type="button" class="inventory-pack-button" data-cargo-pack="'+id+'" '+(available>0?'':'disabled')+'>상자 포장</button></div>'}).join("")||'<div class="inspector-empty">창고가 비어 있습니다.</div>';
+ $("crystal-codex").innerHTML=VARIANTS.map(id=>'<button class="crystal-codex-card" data-crystal="'+id+'"><span>'+renderIndustrialItemIcon(id,36)+'</span><strong>'+RESOURCE[id].name+'</strong><small>'+(itemCount(id)>0?"보유 "+fmt(itemCount(id)):"도감 미발견")+'</small></button>').join("")+'<button class="crystal-codex-card infinity-card" data-crystal="infinity"><span>💠</span><strong>인피니티 도로늄</strong><small>'+(itemCount("infinity")>0?"보유 "+fmt(itemCount("infinity")):"최종 결정")+'</small></button>';
+ const sel=$("sell-resource");const old=sel.value;sel.innerHTML=items.filter(([id])=>id!=="infinity").map(([id,n])=>{const item=RESOURCE[id]||CATALOG_ITEMS[id];return '<option value="'+id+'">'+renderIndustrialItemIcon(id,36)+" "+(item?.name||id)+" ("+fmt(n)+")</option>"}).join("");if(items.some(([id])=>id===old))sel.value=old;updateMarketEstimate();renderDeliveryContracts();
+}
 
-function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0));$("market-estimate").textContent="판매 예상액 "+fmt(n*(RESOURCE[id]?.price||0))+" D"}
+function updateMarketEstimate(){const id=$("sell-resource").value,n=Math.max(0,Math.floor(Number($("sell-amount").value)||0)),item=RESOURCE[id]||CATALOG_ITEMS[id];$("market-estimate").textContent="투입 시 예상 수익 "+fmt(n*Math.max(0,Math.floor(Number(item?.price)||0)))+" D · 투입 전까지 판매되지 않습니다."}
 
 function renderFactory(){
  const p=currentPower(),built=S.buildings.length;
@@ -1617,7 +1657,7 @@ function setViewMode(mode){
  $("world-frame").classList.toggle("adventure-active",next!=="map");
  if($("adventure-crosshair"))$("adventure-crosshair").hidden=next==="map";
  syncCargoActionControls();
- if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>화물: E 집기/투입 · Z/Q/R 조작 (모바일은 화물 버튼 표시)</span><span>마우스 시점 회전 · 좌클릭 채집/사용 · V 시점 전환 · M 지도 · B/O/I/C/T/J 메뉴</span>";
+ if($("world-help"))$("world-help").innerHTML=next==="map"?"<b>키보드 조작</b><span>WASD 이동 · +/- 확대/축소</span><span>마우스 이동으로 시점 회전 · Esc 메뉴 닫기</span><span>B 건설 · O 운영 · I 창고 · C 도감 · T 연구 · J 임무</span>":"<b>공장 조작</b><span>WASD 이동 · Shift 달리기 · Space 점프 · E 상호작용</span><span>화물: E 집기/투입 · Z/Q/R 조작 (모바일은 화물 버튼 표시)</span><span>판매: 원료·비포장 → 판매소 / 1·2·3차 포장 → 항구 투입구</span><span>마우스 시점 회전 · 좌클릭 채집/사용 · V 시점 전환 · M 지도 · B/O/I/C/T/J 메뉴</span>";
  renderHud();drawWorld();markDirty();
 }
 function isAdventureCellFree(x,z,allowCurrentCell=true){
@@ -1749,7 +1789,7 @@ function updateAdventureHud(){
  const target=world3d.pickTarget(190);adventureTarget=target;
  renderMeatTreeStatus(target);
  const geology=S.player.layer==="mine"?mineGeologyForLevel(S.player.mineLevel):null;
- const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="meatDrop"?"돌이고기 · E 키로 수집":target.kind==="resource"&&target.type==="meatTree"?"돌이 나무 · 바닥 생산 확인":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
+ const label=$("target-label");if(label){const targetText=target?(target.mine?(RESOURCE[target.type]?.name||target.type)+" · "+target.depthY+"m":target.kind==="meatDrop"?"돌이고기 · E 키로 수집":target.kind==="resource"&&target.type==="meatTree"?"돌이 나무 · 바닥 생산 확인":target.kind==="mineEntrance"?"지하 광산 입구":target.kind==="mineExit"?"지상 출구":target.kind==="mineDescend"?"더 깊은 광맥으로":target.kind==="salesShop"?"산업 판매소 · 원료 판매 투입구":target.kind==="harbor"?"항구 · 포장 제품 출하 투입구":target.kind==="resource"?(RESOURCE[target.type]?.name||target.type):buildingDef(target.type)?.name||"산업 시설"):"주변 탐색 중";label.textContent=geology?geology.name+" · "+targetText:targetText;label.classList.toggle("target-found",!!target)}
  const mode=S.player.viewMode;$("view-first")?.classList.toggle("active",mode==="first");$("view-third")?.classList.toggle("active",mode==="third");$("view-map")?.classList.toggle("active",mode==="map");
 }
 function enterMine(){if(S.player.layer==="mine")return;clearAdventureInput();lookPointer=null;S.player.surfacePosition={x:playerMotion.x,y:playerMotion.z,yaw:playerMotion.yaw,pitch:playerMotion.pitch,viewMode:S.player.viewMode};S.player.layer="mine";S.player.mineLevel=clamp(Number(S.player.mineLevel)||1,1,MINE_LEVELS);S.player.viewMode="first";playerMotion={...playerMotion,x:3,z:12,y:0,velocityY:0,grounded:true,path:[],moving:false,yaw:0,pitch:-.06};S.player.x=3;S.player.y=12;world3d.setViewMode("first");closeControlPanel();toast("광산 진입 · 심도 "+Math.abs(mineFloorY(S.player.mineLevel))+"m");log("지하 광산 진입 · "+S.player.mineLevel+"층");markDirty();updateAdventureHud();drawWorld()}
@@ -1884,6 +1924,109 @@ async function createCargoFromBuildingOutputInternal(building,outputSnapshot){
  markDirty();renderMachineDetails();renderInventory();drawWorld();
  return true;
 }
+function physicalSalesStationPosition(station){
+ const site=station==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:INDUSTRIAL_OUTDOOR_SITES.salesShop;
+ return {x:site.x*32,z:site.z*32+34};
+}
+function completePhysicalCargoSale(body,station,fromOwner=null,{quiet=false}={}){
+ if(!body||!["salesShop","harbor"].includes(station))return false;
+ const sale=resolvePhysicalSale(body.itemID,body.quantity,station,{resources:RESOURCE,catalog:CATALOG_ITEMS});
+ if(!sale.ok){
+  if(!quiet)toast(sale.reason==="PACKAGED_REQUIRES_HARBOR"?"포장 제품은 항구의 전용 출하 투입구에 넣어 주세요.":sale.reason==="HARBOR_REQUIRES_PACKAGED"?"항구는 1·2·3차 포장 제품만 받습니다.":"이 판매 구역에서 받을 수 없는 품목입니다. 상자는 그대로 유지됩니다.","warn");
+  return false;
+ }
+ const source=String(fromOwner||(body.carried?"CARRIED:"+body.id:"CRATE:"+body.id));
+ const destination=station==="harbor"?"HARBOR_SOLD":"MARKET_SOLD";
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:source,toOwner:destination}))return false;
+ const before=structuredClone(S);
+ if(!recordCustody(body.itemID,body.quantity,source,destination,station==="harbor"?"PHYSICAL_HARBOR_SALE":"PHYSICAL_MARKET_SALE",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
+  if(!quiet)toast("판매 소유권 기록에 실패했습니다. 화물과 재고를 보존했습니다.","warn");
+  return false;
+ }
+ if(!removeCargoCrate(S.runtime,body.id)){
+  S=before;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+  if(!quiet)toast("화물 회수에 실패해 판매를 취소했습니다.","warn");
+  return false;
+ }
+ S.money=Math.max(0,Number(S.money)||0)+sale.revenue;
+ S.stats.sold=Math.max(0,Math.floor(Number(S.stats.sold)||0))+sale.quantity;
+ if(station==="harbor")S.stats.deliveryRevenue=Math.max(0,Number(S.stats.deliveryRevenue)||0)+sale.revenue;
+ const runtime=S.runtime;
+ if(!runtime.physicalSalesLedger||typeof runtime.physicalSalesLedger!=="object")runtime.physicalSalesLedger={nextReceiptID:1,totalCount:0,totalRevenue:0,receipts:[]};
+ const ledger=runtime.physicalSalesLedger;
+ if(!Array.isArray(ledger.receipts))ledger.receipts=[];
+ ledger.receipts.push({id:"SALE-"+String(ledger.nextReceiptID++).padStart(6,"0"),station,itemID:body.itemID,quantity:sale.quantity,unitPrice:sale.unitPrice,revenue:sale.revenue,tick:Math.max(0,Math.floor(Number(S.tick)||0))});
+ if(ledger.receipts.length>100)ledger.receipts.splice(0,ledger.receipts.length-100);
+ ledger.totalCount=Math.max(0,Math.floor(Number(ledger.totalCount)||0))+1;
+ ledger.totalRevenue=Math.max(0,Number(ledger.totalRevenue)||0)+sale.revenue;
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ const item=RESOURCE[body.itemID]||CATALOG_ITEMS[body.itemID];
+ const label=station==="harbor"?"항구 출하":"산업 판매소 판매";
+ log(label+" · "+(item?.name||body.itemID)+" × "+fmt(sale.quantity)+" · +"+fmt(sale.revenue)+" D","good");
+ if(!quiet)toast((item?.name||body.itemID)+" "+fmt(sale.quantity)+"개 판매 완료 · +"+fmt(sale.revenue)+" D");
+ questCheck();syncCargoActionControls();markDirty();renderInventory();renderHud();drawWorld();
+ return {ok:true,...sale,station};
+}
+function sellCarriedCargoAtStation(station){
+ const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
+ const body=physics.bodies.find(row=>row.id===id);
+ if(!body)return false;
+ const intake=physicalSalesStationPosition(station);
+ const distance=Math.hypot(intake.x-playerMotion.x*32,intake.z-playerMotion.z*32);
+ if(distance>82){toast("출하 투입구 바로 앞까지 이동한 뒤 상자를 넣어 주세요.","warn");return false}
+ const sale=resolvePhysicalSale(body.itemID,body.quantity,station,{resources:RESOURCE,catalog:CATALOG_ITEMS});
+ if(!sale.ok){
+  toast(sale.reason==="PACKAGED_REQUIRES_HARBOR"?"포장 제품은 항구의 전용 출하 투입구에 넣어 주세요.":sale.reason==="HARBOR_REQUIRES_PACKAGED"?"항구는 1·2·3차 포장 제품만 받습니다.":"이 투입구에서 받을 수 없는 품목입니다. 화물은 계속 들고 있습니다.","warn");
+  return false;
+ }
+ // Do not snap carried cargo to the intake. The player must physically align
+ // the held crate over the opening; then the released crate falls under Rapier
+ // gravity and is sold only when its real body enters the intake volume.
+ updateCarriedCargoAnchor();
+ if(Math.hypot(body.x-intake.x,body.z-intake.z)>27){
+  toast("상자 중심이 출하 투입구 위에 오도록 위치를 맞춰 주세요. Q로 던져 넣을 수도 있습니다.","warn");
+  return false;
+ }
+ if(!releaseCarriedCargo(0))return false;
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ toast("상자를 투입구 위에 내려놓았습니다. 실제로 떨어져 들어가면 자동 정산됩니다.","good");
+ return true;
+}
+function processAutomaticSalesIntakes(){
+ const bodies=[...(S.runtime?.physics?.bodies||[])];
+ for(const body of bodies){
+  if(!body||body.carried||Number(body.y)>26)continue;
+  for(const station of ["salesShop","harbor"]){
+   if(!isInsideSalesIntake(body,physicalSalesStationPosition(station)))continue;
+   const result=completePhysicalCargoSale(body,station,"CRATE:"+body.id,{quiet:true});
+   if(result?.ok)break;
+   const last=Number(body.lastSalesRejectTick)||-99999;
+   if(S.tick-last>30){
+    const sale=resolvePhysicalSale(body.itemID,body.quantity,station,{resources:RESOURCE,catalog:CATALOG_ITEMS});
+    if(!sale.ok){body.lastSalesRejectTick=S.tick;toast(station==="harbor"?"항구 투입구는 포장 제품만 받습니다.":"포장 제품은 항구로, 비포장 제품은 산업 판매소로 옮겨 주세요.","warn");}
+   }
+  }
+ }
+}
+async function createCargoFromInventory(itemID,quantity){
+ if(world3d.backend!=="webgl"){toast("실물 화물 포장은 3D 모드에서 사용할 수 있습니다.","warn");return false}
+ const amount=Math.floor(Number(quantity)||0);
+ if(!itemID||!Number.isSafeInteger(amount)||amount<1||availableItemCount(S,itemID)<amount){toast("포장할 수 있는 수량이 부족합니다.","warn");return false}
+ if(ensureCargoPhysicsState(S.runtime).carriedBodyId){toast("먼저 들고 있는 화물 상자를 내려놓거나 투입하세요.","warn");return false}
+ await ensureRapierCargoEngine();
+ const before=structuredClone(S);
+ const pendingOwner="CARGO_PACKING:"+String(ensureCargoPhysicsState(S.runtime).nextBodyId);
+ const meta=takeItemDetailed(itemID,amount,pendingOwner);
+ if(!meta){toast("인벤토리 재고를 화물로 옮기지 못했습니다.","warn");return false}
+ const forwardX=-Math.sin(playerMotion.yaw),forwardZ=-Math.cos(playerMotion.yaw);
+ const created=createCargoCrate(S.runtime,{id:itemID,qty:amount,stackID:meta.sourceStackIDs?.[0]||null,meta:{quality:meta.quality,purity:meta.purity,synthetic:meta.synthetic,sourceStackIDs:meta.sourceStackIDs||[]}},{x:playerMotion.x*32+forwardX*62,y:14,z:playerMotion.z*32+forwardZ*62},{mass:Math.max(5,Math.min(28,amount*.4)),halfX:11,halfY:11,halfZ:11,restitution:.08});
+ if(!created.ok||!recordCustody(itemID,amount,pendingOwner,"CRATE:"+created.id,"INVENTORY_CARGO_PACKED",meta,meta.sourceStackIDs||[])){
+  S=before;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());syncLegacyInventory(S);renderInventory();toast("화물 상자 생성에 실패해 재고를 원상 복구했습니다.","warn");return false;
+ }
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ markDirty();renderInventory();drawWorld();toast((RESOURCE[itemID]?.name||CATALOG_ITEMS[itemID]?.name||itemID)+" "+fmt(amount)+"개를 화물 상자로 포장했습니다. 가까이 가서 E로 들 수 있습니다.");
+ return true;
+}
 function syncCargoActionControls(){
  const root=$("cargo-action-controls"),status=$("cargo-action-status");
  if(!root)return;
@@ -1911,7 +2054,11 @@ function pickUpCargoCrate(bodyId){
  if(!recordCustody(body.itemID,body.quantity,fromOwner,toOwner,"CRATE_PICKUP",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])){
   S.runtime=runtimeBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());return false;
  }
- updateCarriedCargoAnchor();syncCargoActionControls();markDirty();drawWorld();
+ updateCarriedCargoAnchor();
+ // Switch the Rapier body to kinematic immediately on pickup. Waiting for the
+ // next animation frame can leave a just-picked crate in its old dynamic pose.
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ syncCargoActionControls();markDirty();drawWorld();
  toast((RESOURCE[body.itemID]?.name||body.itemID)+" "+fmt(body.quantity)+"개 상자 운반 중 · Z 내려놓기 / Q 던지기 / R 회전");
  return true;
 }
@@ -1928,6 +2075,10 @@ function releaseCarriedCargo(throwForce=0){
  if(!setCargoCarried(S.runtime,id,false))return false;
  body.carryYawOffset=0;
  body.owner="GROUND_DROP";
+ // Restore the dynamic body at the exact held position before applying a
+ // throw impulse or allowing gravity to act. This also prevents one-frame
+ // stale-position releases when a player acts immediately after pickup.
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
  if(throwForce>0){
   applyCargoImpulse(S.runtime,id,{x:forwardX*throwForce,y:Math.min(420,throwForce*.28),z:forwardZ*throwForce,angularY:throwForce*.12});
  }else{
@@ -2091,8 +2242,8 @@ function performAdventureAction(){
    S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
   }
-  if(target?.kind==="salesShop"){openSalesShop();return}
-  if(target?.kind==="harbor"){openHarborSales();return}
+  if(target?.kind==="salesShop"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtStation("salesShop");return}openSalesShop();return}
+  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtStation("harbor");return}openHarborSales();return}
   if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
@@ -2912,11 +3063,11 @@ function openHarborSales(){
   const prefix="pack"+stage+"_";
   const rows=Object.entries(CATALOG_ITEMS).filter(([id])=>id.startsWith(prefix)).map(([id,item])=>{
    const qty=availableItemCount(S,id),price=Math.max(1,Math.floor(Number(item.price)||0));
-   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><button type="button" data-harbor-sell="'+id+'" '+(qty>0?"":"disabled")+'>판매</button></div>';
+   return '<div class="industrial-harbor-item"><span class="industrial-shop-icon">'+renderIndustrialItemIcon(id,34)+'</span><span><strong>'+item.name+'</strong><small>보유 '+fmt(qty)+'개 · 개당 '+fmt(price)+' D</small></span><b class="harbor-pack-status">'+(qty>0?"상자 포장 후 투입":"재고 없음")+'</b></div>';
   }).join("");
   return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
  }).join("");
- showModal("항구 · 제품 출하",'<p>포장 단계를 선택해 제품을 개별 출하할 수 있습니다. 비포장 제품은 항구에서 판매할 수 없습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
+ showModal("항구 · 제품 출하",'<p>1·2·3차 포장 제품만 받습니다. 인벤토리에서 제품을 화물 상자로 포장한 뒤, 상자를 직접 들어 이 항구의 빛나는 투입구에 던지거나 넣어 주세요.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function openIndustrialExpansion(){
  const floor=activeFactoryFloor(),unlockedFloors=Math.max(1,Math.floor(Number(S.industrial?.unlockedFloors)||1)),nextFloorCost=calculateIndustrialFloorPrice(unlockedFloors);
@@ -2983,7 +3134,7 @@ function settingsModal(){
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
-function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;questCheck();log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
+function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"포장 수량이 부족합니다.","warn");return}void createCargoFromInventory(id,qty).catch(error=>{console.error(error);toast("화물 상자 포장을 완료하지 못했습니다.","warn")})}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
@@ -3057,7 +3208,7 @@ function wireControls(){
   if(focus)focusFactoryBuilding(focus.dataset.focusFactoryBuilding);
  });
  $("sell-button").onclick=sellItems;$("sell-resource").onchange=updateMarketEstimate;$("sell-amount").oninput=updateMarketEstimate;
- $("panel-inventory").addEventListener("click",e=>{const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
+ $("panel-inventory").addEventListener("click",e=>{const pack=e.target.closest("[data-cargo-pack]");if(pack){const id=pack.dataset.cargoPack,available=availableItemCount(S,id),item=RESOURCE[id]||CATALOG_ITEMS[id];if(!item||available<1)return;showModal("화물 상자 포장",'<p>'+item.name+'을(를) 몇 개 담을까요? 포장 후 상자를 직접 들고 옮길 수 있습니다.</p><label class="cargo-pack-label" for="cargo-pack-amount">포장 수량</label><input id="cargo-pack-amount" class="modal-input" type="number" min="1" max="'+available+'" step="1" value="1" inputmode="numeric"><small>사용 가능 재고 '+fmt(available)+'개</small>',[{label:"취소",cls:"secondary"},{label:"상자 만들기",cls:"primary",action:()=>{const amount=Math.floor(Number($("cargo-pack-amount")?.value)||0);if(amount<1||amount>available){toast("포장 수량을 다시 확인하세요.","warn");return}closeModal();void createCargoFromInventory(id,amount).catch(error=>{console.error(error);toast("화물 상자 포장을 완료하지 못했습니다.","warn")})}}]);return}const delivery=e.target.closest("[data-delivery-contract]");if(delivery){const card=delivery.closest("[data-delivery-contract-card]"),routeId=card?.querySelector("[data-delivery-route]")?.value||"standard",insured=card?.querySelector("[data-delivery-insurance]")?.checked===true;startDeliveryContract(delivery.dataset.deliveryContract,routeId,insured);return}const card=e.target.closest("[data-crystal]");if(card)showCrystalPreview(card.dataset.crystal)});
  $("panel-inventory").addEventListener("change",e=>{const input=e.target.closest("[data-delivery-route],[data-delivery-insurance]");if(!input)return;const card=input.closest("[data-delivery-contract-card]"),id=card?.dataset.deliveryContractCard,selector=input.matches("[data-delivery-route]")?"[data-delivery-route]":"[data-delivery-insurance]";renderDeliveryContracts();if(id)document.querySelector('[data-delivery-contract-card="'+id+'"] '+selector)?.focus()});
  $("catalog-search")?.addEventListener("input",renderCatalog);
  $("catalog-mode")?.addEventListener("change",renderCatalog);
@@ -3420,6 +3571,7 @@ function animationFrame(time){
   updateCarriedCargoAnchor();
   const cargoAdvance=advanceCargoPhysics(elapsed);
   if(cargoAdvance.steps&&S.runtime.physics?.bodies?.some(body=>!body.carried&&!body.sleeping))markDirty();
+  processAutomaticSalesIntakes();
  }
  const simulationStart=performance.now();
  if(gameSessionStarted&&!S.paused&&!S.victory){accumulator+=elapsed*S.simSpeed;while(accumulator>=STEP){tick(STEP);accumulator-=STEP}}
@@ -4434,6 +4586,77 @@ move:(dx,dy)=>movePlayer(dx,dy),
     };
    }finally{
     S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);markSceneDirty();renderAll();
+   }
+  },
+  async physicalSalesFlowTest(){
+   const previous=structuredClone(S),previousMotion={...playerMotion,path:[...(playerMotion.path||[])]},previousSelected=selectedBuilding,previousBuild=selectedBuild,previousPanel=activePanel;
+   try{
+    S=freshState();S.runtime=createRuntimeState();ensureItemStacks(S);S.inventory={};S.meta={};S.money=10000;S.paused=false;S.victory=false;
+    S.player={...S.player,x:57,y:80,layer:"surface",viewMode:"first",yaw:0,pitch:-.12};
+    playerMotion={...playerMotion,x:57,z:80,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+    await ensureRapierCargoEngine();
+    if(!addItem("wood",5,{quality:94,purity:96,synthetic:false},false,"E2E_PHYSICAL_SALES_FIXTURE"))throw new Error("Could not seed raw sale stock");
+    const rawUnitPrice=RESOURCE.wood.price,rawMoneyBefore=S.money;
+    if(!await createCargoFromInventory("wood",3))throw new Error("Inventory could not be packed into a physical crate");
+    let body=ensureCargoPhysicsState(S.runtime).bodies[0];
+    const rawCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.salesShop.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.salesShop.z*32+34;body.vx=body.vy=body.vz=0;
+    processAutomaticSalesIntakes();
+    const rawSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===rawCrateID);
+    const rawRevenue=S.money-rawMoneyBefore;
+    if(!addItem("wood",1,{quality:94,purity:96,synthetic:false},false,"E2E_CARRIED_DEPOSIT_FIXTURE"))throw new Error("Could not seed carried-deposit fixture");
+    if(!await createCargoFromInventory("wood",1))throw new Error("Could not create carried-deposit fixture crate");
+    body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
+    const carriedDepositID=body.id;
+    if(!pickUpCargoCrate(carriedDepositID))throw new Error("Could not pick up carried-deposit fixture");
+    const salesIntake=physicalSalesStationPosition("salesShop");
+    playerMotion.x=salesIntake.x/32;playerMotion.z=salesIntake.z/32+1;playerMotion.yaw=0;
+    S.player.x=Math.round(playerMotion.x);S.player.y=Math.round(playerMotion.z);
+    const carriedDepositMoneyBefore=S.money;
+    const carriedDepositPlaced=sellCarriedCargoAtStation("salesShop");
+    const bodyAfterPlacement=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===carriedDepositID);
+    const carriedDepositNotSoldImmediately=!!bodyAfterPlacement&&!bodyAfterPlacement.carried&&S.money===carriedDepositMoneyBefore;
+    const carriedDepositDropHeight=Number(bodyAfterPlacement?.y)||0;
+    for(let step=0;step<180&&ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===carriedDepositID);step++){
+     rapierCargoEngine.advance(S.runtime,1/60,cargoPhysicsEnvironment());
+     processAutomaticSalesIntakes();
+    }
+    const carriedDepositSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===carriedDepositID);
+    const finalDepositBody=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===carriedDepositID)||null;
+    const carriedDepositFinalState=finalDepositBody?{x:finalDepositBody.x,y:finalDepositBody.y,z:finalDepositBody.z,vy:finalDepositBody.vy,carried:!!finalDepositBody.carried}:null;
+    const carriedDepositRevenue=S.money-carriedDepositMoneyBefore;
+    const packageID=Object.keys(CATALOG_ITEMS).find(id=>id.startsWith("pack1_"));
+    if(!packageID)throw new Error("Catalog has no first-stage packaged product for the physical harbor fixture");
+    if(!addItem(packageID,2,{quality:98,purity:97,synthetic:false,packaging:{stage:1}},false,"E2E_PHYSICAL_HARBOR_FIXTURE"))throw new Error("Could not seed packaged harbor stock");
+    const harborMoneyBefore=S.money;
+    if(!await createCargoFromInventory(packageID,2))throw new Error("Packaged inventory could not be packed into a physical crate");
+    body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
+    const harborCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.harbor.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.harbor.z*32+34;body.vx=body.vy=body.vz=0;
+    processAutomaticSalesIntakes();
+    const harborSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===harborCrateID);
+    const harborRevenue=S.money-harborMoneyBefore;
+    if(!addItem("wood",1,{quality:90,purity:90,synthetic:false},false,"E2E_WRONG_STATION_FIXTURE"))throw new Error("Could not seed wrong-station fixture");
+    if(!await createCargoFromInventory("wood",1))throw new Error("Could not create wrong-station fixture crate");
+    body=ensureCargoPhysicsState(S.runtime).bodies.find(row=>!row.carried);
+    const rejectedCrateID=body.id;body.x=INDUSTRIAL_OUTDOOR_SITES.harbor.x*32;body.y=11;body.z=INDUSTRIAL_OUTDOOR_SITES.harbor.z*32+34;body.vx=body.vy=body.vz=0;
+    const wrongStationMoneyBefore=S.money;processAutomaticSalesIntakes();
+    const wrongStationPreserved=ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===rejectedCrateID);
+    const custody=validateCustodyLedger(S.runtime),ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
+    return {
+     rawSold,rawRevenue,expectedRawRevenue:rawUnitPrice*3,
+     carriedDepositPlaced,carriedDepositNotSoldImmediately,carriedDepositDropHeight,carriedDepositFinalState,
+     carriedDepositSold,carriedDepositRevenue,expectedCarriedDepositRevenue:rawUnitPrice,
+     harborSold,harborRevenue,expectedHarborRevenue:Math.floor(Number(CATALOG_ITEMS[packageID].price)*2),
+     wrongStationPreserved,wrongStationMoneyUnchanged:S.money===wrongStationMoneyBefore,
+     receipts:S.runtime.physicalSalesLedger?.receipts?.length||0,
+     receiptStations:(S.runtime.physicalSalesLedger?.receipts||[]).map(row=>row.station),
+     custodyValid:custody.valid,ownershipValid:ownership.valid,
+     rawInventory:itemCount("wood"),packagedInventory:itemCount(packageID),
+     remainingCargo:ensureCargoPhysicsState(S.runtime).bodies.length
+    };
+   }finally{
+    S=previous;playerMotion=previousMotion;selectedBuilding=previousSelected;selectedBuild=previousBuild;changePanel(previousPanel);
+    if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+    markSceneDirty();renderAll();
    }
   },
   async prepareCargoTouchControlsTest(){

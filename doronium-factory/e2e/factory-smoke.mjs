@@ -49,6 +49,8 @@ try {
   await menuPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm", route => route.abort());
   await menuPage.goto(baseURL, { waitUntil: "domcontentloaded", timeout: 45000 });
   await menuPage.locator("#main-menu").waitFor({ state: "visible", timeout: 45000 });
+  assert.equal(await menuPage.locator("#main-menu-backdrop .factory-title-scene-canvas").count(), 0,
+    "The first title screen must remain interactive before the deferred Three.js showcase is constructed");
   await menuPage.waitForFunction(() => {
     const button = document.querySelector("#new-game-button");
     return button && !button.disabled;
@@ -65,12 +67,14 @@ try {
   assert.notEqual(titlePointer.cursor, "none", "The desktop title menu must keep the real mouse pointer visible");
   assert.equal(titlePointer.locked, false, "The desktop title menu must not capture the mouse pointer");
   assert.equal(titlePointer.fullscreen, false, "The title menu must not force fullscreen");
-  await menuPage.locator("#new-game-button").click();
+  await menuPage.locator("#new-game-button").click({ noWaitAfter: true });
   await menuPage.locator("#story-intro").waitFor({ state: "visible" });
   assert.equal(await menuPage.locator("#story-scene-art").getAttribute("data-scene"), "1",
     "The first story page must show its matching 2D illustration");
   const storyArt = await menuPage.locator("#story-scene-art").evaluate(el => getComputedStyle(el).backgroundImage);
   assert.ok(storyArt.includes("storyboard.svg"), "The story scene must render the bundled 2D art sprite");
+  assert.equal(await menuPage.locator("#story-scene-art .story-cinematic-canvas").count(), 0,
+    "First-game entry must show the bundled storyboard immediately and defer heavyweight 3D cinematic startup until the player explicitly starts the story");
   assert.equal(await menuPage.locator("#story-skip-button").isVisible(), true,
     "A first-time player must be able to skip the story");
   await menuPage.locator("#story-skip-button").click();
@@ -161,6 +165,8 @@ try {
   assert.equal(await timeoutPage.locator("#new-game-button").isDisabled(), false,
     "A stalled cloud session lookup must not disable starting a local first game");
   await timeoutPage.locator("#new-game-button").click({ noWaitAfter: true });
+  await timeoutPage.waitForTimeout(300);
+  console.log("DORONIUM_STALLED_SESSION_START_STATE", JSON.stringify(await timeoutPage.evaluate(() => ({storyHidden:document.querySelector("#story-intro")?.hidden,menuHidden:document.querySelector("#main-menu")?.hidden,modalVisible:document.querySelector("#modal-overlay")?.classList.contains("show"),newGameDisabled:document.querySelector("#new-game-button")?.disabled,storySeen:localStorage.getItem("doronium_factory_infinite_industry_v1_story_seen_v1"),saveKeys:Object.keys(localStorage).filter(key=>key.includes("doronium_factory")),cloudState:document.querySelector("#cloud-status")?.textContent||null,storyTitle:document.querySelector("#story-scene-title")?.textContent||null}))));
   await timeoutPage.locator("#story-intro").waitFor({ state: "visible", timeout: 10000 });
   await timeoutContext.close();
 
@@ -782,6 +788,22 @@ try {
   assert.equal(palletFlow.groundDropQuantity, 5, "Unloaded cargo must be owned by the physical crate in the world");
 
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
+  const physicalSales = await desktop.evaluate(() => window.__doroniumFactoryTest.physicalSalesFlowTest());
+  assert.equal(physicalSales.rawSold, true, "A ground crate entering the industrial sales intake must be sold automatically");
+  assert.equal(physicalSales.rawRevenue, physicalSales.expectedRawRevenue, "Raw-material sale revenue must match the catalog price and exact crate quantity");
+  assert.equal(physicalSales.carriedDepositPlaced, true, "The carried crate must be aligned over the real intake before being released");
+  assert.equal(physicalSales.carriedDepositNotSoldImmediately, true, "Releasing a carried crate must not teleport it into the intake or pay before it falls");
+  assert.ok(physicalSales.carriedDepositDropHeight > 28, "The carried crate must begin above the intake and enter under gravity");
+  assert.equal(physicalSales.carriedDepositSold, true, "The crate must be sold only after Rapier physics moves it into the physical intake volume: " + JSON.stringify(physicalSales.carriedDepositFinalState));
+  assert.equal(physicalSales.carriedDepositRevenue, physicalSales.expectedCarriedDepositRevenue, "Carried cargo deposit must pay exactly once at the catalog unit price");
+  assert.equal(physicalSales.harborSold, true, "A packaged crate entering the harbor intake must be sold automatically");
+  assert.equal(physicalSales.harborRevenue, physicalSales.expectedHarborRevenue, "Harbor payout must preserve the packaged product's unit price");
+  assert.equal(physicalSales.wrongStationPreserved, true, "The harbor must reject unpackaged goods without deleting their physical crate");
+  assert.equal(physicalSales.wrongStationMoneyUnchanged, true, "Rejected cargo must never credit money");
+  assert.deepEqual(physicalSales.receiptStations, ["salesShop", "salesShop", "harbor"], "Ground and carried physical deposits must create station-specific persistent receipts");
+  assert.equal(physicalSales.custodyValid, true, "Physical sales must append valid item-custody transfers");
+  assert.equal(physicalSales.ownershipValid, true, "Physical sales must reconcile item ownership without duplication or loss");
+
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
   assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
   assert.equal(cargoFlow.picked, true, "The player must be able to pick up the physical crate");

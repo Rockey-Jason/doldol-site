@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v131-home-doronium-cloud-startup-recovery-20270101";
+const CACHE_NAME = "doldol-site-pwa-v134-home-doronium-physical-sales-startup-20270101";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -10,13 +10,14 @@ const APP_SHELL = [
   scopedUrl("doronium-factory/manifest.json"),
   scopedUrl("doronium-factory/title-scene.js?v=1"),
   scopedUrl("doronium-factory/industrial-layout.js?v=5"),
-  scopedUrl("doronium-factory/factory.js?v=144"),
-  scopedUrl("doronium-factory/factory.css?v=43"),
+  scopedUrl("doronium-factory/factory.js?v=147"),
+  scopedUrl("doronium-factory/factory.css?v=44"),
   scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5"),
   scopedUrl("doronium-factory/mobile-ux.css?v=3"),
-  scopedUrl("doronium-factory/world3d.js?v=50"),
+  scopedUrl("doronium-factory/world3d.js?v=51"),
   scopedUrl("doronium-factory/walk-camera-motion.js?v=1"),
   scopedUrl("doronium-factory/physics-runtime.js?v=1"),
+  scopedUrl("doronium-factory/physical-sales-runtime.js?v=1"),
   scopedUrl("doronium-factory/rapier-cargo-runtime.js?v=1"),
   scopedUrl("doronium-factory/ownership-runtime.js?v=3"),
   scopedUrl("doronium-factory/warehouse-runtime.js?v=1"),
