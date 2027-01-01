@@ -792,6 +792,7 @@ try {
   assert.equal(physicalSales.raw.created, true, "Inventory stock must be converted into a real Rapier cargo crate");
   assert.equal(physicalSales.raw.picked, true, "The player must pick up inventory-created cargo");
   assert.equal(physicalSales.raw.sold, true, "Raw cargo must settle only after physical delivery to the outdoor sales shop");
+  assert.equal(physicalSales.raw.forbiddenRejected, true, "Infinity Doronium must not be offered as a regular sales cargo crate");
   assert.equal(physicalSales.raw.moneyDelta, physicalSales.raw.expectedRevenue, "The sales shop must pay the registered price exactly once");
   assert.equal(physicalSales.raw.inventory, 0, "Crating must remove the exact sold quantity from inventory");
   assert.equal(physicalSales.raw.remainingCrates, 0, "A sold cargo crate must be removed from the world");
