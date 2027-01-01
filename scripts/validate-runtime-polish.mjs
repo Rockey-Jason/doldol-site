@@ -47,7 +47,7 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   "The game directory must expose the Doronium Factory profile and a real entry link.");
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
   factoryIndex.includes('href="./factory.css?v=43"') &&
-  factoryIndex.includes('src="./factory.js?v=143"'),
+  factoryIndex.includes('src="./factory.js?v=144"'),
   "The title-menu canvas host and its versioned runtime assets must be present.");
 assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
   factoryTitleScene.includes("new THREE.WebGLRenderer") &&
@@ -57,8 +57,8 @@ assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
   "The service worker must cache the 3D factory title scene and its visual fallback.");
-assert.ok(serviceWorker.includes("doldol-site-pwa-v130-home-profile-doronium-walk-camera-shake-20270101") &&
-  serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=143")') &&
+assert.ok(serviceWorker.includes("doldol-site-pwa-v131-home-doronium-cloud-startup-recovery-20270101") &&
+  serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=144")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.css?v=43")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/mobile-ux.css?v=3")') &&
@@ -253,7 +253,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=143"'),
+assert.ok(factoryIndex.includes('src="./factory.js?v=144"'),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&
