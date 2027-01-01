@@ -1979,18 +1979,18 @@ function sellCarriedCargoAtStation(station){
   toast(sale.reason==="PACKAGED_REQUIRES_HARBOR"?"포장 제품은 항구의 전용 출하 투입구에 넣어 주세요.":sale.reason==="HARBOR_REQUIRES_PACKAGED"?"항구는 1·2·3차 포장 제품만 받습니다.":"이 투입구에서 받을 수 없는 품목입니다. 화물은 계속 들고 있습니다.","warn");
   return false;
  }
+ // Do not snap carried cargo to the intake. The player must physically align
+ // the held crate over the opening; then the released crate falls under Rapier
+ // gravity and is sold only when its real body enters the intake volume.
+ updateCarriedCargoAnchor();
+ if(Math.hypot(body.x-intake.x,body.z-intake.z)>27){
+  toast("상자 중심이 출하 투입구 위에 오도록 위치를 맞춰 주세요. Q로 던져 넣을 수도 있습니다.","warn");
+  return false;
+ }
  if(!releaseCarriedCargo(0))return false;
- const placed=S.runtime.physics.bodies.find(row=>row.id===id);
- if(!placed)return false;
- // Place the released crate at the actual intake center and floor height before
- // the physics engine and intake trigger evaluate the deposit.
- placed.x=intake.x;placed.y=11;placed.z=intake.z;
- placed.vx=placed.vy=placed.vz=0;
- placed.angularVelocityX=placed.angularVelocityY=placed.angularVelocityZ=0;
- placed.sleeping=false;placed.sleepTime=0;
  if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
- processAutomaticSalesIntakes();
- return !S.runtime.physics.bodies.some(row=>row.id===id);
+ toast("상자를 투입구 위에 내려놓았습니다. 실제로 떨어져 들어가면 자동 정산됩니다.","good");
+ return true;
 }
 function processAutomaticSalesIntakes(){
  const bodies=[...(S.runtime?.physics?.bodies||[])];
