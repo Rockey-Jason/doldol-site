@@ -4604,7 +4604,15 @@ move:(dx,dy)=>movePlayer(dx,dy),
     playerMotion.x=salesIntake.x/32;playerMotion.z=salesIntake.z/32+1;playerMotion.yaw=0;
     S.player.x=Math.round(playerMotion.x);S.player.y=Math.round(playerMotion.z);
     const carriedDepositMoneyBefore=S.money;
-    const carriedDepositSold=sellCarriedCargoAtStation("salesShop");
+    const carriedDepositPlaced=sellCarriedCargoAtStation("salesShop");
+    const bodyAfterPlacement=ensureCargoPhysicsState(S.runtime).bodies.find(row=>row.id===carriedDepositID);
+    const carriedDepositNotSoldImmediately=!!bodyAfterPlacement&&!bodyAfterPlacement.carried&&S.money===carriedDepositMoneyBefore;
+    const carriedDepositDropHeight=Number(bodyAfterPlacement?.y)||0;
+    for(let step=0;step<180&&ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===carriedDepositID);step++){
+     rapierCargoEngine.advance(S.runtime,1/60,cargoPhysicsEnvironment());
+     processAutomaticSalesIntakes();
+    }
+    const carriedDepositSold=!ensureCargoPhysicsState(S.runtime).bodies.some(row=>row.id===carriedDepositID);
     const carriedDepositRevenue=S.money-carriedDepositMoneyBefore;
     const packageID=Object.keys(CATALOG_ITEMS).find(id=>id.startsWith("pack1_"));
     if(!packageID)throw new Error("Catalog has no first-stage packaged product for the physical harbor fixture");
@@ -4625,6 +4633,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const custody=validateCustodyLedger(S.runtime),ownership=validateOwnershipSnapshot(snapshotOwnershipByDomain(S));
     return {
      rawSold,rawRevenue,expectedRawRevenue:rawUnitPrice*3,
+     carriedDepositPlaced,carriedDepositNotSoldImmediately,carriedDepositDropHeight,
      carriedDepositSold,carriedDepositRevenue,expectedCarriedDepositRevenue:rawUnitPrice,
      harborSold,harborRevenue,expectedHarborRevenue:Math.floor(Number(CATALOG_ITEMS[packageID].price)*2),
      wrongStationPreserved,wrongStationMoneyUnchanged:S.money===wrongStationMoneyBefore,
