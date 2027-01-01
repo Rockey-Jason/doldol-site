@@ -39,10 +39,12 @@ Deno.serve(async (req: Request) => {
     body && typeof body === "object" && "loginId" in body
       ? String((body as { loginId?: unknown }).loginId ?? "").trim().toLowerCase()
       : "";
+  const isEmailLogin = loginId.includes("@");
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginId);
 
-  if (!loginId || loginId.length > 30) {
+  if (!loginId || (isEmailLogin ? loginId.length > 254 || !validEmail : loginId.length > 30)) {
     return jsonResponse(
-      { success: false, message: "아이디를 확인해 주세요." },
+      { success: false, message: "아이디 또는 이메일 주소를 확인해 주세요." },
       400,
     );
   }
@@ -67,11 +69,13 @@ Deno.serve(async (req: Request) => {
       },
     });
 
-    const { data: userInfo, error } = await admin
-      .from("users")
-      .select("email")
-      .eq("login_id", loginId)
-      .maybeSingle();
+    // Email sign-in also supports legacy profiles that were created before
+    // a unique login_id could be assigned. Password validation still occurs
+    // only in Supabase Auth on the client.
+    const lookupResult = isEmailLogin
+      ? await admin.from("users").select("email").eq("email", loginId).maybeSingle()
+      : await admin.from("users").select("email").eq("login_id", loginId).maybeSingle();
+    const { data: userInfo, error } = lookupResult;
 
     if (error) {
       console.error("[super-worker] Account lookup failed:", error.message);
