@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const loginHtml = await readFile(new URL("login.html", root), "utf8");
+const signupHtml = await readFile(new URL("signin.html", root), "utf8");
 const edgeFunction = await readFile(
   new URL("supabase/functions/super-worker/index.ts", root),
   "utf8",
@@ -17,6 +18,10 @@ assert.match(loginHtml, /body: JSON\.stringify\(\{ loginId \}\)/);
 assert.match(loginHtml, /cache: "no-store"/);
 assert.match(loginHtml, /AbortController/);
 assert.match(loginHtml, /signInWithPassword/, "Supabase Auth must verify the password directly.");
+assert.match(signupHtml, /email\.trim\(\)\.toLowerCase\(\)/, "Signup email must be normalized.");
+assert.match(signupHtml, /try \{\s*const \{ error: authError \} = await supabase\.auth\.signUp/, "Signup request must be protected by try/catch.");
+assert.match(signupHtml, /finally \{\s*signupButton\.disabled = false;/, "Signup button must always be restored.");
+assert.doesNotMatch(signupHtml, /console\.log\(email\)/, "Signup must not log personal email addresses.");
 assert.doesNotMatch(loginHtml, /loginLookupClient/, "The stale secondary SDK client must not be used.");
 
 assert.match(
