@@ -1941,10 +1941,26 @@ function sellCarriedCargoAtStation(station){
  const physics=ensureCargoPhysicsState(S.runtime),id=physics.carriedBodyId;
  const body=physics.bodies.find(row=>row.id===id);
  if(!body)return false;
- const site=station==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:INDUSTRIAL_OUTDOOR_SITES.salesShop;
- const distance=Math.hypot(site.x*32-playerMotion.x*32,site.z*32-playerMotion.z*32);
- if(distance>190){toast("판매 투입구 가까이 이동한 뒤 상자를 넣어 주세요.","warn");return false}
- return !!completePhysicalCargoSale(body,station,"CARRIED:"+body.id);
+ const intake=physicalSalesStationPosition(station);
+ const distance=Math.hypot(intake.x-playerMotion.x*32,intake.z-playerMotion.z*32);
+ if(distance>82){toast("출하 투입구 바로 앞까지 이동한 뒤 상자를 넣어 주세요.","warn");return false}
+ const sale=resolvePhysicalSale(body.itemID,body.quantity,station,{resources:RESOURCE,catalog:CATALOG_ITEMS});
+ if(!sale.ok){
+  toast(sale.reason==="PACKAGED_REQUIRES_HARBOR"?"포장 제품은 항구의 전용 출하 투입구에 넣어 주세요.":sale.reason==="HARBOR_REQUIRES_PACKAGED"?"항구는 1·2·3차 포장 제품만 받습니다.":"이 투입구에서 받을 수 없는 품목입니다. 화물은 계속 들고 있습니다.","warn");
+  return false;
+ }
+ if(!releaseCarriedCargo(0))return false;
+ const placed=S.runtime.physics.bodies.find(row=>row.id===id);
+ if(!placed)return false;
+ // Place the released crate at the actual intake center and floor height before
+ // the physics engine and intake trigger evaluate the deposit.
+ placed.x=intake.x;placed.y=11;placed.z=intake.z;
+ placed.vx=placed.vy=placed.vz=0;
+ placed.angularVelocityX=placed.angularVelocityY=placed.angularVelocityZ=0;
+ placed.sleeping=false;placed.sleepTime=0;
+ if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ processAutomaticSalesIntakes();
+ return !S.runtime.physics.bodies.some(row=>row.id===id);
 }
 function processAutomaticSalesIntakes(){
  const bodies=[...(S.runtime?.physics?.bodies||[])];
