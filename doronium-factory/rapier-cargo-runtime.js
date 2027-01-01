@@ -6,6 +6,8 @@ export const RAPIER_VERSION = "0.21.0";
 export const RAPIER_COMPAT_URL = "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs";
 export const RAPIER_CARGO_STEP = 1 / 60;
 export const RAPIER_MAX_SUBSTEPS = 8;
+// Retain short frame-stall debt so cargo physics catches up without an unbounded spiral.
+export const RAPIER_MAX_ACCUMULATED_SECONDS = 0.5;
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
 const finite=(v,fallback=0)=>Number.isFinite(Number(v))?Number(v):fallback;
@@ -63,7 +65,7 @@ export function createRapierCargoEngine(RAPIER,runtime,options={}){
   const bodyRecords=new Map();
   let environmentKey="";
   let environmentColliders=[];
-  let accumulator=0,stepIndex=0,disposed=false;
+  let accumulator=0,stepIndex=0,disposed=false,droppedTimeSeconds=0;
   let lastEnvironment={};
   let lastStepCostMs=0;
 
@@ -218,7 +220,11 @@ export function createRapierCargoEngine(RAPIER,runtime,options={}){
   function advance(runtimeState,deltaSeconds,environment={}){
     if(disposed)throw new Error("Rapier cargo engine is disposed");
     const delta=clamp(deltaSeconds,0,.25);
-    accumulator=Math.min(accumulator+delta,RAPIER_CARGO_STEP*RAPIER_MAX_SUBSTEPS);
+    const requestedAccumulator=accumulator+delta;
+    if(requestedAccumulator>RAPIER_MAX_ACCUMULATED_SECONDS){
+      droppedTimeSeconds+=requestedAccumulator-RAPIER_MAX_ACCUMULATED_SECONDS;
+    }
+    accumulator=Math.min(requestedAccumulator,RAPIER_MAX_ACCUMULATED_SECONDS);
     let steps=0;
     const start=typeof performance!=="undefined"?performance.now():0;
     while(accumulator+1e-7>=RAPIER_CARGO_STEP&&steps<RAPIER_MAX_SUBSTEPS){
@@ -230,7 +236,7 @@ export function createRapierCargoEngine(RAPIER,runtime,options={}){
       steps++;stepIndex++;
     }
     lastStepCostMs=typeof performance!=="undefined"?performance.now()-start:0;
-    return {steps,stepIndex,bodyCount:bodyRecords.size,accumulator,backend:"rapier-3d",stepCostMs:lastStepCostMs};
+    return {steps,stepIndex,bodyCount:bodyRecords.size,accumulator,droppedTimeSeconds,backend:"rapier-3d",stepCostMs:lastStepCostMs};
   }
 
   function applyImpulse(runtimeState,bodyID,impulse){
@@ -244,7 +250,8 @@ export function createRapierCargoEngine(RAPIER,runtime,options={}){
   function inspect(){
     return {
       backend:"rapier-3d",version:RAPIER_VERSION,bodyCount:bodyRecords.size,
-      stepIndex,stepCostMs:lastStepCostMs,accumulator,
+      stepIndex,stepCostMs:lastStepCostMs,accumulator,droppedTimeSeconds,
+      maxAccumulatedSeconds:RAPIER_MAX_ACCUMULATED_SECONDS,
       solverIterations:world.integrationParameters.numSolverIterations,
       ccdSubsteps:world.integrationParameters.maxCcdSubsteps
     };
