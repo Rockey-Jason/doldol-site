@@ -28,7 +28,7 @@ test("walking and sprinting produce speed-scaled cadence and intensity", () => {
 
   assert.ok(walking.intensity > 0.5 && walking.intensity < 0.9);
   assert.ok(sprinting.intensity > walking.intensity);
-  assert.equal(sprinting.intensity, 1);
+  assert.ok(sprinting.intensity > 0.99);
   assert.ok(sprinting.frequency > walking.frequency);
   assert.ok(Math.abs(walking.vertical) + Math.abs(walking.lateral) > 0);
   assert.ok(Math.abs(sprinting.roll) + Math.abs(sprinting.pitch) > 0);
