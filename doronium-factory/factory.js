@@ -293,7 +293,7 @@ function notifyNewMission(q){
  hud.classList.remove("mission-hud-visible");void hud.offsetWidth;hud.classList.add("mission-hud-visible");
 }
 let storySceneIndex=0;
-let storyCinematic3D=null;
+let storyCinematic3D=null,storyCinematicActivationTimer=0,storyCinematicActivationPending=false;
 let factoryTitleScene=null;
 let factoryTitleScenePromise=null;
 function syncFactoryTitleScene(visible){
@@ -413,9 +413,13 @@ function renderPrologueScene(){
  if(art){
   art.dataset.scene=String(scene.art);
   art.setAttribute("aria-label",scene.title+" 실시간 3D 시네마틱 장면");
-  if(!storyCinematic3D)storyCinematic3D=createDoroniumStoryCinematic(art);
-  storyCinematic3D.setScene(storySceneIndex);
-  storyCinematic3D.setVisible(true);
+  // Show the bundled storyboard immediately. Heavy 3D scene construction is
+  // deferred until the player explicitly starts the cinematic, so New Game
+  // stays responsive even while cloud-session lookup is stalled.
+  if(storyCinematic3D){
+   storyCinematic3D.setScene(storySceneIndex);
+   if(!storyCinematicActivationPending)storyCinematic3D.setVisible(true);
+  }
  }
  $("story-scene-eyebrow").textContent=scene.eyebrow;
  $("story-scene-count").textContent="PROLOGUE · "+String(storySceneIndex+1).padStart(2,"0")+" / "+String(DORONIUM_PROLOGUE.length).padStart(2,"0");
@@ -443,6 +447,19 @@ function startCampaign(){
  $("story-start-button").hidden=true;
  $("story-next-button").hidden=false;
  $("story-skip-button").hidden=false;
+ const art=$("story-scene-art");
+ if(art&&!storyCinematic3D)storyCinematic3D=createDoroniumStoryCinematic(art);
+ if(storyCinematic3D&&!storyCinematicActivationPending){
+  storyCinematicActivationPending=true;
+  storyCinematicActivationTimer=window.setTimeout(()=>{
+   storyCinematicActivationTimer=0;
+   storyCinematicActivationPending=false;
+   if(!$("story-intro")?.hidden&&storyCinematic3D){
+    storyCinematic3D.setScene(storySceneIndex);
+    storyCinematic3D.setVisible(true);
+   }
+  },1400);
+ }
  playTone(560,.16,"sine");
 }
 function advancePrologue(){
@@ -470,6 +487,7 @@ function startGameSession(options={}){
 function finishCampaignIntro(){
  const storyOverlay=$("story-intro");
  if(storyOverlay){storyOverlay.hidden=true;storyOverlay.style.display="none";}
+ if(storyCinematicActivationTimer){clearTimeout(storyCinematicActivationTimer);storyCinematicActivationTimer=0;storyCinematicActivationPending=false;}
  storyCinematic3D?.setVisible(false);
  S.campaign??={};S.campaign.introSeen=true;S.campaign.prologueVersion=2;
  markStoryViewed();markDirty();
