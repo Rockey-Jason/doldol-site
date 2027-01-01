@@ -2064,7 +2064,12 @@ function settleCargoAtDestination(destination,bayStage=null,bodyId=null,quiet=fa
   if(!quiet)toast("판매 정산을 완료하지 못했습니다. 화물과 자금을 원래대로 복구했습니다.","warn");
   return {ok:false,reason:"SALE_TRANSACTION_ROLLED_BACK"};
  }
- if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+ try{if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment())}catch(error){
+  console.error("Physical sale physics sync failed",error);S=stateBefore;
+  try{if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment())}catch(rollbackError){console.error("Physical sale physics rollback sync failed",rollbackError)}
+  if(!quiet)toast("물리 화물 정리에 실패해 판매를 취소했습니다. 화물이 복구되었습니다.","warn");
+  return {ok:false,reason:"SALE_PHYSICS_SYNC_FAILED"};
+ }
  const productName=item.name||body.itemID;
  const destinationName=destination==="salesShop"?"판매소":"항구 "+result.receipt.packageStage+"차 출하";
  questCheck();
