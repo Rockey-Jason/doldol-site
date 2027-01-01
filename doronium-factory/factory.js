@@ -3001,7 +3001,7 @@ function openHarborSales(){
   }).join("");
   return '<section class="industrial-harbor-stage"><header><strong>'+stage+'차 포장 제품</strong><small>PACKAGE TIER 0'+stage+'</small></header>'+(rows||'<p class="muted-small">등록된 제품이 없습니다.</p>')+'</section>';
  }).join("");
- showModal("항구 · 제품 출하",'<p>포장 단계를 선택해 제품을 개별 출하할 수 있습니다. 비포장 제품은 항구에서 판매할 수 없습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
+ showModal("항구 · 실물 화물 출하",'<p>창고에서 1·2·3차 포장품을 화물 상자로 만든 뒤, 해당 포장 구역을 조준하고 E 키로 넣으세요. 비포장 제품은 항구에서 받지 않습니다.</p><div class="industrial-harbor-list">'+stages+'</div>',[{label:"닫기",cls:"primary"}]);
 }
 function openIndustrialExpansion(){
  const floor=activeFactoryFloor(),unlockedFloors=Math.max(1,Math.floor(Number(S.industrial?.unlockedFloors)||1)),nextFloorCost=calculateIndustrialFloorPrice(unlockedFloors);
@@ -3068,7 +3068,7 @@ function settingsModal(){
  $("setting-motion").onclick=()=>{S.settings.reducedMotion=!S.settings.reducedMotion;applyMotionPreference();settingsModal();markDirty()};
  $("account-line").textContent=authSession?"돌이사이트 계정 클라우드 연결됨":"로그인이 필요합니다. 돌이사이트에서 로그인 후 다시 접속하세요.";
 }
-function sellItems(){const id=$("sell-resource").value,qty=Math.floor(Number($("sell-amount").value)||0);if(!id||qty<1||availableItemCount(S,id)<qty){toast(itemCount(id)>=qty?"판매 가능한 물량이 다른 공정에 예약되어 있습니다.":"판매 수량이 부족합니다.","warn");return}if(!takeItem(id,qty)){toast("판매 원료 차감에 실패했습니다. 자금은 지급되지 않았습니다.","warn");return}const earned=Math.floor(qty*RESOURCE[id].price);S.money+=earned;S.stats.sold+=qty;questCheck();log(RESOURCE[id].name+" "+fmt(qty)+"개 판매 · "+fmt(earned)+" D");toast("판매 완료 · +"+fmt(earned)+" D");playTone(680,.1,"triangle");markDirty();renderAll()}
+function sellItems(){toast("즉시 판매는 종료되었습니다. 재고를 화물 상자로 만들어 월드의 판매소 또는 항구에 직접 넣어 주세요.","warn");return false}
 function setTabFromKey(key){const map={b:"build",o:"factory",i:"inventory",c:"catalog",t:"research",j:"mission"};if(map[key])toggleControlPanel(map[key])}
 function keyboardFocusScope(){
  if($("modal-overlay")?.classList.contains("show"))return $("modal-card");
