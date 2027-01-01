@@ -209,6 +209,9 @@ jobs:
           grep -q 'rapier-cargo-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'physical-sales-runtime.js?v=1' doronium-factory/factory.js
           grep -q 'function sellCarriedCargoAtDestination' doronium-factory/factory.js
+          grep -q 'physicalSalesFlowTest' doronium-factory/factory.js
+          grep -q 'physicalSalesFlowTest' doronium-factory/e2e/factory-smoke.mjs
+          grep -q 'packageStage:stage' doronium-factory/world3d.js
           grep -q 'data-create-cargo' doronium-factory/factory.js
           grep -q 'createRapierCargoEngine' doronium-factory/factory.js
           grep -q 'physicsBackend' doronium-factory/e2e/factory-smoke.mjs
