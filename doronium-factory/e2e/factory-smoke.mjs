@@ -782,6 +782,17 @@ try {
   assert.equal(palletFlow.groundDropQuantity, 5, "Unloaded cargo must be owned by the physical crate in the world");
 
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
+  const physicalSales = await desktop.evaluate(() => window.__doroniumFactoryTest.physicalSalesFlowTest());
+  assert.equal(physicalSales.rawSold, true, "A ground crate entering the industrial sales intake must be sold automatically");
+  assert.equal(physicalSales.rawRevenue, physicalSales.expectedRawRevenue, "Raw-material sale revenue must match the catalog price and exact crate quantity");
+  assert.equal(physicalSales.harborSold, true, "A packaged crate entering the harbor intake must be sold automatically");
+  assert.equal(physicalSales.harborRevenue, physicalSales.expectedHarborRevenue, "Harbor payout must preserve the packaged product's unit price");
+  assert.equal(physicalSales.wrongStationPreserved, true, "The harbor must reject unpackaged goods without deleting their physical crate");
+  assert.equal(physicalSales.wrongStationMoneyUnchanged, true, "Rejected cargo must never credit money");
+  assert.deepEqual(physicalSales.receiptStations, ["salesShop", "harbor"], "Successful physical sales must create station-specific persistent receipts");
+  assert.equal(physicalSales.custodyValid, true, "Physical sales must append valid item-custody transfers");
+  assert.equal(physicalSales.ownershipValid, true, "Physical sales must reconcile item ownership without duplication or loss");
+
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
   assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
   assert.equal(cargoFlow.picked, true, "The player must be able to pick up the physical crate");
