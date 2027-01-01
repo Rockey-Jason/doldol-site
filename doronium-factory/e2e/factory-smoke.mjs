@@ -785,11 +785,13 @@ try {
   const physicalSales = await desktop.evaluate(() => window.__doroniumFactoryTest.physicalSalesFlowTest());
   assert.equal(physicalSales.rawSold, true, "A ground crate entering the industrial sales intake must be sold automatically");
   assert.equal(physicalSales.rawRevenue, physicalSales.expectedRawRevenue, "Raw-material sale revenue must match the catalog price and exact crate quantity");
+  assert.equal(physicalSales.carriedDepositSold, true, "A carried crate must be physically placed at the intake before the sale is completed");
+  assert.equal(physicalSales.carriedDepositRevenue, physicalSales.expectedCarriedDepositRevenue, "Carried cargo deposit must pay exactly once at the catalog unit price");
   assert.equal(physicalSales.harborSold, true, "A packaged crate entering the harbor intake must be sold automatically");
   assert.equal(physicalSales.harborRevenue, physicalSales.expectedHarborRevenue, "Harbor payout must preserve the packaged product's unit price");
   assert.equal(physicalSales.wrongStationPreserved, true, "The harbor must reject unpackaged goods without deleting their physical crate");
   assert.equal(physicalSales.wrongStationMoneyUnchanged, true, "Rejected cargo must never credit money");
-  assert.deepEqual(physicalSales.receiptStations, ["salesShop", "harbor"], "Successful physical sales must create station-specific persistent receipts");
+  assert.deepEqual(physicalSales.receiptStations, ["salesShop", "salesShop", "harbor"], "Ground and carried physical deposits must create station-specific persistent receipts");
   assert.equal(physicalSales.custodyValid, true, "Physical sales must append valid item-custody transfers");
   assert.equal(physicalSales.ownershipValid, true, "Physical sales must reconcile item ownership without duplication or loss");
 
