@@ -2944,9 +2944,10 @@ function updatePerformanceSettingsUI(){
  const set=(id,value)=>{const element=$(id);if(element)element.textContent=String(value)};
  set("performance-device",deviceLabel);
  set("performance-hardware",cpuLabel+" CPU · "+memoryLabel+" RAM · "+gpuLabel);
- set("performance-target-fps",String(stats.targetFps||60)+" FPS");
+ const visualProfile=stats.visualProfile||{};
+ set("performance-target-fps",String(visualProfile.targetFps||stats.targetFps||60)+" FPS");
  set("performance-fps",stats.fps>0?stats.fps+" FPS":"측정 중");
- set("performance-tier",stats.tierLabel||"자동 분석 중");
+ set("performance-tier",visualProfile.tierLabel||"기기 기본 프로필");
  set("performance-render-scale",Number(stats.pixelRatio||0).toFixed(2)+"×");
  const worstP95=Math.max(Number(stats.frameP95Ms)||0,Number(stats.renderFrameP95Ms)||0);
  set("performance-frame-latency",worstP95>0?worstP95.toFixed(1)+" ms":"측정 중");
@@ -2962,10 +2963,10 @@ function settingsModal(){
  '<div class="setting-row"><div><strong>배경 음악</strong><small>게임 플레이 중 항상 자동 재생 · 연구 단계별 5곡 순환</small></div><strong>자동 재생</strong></div>'+
  '<div class="setting-row"><div><strong>음악 음량</strong><small>배경 음악 전용 음량 · 최소 5%</small></div><input id="setting-music-volume" type="range" min="5" max="100" step="1" value="'+Math.round(musicState.volume*100)+'" aria-label="배경 음악 음량"><strong id="setting-music-volume-value">'+Math.round(musicState.volume*100)+'%</strong></div>'+
  '<div class="setting-row"><div><strong>모션 감소</strong><small>UI 전환과 장식 애니메이션을 줄입니다.</small></div><button class="toggle '+(S.settings.reducedMotion?"on":"")+'" id="setting-motion"><i></i></button></div>'+
- '<section class="performance-monitor" id="performance-monitor"><header><div><strong>기기 자동 분석 · 그래픽 자동 조절</strong><small>실시간 프레임 지연에 따라 해상도·그림자·렌더 속도·장식 효과를 조절합니다.</small></div><span class="performance-auto-badge">AUTO</span></header>'+
+ '<section class="performance-monitor" id="performance-monitor"><header><div><strong>기기 기본 화질 유지 · 성능 실시간 감시</strong><small>처음 선택된 픽셀 비율·그림자·렌더 거리·애니메이션 프로필을 플레이 중 자동 하향하지 않습니다.</small></div><span class="performance-auto-badge">LOCK</span></header>'+
  '<div class="performance-metrics"><div><small>기기</small><b id="performance-device">분석 중</b></div><div><small>장치 사양</small><b id="performance-hardware">분석 중</b></div><div><small>현재 FPS</small><b id="performance-fps">측정 중</b></div><div><small>목표 FPS</small><b id="performance-target-fps">60 FPS</b></div><div><small>그래픽 품질</small><b id="performance-tier">자동</b></div><div><small>렌더 배율</small><b id="performance-render-scale">—</b></div><div><small>프레임 지연 P95</small><b id="performance-frame-latency">측정 중</b></div><div><small>시뮬레이션 비용</small><b id="performance-simulation-cost">—</b></div><div><small>Draw calls</small><b id="performance-draw-calls">—</b></div></div>'+
  '<div id="performance-state" class="performance-state">성능 상태 관찰 중</div>'+
- '<p>화질은 자동으로 낮아졌다가 프레임 여유가 충분히 유지되면 다시 복구됩니다. 생산·물류 시뮬레이션 틱은 건너뛰지 않습니다.</p></section>'+
+ '<p>프레임 부하가 감지되어도 시작 시 선택한 그래픽 프로필은 유지됩니다. 렌더러는 시야 밖 애니메이션과 중복 리소스 작업을 줄이며, 생산·물류 시뮬레이션 틱은 건너뛰지 않습니다.</p></section>'+
  '<p>저장 방식: 로그인 상태에서는 돌이사이트 계정의 개인 클라우드에 저장됩니다. 로그아웃 상태에서는 이 브라우저에만 저장됩니다. 오프라인 생산은 진행되지 않습니다.</p><p id="account-line">계정 연결 상태 확인 중…</p>';
  showModal("게임 설정",body,[{label:"닫기",cls:"primary"}]);
  applyMotionPreference();updatePerformanceSettingsUI();

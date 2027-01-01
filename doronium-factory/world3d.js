@@ -238,7 +238,7 @@ function createFallbackWorld(canvas) {
     return governor.snapshot();
   }
   function getPerformanceStatus(){
-    return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0};
+    return {...governor.snapshot(),backend:"canvas2d-fallback",fps:measuredRenderFps,pixelRatio:currentPixelRatio(),shadowEnabled:false,drawCalls:0,triangles:0,geometries:0,textures:0,visualProfile:{tier:governor.snapshot().initialTier,tierLabel:currentTier.label,targetFps:currentTier.targetFps,pixelRatio:currentTier.maxPixelRatio,renderIntervalMs:currentTier.renderIntervalMs,animationStride:currentTier.animationStride,animationRange:currentTier.animationRange,shadows:false,fogDensity:currentTier.fogDensity,cameraFar:currentTier.cameraFar,adaptiveVisualDegrade:false}};
   }
   function pickTile(x,y){const r=canvas.getBoundingClientRect(),size=34*zoom,left=r.width/2-cx*size,top=r.height/2-cy*size;const tx=Math.floor((x-r.left-left)/size),ty=Math.floor((y-r.top-top)/size);return tx>=0&&ty>=0&&tx<WORLD_W&&ty<WORLD_H?{x:tx,y:ty,z:ty}:null;}
   return {
@@ -2062,7 +2062,7 @@ export function createWorld3D(canvas, getState) {
       shadowEnabled:renderer.shadowMap.enabled,drawCalls:renderer.info.render.calls,
       triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,
       textures:renderer.info.memory.textures,terrainChunks:terrainChunks.length,
-      visualProfile:{tier:performanceGovernor.snapshot().initialTier,pixelRatio:basePixelRatio,renderIntervalMs:currentTierConfig.renderIntervalMs,animationStride:currentTierConfig.animationStride,animationRange:currentTierConfig.animationRange,shadows:renderer.shadowMap.enabled,fogDensity:currentTierConfig.fogDensity,cameraFar:currentTierConfig.cameraFar,adaptiveVisualDegrade:false},
+      visualProfile:{tier:performanceGovernor.snapshot().initialTier,tierLabel:currentTierConfig.label,targetFps:currentTierConfig.targetFps,pixelRatio:basePixelRatio,renderIntervalMs:currentTierConfig.renderIntervalMs,animationStride:currentTierConfig.animationStride,animationRange:currentTierConfig.animationRange,shadows:renderer.shadowMap.enabled,fogDensity:currentTierConfig.fogDensity,cameraFar:currentTierConfig.cameraFar,adaptiveVisualDegrade:false},
       animationFrustumCulling:true,animatedMachineCount,culledMachineAnimationCount,sharedMaterialCacheCount:standardMaterialCache.size,sharedGeometryCacheCount:sharedGeometry.size,sharedTorusCacheCount:torusGeometryCache.size,pipeGeometryShared:true,
       nodeBatchDrawCalls:nodeBatchMeshes.filter(m=>m.count>0).length,
       nodeBatchInstances:nodeBatchMeshes.reduce((n,m)=>n+m.count,0),renderCount,rebuildCount
