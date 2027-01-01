@@ -1253,7 +1253,7 @@
         document.getElementById("name").value.trim();
 
       const login_id =
-        document.getElementById("id").value.trim();
+        document.getElementById("id").value.trim().toLowerCase();
 
       const email =
         document.getElementById("email").value.trim().toLowerCase();
@@ -1318,7 +1318,12 @@
             status: authError.status,
             message: authError.message
           });
-          alert("회원가입 실패: " + authError.message);
+          const authMessage = String(authError.message || "");
+          const userMessage =
+            /database error saving new user|duplicate key|23505/i.test(authMessage)
+              ? "이미 사용 중인 아이디이거나 계정 정보를 저장하는 중 문제가 발생했습니다. 다른 아이디를 사용해 다시 시도해 주세요."
+              : "회원가입 실패: " + authMessage;
+          alert(userMessage);
           return;
         }
 
