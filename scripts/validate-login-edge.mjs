@@ -8,6 +8,10 @@ const edgeFunction = await readFile(
   new URL("supabase/functions/super-worker/index.ts", root),
   "utf8",
 );
+const authMigration = await readFile(
+  new URL("supabase/migrations/20270101020000_harden_dori_login_id_uniqueness.sql", root),
+  "utf8",
+);
 
 const lookupStart = loginHtml.indexOf('fetch(\n              SUPABASE_URL + "/functions/v1/super-worker"');
 assert.notEqual(lookupStart, -1, "Login page must call the super-worker endpoint directly.");
@@ -18,6 +22,12 @@ assert.match(loginHtml, /body: JSON\.stringify\(\{ loginId \}\)/);
 assert.match(loginHtml, /cache: "no-store"/);
 assert.match(loginHtml, /AbortController/);
 assert.match(loginHtml, /signInWithPassword/, "Supabase Auth must verify the password directly.");
+assert.match(loginHtml, /\.trim\(\)\s*\.toLowerCase\(\)/, "Login IDs must be normalized before lookup.");
+assert.match(signupHtml, /getElementById\("id"\)\.value\.trim\(\)\.toLowerCase\(\)/, "Signup IDs must be normalized before creation.");
+assert.match(edgeFunction, /loginId[\s\S]{0,180}\.trim\(\)\.toLowerCase\(\)/, "Server lookup must normalize IDs too.");
+assert.match(authMigration, /users_login_id_casefold_key/, "Database must enforce case-insensitive ID uniqueness.");
+assert.match(authMigration, /create or replace function public\.ensure_dori_site_user_profile/, "Signup profile trigger must be hardened.");
+assert.doesNotMatch(authMigration, /exception when unique_violation/i, "Duplicate IDs must not silently create profiles with NULL login IDs.");
 assert.match(signupHtml, /getElementById\("email"\)\.value\.trim\(\)\.toLowerCase\(\)/, "Signup email must be normalized.");
 assert.match(signupHtml, /try \{\s*const \{ error: authError \} = await supabase\.auth\.signUp/, "Signup request must be protected by try/catch.");
 assert.match(signupHtml, /finally \{\s*signupButton\.disabled = false;/, "Signup button must always be restored.");
