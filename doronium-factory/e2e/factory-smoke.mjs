@@ -795,6 +795,8 @@ try {
   assert.equal(physicalSales.raw.moneyDelta, physicalSales.raw.expectedRevenue, "The sales shop must pay the registered price exactly once");
   assert.equal(physicalSales.raw.inventory, 0, "Crating must remove the exact sold quantity from inventory");
   assert.equal(physicalSales.raw.remainingCrates, 0, "A sold cargo crate must be removed from the world");
+  assert.equal(physicalSales.raw.receiptCount, 1, "The sales shop must persist a receipt for the physical delivery");
+  assert.equal(physicalSales.raw.statsSold, 5, "Physical sale quantity must update the sold statistic");
   assert.equal(physicalSales.raw.custodyValid, true, "Physical sales must preserve the custody journal");
   assert.equal(physicalSales.raw.ownershipValid, true, "Physical sales must reconcile item ownership");
   assert.equal(physicalSales.harbor.created, true, "Packaged stock must also become a physical cargo crate");
@@ -806,6 +808,8 @@ try {
   assert.equal(physicalSales.harbor.moneyDelta, physicalSales.harbor.expectedRevenue, "The harbor must pay the package-tier price exactly once");
   assert.equal(physicalSales.harbor.inventory, 0, "Harbor settlement must remove the packaged stock from inventory");
   assert.equal(physicalSales.harbor.remainingCrates, 0, "A shipped package must be removed from the world");
+  assert.equal(physicalSales.harbor.receiptCount, 1, "The harbor must persist a package shipment receipt");
+  assert.equal(physicalSales.harbor.statsSold, 3, "Harbor shipment quantity must update the sold statistic");
   assert.equal(physicalSales.harbor.custodyValid, true, "Harbor sales must preserve custody accounting");
   assert.equal(physicalSales.harbor.ownershipValid, true, "Harbor sales must reconcile item ownership");
 
