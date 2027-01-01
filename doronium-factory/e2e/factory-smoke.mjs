@@ -793,6 +793,7 @@ try {
   assert.equal(physicalSales.harbor.created, true, "Packaged stock must also become a physical cargo crate");
   assert.equal(physicalSales.harbor.picked, true, "The packaged crate must be physically carried");
   assert.equal(physicalSales.harbor.wrongDestinationRejected, true, "Packaged cargo must be rejected by the raw-material sales shop");
+  assert.equal(physicalSales.harbor.wrongBayRejected, true, "A package must be rejected by the wrong tier intake bay");
   assert.equal(physicalSales.harbor.crateRetained, true, "A rejected shipment must keep its cargo and must not pay");
   assert.equal(physicalSales.harbor.sold, true, "A valid packaged crate must settle at the harbor");
   assert.equal(physicalSales.harbor.moneyDelta, physicalSales.harbor.expectedRevenue, "The harbor must pay the package-tier price exactly once");
