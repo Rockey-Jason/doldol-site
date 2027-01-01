@@ -10,6 +10,7 @@ assert.equal(classifyPhysicalSale({...raw,itemID:"pack1_ironPlate",itemKind:"pac
 assert.equal(classifyPhysicalSale({...raw,itemID:"infinity",itemKind:"doronium"}).reason,"ITEM_NOT_ACCEPTED");
 assert.equal(classifyPhysicalSale({...raw,destination:"harbor"}).reason,"HARBOR_REQUIRES_PACKAGED_ITEM");
 assert.equal(classifyPhysicalSale({...raw,destination:"harbor",itemID:"pack3_superDoronium",itemKind:"packaged"}).packageStage,3);
+assert.equal(classifyPhysicalSale({...raw,destination:"harbor",itemID:"pack3_superDoronium",itemKind:"packaged",bayStage:2}).reason,"WRONG_PACKAGE_BAY");
 assert.equal(classifyPhysicalSale({...raw,quantity:0}).reason,"INVALID_QUANTITY");
 assert.equal(classifyPhysicalSale({...raw,unitPrice:Number.MAX_SAFE_INTEGER}).reason,"INVALID_PRICE");
 
