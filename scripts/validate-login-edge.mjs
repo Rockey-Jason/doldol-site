@@ -8,18 +8,16 @@ const edgeFunction = await readFile(
   "utf8",
 );
 
-const invokeStart = loginHtml.indexOf('loginLookupClient.functions.invoke(\n              "super-worker"');
-assert.notEqual(invokeStart, -1, "Login page must invoke the super-worker function.");
-assert.ok(loginHtml.includes("const loginLookupClient = createClient("), "Account lookup must use a dedicated Edge Function client.");
-assert.ok(loginHtml.includes("LEGACY_SUPABASE_ANON_KEY"), "Dedicated lookup client must use the legacy JWT anon key.");
-assert.ok(loginHtml.includes("persistSession: false"), "Dedicated lookup client must not persist its own auth session.");
-assert.ok(loginHtml.includes("loginLookupClient.functions.invoke"), "The super-worker call must not use the shared publishable-key client.");
-const invokeEnd = loginHtml.indexOf("\n            );", invokeStart);
-assert.notEqual(invokeEnd, -1, "Login function invocation must be closed.");
-const invocation = loginHtml.slice(invokeStart, invokeEnd);
-assert.match(invocation, /body:\s*\{\s*loginId\s*\}/);
-assert.doesNotMatch(invocation, /password/, "Password must not be sent to the account lookup function.");
+const lookupStart = loginHtml.indexOf('fetch(\n              SUPABASE_URL + "/functions/v1/super-worker"');
+assert.notEqual(lookupStart, -1, "Login page must call the super-worker endpoint directly.");
+assert.ok(loginHtml.includes("LEGACY_SUPABASE_ANON_KEY"), "Lookup request must use the project public JWT key.");
+assert.match(loginHtml, /"apikey": LEGACY_SUPABASE_ANON_KEY/);
+assert.match(loginHtml, /"Authorization": "Bearer " \+ LEGACY_SUPABASE_ANON_KEY/);
+assert.match(loginHtml, /body: JSON\.stringify\(\{ loginId \}\)/);
+assert.match(loginHtml, /cache: "no-store"/);
+assert.match(loginHtml, /AbortController/);
 assert.match(loginHtml, /signInWithPassword/, "Supabase Auth must verify the password directly.");
+assert.doesNotMatch(loginHtml, /loginLookupClient/, "The stale secondary SDK client must not be used.");
 
 assert.match(
   edgeFunction,
