@@ -68,4 +68,22 @@ assert.equal(payload.success, false);
 assert.match(payload.message, /아이디 또는 비밀번호/);
 assert.ok(typeof payload.message === "string" && payload.message.length > 0);
 
-console.log("Live login Edge Function preflight and POST smoke tests passed.");
+// A syntactically valid but unknown email must reach the email-lookup branch.
+const emailResponse = await fetch(functionUrl, {
+  method: "POST",
+  headers: {
+    Origin: origin,
+    apikey: apiKey,
+    Authorization: `Bearer ${apiKey}`,
+    "Content-Type": "application/json",
+    "X-Client-Info": "supabase-js/2.117.2; runtime=web",
+  },
+  body: JSON.stringify({ loginId: "__DORI_PROBE_2027__@example.invalid" }),
+  signal: AbortSignal.timeout(20_000),
+});
+assert.equal(emailResponse.status, 401, "Unknown email lookup must reach account lookup and return the generic credential error.");
+const emailPayload = await emailResponse.json();
+assert.equal(emailPayload.success, false);
+assert.match(emailPayload.message, /아이디 또는 비밀번호/);
+
+console.log("Live login Edge Function CORS, ID lookup and email lookup smoke tests passed.");
