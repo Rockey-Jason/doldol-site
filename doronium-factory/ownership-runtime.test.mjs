@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, validateItemConservation } from "./ownership-runtime.js";
 
 test("snapshots every declared item ownership domain with item totals", () => {
   const state={
@@ -270,4 +270,51 @@ test("maintenance spare parts are audited in an independent owner domain",()=>{
  assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.ironPlate,2);
  assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.bearing,1);
  assert.equal(validateOwnershipSnapshot(snap).valid,true);
+});
+
+
+test("ordinary ownership transfers conserve every item quantity across domains", () => {
+  const before = snapshotOwnershipByDomain({
+    runtime: { itemStacks: [{ runtimeID: "IS-A", itemID: "ironPlate", quantity: 7 }] },
+    buildings: []
+  });
+  const after = snapshotOwnershipByDomain({
+    runtime: { itemStacks: [] },
+    buildings: [{ uid: "warehouse-1", input: { ironPlate: 7 }, inputMeta: {} }]
+  });
+  const result = validateItemConservation({ before, after });
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.deltas, { ironPlate: 0 });
+});
+
+test("recipe accounting requires explicit consumed inputs and created outputs", () => {
+  const result = validateItemConservation({
+    before: { ironOre: 5, coal: 2 },
+    after: { ironOre: 2, coal: 1, ironPlate: 3 },
+    consumed: { ironOre: 3, coal: 1 },
+    created: { ironPlate: 3 }
+  });
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.expectedTotals, { ironOre: 2, coal: 1, ironPlate: 3 });
+});
+
+test("conservation audit detects missing, duplicated and silently transformed items", () => {
+  const result = validateItemConservation({
+    before: { ironOre: 5, ironPlate: 1 },
+    after: { ironOre: 3, ironPlate: 2 }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("item-conservation-mismatch:ironOre"));
+  assert.ok(result.errors.includes("item-conservation-mismatch:ironPlate"));
+});
+
+test("conservation audit rejects unsafe or negative quantities without mutating inputs", () => {
+  const before = { ironOre: 5 };
+  const after = { ironOre: 4 };
+  const created = { ironPlate: -1 };
+  const snapshot = JSON.stringify({ before, after, created });
+  const result = validateItemConservation({ before, after, created });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("invalid-conservation-quantity:created:ironPlate"));
+  assert.equal(JSON.stringify({ before, after, created }), snapshot);
 });
