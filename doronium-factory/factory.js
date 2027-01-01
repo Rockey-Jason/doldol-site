@@ -1982,6 +1982,49 @@ function releaseCarriedCargo(throwForce=0){
  toast(throwForce>0?"화물 상자를 던졌습니다.":"화물 상자를 바닥에 내려놓았습니다.");
  return true;
 }
+
+function sellCarriedCargoAtDestination(destination){
+ const physics=ensureCargoPhysicsState(S.runtime),body=physics.bodies.find(row=>row.id===physics.carriedBodyId);
+ if(!body){toast("먼저 화물 상자를 들어 올리세요.","warn");return {ok:false,reason:"NO_CARRIED_CARGO"}}
+ const site=destination==="salesShop"?INDUSTRIAL_OUTDOOR_SITES.salesShop:destination==="harbor"?INDUSTRIAL_OUTDOOR_SITES.harbor:null;
+ if(!site){toast("판매 목적지를 확인할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_DESTINATION"}}
+ const distance=Math.hypot(site.x*32-playerMotion.x*32,site.z*32-playerMotion.z*32);
+ if(distance>190){toast("화물 투입구 가까이 이동해 주세요.","warn");return {ok:false,reason:"TOO_FAR"}}
+ const item=RESOURCE[body.itemID]||CATALOG_ITEMS[body.itemID];
+ if(!item){toast("등록되지 않은 품목은 판매할 수 없습니다.","warn");return {ok:false,reason:"UNKNOWN_ITEM"}}
+ const itemKind=item.kind||"raw",unitPrice=Math.max(0,Math.floor(Number(item.price)||0));
+ const ownerFrom="CARRIED:"+body.id,ownerTo=destination==="salesShop"?"MARKET_SOLD":"HARBOR_SOLD";
+ const stateBefore=structuredClone(S);
+ if(!canRecordCustodyTransfer(S.runtime,{itemID:body.itemID,quantity:body.quantity,fromOwner:ownerFrom,toOwner:ownerTo})){
+  toast("화물 소유권 검증에 실패했습니다. 판매를 취소했습니다.","warn");return {ok:false,reason:"CUSTODY_PREFLIGHT_FAILED"};
+ }
+ const result=settlePhysicalSale(S,{
+  saleID:"PHYSICAL-SALE:"+body.id,destination,itemID:body.itemID,itemKind,
+  quantity:body.quantity,unitPrice,tick:S.tick,
+  quality:body.payload?.meta?.quality,purity:body.payload?.meta?.purity,
+  synthetic:body.payload?.meta?.synthetic,sourceStackIDs:body.payload?.meta?.sourceStackIDs||[]
+ });
+ if(!result.ok){
+  const messages={
+   PACKAGED_ITEMS_REQUIRE_HARBOR:"포장 제품은 판매소가 아닌 항구의 1·2·3차 출하 구역에 넣어야 합니다.",
+   HARBOR_REQUIRES_PACKAGED_ITEM:"항구에는 1·2·3차 포장이 완료된 제품만 넣을 수 있습니다.",
+   ITEM_NOT_ACCEPTED:"이 품목은 해당 판매소에서 받지 않습니다.",
+   INVALID_PRICE:"판매 가격이 등록되지 않았습니다."
+  };
+  toast(messages[result.reason]||"판매 조건을 충족하지 못했습니다. 화물은 그대로 유지됩니다.","warn");
+  return result;
+ }
+ if(!recordCustody(body.itemID,body.quantity,ownerFrom,ownerTo,"PHYSICAL_SALE",body.payload?.meta||{},body.payload?.meta?.sourceStackIDs||[])||!removeCargoCrate(S.runtime,body.id)){
+  S=stateBefore;if(rapierCargoEngine)rapierCargoEngine.synchronizeRuntime(S.runtime,cargoPhysicsEnvironment());
+  toast("판매 정산을 완료하지 못했습니다. 화물과 자금을 원래대로 복구했습니다.","warn");return {ok:false,reason:"SALE_TRANSACTION_ROLLED_BACK"};
+ }
+ const productName=item.name||body.itemID;
+ const destinationName=destination==="salesShop"?"판매소":"항구 "+result.receipt.packageStage+"차 출하";
+ log(destinationName+" 실물 판매 · "+productName+" × "+fmt(body.quantity)+" · +"+fmt(result.receipt.revenue)+" D","good");
+ toast(destinationName+" 투입 완료 · "+productName+" "+fmt(body.quantity)+"개 · +"+fmt(result.receipt.revenue)+" D");
+ playTone(760,.12,"triangle");syncCargoActionControls();markDirty();renderAll();drawWorld();
+ return result;
+}
 function syncPalletBuildingProjection(building){
  if(!building||building.type!=="pallet")return null;
  const pallet=ensurePalletRecord(S,building);
@@ -2133,8 +2176,8 @@ function performAdventureAction(){
    S.stats.gathered.doriFur=(S.stats.gathered.doriFur||0)+1;S.stats.produced.doriFur=(S.stats.produced.doriFur||0)+1;
    log("돌이에게서 돌이 털 수집 · 비합성");toast("돌이 털 +1");playTone(690,.12,"triangle");questCheck();renderInventory();renderHud();markDirty();return;
   }
-  if(target?.kind==="salesShop"){openSalesShop();return}
-  if(target?.kind==="harbor"){openHarborSales();return}
+  if(target?.kind==="salesShop"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("salesShop");return}openSalesShop();return}
+  if(target?.kind==="harbor"){if(ensureCargoPhysicsState(S.runtime).carriedBodyId){sellCarriedCargoAtDestination("harbor");return}openHarborSales();return}
   if(target?.kind==="factoryDoor"){toggleFactoryGate();return}if(target?.kind==="lockedPlot"){purchaseIndustrialPlotFromWall(target);return}
  if(target?.kind==="resource"){
   if(target.mine){const deposit=S.mineDeposits?.[mineDepositKey(target.level,target.x,target.z)];if(deposit)harvestMineDeposit(deposit);return}
