@@ -781,6 +781,26 @@ try {
   assert.equal(palletFlow.palletOwnerQuantity, 0, "No cargo may remain owned by the pallet after unload");
   assert.equal(palletFlow.groundDropQuantity, 5, "Unloaded cargo must be owned by the physical crate in the world");
 
+  const physicalSales = await desktop.evaluate(() => window.__doroniumFactoryTest.physicalSalesFlowTest());
+  assert.equal(physicalSales.raw.created, true, "Inventory stock must be converted into a real Rapier cargo crate");
+  assert.equal(physicalSales.raw.picked, true, "The player must pick up inventory-created cargo");
+  assert.equal(physicalSales.raw.sold, true, "Raw cargo must settle only after physical delivery to the outdoor sales shop");
+  assert.equal(physicalSales.raw.moneyDelta, physicalSales.raw.expectedRevenue, "The sales shop must pay the registered price exactly once");
+  assert.equal(physicalSales.raw.inventory, 0, "Crating must remove the exact sold quantity from inventory");
+  assert.equal(physicalSales.raw.remainingCrates, 0, "A sold cargo crate must be removed from the world");
+  assert.equal(physicalSales.raw.custodyValid, true, "Physical sales must preserve the custody journal");
+  assert.equal(physicalSales.raw.ownershipValid, true, "Physical sales must reconcile item ownership");
+  assert.equal(physicalSales.harbor.created, true, "Packaged stock must also become a physical cargo crate");
+  assert.equal(physicalSales.harbor.picked, true, "The packaged crate must be physically carried");
+  assert.equal(physicalSales.harbor.wrongDestinationRejected, true, "Packaged cargo must be rejected by the raw-material sales shop");
+  assert.equal(physicalSales.harbor.crateRetained, true, "A rejected shipment must keep its cargo and must not pay");
+  assert.equal(physicalSales.harbor.sold, true, "A valid packaged crate must settle at the harbor");
+  assert.equal(physicalSales.harbor.moneyDelta, physicalSales.harbor.expectedRevenue, "The harbor must pay the package-tier price exactly once");
+  assert.equal(physicalSales.harbor.inventory, 0, "Harbor settlement must remove the packaged stock from inventory");
+  assert.equal(physicalSales.harbor.remainingCrates, 0, "A shipped package must be removed from the world");
+  assert.equal(physicalSales.harbor.custodyValid, true, "Harbor sales must preserve custody accounting");
+  assert.equal(physicalSales.harbor.ownershipValid, true, "Harbor sales must reconcile item ownership");
+
   const cargoFlow = await desktop.evaluate(() => window.__doroniumFactoryTest.cargoCrateFlowTest());
   assert.equal(cargoFlow.created, true, "A machine output buffer must convert into a persistent physical cargo crate");
   assert.equal(cargoFlow.renderedCount, 1, "The physical cargo crate must have a matching WebGL model");
