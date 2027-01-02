@@ -65,7 +65,10 @@ test("the live factory coordinator requires every canonical tick stage to execut
   assert.match(source, /validateRuntimeState\(S\)/);
   assert.match(html, /factory\.js\?v=148/);
   assert.match(browser, /tickStageCoverage\(\)/);
+  assert.match(browser, /wholeGameReplayTest\(\)/);
   assert.match(browser, /all 18 canonical tick stages/);
+  assert.match(browser, /actual game command stream/);
+  assert.match(source, /wholeGameReplayTest\(\)/);
   assert.match(worker, /doldol-site-pwa-v135-doronium-g2-stage-contracts-20270102/);
   for (const asset of [
     "factory.js?v=148", "simulation-core.js?v=8",
