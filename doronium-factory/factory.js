@@ -3731,6 +3731,22 @@ if(E2E_MODE){
       const out={};for(const key of Object.keys(value).sort())if(value[key]!==undefined)out[key]=canonical(value[key]);return out;
     };
     const hash=()=>checksumText(JSON.stringify(canonical(S)));
+    const collectDiff=(a,b,path="",out=[])=>{
+      if(out.length>=24||JSON.stringify(a)===JSON.stringify(b))return out;
+      if(Array.isArray(a)&&Array.isArray(b)){
+        if(a.length!==b.length)out.push({path:path+"#length",first:a.length,second:b.length});
+        for(let i=0;i<Math.min(a.length,b.length)&&out.length<24;i++)collectDiff(a[i],b[i],path+"["+i+"]",out);
+        return out;
+      }
+      if(a&&b&&typeof a==="object"&&typeof b==="object"){
+        for(const key of [...new Set([...Object.keys(a),...Object.keys(b)])].sort()){
+          if(out.length>=24)break;
+          collectDiff(a[key],b[key],path?path+"."+key:key,out);
+        }
+        return out;
+      }
+      out.push({path,first:a,second:b});return out;
+    };
     const runReplay=()=>{
       let randomState=0x13579bdf;
       Math.random=()=>{randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/0x100000000};
@@ -3768,7 +3784,8 @@ if(E2E_MODE){
         custodyValid:validateCustodyLedger(S.runtime).valid,
         cargoValid:validateCargoPhysicsState(S.runtime).valid,
         ownershipValid:ownership.valid,
-        ownershipErrors:ownership.errors.slice(0,12)
+        ownershipErrors:ownership.errors.slice(0,12),
+        finalState:canonical(S)
       };
     };
     try{
@@ -3777,9 +3794,11 @@ if(E2E_MODE){
       for(let index=0;index<Math.min(first.hashes.length,second.hashes.length);index++){
         if(first.hashes[index]!==second.hashes[index]){mismatchIndex=index;break}
       }
+      const {finalState:firstState,...firstSummary}=first,{finalState:secondState,...secondSummary}=second;
       return {
         deterministic:mismatchIndex===-1&&first.hashes.length===second.hashes.length&&first.finalHash===second.finalHash,
-        mismatchIndex,checkpoints:first.hashes.length,first,second
+        mismatchIndex,checkpoints:first.hashes.length,
+        first:firstSummary,second:secondSummary,differences:collectDiff(firstState,secondState)
       };
     }finally{
       Math.random=originalRandom;S=previousState;playerMotion=previousMotion;
