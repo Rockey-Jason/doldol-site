@@ -178,3 +178,20 @@ test("runtime save validation checks deterministic failure journal counters and 
  state.runtime.failureEvents.push({failureEventID:"FAIL-1"});
  assert.ok(validateRuntimeState(state).errors.some(x=>x.startsWith("duplicate-failure-event:")));
 });
+
+
+test("per-tick reservation validation is read-only and validates only active reservations",()=>{
+  const state={runtime:createRuntimeState(),inventory:{},meta:{},tick:3};
+  const stack=addItemStack(state,"ironOre",10);
+  const reservation=reserveItemStacks(state,"ironOre",7,"machine");
+  assert.ok(reservation);
+  const before=structuredClone(state.runtime);
+  const valid=validateReservationLedger(state);
+  assert.equal(valid.valid,true);
+  assert.deepEqual(state.runtime,before);
+  state.runtime.reservations[reservation].allocations[0].quantity=8;
+  const invalid=validateReservationLedger(state);
+  assert.equal(invalid.valid,false);
+  assert.ok(invalid.errors.includes("reservation-quantity-mismatch:"+reservation));
+  assert.ok(invalid.errors.includes("reservation-overflow:"+stack));
+});
