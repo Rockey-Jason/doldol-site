@@ -86,3 +86,44 @@ test("replay rejects invalid deltas and missing deterministic stage handlers", (
     initialState: { tick: 0 }, steps: [{}], createHandlers: () => ({ STATE_READ() {} })
   }), error => error.code === "TICK_STAGE_HANDLERS_MISSING");
 });
+
+
+test("explicit stage delegation satisfies strict live-tick coverage only when its target handler exists", () => {
+  const state = { tick: 0, runtime: {} };
+  const context = { state, dt: SIMULATION_STEP_SECONDS };
+  const handlers = Object.fromEntries(TICK_STAGE_ORDER.filter(stage => stage !== "QUALITY").map(stage => [stage, () => {}]));
+  const delegations = { QUALITY: "PRODUCTION_PROGRESS" };
+  runCanonicalTick(context, handlers, { requireAllHandlers: true, delegations });
+  const quality = context.stageResults.find(row => row.stage === "QUALITY");
+  assert.equal(quality.status, "delegated");
+  assert.equal(quality.delegatedTo, "PRODUCTION_PROGRESS");
+  assert.deepEqual(context.unhandledStages, []);
+  assert.deepEqual(context.delegatedStages, ["QUALITY"]);
+});
+
+test("strict delegation preflight rejects missing, backward and unhandled targets before mutation", () => {
+  const state = { tick: 0, runtime: {} };
+  const context = { state, dt: SIMULATION_STEP_SECONDS };
+  let mutated = false;
+  const handlers = { STATE_READ: () => { mutated = true; } };
+  assert.throws(() => runCanonicalTick(context, handlers, {
+    requireAllHandlers: true,
+    delegations: { QUALITY: "STATE_READ" }
+  }), error => error.code === "TICK_STAGE_HANDLERS_MISSING");
+  assert.equal(mutated, false);
+  assert.ok(context.unhandledStages.length > 0);
+});
+
+test("delegated stages become failed when their owning handler throws", () => {
+  const state = { tick: 0, runtime: {} };
+  const context = { state, dt: SIMULATION_STEP_SECONDS };
+  const handlers = Object.fromEntries(TICK_STAGE_ORDER.filter(stage => stage !== "QUALITY").map(stage => [stage, () => {}]));
+  handlers.PRODUCTION_PROGRESS = () => { throw new Error("production delegation failed"); };
+  assert.throws(() => runCanonicalTick(context, handlers, {
+    requireAllHandlers: true,
+    delegations: { QUALITY: "PRODUCTION_PROGRESS" }
+  }), /production delegation failed/);
+  const quality = context.stageResults.find(row => row.stage === "QUALITY");
+  assert.equal(quality.status, "failed");
+  assert.equal(quality.failureStage, "PRODUCTION_PROGRESS");
+});
