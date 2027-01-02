@@ -2697,7 +2697,7 @@ function resolvePendingOutputQuality(queue=[]){
   if(!b||b.output||b.status==="PAUSED_FAILURE"||b.status==="BROKEN"||Number(b.condition??b.durability??100)<=0)continue;
   const meta={...(completion.meta||{})},q=completion.qualityInputs;
   if(q){
-   meta.quality=calculateOutputQuality({materialQuality:q.materialQuality,temperatureQuality:q.temperatureQuality,pressureQuality:q.pressureQuality,machineConditionQuality:q.machineConditionQuality,powerStability:q.powerStability,recipeModifier:q.recipeModifier,pollutionPenalty:q.pollutionPenalty});
+   meta.quality=calculateOutputQuality({materialQuality:q.materialQuality,temperatureQuality:q.temperatureQuality,pressureQuality:q.pressureQuality,machineConditionQuality:Number(b.condition??b.durability??q.machineConditionQuality),powerStability:q.powerStability,recipeModifier:q.recipeModifier,pollutionPenalty:q.pollutionPenalty});
    meta.purity=calculateOutputPurity({inputPurity:q.inputPurity,processLoss:q.processLoss,purificationBonus:q.purificationBonus,modifier:q.modifier});
    meta.synthetic=!!q.synthetic;
   }else{
