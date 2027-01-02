@@ -56,7 +56,7 @@ test("the live factory coordinator requires every canonical tick stage to execut
   assert.match(source, /COMPLETION_BUFFER\(\)/);
   assert.match(source, /queueOutputCompletion\(/);
   assert.match(source, /commitPendingOutputCompletions\(/);
-  const tick = source.slice(source.indexOf("function tick(dt){"), source.indexOf("\\nfunction renderEventsSafe()", source.indexOf("function tick(dt){")));
+  const tick = source.slice(source.indexOf("function tick(dt){"), source.indexOf("\nfunction renderEventsSafe()", source.indexOf("function tick(dt){")));
   assert.ok(tick.indexOf("FAILURE_RESOLUTION") < tick.indexOf("OUTPUT_QUALITY_PURITY"));
   assert.ok(tick.indexOf("OUTPUT_QUALITY_PURITY") < tick.indexOf("COMPLETION_BUFFER"));
   assert.match(source, /pendingSourceQuantity\(/);
