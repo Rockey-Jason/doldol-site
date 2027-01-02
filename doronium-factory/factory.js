@@ -4424,7 +4424,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const moneyAfterSale=S.money,soldAfterSale=S.stats.sold;
    S.player.layer="surface";S.activeTool="pickaxe";
    const treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
-   const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(treeSite.x,treeSite.z)]=tree;
+   const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(treeSite.x,treeSite.z)]=tree;invalidateMeatTreeIndex(S.nodes);
    S.seconds=tree.nextMeatDropAt;advanceMeatTreeProductionInGame(S.seconds);
    const farm={uid:"test-dori-farm",type:"doriFarm",x:treeSite.x,y:treeSite.z,progress:0,condition:100,status:"IDLE",output:null};S.buildings.push(farm);const pendingFarm=[];tickBuilding(farm,1,{ratio:1},[],pendingFarm);commitPendingOutputCompletions(resolvePendingOutputQuality(pendingFarm));
    S.nodes={};S.money=10000;S.research.push("logistics");
