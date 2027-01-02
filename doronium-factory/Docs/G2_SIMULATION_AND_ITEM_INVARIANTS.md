@@ -5,7 +5,7 @@
 - Parent G1 deployment merge: `72e62f36d9ab83aefcb24be16224d147e14ccc59`
 - Runtime: existing Three.js browser game; deterministic domain modules; Rapier remains the cargo physics backend
 - Save compatibility: schema v5 and all established storage keys remain unchanged
-- Scope: deterministic simulation contracts, explicit tick-stage coverage, item quantity conservation, and transactional custody rollback
+- Scope: all absorbed former G2–G7 runtime domains — deterministic simulation, player/Rapier cargo, global custody, production/failure, logistics/storage, power/fluid, physical sales, packaging and shipping
 - Production data: no live player save, account row, Supabase table, or deployed route is modified
 
 ## 1. Baseline findings
@@ -183,3 +183,15 @@ Machine fluid buffers retain both `wholeInput` and `fractionalRemainder` compone
 
 
 The fluid audit also retains machine-buffer rows when individual input/remainder components are nonzero even if their signed sum is zero. It validates recognized fluid IDs as well as numeric values, preventing an invalid amount or unknown fluid type from disappearing from the audit.
+
+
+## 11. Partial exact-commit validation evidence
+
+Commit `8e68a0ffa78ff3f7942f3d2f2f3cab328aa349f9` passed:
+
+- Doronium validation run [#53250132482](https://github.com/Rockey-Jason/doldol-site/actions/runs/53250132482): static/runtime contract and full Playwright WebGL/interaction/virtual-one-hour regression succeeded.
+- Systems test run [#53250132510](https://github.com/Rockey-Jason/doldol-site/actions/runs/53250132510): success.
+- Site quality run [#53250132492](https://github.com/Rockey-Jason/doldol-site/actions/runs/53250132492): success.
+- PWA cross-browser install run [#53250132486](https://github.com/Rockey-Jason/doldol-site/actions/runs/53250132486): success; Android Chrome install job was skipped for the pull-request event.
+
+These results verify the exact implementation candidate only. Newer zero-sum and unknown-fluid edge-case hardening is still being validated at the current branch head. No G2 merge, Pages deployment, live save edit or account-data change has been made.

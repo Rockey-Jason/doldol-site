@@ -77,3 +77,8 @@ A task is complete only when the exact relevant tests passed on the exact commit
 - Fluid volumes use litres separately from integer ItemStack counts; tank capacity, total conservation, whole-input and fractional-remainder component validation are tested.
 - A fully occupied four-belt directed cycle rotates atomically while preserving quantity and source Stack IDs; a denied custody edge leaves the whole cycle unchanged.
 - These tests cover specific regressions only. They do not prove arbitrary graph deadlock recovery, full fluid physics or exhaustive world-wide single-owner registration.
+
+
+## G2 candidate evidence
+
+The exact-commit validation on `8e68a0ffa78ff3f7942f3d2f2f3cab328aa349f9` passed static/runtime contracts, WebGL/interaction/virtual-one-hour Playwright regression, system tests and site quality. PWA cross-browser install QA passed; Android Chrome install was skipped for the PR event. The newer fluid audit edge-case hardening is validated separately on the current branch head before any gate-closure decision.

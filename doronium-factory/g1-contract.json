@@ -502,10 +502,15 @@
       "testedCommit": null,
       "workflowRunId": null,
       "blockers": [
-        "All 18 live tick stages require explicit execution or tested delegation contracts.",
-        "Whole-game replay must use actual game commands and saved RNG state.",
-        "Every live item must have exactly one authoritative owner with cross-domain conservation and rollback proof.",
-        "Player/Rapier cargo, production, logistics/storage, power/fluids, packaging, physical sales and shipping require complete end-to-end acceptance."
+        "general arbitrary-player-command recording/replay with saved RNG continuity across save/reload",
+        "exhaustive live-item registry proving exactly one current owner/physical StackID across all runtime stores, with complete cross-domain fault injection and rollback",
+        "power network still uses spatial-range hubs rather than the GDD port/NetworkID graph; connector compatibility, transmission loss and network-edge isolation are incomplete",
+        "fluid runtime lacks per-segment pressure gradients, temperature, contamination, leakage and per-edge volume conservation",
+        "only fully occupied closed directed conveyor cycles are atomically rotated; arbitrary graph deadlocks, sorter/distributor competition and complex splitter/merger backpressure remain open",
+        "machine-family failure profiles, grade-specific residue/scrap, repair recipes and full in-progress job save/resume remain incomplete",
+        "multi-tile blueprint footprint/port compatibility, atomic cancellation/refund and full three-stage packaging-to-shipment/receipt fault-injection tests remain incomplete",
+        "physical Android/iOS and low-end PC tests, wall-clock 60-minute stability, authenticated cloud sync/conflict tests remain manual release gates",
+        "canonical Doronium IDs, 192x160 versus 2048m world geometry, and Infinity Fusion power scale remain unresolved product/specification conflicts"
       ],
       "priorExperimentalWork": {
         "branch": "codex/doronium-g2-simulation-invariants-20270102",
@@ -514,7 +519,30 @@
         "disposition": "Preserved on its own branch for audit and selective integration during new G2; no incomplete G2 implementation is merged by the G1 release."
       },
       "currentBranch": "codex/doronium-3g-g2-complete-runtime-20270102",
-      "startedFromCommit": "72e62f36d9ab83aefcb24be16224d147e14ccc59"
+      "startedFromCommit": "72e62f36d9ab83aefcb24be16224d147e14ccc59",
+      "implemented": [
+        "all 18 canonical tick stages have strict preflight and tested live execution or explicit forward delegation (13 direct, five delegated)",
+        "fixed real-game starter-resource and Dori-to-Doronium replay scenario compares repeated state fingerprints and saved RNG progression",
+        "Rapier cargo accumulator retains bounded physics backlog and reports discarded-time telemetry",
+        "13 declared ItemStack ownership audit domains include a dedicated MERGER_QUEUE custody owner",
+        "separate read-only litre ownership and conservation audit for world deposits, tanks, and whole/fractional machine inputs",
+        "machine fluid audit rejects zero-sum corrupt components and unknown fluid identifiers",
+        "fully occupied closed directed conveyor cycles rotate after per-edge custody preflight, preserving quantity and stack provenance",
+        "physical sales intake rejects cargo below the ground plane",
+        "PWA runtime cache invalidated for the ownership audit module"
+      ],
+      "partialValidationEvidence": {
+        "testedCommit": "8e68a0ffa78ff3f7942f3d2f2f3cab328aa349f9",
+        "validationRunId": 53250132482,
+        "validationConclusion": "success",
+        "systemsTestRunId": 53250132510,
+        "systemsTestConclusion": "success",
+        "siteQualityRunId": 53250132492,
+        "siteQualityConclusion": "success",
+        "pwaInstallRunId": 53250132486,
+        "pwaInstallConclusion": "success",
+        "note": "Partial implementation regression only. Gate remains in progress; PWA Android Chrome install job was skipped for this pull-request event and no physical Android/iOS device acceptance is claimed."
+      }
     },
     {
       "id": "G3",
