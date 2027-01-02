@@ -7,6 +7,7 @@ import {
 import { validateItemConservation } from "./ownership-runtime.js";
 
 const readJSON = async path => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
+const readText = async path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("G2 contract tracks exact 0.1s simulation and all canonical stage contracts", () => {
   assert.equal(SIMULATION_STEP_SECONDS, 0.1);
@@ -42,4 +43,16 @@ test("G2 conservation contract rejects an unaccounted resource delta", () => {
   assert.equal(valid.valid, true);
   assert.equal(invalid.valid, false);
   assert.ok(invalid.errors.includes("item-conservation-mismatch:ore"));
+});
+
+
+test("the live factory coordinator requires every canonical tick stage to execute or delegate", async () => {
+  const source = await readText("./factory.js");
+  assert.match(source, /requireAllHandlers:\s*true/);
+  assert.match(source, /RESERVATION_RESOLVE\(\)/);
+  for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]) {
+    assert.match(source, new RegExp(stage + ':\\s*"PRODUCTION_PROGRESS"'));
+  }
+  assert.match(source, /ITEM_RUNTIME_INTEGRITY_FAILED/);
+  assert.match(source, /validateRuntimeState\(S\)/);
 });
