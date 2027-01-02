@@ -185,7 +185,7 @@ assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && a
 assert.ok(androidBuildWorkflow.includes("Retire historical public Android APK sideload assets"),
   "The main-branch Android workflow must retire legacy public APK assets.");
 assert.ok(androidBuildWorkflow.includes('gh api --method DELETE') &&
-          androidBuildWorkflow.includes('select(.name | startswith("doldolsite-android") and endswith(".apk"))'),
+          androidBuildWorkflow.includes('select(.name | startswith("doldolsite-android") and (endswith(".apk") or endswith(".aab")))'),
   "The workflow must remove only historical Doldol Android APK assets from public releases.");
 assert.ok(!androidBuildWorkflow.includes('gh release create "$TAG"') &&
           !androidBuildWorkflow.includes('gh release upload "$TAG"'),
@@ -225,6 +225,9 @@ assert.ok(serviceWorker.includes('scopedUrl("web-widgets.html")') &&
           serviceWorker.includes('scopedUrl("rockey-calendar.html")') &&
           serviceWorker.includes('scopedUrl("readingrockeynews.html")'),
   "The PWA app shell must cache the web widget dashboard and its existing service pages.");
+assert.ok(serviceWorker.includes('scopedUrl("rockey-calendar.html?embed=web-widget")') &&
+          serviceWorker.includes('scopedUrl("rockeynews.html?embed=web-widget")'),
+  "The PWA app shell must cache the compact web widget routes.");
 assert.ok(webWidgetsPage.includes("브라우저만으로는 Android 홈 화면의 위젯 선택기에") &&
           webWidgetsPage.includes("AppWidgetProvider"),
   "The web widget page must accurately explain the Android launcher widget boundary.");
