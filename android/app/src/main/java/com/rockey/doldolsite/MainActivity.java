@@ -203,6 +203,7 @@ public class MainActivity extends Activity {
         return uri != null
                 && "https".equalsIgnoreCase(uri.getScheme())
                 && SITE_HOST.equalsIgnoreCase(uri.getHost())
+                && (uri.getPort() == -1 || uri.getPort() == 443)
                 && uri.getPath() != null
                 && uri.getPath().startsWith(SITE_PATH);
     }
