@@ -10,6 +10,7 @@ const read = (path) => {
 
 const manifest = read("android/app/src/main/AndroidManifest.xml");
 const appGradle = read("android/app/build.gradle");
+const installer = read("android-install.html");
 const main = read("android/app/src/main/java/com/rockey/doldolsite/MainActivity.java");
 const sessionStore = read("android/app/src/main/java/com/rockey/doldolsite/WidgetSessionStore.java");
 const bridge = read("android/app/src/main/java/com/rockey/doldolsite/WidgetAuthBridge.java");
@@ -52,6 +53,16 @@ assert.ok(main.includes("addJavascriptInterface(new WidgetAuthBridge"));
 assert.ok(main.includes("isFirstPartySiteUri"));
 assert.ok(main.includes("handleWidgetSetupIntent"));
 assert.ok(main.includes("scheduleWidgetPinFlow"));
+assert.ok(main.includes("WIDGET_AUTO_RETRY_KEY"));
+assert.ok(main.includes("WIDGET_AUTO_RETRY_INTERVAL_MS"));
+assert.ok(main.includes("WidgetPinCoordinator.hasMissingWidgets(this)"));
+assert.ok(main.includes('"doldolsite".equals(scheme)'));
+assert.ok(pinCoordinator.includes("static boolean hasMissingWidgets(Context context)"));
+assert.ok(installer.includes('id="widget-setup-retry"'));
+assert.ok(installer.includes('href="doldolsite://install-widgets"'));
+assert.ok(installer.includes("Chrome에서 웹사이트를 앱처럼 설치하는 PWA만으로는 홈 화면 위젯이 등록되지 않습니다."));
+assert.ok(appGradle.includes("versionCode 6"));
+assert.ok(appGradle.includes("versionName '1.2.2'"));
 assert.ok(worker.includes("WidgetDataRepository.load"));
 assert.ok(repository.includes("rockey_calendar_events_for_range"));
 assert.ok(repository.includes("loadMonthEvents"));

@@ -29,6 +29,16 @@ final class WidgetPinCoordinator {
 
     private WidgetPinCoordinator() {}
 
+    static boolean hasMissingWidgets(Context context) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        ComponentName calendar =
+                new ComponentName(context, CalendarWidgetProvider.class);
+        ComponentName news =
+                new ComponentName(context, NewsWidgetProvider.class);
+        return manager.getAppWidgetIds(calendar).length == 0
+                || manager.getAppWidgetIds(news).length == 0;
+    }
+
     /**
      * Android 15+ uses generated previews. Register both once per app version,
      * with a one-hour retry window because the platform rate-limits this API.
