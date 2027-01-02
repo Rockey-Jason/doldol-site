@@ -63,9 +63,9 @@ Source manifest permissions: android.permission.INTERNET, android.permission.ACC
 
 Scope and safety:
 This record verifies signature integrity, signer continuity with the configured release keystore, archive integrity, and file hashes.
-It is not a malware verdict or a guarantee that every device security product will classify the app as safe.
-The APK is distributed directly outside Google Play. Google Play Protect may request a scan for an app it has not seen before.
-Keep Play Protect enabled. Family Link and other parental/device policies remain in force and are not bypassed by this app.
+It is not a malware verdict, Google Play Protect approval, or a guarantee that every device security product will classify the app as safe.
+New signed APK/AAB files are restricted CI verification artifacts. Public direct APK distribution is disabled pending an official app-store release.
+Keep Play Protect and all device security policies enabled. The app does not bypass unknown-source installation restrictions or parental/device policies.
 EOF
 
 sha256sum --check "$OUTPUT_DIR/doldolsite-android-checksums.txt"
