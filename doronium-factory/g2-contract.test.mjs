@@ -76,3 +76,11 @@ test("the live factory coordinator requires every canonical tick stage to execut
     "ownership-runtime.js?v=4"
   ]) assert.ok(worker.includes(asset), "PWA shell must cache " + asset);
 });
+
+
+test("the live coordinator explicitly enables completed-owner delegation for post-production subphases",async()=>{
+  const source=await readText("./factory.js");
+  assert.match(source,/allowCompletedOwnerDelegation:\s*true/);
+  assert.match(source,/OUTPUT_QUALITY_PURITY:\s*"PRODUCTION_PROGRESS"/);
+  assert.match(source,/COMPLETION_BUFFER:\s*"PRODUCTION_PROGRESS"/);
+});
