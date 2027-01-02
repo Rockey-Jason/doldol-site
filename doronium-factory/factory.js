@@ -3747,7 +3747,6 @@ if(E2E_MODE){
       if(!placeBuilding("wiremill",start.x+2,start.z+1))throw new Error("Replay could not place the wire mill");
       const wiremill=S.buildings.find(row=>row.type==="wiremill");
       if(!wiremill)throw new Error("Replay wire mill is missing");
-      wiremill.temp=250;wiremill.pressure=50;
       record();
       const cargoMeta=takeItemDetailed("ironPlate",2,"CARGO_REPLAY");
       if(!cargoMeta)throw new Error("Replay could not reserve and withdraw cargo stock");
