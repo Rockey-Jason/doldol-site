@@ -35,6 +35,7 @@ let createClient = null;
    persistent browser save + authenticated per-user Supabase cloud save.
 */
 const E2E_MODE = new URLSearchParams(location.search).has("e2e");
+let lastTickStageCoverage = [];
 const STORY_SEEN_SUFFIX = "_story_seen_v1";
 let hasExistingSave = false;
 let cloudBootReady = E2E_MODE;
@@ -3010,6 +3011,7 @@ function tick(dt){
    COMPLETION_BUFFER:"PRODUCTION_PROGRESS"
   }
  });
+ if(E2E_MODE)lastTickStageCoverage=context.stageResults.map(row=>({stage:row.stage,status:row.status,delegatedTo:row.delegatedTo||null,failureStage:row.failureStage||null}));
 }
 function renderEventsSafe(){try{renderEvents()}catch{}}
 function startMiningClick(x,y){const node=tileNode(x,y);if(node){harvestNode(x,y,node);return}S.player.x=x;S.player.y=y;revealAround();world3d.center(x,y);markDirty();drawWorld()}
@@ -3668,6 +3670,7 @@ if(E2E_MODE){
    return {notYetSoldQuestIndex:notYetSold.questIndex,alreadySoldQuestIndex:alreadySold.questIndex,starterQuestIndex:starterProgress.questIndex,starterIngredientPreserved:starterProgress.campaign.firstEnchantedIngredientCollected===true,completedQuestIndex:completed.questIndex,versions:[notYetSold,alreadySold,starterProgress,completed].map(state=>state.campaign.mainCampaignVersion)};
   },
   snapshot:()=>structuredClone(S),
+  tickStageCoverage:()=>structuredClone(lastTickStageCoverage),
   musicStatus:()=>factoryMusic.getState(),
   performanceAudit:()=>world3d.getPerformanceStatus?.()||null,
   performancePressureTest:(frameMs,samples)=>world3d.simulatePerformancePressureForTest?.(frameMs,samples)||null,
