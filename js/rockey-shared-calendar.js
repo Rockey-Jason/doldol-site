@@ -270,7 +270,7 @@ async function openRoom(roomId){
  if(state.todayRefreshTimer){clearTimeout(state.todayRefreshTimer);state.todayRefreshTimer=null;}
  state.todayAgendaDate=null;state.todayRequestToken++;
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
- state.room=room;window.DoriWidgetBridge?.setCalendarRoom?.(room.id,room.name);state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
+ state.room=room;const syncNativeWidgetRoom=()=>{const bridge=window.__doriWidgetBridge;if(bridge?.call)void bridge.call("setCalendarRoom",{roomId:room.id,roomName:room.name});};if(window.__doriWidgetBridge)syncNativeWidgetRoom();else window.addEventListener("dori-widget-bridge-ready",syncNativeWidgetRoom,{once:true});state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();
