@@ -48,6 +48,8 @@ jobs:
             target: google_apis_playstore
           - api-level: 35
             target: google_apis_playstore
+          - api-level: 36
+            target: google_apis_playstore
     steps:
       - name: Check out the tested source
         uses: actions/checkout@v4
