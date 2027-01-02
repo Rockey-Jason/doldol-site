@@ -50,6 +50,7 @@ test("the live factory coordinator requires every canonical tick stage to execut
   const source = await readText("./factory.js");
   const html = await readText("./index.html");
   const worker = await readText("../sw.js");
+  const browser = await readText("./e2e/factory-smoke.mjs");
   assert.match(source, /requireAllHandlers:\s*true/);
   assert.match(source, /RESERVATION_RESOLVE\(\)/);
   for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]) {
@@ -59,6 +60,8 @@ test("the live factory coordinator requires every canonical tick stage to execut
   assert.match(source, /POWER_SNAPSHOT_INVALID/);
   assert.match(source, /validateRuntimeState\(S\)/);
   assert.match(html, /factory\.js\?v=148/);
+  assert.match(browser, /tickStageCoverage\(\)/);
+  assert.match(browser, /all 18 canonical tick stages/);
   assert.match(worker, /doldol-site-pwa-v135-doronium-g2-stage-contracts-20270102/);
   for (const asset of [
     "factory.js?v=148", "simulation-core.js?v=8",
