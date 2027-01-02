@@ -81,6 +81,19 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "돌이사이트 웹 위젯",
+      "short_name": "웹 위젯",
+      "description": "로키 캘린더와 돌이신문을 웹 위젯으로 확인",
+      "url": "./web-widgets.html",
+      "icons": [
+        {
+          "src": "./rockeysite-icon-3.png?v=20261214-original-art",
+          "sizes": "1536x1536",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
