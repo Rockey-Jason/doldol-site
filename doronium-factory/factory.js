@@ -3827,7 +3827,6 @@ if(E2E_MODE){
       selectedBuilding=previousSelectedBuilding;selectedBuild=previousSelectedBuild;dirty=previousDirty;
       lastTickStageCoverage=previousCoverage;camera=previousCamera;markSceneDirty();renderAll();
     }
-  }
   },
   musicStatus:()=>factoryMusic.getState(),
   performanceAudit:()=>world3d.getPerformanceStatus?.()||null,
