@@ -24,7 +24,7 @@ assert.match(loginHtml, /LoginLookupTimeoutError/, "Lookup timeout must be disti
 assert.match(loginHtml, /아이디 조회 서버에 연결하지 못했습니다/, "Lookup network errors must explain the failed stage.");
 assert.match(loginHtml, /인증 서버에 연결하지 못했습니다/, "Auth network errors must explain the failed stage.");
 assert.ok(loginHtml.includes("LEGACY_SUPABASE_ANON_KEY"), "Lookup request must use the project public JWT key.");
-assert.match(loginHtml, /"apikey": LEGACY_SUPABASE_ANON_KEY/);
+assert.match(loginHtml, /"apikey": SUPABASE_PUBLISHABLE_KEY/);
 assert.match(loginHtml, /"Authorization": "Bearer " \+ LEGACY_SUPABASE_ANON_KEY/);
 assert.match(loginHtml, /body: JSON\.stringify\(\{ loginId \}\)/);
 assert.match(loginHtml, /cache: "no-store"/);
