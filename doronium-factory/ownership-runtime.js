@@ -6,7 +6,7 @@ import { canRecordCustodyTransfer, recordCustodyTransfer } from "./custody-runti
 import { isFluidResource } from "./fluid-runtime.js";
 
 export const OWNERSHIP_DOMAIN_ORDER = Object.freeze([
-  "INVENTORY","GROUND_DROP","CARRIED","MACHINE_INPUT","MACHINE_OUTPUT",
+  "INVENTORY","GROUND_DROP","CARRIED","MACHINE_INPUT","MACHINE_OUTPUT","MERGER_QUEUE",
   "CONVEYOR","ELEVATOR_BUFFER","WAREHOUSE_STORAGE","PACKAGING","PALLET","MAINTENANCE_BUFFER","IN_TRANSIT"
 ]);
 
@@ -122,7 +122,7 @@ export function snapshotOwnershipByDomain(state) {
       }
     }
     if (Array.isArray(building.mergeQueue)) {
-      building.mergeQueue.forEach((row, index) => addPayload(domains, "MACHINE_INPUT", "MERGER_QUEUE:" + uid, row?.payload || row, uid + ":queue:" + index));
+      building.mergeQueue.forEach((row, index) => addPayload(domains, "MERGER_QUEUE", "MERGER_QUEUE:" + uid, row?.payload || row, uid + ":queue:" + index));
     }
     if (building.item) addPayload(domains, "CONVEYOR", "BELT:" + uid, building.item, uid);
     if (building.liftBuffer && typeof building.liftBuffer === "object") {
@@ -506,6 +506,7 @@ export function snapshotFluidOwnershipByLocation(state) {
           locationID: uid + ":" + fluidID,
           fluidID,
           volumeL,
+          componentsL: { wholeInput: wholeLiters, fractionalRemainder: fractionalLiters },
           capacityL: null
         });
       }
@@ -550,6 +551,19 @@ export function validateFluidOwnershipSnapshot(snapshot, tolerance = 1e-8) {
     seen.add(key);
     const validVolume = Number.isFinite(row.volumeL) && row.volumeL >= 0;
     if (!validVolume) errors.push("invalid-fluid-volume:" + key);
+    if (row.componentsL && typeof row.componentsL === "object") {
+      let componentTotal = 0;
+      let componentsValid = true;
+      for (const [componentID, componentVolume] of entries(row.componentsL)) {
+        if (!Number.isFinite(componentVolume) || componentVolume < 0) {
+          errors.push("invalid-fluid-component-volume:" + key + ":" + componentID);
+          componentsValid = false;
+        } else componentTotal += componentVolume;
+      }
+      if (componentsValid && Math.abs(componentTotal - row.volumeL) > tolerance) {
+        errors.push("fluid-component-total-mismatch:" + key);
+      }
+    }
     if (!row.fluidID && validVolume && row.volumeL > tolerance) errors.push("missing-fluid-type:" + key);
     if (row.capacityL !== null && row.capacityL !== undefined) {
       if (!Number.isFinite(row.capacityL) || row.capacityL < 0) errors.push("invalid-fluid-capacity:" + key);

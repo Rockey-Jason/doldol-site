@@ -36,7 +36,11 @@ test("snapshots every declared item ownership domain with item totals", () => {
   assert.equal(snap.domains.INVENTORY.length,1);
   assert.equal(snap.domains.GROUND_DROP.length,2);
   assert.equal(snap.domains.CARRIED.length,1);
-  assert.equal(snap.domains.MACHINE_INPUT.length,2);
+  assert.equal(snap.domains.MACHINE_INPUT.length,1);
+  assert.equal(snap.domains.MERGER_QUEUE.length,1);
+  assert.equal(snap.domains.MERGER_QUEUE[0].ownerID,"MERGER_QUEUE:merge");
+  assert.equal(snap.domains.MERGER_QUEUE[0].itemID,"circuit");
+  assert.equal(snap.domains.MERGER_QUEUE[0].quantity,2);
   assert.equal(snap.domains.MACHINE_OUTPUT.length,1);
   assert.equal(snap.domains.CONVEYOR.length,1);
   assert.equal(snap.domains.ELEVATOR_BUFFER.length,1);
@@ -55,7 +59,7 @@ test("empty state produces complete empty domain arrays", () => {
   const snap=snapshotOwnershipByDomain({runtime:{},buildings:[],nodes:{}});
   assert.equal(validateOwnershipSnapshot(snap).valid,true);
   assert.equal(snap.entryCount,0);
-  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(12).fill(0));
+  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(13).fill(0));
 });
 
 test("reconciliation reports domain counts and tracked quantity without mutating state", () => {
@@ -430,4 +434,27 @@ test("fluid conservation accepts declared production/consumption and detects sil
   const lost = validateFluidConservation({ before: { water: 10 }, after: { water: 9.875 } });
   assert.equal(lost.valid, false);
   assert.ok(lost.errors.includes("fluid-conservation-mismatch:water"));
+});
+
+test("merger queue is a distinct custody domain matching its journal owner prefix", () => {
+  const snapshot = snapshotOwnershipByDomain({
+    runtime: {}, buildings: [{
+      uid: "merge-9", type: "catalog_merger",
+      mergeQueue: [{ payload: { id: "ironPlate", qty: 2, meta: { quality: 95, purity: 96, sourceStackIDs: ["IS-90"] } } }]
+    }]
+  });
+  assert.equal(snapshot.domains.MACHINE_INPUT.length, 0);
+  assert.equal(snapshot.domains.MERGER_QUEUE.length, 1);
+  assert.equal(snapshot.domains.MERGER_QUEUE[0].ownerID, "MERGER_QUEUE:merge-9");
+  assert.deepEqual(snapshot.domains.MERGER_QUEUE[0].sourceStackIDs, ["IS-90"]);
+  assert.equal(validateOwnershipSnapshot(snapshot).valid, true);
+});
+
+test("fluid buffer audit rejects negative whole litres even when positive fractional carry cancels them", () => {
+  const report = reconcileWorldFluidOwnership({
+    nodes: {},
+    buildings: [{ uid: "corrupt-buffer", type: "catalog_refinery", input: { water: -1 }, fluidRemainders: { water: 2 } }]
+  });
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-component-volume:") && error.endsWith(":wholeInput")));
 });

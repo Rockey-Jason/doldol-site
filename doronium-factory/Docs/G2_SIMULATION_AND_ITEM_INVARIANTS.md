@@ -76,16 +76,19 @@ The new deterministic suite is wired into `.github/workflows/doronium-factory-va
 
 ## 4. Remaining G2 blockers
 
-The following are not marked complete:
+The following requirements are still open. Passing unit tests or a deterministic scripted scenario does not close them.
 
-1. The production game's live tick still has grouped work inside `PRODUCTION_PROGRESS`; each canonical stage needs an explicit implementation or an approved delegation contract with an executable assertion.
-2. Replay tests currently prove the deterministic replay harness and synthetic deterministic stage handlers. A whole-game replay fixture must capture real game commands and compare authoritative simulation hashes, including saved RNG state.
-3. The ownership snapshot covers declared runtime domains, but the complete live world must be proven to have exactly one authoritative owner for every item, with no unsupported/duplicated storage locations.
-4. Property-based and fault-injection coverage must expand across production, inventory, storage, pallets, conveyors, packaging, delivery and save/reload.
-5. The current state hash is a deterministic test fingerprint, not a tamper-resistant digest.
+1. **Whole-game command capture and replay:** the browser scenario invokes the actual game's starter-resource, Dori meat/fur, enrichment, Doronium production, fixed-tick, failure-RNG and Rapier cargo paths twice and compares authoritative state fingerprints. It remains a fixed regression scenario, not a general event recorder/replay system for arbitrary player input and persisted RNG across save/reload.
+2. **Global exactly-one-owner proof:** the audit declares thirteen item domains, including `MERGER_QUEUE`, and separately audits litre-based fluid storage. It still reports validity only for declared paths; a complete authoritative live-item registry, unique physical ItemStack identity and exhaustive fault injection across all runtime stores/save boundaries are not yet proven.
+3. **Power topology:** the current power resolver joins generators, batteries and transformers by spatial range, then assigns consumers to the nearest eligible hub. It does not yet implement the specification's explicit port/NetworkID graph, connector compatibility, route-based transmission loss or network-edge fault isolation.
+4. **Fluid engineering:** the current pipe graph supports adjacent pipe islands, pumps, valves, tanks, mixed-fluid rejection and a fixed 12 L/s network limit. It does not yet simulate per-segment pressure gradients, temperature, contamination, leaks, multi-fluid state and per-edge volume conservation. The litre audit deliberately reports pipe-segment custody as unsupported.
+5. **General logistics recovery:** atomic rotation resolves a fully occupied closed directed belt cycle when every edge is eligible and custody-preflight passes. It does not resolve arbitrary multi-input graph cycles, sorter/distributor competition, all splitter/merger backpressure states or large-network deadlocks.
+6. **Production and maintenance:** the live coordinator has 13 direct handlers and five tested forward delegations, but machine-family failure profiles, grade-specific residue/scrap, repair-material recipes, complete fault recovery and all in-progress machine save/resume paths remain incomplete.
+7. **Construction and shipping integration:** multi-tile blueprint footprint/port placement, atomic cancellation/refund, and the full three-stage package → pallet → shipment → receipt/provenance path still require end-to-end acceptance across save/reload and fault injection.
+8. **Physical-device and operational proof:** desktop Chromium and mobile browser emulation are CI evidence only. Real Android/iOS, low-end PC GPU/CPU/RAM frame-time budgets, authenticated cross-device cloud conflict handling and a real wall-clock 60-minute stability run remain manual release gates.
+9. **Unresolved specification conflicts:** the GDD's canonical Doronium identifier manifest, current legacy identifiers, 192×160 world geometry versus the historical 2048m target, and the Infinity Fusion power-scale conflict are not converted by guesswork. They require an approved, fixture-backed migration/units decision.
 
-These blockers are deliberate. They prevent a unit-level test harness from being presented as proof of complete game-wide determinism or custody.
-
+G2 remains **IN PROGRESS — NOT CLOSED** until these criteria are implemented or accepted through explicit, evidence-backed product decisions and the exact final candidate passes all required tests.
 ## 5. Compatibility and rollback
 
 - No save schema, storage key, slot, backup count, cloud table, item ID, world coordinate, or progression ID is changed.
@@ -171,3 +174,9 @@ The earlier seven-stage wording in this document is corrected: the live coordina
 `transferConveyorItems` now preflights eligible occupied-belt edges and identifies closed one-in/one-out cycles. If every edge passes the custody preflight and no extra source competes for a destination, the cycle rotates all payloads simultaneously in one atomic in-memory step. Every moved payload still emits its own `BELT:source → BELT:target` custody event. A denied edge, partial loop, duplicate inbound edge, or open-ended path is not rotated; ordinary backpressure behavior remains in force.
 
 Focused tests verify a four-belt fully occupied ring rotates without changing total quantity or stack provenance, and that one denied custody edge leaves the entire ring unchanged. This resolves the specific closed-loop full-occupancy deadlock pattern; it does **not** claim general large-network routing/deadlock recovery or solve merge conflicts across arbitrary graph topologies.
+
+## 10. Ownership audit boundary
+
+The ItemStack snapshot has thirteen declared domains, including the explicit `MERGER_QUEUE` owner used by the custody journal. It is still a declared-location audit, not a proof that every current/future object capable of holding a live ItemStack has been exhaustively registered; G2 closure still requires a complete authoritative live-store registry and fault-injection coverage.
+
+Machine fluid buffers retain both `wholeInput` and `fractionalRemainder` components in the read-only litre audit. Each component is validated separately before their sum is accepted, so a negative whole-litre input cannot be hidden by a positive fractional carry.
