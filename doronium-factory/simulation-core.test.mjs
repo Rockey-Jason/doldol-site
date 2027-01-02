@@ -195,3 +195,26 @@ test("per-tick reservation validation is read-only and validates only active res
   assert.ok(invalid.errors.includes("reservation-quantity-mismatch:"+reservation));
   assert.ok(invalid.errors.includes("reservation-overflow:"+stack));
 });
+
+
+test("strict tick can explicitly delegate a later subphase to an already executed owner stage",()=>{
+  const state={runtime:createRuntimeState(),tick:10};
+  const calls=[];
+  const handlers={};
+  handlers.PRODUCTION_PROGRESS=()=>calls.push("production-owner");
+  const delegations={OUTPUT_QUALITY_PURITY:"PRODUCTION_PROGRESS",COMPLETION_BUFFER:"PRODUCTION_PROGRESS"};
+  assert.throws(
+    ()=>runCanonicalTick({state,dt:.1},handlers,{requireAllHandlers:true,delegations}),
+    /TICK_STAGE_HANDLERS_MISSING/
+  );
+  calls.length=0;
+  const trace=runCanonicalTick({state,dt:.1},handlers,{
+    requireAllHandlers:true,delegations,allowCompletedOwnerDelegation:true
+  });
+  assert.deepEqual(trace,TICK_STAGE_ORDER);
+  assert.deepEqual(calls,["production-owner"]);
+  assert.deepEqual(
+    state.runtime.lastTickStages,
+    TICK_STAGE_ORDER
+  );
+});
