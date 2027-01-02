@@ -4058,7 +4058,10 @@ move:(dx,dy)=>movePlayer(dx,dy),
     S.seconds=secondSchedule;
     const automatedSpawn=advanceMeatTreeProductionInGame(S.seconds);
     const farm={uid:"E2E-DORI-HARVESTER",type:"doriFarm",x:site.x,y:site.z,progress:0,condition:100,status:"IDLE",input:{},output:null};
-    tickBuilding(farm,.1,{ratio:1});
+    S.buildings.push(farm);
+    const pending=[];tickBuilding(farm,.1,{ratio:1},[],pending);
+    const resolved=resolvePendingOutputQuality(pending);
+    commitPendingOutputCompletions(resolved);
     const automaticOutput=farm.output?.id==="doriMeat"&&farm.output?.qty===1;
     const automaticDropRemoved=!tree.meatDrops.some(item=>item.id===automatedSpawn.spawned[0]?.drop.id);
     return {earlySpawn:early.count,spawned:produced.count,pickupMeshCount:visual.groundMeatPickupCount,pickupIDs:visual.groundMeatPickupIDs,persisted,rangeRejected,collected,inventoryCount,gathered,producedCount,remaining,automatedSpawn:automatedSpawn.count,automaticOutput,automaticDropRemoved,runtimeValid:validateRuntimeState(S).valid};
