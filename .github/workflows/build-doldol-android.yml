@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - "android/**"
+      - "android-install.html"
+      - "js/android-device-diagnostics.js"
+      - "scripts/validate-android-device-diagnostics.mjs"
       - "js/rockey-shared-calendar.js"
       - "readingrockeynews.html"
       - "scripts/validate-android-widgets.mjs"
@@ -132,6 +135,9 @@ jobs:
 
       - name: Validate Android home-screen widgets
         run: node scripts/validate-android-widgets.mjs
+
+      - name: Validate Samsung Android device detection
+        run: node scripts/validate-android-device-diagnostics.mjs
 
       - name: Validate Android signing setup workflow
         run: node scripts/validate-android-signing-setup.mjs
