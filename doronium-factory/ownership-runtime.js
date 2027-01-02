@@ -479,7 +479,7 @@ export function snapshotFluidOwnershipByLocation(state) {
     const uid = String(building.uid || building.type || "unknown");
     if (building.type === "fluidTank") {
       const volumeL = numericVolume(building.fluidAmount);
-      if (volumeL !== 0 || !Number.isFinite(volumeL)) {
+      if (volumeL !== 0 || !Number.isFinite(volumeL) || wholeLiters !== 0 || fractionalLiters !== 0 || !Number.isFinite(wholeLiters) || !Number.isFinite(fractionalLiters)) {
         fluidEntries.push({
           location: "TANK_STORAGE",
           ownerID: "FLUID_TANK:" + uid,
@@ -565,6 +565,7 @@ export function validateFluidOwnershipSnapshot(snapshot, tolerance = 1e-8) {
       }
     }
     if (!row.fluidID && validVolume && row.volumeL > tolerance) errors.push("missing-fluid-type:" + key);
+    else if (row.fluidID && !isFluidResource(row.fluidID)) errors.push("unknown-fluid-type:" + key);
     if (row.capacityL !== null && row.capacityL !== undefined) {
       if (!Number.isFinite(row.capacityL) || row.capacityL < 0) errors.push("invalid-fluid-capacity:" + key);
       else if (validVolume && row.volumeL > row.capacityL + tolerance) errors.push("fluid-capacity-exceeded:" + key);
@@ -621,6 +622,7 @@ export function validateFluidConservation({ before, after, created = {}, consume
       if (!fluidID || !Number.isFinite(Number(volume)) || Number(volume) < 0) {
         errors.push("invalid-fluid-conservation-volume:" + label + ":" + fluidID);
       }
+      if (fluidID && !isFluidResource(fluidID)) errors.push("unknown-fluid-conservation-type:" + label + ":" + fluidID);
     }
   };
   validMap("before", beforeTotals);

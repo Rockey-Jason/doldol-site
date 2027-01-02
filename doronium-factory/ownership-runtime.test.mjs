@@ -458,3 +458,31 @@ test("fluid buffer audit rejects negative whole litres even when positive fracti
   assert.equal(report.valid, false);
   assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-component-volume:") && error.endsWith(":wholeInput")));
 });
+
+test("fluid buffer audit preserves zero-sum corrupt components for validation", () => {
+  const report = reconcileWorldFluidOwnership({
+    nodes: {},
+    buildings: [{
+      uid: "zero-sum-corruption", type: "catalog_refinery",
+      input: { water: -1 }, fluidRemainders: { water: 1 }
+    }]
+  });
+  assert.equal(report.snapshot.entries.length, 1);
+  assert.equal(report.snapshot.entries[0].volumeL, 0);
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-component-volume:") && error.endsWith(":wholeInput")));
+});
+
+test("fluid ownership and conservation audits reject unknown fluid identifiers", () => {
+  const ownership = reconcileWorldFluidOwnership({
+    nodes: {},
+    buildings: [{ uid: "bad-fluid-tank", type: "fluidTank", fluidType: "unknownLiquid", fluidAmount: 1, fluidCapacityL: 10 }]
+  });
+  const conservation = validateFluidConservation({
+    before: { unknownLiquid: 1 }, after: { unknownLiquid: 1 }
+  });
+  assert.equal(ownership.valid, false);
+  assert.ok(ownership.errors.some(error => error.startsWith("unknown-fluid-type:")));
+  assert.equal(conservation.valid, false);
+  assert.ok(conservation.errors.some(error => error.startsWith("unknown-fluid-conservation-type:")));
+});

@@ -180,3 +180,6 @@ Focused tests verify a four-belt fully occupied ring rotates without changing to
 The ItemStack snapshot has thirteen declared domains, including the explicit `MERGER_QUEUE` owner used by the custody journal. It is still a declared-location audit, not a proof that every current/future object capable of holding a live ItemStack has been exhaustively registered; G2 closure still requires a complete authoritative live-store registry and fault-injection coverage.
 
 Machine fluid buffers retain both `wholeInput` and `fractionalRemainder` components in the read-only litre audit. Each component is validated separately before their sum is accepted, so a negative whole-litre input cannot be hidden by a positive fractional carry.
+
+
+The fluid audit also retains machine-buffer rows when individual input/remainder components are nonzero even if their signed sum is zero. It validates recognized fluid IDs as well as numeric values, preventing an invalid amount or unknown fluid type from disappearing from the audit.
