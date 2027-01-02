@@ -4,7 +4,7 @@ import { MEAT_TREE_DROP_INTERVAL_SECONDS, MEAT_TREE_INITIAL_DROP_DELAY_SECONDS, 
 import { CATALOG_ITEMS, CATALOG_RECIPES, CATALOG_MACHINES, validateCatalog } from "./catalog.js?v=5";
 import { createIndustrialState, normalizeIndustrialState, canBuildOnIndustrialPlot, purchaseIndustrialPlot, purchaseIndustrialFloor, harvestIndustrialProducer, INDUSTRIAL_CONVEYORS, INDUSTRIAL_GRID_SIZE, INDUSTRIAL_PLOT_TILE_SIZE, INDUSTRIAL_ESTATE_TILE_SIZE, INDUSTRIAL_ORIGIN, INDUSTRIAL_STARTER_PLOTS, INDUSTRIAL_START_POSITION, INDUSTRIAL_OUTDOOR_SITES, relocateIndustrialOutdoorSupplierNodes, isIndustrialCellInsideEstate, isIndustrialServiceRoadCell, isIndustrialPlotOwned, isIndustrialPlotCellBlocked, isIndustrialMovementBlocked, toggleIndustrialDoor, calculateIndustrialPlotPrice, calculateIndustrialFloorPrice } from "./industrial-layout.js?v=5";
 import { renderIndustrialItemIcon } from "./factory-item-art.js?v=2";
-import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=7";
+import { createRuntimeState, ensureItemStacks, addItemStack, syncLegacyInventory, availableItemCount, reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations, removeItemStacks, runCanonicalTick, requestSaveSnapshot, calculateOutputQuality, calculateOutputPurity, accuracyQuality, validateRuntimeState } from "./simulation-core.js?v=8";
 import { WORLD_W, WORLD_H, MINE_W, MINE_H, MINE_LEVELS, WORLD_GENERATION_VERSION, biomeAt, regionAt, terrainHeightAt, mineFloorY, mineDepositKey, mineTunnelAt, mineGeologyForLevel, makeMineDeposits } from "./terrain-system.js?v=8";
 import { validateGameData } from "./game-data-validation.js?v=3";
 import { resolveMachinePower, advanceMachineEnvironment, applyMachineWear, commitCompletionBuffer, clearCompletionBuffer } from "./production-runtime.js?v=6";
@@ -2988,6 +2988,7 @@ function tick(dt){
  const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[]};
  runCanonicalTick(context,{
   STATE_READ(){S.seconds+=dt;S.tick++;ensureCooldownIndex();for(const key of activeCooldownKeys){const node=S.nodes?.[key];if(!node||!(node.cooldown>0)){activeCooldownKeys.delete(key);continue}node.cooldown=Math.max(0,node.cooldown-dt);if(node.cooldown<=0)activeCooldownKeys.delete(key)}advanceMeatTreeProductionInGame(S.seconds);},
+  RESERVATION_RESOLVE(){const audit=validateRuntimeState(S);if(!audit.valid){S.runtime.reservationIntegrityError=true;markDirty();throw new Error("ITEM_RUNTIME_INTEGRITY_FAILED:"+audit.errors.join("|"))}if(S.runtime.reservationIntegrityError)delete S.runtime.reservationIntegrityError},
   PRODUCTION_STATE(){for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
   POWER_RESOLVE(){context.power=currentPower(dt,true)},
   PRODUCTION_PROGRESS(){tickFluids(dt,context.power||currentPower());for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower(),context.failureCandidates)},
@@ -2997,6 +2998,17 @@ function tick(dt){
   CONVEYOR_TRANSFER(){tickMergerBuffers();tickBelts(dt)},
   METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
+ },{
+  requireAllHandlers:true,
+  delegations:{
+   SPEED_RESOLVE:"PRODUCTION_PROGRESS",
+   TEMPERATURE_UPDATE:"PRODUCTION_PROGRESS",
+   PRESSURE_UPDATE:"PRODUCTION_PROGRESS",
+   QUALITY:"PRODUCTION_PROGRESS",
+   WEAR:"PRODUCTION_PROGRESS",
+   OUTPUT_QUALITY_PURITY:"PRODUCTION_PROGRESS",
+   COMPLETION_BUFFER:"PRODUCTION_PROGRESS"
+  }
  });
 }
 function renderEventsSafe(){try{renderEvents()}catch{}}
