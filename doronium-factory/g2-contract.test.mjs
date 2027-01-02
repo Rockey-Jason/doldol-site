@@ -62,7 +62,7 @@ test("the live factory coordinator requires every canonical tick stage to execut
   assert.match(source, /pendingSourceQuantity\(/);
   for (const dependency of [
     "simulation-core.js?v=8", "rapier-cargo-runtime.js?v=2",
-    "physical-sales-runtime.js?v=2", "ownership-runtime.js?v=4"
+    "physical-sales-runtime.js?v=2", "ownership-runtime.js?v=5"
   ]) assert.ok(source.includes(dependency), "Factory must load " + dependency);
   assert.match(source, /RESERVATION_RESOLVE\(\)/);
   for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR"]) {
@@ -84,7 +84,7 @@ test("the live factory coordinator requires every canonical tick stage to execut
   for (const asset of [
     "factory.js?v=148", "simulation-core.js?v=8",
     "rapier-cargo-runtime.js?v=2", "physical-sales-runtime.js?v=2",
-    "ownership-runtime.js?v=4"
+    "ownership-runtime.js?v=5"
   ]) assert.ok(worker.includes(asset), "PWA shell must cache " + asset);
 });
 
