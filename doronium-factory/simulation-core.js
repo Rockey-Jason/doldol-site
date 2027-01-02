@@ -204,32 +204,58 @@ export function removeItemStacks(state,itemID,quantity){
   rt.itemStacks=rt.itemStacks.filter(s=>s.quantity>0);
   return removed;
 }
-export function validateRuntimeState(state){
-  const rt=ensureItemStacks(state),errors=[],ids=new Set(),stackByID=new Map();
-  for(const stack of rt.itemStacks){
-    if(ids.has(stack.runtimeID))errors.push("duplicate-stack-id:"+stack.runtimeID);
-    ids.add(stack.runtimeID);stackByID.set(stack.runtimeID,stack);
-    if(!stack.itemID||!Number.isInteger(stack.quantity)||stack.quantity<=0||stack.quantity>ITEM_STACK_LIMIT)errors.push("invalid-stack:"+stack.runtimeID);
+export function validateReservationLedger(state){
+  const rt=state?.runtime,errors=[];
+  if(!rt||typeof rt!=="object")return {valid:false,errors:["missing-runtime-state"],reservationCount:0,stackCount:0};
+  if(!rt.reservations||typeof rt.reservations!=="object"||Array.isArray(rt.reservations))return {valid:false,errors:["invalid-reservation-ledger"],reservationCount:0,stackCount:0};
+  const active=Object.values(rt.reservations).filter(row=>row&&row.status==="reserved");
+  if(!active.length)return {valid:true,errors,reservationCount:0,stackCount:0};
+  if(!Array.isArray(rt.itemStacks))return {valid:false,errors:["missing-item-stack-ledger"],reservationCount:active.length,stackCount:0};
+  const requiredIDs=new Set();
+  for(const reservation of active)for(const allocation of Array.isArray(reservation.allocations)?reservation.allocations:[]){
+    if(typeof allocation?.stackID==="string")requiredIDs.add(allocation.stackID);
   }
-  const reserved=reservedByStack(rt);
+  const stackByID=new Map();
+  for(const stack of rt.itemStacks){
+    if(!stack||!requiredIDs.has(stack.runtimeID))continue;
+    if(stackByID.has(stack.runtimeID)){errors.push("duplicate-stack-id:"+stack.runtimeID);continue}
+    stackByID.set(stack.runtimeID,stack);
+    if(!stack.itemID||!Number.isSafeInteger(stack.quantity)||stack.quantity<=0||stack.quantity>ITEM_STACK_LIMIT)errors.push("invalid-stack:"+stack.runtimeID);
+  }
+  const reserved=new Map();
+  for(const reservation of active){
+    if(!reservation.ownerID||!Array.isArray(reservation.allocations)||reservation.allocations.length===0){
+      errors.push("invalid-reservation:"+String(reservation.reservationID||"unknown"));continue;
+    }
+    const declared=Number(reservation.quantity);
+    const allocated=reservation.allocations.reduce((sum,row)=>sum+(Number(row?.quantity)||0),0);
+    if(!Number.isSafeInteger(declared)||declared<=0||allocated!==declared)errors.push("reservation-quantity-mismatch:"+reservation.reservationID);
+    for(const allocation of reservation.allocations){
+      const stack=stackByID.get(allocation?.stackID);
+      const quantity=Number(allocation?.quantity);
+      if(!stack||stack.itemID!==reservation.itemID||!Number.isSafeInteger(quantity)||quantity<=0){
+        errors.push("invalid-reservation-allocation:"+reservation.reservationID);continue;
+      }
+      reserved.set(stack.runtimeID,(reserved.get(stack.runtimeID)||0)+quantity);
+    }
+  }
   for(const [stackID,quantity] of reserved){
     const stack=stackByID.get(stackID);
     if(!stack||quantity>stack.quantity)errors.push("reservation-overflow:"+stackID);
   }
-  for(const reservation of Object.values(rt.reservations)){
-    if(reservation.status!=="reserved")continue;
-    const allocations=Array.isArray(reservation.allocations)?reservation.allocations:[];
-    if(!reservation.ownerID||allocations.length===0)errors.push("invalid-reservation:"+reservation.reservationID);
-    const declared=Number(reservation.quantity);
-    const allocated=allocations.reduce((sum,allocation)=>sum+(Number(allocation?.quantity)||0),0);
-    if(!Number.isSafeInteger(declared)||declared<=0||allocated!==declared)errors.push("reservation-quantity-mismatch:"+reservation.reservationID);
-    for(const allocation of allocations){
-      const stack=stackByID.get(allocation?.stackID);
-      if(!stack||stack.itemID!==reservation.itemID||!Number.isSafeInteger(Number(allocation.quantity))||Number(allocation.quantity)<=0){
-        errors.push("invalid-reservation-allocation:"+reservation.reservationID);
-      }
-    }
+  return {valid:errors.length===0,errors,reservationCount:active.length,stackCount:stackByID.size};
+}
+
+export function validateRuntimeState(state){
+  ensureItemStacks(state);
+  const rt=state.runtime,errors=[],ids=new Set();
+  for(const stack of rt.itemStacks){
+    if(ids.has(stack.runtimeID))errors.push("duplicate-stack-id:"+stack.runtimeID);
+    ids.add(stack.runtimeID);
+    if(!stack.itemID||!Number.isInteger(stack.quantity)||stack.quantity<=0||stack.quantity>ITEM_STACK_LIMIT)errors.push("invalid-stack:"+stack.runtimeID);
   }
+  const reservationAudit=validateReservationLedger(state);
+  errors.push(...reservationAudit.errors);
   let maxID=0;
   for(const id of ids){const n=Number(String(id).replace(/^IS-/,""));if(Number.isSafeInteger(n)&&n>maxID)maxID=n}
   if(rt.nextStackId<=maxID)errors.push("stack-id-counter-not-advanced");
@@ -237,9 +263,9 @@ export function validateRuntimeState(state){
   if(!Number.isSafeInteger(rt.failureRngIndex)||rt.failureRngIndex<0)errors.push("invalid-failure-rng-index");
   if(!Number.isSafeInteger(rt.nextFailureEventId)||rt.nextFailureEventId<1)errors.push("invalid-failure-event-counter");
   const failureIDs=new Set();let maxFailureID=0;
-  for(const event of rt.failureEvents){if(!event?.failureEventID||failureIDs.has(event.failureEventID))errors.push("duplicate-failure-event:"+event?.failureEventID);failureIDs.add(event?.failureEventID);const n=Number(String(event?.failureEventID||"").replace(/^FAIL-/,""));if(Number.isSafeInteger(n))maxFailureID=Math.max(maxFailureID,n)}
+  for(const event of rt.failureEvents){if(!event?.failureEventID||failureIDs.has(event.failureEventID))errors.push("duplicate-failure-event:"+event?.failureEventID);failureIDs.add(event.failureEventID);const n=Number(String(event?.failureEventID||"").replace(/^FAIL-/,""));if(Number.isSafeInteger(n))maxFailureID=Math.max(maxFailureID,n)}
   if(rt.nextFailureEventId<=maxFailureID)errors.push("failure-event-counter-not-advanced");
-  return {valid:errors.length===0,errors,stackCount:rt.itemStacks.length,reservationCount:Object.values(rt.reservations).filter(r=>r.status==="reserved").length,failureEventCount:rt.failureEvents.length};
+  return {valid:errors.length===0,errors,stackCount:rt.itemStacks.length,reservationCount:reservationAudit.reservationCount,failureEventCount:rt.failureEvents.length};
 }
 export function availableItemCount(state,itemID){
   const rt=ensureItemStacks(state),reserved=reservedByStack(rt);
