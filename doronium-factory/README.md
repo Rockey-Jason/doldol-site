@@ -103,6 +103,11 @@
 ## 개발 및 QA 문서
 
 - [전체 게임 마스터 계획](Docs/MASTER_PLAN.md)
+- [3G 통합 개발 계획](Docs/THREE_GATE_MASTER_PLAN.md)
+- [기계 판독형 요구사항·3G 계약](g1-contract.json)
+- [G1 요구사항 추적성·아키텍처·저장 안전](Docs/G1_DESIGN_AND_TRACEABILITY.md)
+- [G0 전체 구현 감사](Docs/ULTIMATE_INFINITE_INDUSTRY_AUDIT.md)
+- [통합 버그 대장](Docs/BUG_REGISTRY.md)
 - [제품 결정 장부](Docs/PRODUCT_DECISIONS.md)
 - [사양 차이 및 완료 게이트](Docs/SPEC_GAP_MATRIX.md)
 - [프로젝트 감사](Docs/PROJECT_AUDIT.md)

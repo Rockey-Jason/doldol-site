@@ -1,0 +1,662 @@
+{
+  "contractVersion": 2,
+  "gate": "G1",
+  "title": "Requirements traceability, architecture decisions, and save-data safety",
+  "baseline": {
+    "mainCommit": "faeedaa41d8095f04890125a9109cd0d723ccad9",
+    "workingBranch": "codex/doronium-3g-g1-clean-20270102",
+    "workingCommitAtG1Start": "faeedaa41d8095f04890125a9109cd0d723ccad9",
+    "runtime": "Three.js browser game with renderer-independent simulation modules and Rapier cargo physics",
+    "saveSchemaVersion": 5,
+    "runtimeSchemaVersion": 5,
+    "legacyTwelveGateWorkingBranch": "codex/doronium-ultimate-infinite-industry-20270101"
+  },
+  "productInvariants": [
+    "Preserve the deployed browser game and existing player-facing product identity.",
+    "Preserve the existing Three.js/DOM runtime; do not replace it with Unity or another engine.",
+    "Simulation state is authoritative; rendering and UI are projections only.",
+    "Preserve existing working features, account data, save slots, identifiers, and world coordinates unless a reviewed migration proves compatibility.",
+    "Never treat a UI control, module, static check, or virtual simulation as proof of an end-to-end feature.",
+    "Do not deploy a feature branch or write to real player saves during tests.",
+    "Do not claim native Android/iOS/Steam support, multiplayer, physical-device acceptance, or wall-clock soak without direct evidence."
+  ],
+  "architectureDecisions": [
+    {
+      "id": "ADR-DF-001",
+      "decision": "Keep the existing browser Three.js runtime and incrementally modularize it.",
+      "status": "accepted",
+      "reason": "The deployed browser game and its existing player data are the compatibility baseline.",
+      "consequence": "No engine replacement or wholesale rewrite; changes are isolated behind existing module boundaries and tests."
+    },
+    {
+      "id": "ADR-DF-002",
+      "decision": "Keep simulation and domain modules authoritative and renderer-independent.",
+      "status": "accepted",
+      "reason": "World rendering must not own inventory, production, ownership, progression, or save truth.",
+      "consequence": "DOM/Three.js presentation consumes committed state; pure calculations and state transitions stay in domain modules."
+    },
+    {
+      "id": "ADR-DF-003",
+      "decision": "Freeze the current persistent save contract during G1.",
+      "status": "accepted",
+      "reason": "Existing users' local and cloud saves must remain readable and recoverable.",
+      "consequence": "No schema bump, storage-key rename, table change, or destructive migration in G1."
+    },
+    {
+      "id": "ADR-DF-004",
+      "decision": "Do not guess unresolved Doronium IDs, world scale, or power/Fusion unit conversions.",
+      "status": "accepted",
+      "reason": "Current sources document incompatible manifests and coordinate/economy specifications.",
+      "consequence": "Preserve unknown IDs and current world/economy values; block dependent changes until an authoritative source or written approval exists."
+    },
+    {
+      "id": "ADR-DF-005",
+      "decision": "Keep the 0.1-second fixed simulation step and saved deterministic random state.",
+      "status": "accepted",
+      "reason": "Production, failure, progression, and replayable tests depend on stable ordering.",
+      "consequence": "Tick-stage changes require explicit contracts, ordering tests, deterministic fixtures, and migration review if persisted state changes."
+    },
+    {
+      "id": "ADR-DF-006",
+      "decision": "Refactor the legacy application coordinator incrementally.",
+      "status": "accepted",
+      "reason": "factory.js and world3d.js are large, central modules with substantial working behavior.",
+      "consequence": "No broad rewrite; extract narrow domain modules with characterization tests before moving behavior."
+    },
+    {
+      "id": "ADR-DF-007",
+      "decision": "Make every user-facing action reflect a committed domain result.",
+      "status": "accepted",
+      "reason": "Decorative controls and optimistic success states can misrepresent gameplay.",
+      "consequence": "Every action needs success, blocked, empty, and error behavior plus a test of the state transition."
+    },
+    {
+      "id": "ADR-DF-008",
+      "decision": "Use feature branches and exact-commit evidence for every gate.",
+      "status": "accepted",
+      "reason": "The live main branch must remain stable and old divergent pull requests must not be merged wholesale.",
+      "consequence": "Gates are closed only on the tested commit; no deployment from this working branch."
+    }
+  ],
+  "saveContract": {
+    "schemaVersion": 5,
+    "runtimeSchemaVersion": 5,
+    "gameVersion": "v5.0-final-integration",
+    "backupCountPerSlot": 3,
+    "slotCount": 3,
+    "slotOneKeepsLegacyKey": true,
+    "localBaseKey": "doronium_factory_infinite_industry_local_v1",
+    "accountLocalKeyPattern": "doronium_factory_infinite_industry_local_v1_<Supabase user id>",
+    "cloudTable": "dori_cloud_storage",
+    "cloudBaseKey": "doronium_factory_infinite_industry_v1",
+    "additionalSlotSuffixPattern": "_slot_<slot number>",
+    "requiredWriteOrder": [
+      "immutable state snapshot",
+      "JSON serialization",
+      "checksum",
+      "temporary-key write",
+      "temporary read-back validation",
+      "backup rotation",
+      "main-key write",
+      "main read-back validation",
+      "temporary-key cleanup"
+    ],
+    "mustPreserve": [
+      "legacy envelope formats without schemaVersion",
+      "FNV-1a checksum semantics",
+      "worldVersion and existing coordinate migration behavior",
+      "inventory quantities and ItemStack metadata",
+      "research, quest, reward, and progression identifiers",
+      "unknown Doronium-prefixed identifiers",
+      "existing local/account/cloud keys and slot-one data"
+    ],
+    "failClosedRules": [
+      "Reject unsupported future schemas without overwriting their source data.",
+      "Reject checksum mismatches and recover only from verified candidates.",
+      "A failed temporary write must leave the current main save unchanged.",
+      "A cloud failure must never be reported as a successful cloud save.",
+      "Tests use synthetic fixtures only; never read, mutate, or overwrite a real player save."
+    ],
+    "migrationPolicy": "Any future persistent change requires a versioned migration, representative legacy/current fixtures, backup and rollback notes, idempotency tests, non-mutation checks for unknown values, and exact-commit CI evidence."
+  },
+  "requirements": [
+    {
+      "id": "DF-REQ-001",
+      "area": "Product/runtime identity",
+      "status": "accepted",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/MASTER_PLAN.md",
+        "doronium-factory/Docs/ARCHITECTURE.md",
+        "doronium-factory/AGENTS.md"
+      ],
+      "implementation": [
+        "doronium-factory/factory.js",
+        "doronium-factory/world3d.js",
+        "doronium-factory/index.html"
+      ],
+      "tests": [
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "The deployed browser game remains the canonical product; existing Three.js runtime starts and core menu/game flows remain available."
+    },
+    {
+      "id": "DF-REQ-002",
+      "area": "Industrial estate and world",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/MASTER_PLAN.md",
+        "doronium-factory/Docs/PROJECT_AUDIT.md"
+      ],
+      "implementation": [
+        "doronium-factory/industrial-layout.js",
+        "doronium-factory/terrain-system.js",
+        "doronium-factory/factory.js"
+      ],
+      "tests": [
+        "doronium-factory/industrial-layout.test.mjs",
+        "doronium-factory/terrain-system.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "8x8 estate, six south-perimeter starter plots, service-yard suppliers, shop, mine access, harbor, gate collision, and owned-plot build restrictions are verified without world-scale migration."
+    },
+    {
+      "id": "DF-REQ-003",
+      "area": "Player controls and physical cargo",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/ARCHITECTURE.md",
+        "doronium-factory/Docs/TESTING.md"
+      ],
+      "implementation": [
+        "doronium-factory/rapier-cargo-runtime.js",
+        "doronium-factory/physics-runtime.js",
+        "doronium-factory/factory.js",
+        "doronium-factory/world3d.js"
+      ],
+      "tests": [
+        "doronium-factory/rapier-cargo-runtime.test.mjs",
+        "doronium-factory/physics-runtime.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "Carry, rotate, drop, throw, collision, intake and persistence behavior pass on the actual Rapier backend; fallback solver results are reported separately."
+    },
+    {
+      "id": "DF-REQ-004",
+      "area": "Production and recipes",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/PROJECT_AUDIT.md",
+        "doronium-factory/README.md"
+      ],
+      "implementation": [
+        "doronium-factory/catalog.js",
+        "doronium-factory/production-runtime.js",
+        "doronium-factory/simulation-core.js",
+        "doronium-factory/factory.js"
+      ],
+      "tests": [
+        "doronium-factory/catalog.test.mjs",
+        "doronium-factory/production-runtime.test.mjs",
+        "doronium-factory/simulation-core.test.mjs"
+      ],
+      "acceptance": "Recipe inputs, metadata, reservations, output buffers, restart behavior, and failure/repair transitions conserve resources and are deterministic."
+    },
+    {
+      "id": "DF-REQ-005",
+      "area": "Item identity and ownership",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/PROJECT_AUDIT.md",
+        "doronium-factory/Docs/SAVE_COMPATIBILITY_REPORT.md"
+      ],
+      "implementation": [
+        "doronium-factory/simulation-core.js",
+        "doronium-factory/custody-runtime.js",
+        "doronium-factory/ownership-runtime.js",
+        "doronium-factory/factory.js"
+      ],
+      "tests": [
+        "doronium-factory/simulation-core.test.mjs",
+        "doronium-factory/custody-runtime.test.mjs",
+        "doronium-factory/ownership-runtime.test.mjs"
+      ],
+      "acceptance": "Every transfer is atomic and idempotent; unique ownership, quantity conservation, metadata lineage, rollback and save/reload continuity are proven across all supported domains."
+    },
+    {
+      "id": "DF-REQ-006",
+      "area": "Conveyor and logistics",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/MASTER_PLAN.md",
+        "doronium-factory/Docs/PROJECT_AUDIT.md"
+      ],
+      "implementation": [
+        "doronium-factory/factory.js",
+        "doronium-factory/factory-systems.js",
+        "doronium-factory/warehouse-runtime.js",
+        "doronium-factory/pallet-runtime.js"
+      ],
+      "tests": [
+        "doronium-factory/factory-systems.test.mjs",
+        "doronium-factory/warehouse-runtime.test.mjs",
+        "doronium-factory/pallet-runtime.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "Split/merge/sort, loops, backpressure, deadlock detection/recovery, deterministic routing, capacity, and ownership conservation pass on representative dense networks."
+    },
+    {
+      "id": "DF-REQ-007",
+      "area": "Power and fluids",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/PROJECT_AUDIT.md",
+        "doronium-factory/Docs/PRODUCT_DECISIONS.md"
+      ],
+      "implementation": [
+        "doronium-factory/factory-systems.js",
+        "doronium-factory/fluid-runtime.js",
+        "doronium-factory/factory.js"
+      ],
+      "tests": [
+        "doronium-factory/factory-systems.test.mjs",
+        "doronium-factory/fluid-runtime.test.mjs"
+      ],
+      "acceptance": "Network topology, isolation, port compatibility, batteries/losses, pressure/flow/contamination, leaks and resource conservation are verified after blocked unit decisions are approved."
+    },
+    {
+      "id": "DF-REQ-008",
+      "area": "Packaging, sales and shipping",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/MASTER_PLAN.md",
+        "doronium-factory/README.md"
+      ],
+      "implementation": [
+        "doronium-factory/physical-sales-runtime.js",
+        "doronium-factory/delivery-runtime.js",
+        "doronium-factory/pallet-runtime.js",
+        "doronium-factory/factory.js"
+      ],
+      "tests": [
+        "doronium-factory/physical-sales-runtime.test.mjs",
+        "doronium-factory/delivery-runtime.test.mjs",
+        "doronium-factory/pallet-runtime.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "Physical handling, package stage validation, intake, contract settlement, receipt idempotency, and cargo provenance pass end-to-end."
+    },
+    {
+      "id": "DF-REQ-009",
+      "area": "Campaign, research and skills",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/MASTER_PLAN.md",
+        "doronium-factory/Docs/TESTING.md"
+      ],
+      "implementation": [
+        "doronium-factory/factory.js",
+        "doronium-factory/skill-runtime.js",
+        "doronium-factory/fusion-runtime.js"
+      ],
+      "tests": [
+        "doronium-factory/skill-runtime.test.mjs",
+        "doronium-factory/fusion-runtime.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "Mission ordering, unique reward claims, live skill effects, research progression and Fusion reservation/commit/cancel/save-resume behavior are verified."
+    },
+    {
+      "id": "DF-REQ-010",
+      "area": "Visuals, UI, accessibility and audio",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/MASTER_PLAN.md",
+        "doronium-factory/Docs/TESTING.md"
+      ],
+      "implementation": [
+        "doronium-factory/world3d.js",
+        "doronium-factory/factory.css",
+        "doronium-factory/mobile-ux.css",
+        "doronium-factory/music-runtime.js"
+      ],
+      "tests": [
+        "doronium-factory/visual-design-contract.test.mjs",
+        "doronium-factory/music-runtime.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "PC/mobile layouts, keyboard access, focus, contrast, reduced motion, readable states, animation and audio behavior pass automated and manual review."
+    },
+    {
+      "id": "DF-REQ-011",
+      "area": "Performance and reliability",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/PERFORMANCE.md",
+        "doronium-factory/Docs/TESTING.md"
+      ],
+      "implementation": [
+        "doronium-factory/performance-runtime.js",
+        "doronium-factory/rapier-cargo-runtime.js",
+        "doronium-factory/factory.js",
+        "doronium-factory/world3d.js"
+      ],
+      "tests": [
+        "doronium-factory/performance-runtime.test.mjs",
+        "doronium-factory/rapier-cargo-runtime.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "Frame-time, memory, CPU/GPU, dense-factory and real low-end hardware budgets pass; virtual ticks and CI emulation are labelled separately."
+    },
+    {
+      "id": "DF-REQ-012",
+      "area": "Security, cloud, CI and release",
+      "status": "partial",
+      "sourceOfTruth": [
+        "doronium-factory/Docs/SECURITY.md",
+        "doronium-factory/Docs/DEPLOYMENT.md",
+        "doronium-factory/Docs/TESTING.md"
+      ],
+      "implementation": [
+        "doronium-factory/save-store.js",
+        "doronium-factory/factory.js",
+        ".github/workflows/doronium-factory-validation.yml",
+        ".github/workflows/doronium-factory-tests.yml"
+      ],
+      "tests": [
+        "doronium-factory/save-store.test.mjs",
+        "doronium-factory/e2e/factory-smoke.mjs"
+      ],
+      "acceptance": "Save/cloud security, CI, production route, rollback, physical supported devices and authenticated cross-device behavior have exact evidence; unsupported claims remain explicitly unverified."
+    }
+  ],
+  "gateSequence": [
+    {
+      "id": "G1",
+      "name": "Audit, product contract, architecture and save safety",
+      "sourceGateIds": [
+        "G0",
+        "G1"
+      ],
+      "exitCriteria": [
+        "Repository, main baseline, branch ancestry, PR/workflow risks and bug register are audited.",
+        "All twelve requirements and the complete former twelve-gate plan are preserved and mapped into the 3G plan.",
+        "Every requirement has source, implementation, tests, status and measurable acceptance criteria.",
+        "Architecture boundaries and unresolved decisions are explicit; no unresolved IDs, world scales or power units are guessed.",
+        "Save schema v5/runtime v5, three slots, three backups, legacy slot-1 key, storage keys/table and transactional write order match source evidence.",
+        "Contract tests and full required CI/browser workflow pass on the exact G1 candidate commit.",
+        "Reviewed changes are merged, production Pages deployment succeeds, and the live route is smoke-checked without changing runtime behavior or player data."
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "Complete playable runtime and integrated industrial systems",
+      "sourceGateIds": [
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7"
+      ],
+      "exitCriteria": [
+        "All 18 tick stages have explicit execution or tested delegation contracts; real-game replay and saved RNG are deterministic.",
+        "Every item has exactly one authoritative owner; inventory, production, logistics, storage, packaging, delivery and save/load conserve quantities and metadata with atomic rollback.",
+        "Player movement, camera, world interaction and physical cargo behavior pass on the actual Rapier backend.",
+        "Production, recipes, reservations, output quality, machine failure/maintenance and in-progress save/resume pass integrated tests.",
+        "Conveyor routing, split/merge/sort, backpressure, deadlock recovery, storage and pallet custody pass dense-network tests.",
+        "Power and fluid networks pass topology, isolation, flow, pressure, loss and conservation tests without guessing blocked units.",
+        "Physical packaging, sale intake, shipping, contract settlement, insurance and duplicate prevention pass end-to-end.",
+        "Focused and full Node/browser regression suites pass on the exact candidate commit."
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "Progression, presentation, quality, security and production release",
+      "sourceGateIds": [
+        "G8",
+        "G9",
+        "G10",
+        "G11"
+      ],
+      "exitCriteria": [
+        "Campaign, missions, rewards, research, every skill effect, economy progression and Infinity Fusion pass end-to-end and save/reload.",
+        "Visual assets, animation, PC/mobile UI, keyboard/focus/screen-reader/contrast/reduced-motion and audio pass review.",
+        "Starter, medium and dense factory performance budgets are measured, including representative low-end real hardware.",
+        "Security, save/cloud/RLS, offline/reconnect and authenticated cross-device conflict/recovery pass.",
+        "Full CI, browser regression, fault injection and required manual/device/long-session checks pass or remain explicit release blockers.",
+        "Reviewed release candidate is merged; production Pages deploy succeeds; live critical flows and rollback target are verified."
+      ]
+    }
+  ],
+  "g1ExitStatus": "validated",
+  "g1ValidationEvidence": {
+    "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+    "workflowRunId": 53155958187,
+    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53155958187",
+    "jobs": [
+      {
+        "name": "validate-web-game",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "browser-regression",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "note": "The evidence-recording commit itself was revalidated on the exact head commit; both validation and browser-regression jobs succeeded."
+  },
+  "gateExecution": [
+    {
+      "id": "G1",
+      "status": "in-progress",
+      "includesLegacyGates": [
+        "G0",
+        "G1"
+      ],
+      "testedCommit": null,
+      "workflowRunId": null,
+      "blockers": [
+        "Exact-commit G1 validation, clean PR review, merge, successful production Pages deployment, and live game-route smoke test are still required."
+      ]
+    },
+    {
+      "id": "G2",
+      "status": "not-started",
+      "includesLegacyGates": [
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7"
+      ],
+      "testedCommit": null,
+      "workflowRunId": null,
+      "blockers": [
+        "G2 must not begin production integration until new G1 is merged and deployed.",
+        "All 18 live tick stages require explicit execution or tested delegation contracts.",
+        "Whole-game replay must use actual game commands and saved RNG state.",
+        "Every live item must have exactly one authoritative owner with cross-domain conservation and rollback proof.",
+        "Player/Rapier cargo, production, logistics/storage, power/fluids, packaging, physical sales and shipping require complete end-to-end acceptance."
+      ],
+      "priorExperimentalWork": {
+        "branch": "codex/doronium-g2-simulation-invariants-20270102",
+        "commit": "9ce82b07b871a38782de32032402e8b099f97137",
+        "status": "unmerged and not part of new G1",
+        "disposition": "Preserved on its own branch for audit and selective integration during new G2; no incomplete G2 implementation is merged by the G1 release."
+      }
+    },
+    {
+      "id": "G3",
+      "status": "not-started",
+      "includesLegacyGates": [
+        "G8",
+        "G9",
+        "G10",
+        "G11"
+      ],
+      "testedCommit": null,
+      "workflowRunId": null,
+      "blockers": [
+        "Progression/content, visuals/accessibility/audio, real-device performance, security/cloud, full release QA and production release criteria have not been completed as a single gate."
+      ]
+    }
+  ],
+  "gatePlanVersion": 2,
+  "gateModel": "3G",
+  "legacyGateSequence": [
+    {
+      "id": "G0",
+      "name": "Repository and implementation audit",
+      "exitCriteria": [
+        "Branch and main baseline recorded",
+        "PR/workflow risks classified",
+        "Bug register created",
+        "No destructive main changes"
+      ]
+    },
+    {
+      "id": "G1",
+      "name": "Requirements, architecture, and save safety",
+      "exitCriteria": [
+        "Every major requirement has source, implementation, tests, status, and acceptance evidence",
+        "Architecture decisions and blocked decisions are recorded",
+        "Save schema/keys/slots/backups/migrations are frozen and regression tested",
+        "Machine-readable contract validation passes"
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "Simulation core and item invariants",
+      "exitCriteria": [
+        "Fixed tick stages have explicit handlers/contracts",
+        "Deterministic replay and state hashes pass",
+        "Item identity, reservations, ownership and conservation invariants pass"
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "Player controls, physics, and cargo",
+      "exitCriteria": [
+        "Keyboard, mouse, touch and camera regressions pass",
+        "Rapier backend verified separately from fallback",
+        "Cargo collision, transfer, intake and persistence tests pass"
+      ]
+    },
+    {
+      "id": "G4",
+      "name": "Production and machine runtime",
+      "exitCriteria": [
+        "Recipes, buffers, quality, purity, power gating and failure recovery pass",
+        "In-progress jobs survive save/reload",
+        "Machine-specific failure/repair rules have verified coverage"
+      ]
+    },
+    {
+      "id": "G5",
+      "name": "Logistics, storage, and custody",
+      "exitCriteria": [
+        "Routing, split/merge/sort, loops, backpressure and deadlock recovery pass",
+        "Storage/pallet/packaging transfers are atomic",
+        "Global ownership and quantity conservation pass"
+      ]
+    },
+    {
+      "id": "G6",
+      "name": "Power and fluid networks",
+      "exitCriteria": [
+        "Port/network topology and isolation pass",
+        "Power and fluid conservation, flow, pressure, loss and failure behavior pass"
+      ]
+    },
+    {
+      "id": "G7",
+      "name": "Physical sales and shipping economy",
+      "exitCriteria": [
+        "Physical cargo handling and intake pass",
+        "Package stages, contract settlement and duplicate prevention pass",
+        "Sale receipts and provenance persist across reload"
+      ]
+    },
+    {
+      "id": "G8",
+      "name": "Campaign, research, skills, and progression",
+      "exitCriteria": [
+        "Campaign and rewards are idempotent",
+        "Every purchased skill has a verified live effect",
+        "Progression/economy simulations pass"
+      ]
+    },
+    {
+      "id": "G9",
+      "name": "Visuals, UI, animation, audio, and accessibility",
+      "exitCriteria": [
+        "PC/mobile interaction and responsive layouts pass",
+        "Visual asset, animation, audio and accessibility reviews pass"
+      ]
+    },
+    {
+      "id": "G10",
+      "name": "Full QA, security, and optimization",
+      "exitCriteria": [
+        "Full exact-commit CI and browser regression pass",
+        "Security/save fault injection passes",
+        "Low-end physical hardware and wall-clock soak evidence recorded"
+      ]
+    },
+    {
+      "id": "G11",
+      "name": "Release and deployment verification",
+      "exitCriteria": [
+        "Reviewed release candidate is merged by approved process",
+        "Production deployment succeeds and live routes are checked",
+        "Rollback procedure is rehearsed and evidence recorded"
+      ]
+    }
+  ],
+  "legacyGateExecution": [
+    {
+      "id": "G1",
+      "status": "validated",
+      "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+      "workflowRunId": 53155958187
+    },
+    {
+      "id": "G2",
+      "status": "in-progress",
+      "branch": "codex/doronium-g2-simulation-invariants-20270102",
+      "parentCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+      "implemented": [
+        "explicit tick-stage contracts and strict handler preflight",
+        "deterministic replay and per-tick FNV-1a state hashes",
+        "cross-domain item quantity conservation audit",
+        "ownership transaction rollback failure reporting",
+        "focused Node tests wired into canonical validation workflow"
+      ],
+      "blockers": [
+        "whole-game replay using actual game command stream and saved RNG state",
+        "explicit live tick implementation/delegation coverage for every canonical stage",
+        "complete one-owner-per-item world custody audit and fault-injection coverage"
+      ],
+      "liveTickCoverage": {
+        "explicitHandlers": 10,
+        "totalStages": 18,
+        "unhandledAtCoordinator": [
+          "RESERVATION_RESOLVE",
+          "SPEED_RESOLVE",
+          "TEMPERATURE_UPDATE",
+          "PRESSURE_UPDATE",
+          "QUALITY",
+          "WEAR",
+          "OUTPUT_QUALITY_PURITY",
+          "COMPLETION_BUFFER"
+        ],
+        "note": "Some production/environment work is grouped inside the existing machine tick call; these stages are not yet separately verified."
+      }
+    }
+  ],
+  "gatePlanNote": "The former G0–G11 definitions and execution history are archived without deletion. New G1/G2/G3 absorb them in contiguous groups. All original requirement areas remain active. The previous G2 prototype remains on a separate unmerged branch and is not included in the G1 release.",
+  "currentExecutionBranch": "codex/doronium-3g-g1-clean-20270102"
+}
