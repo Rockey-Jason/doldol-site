@@ -179,7 +179,7 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
 assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The CI workflow must verify APK and AAB signatures before storing restricted artifacts.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v136-home-android-safe-store-gate-20270102"'), "The safer Android install route must invalidate the old installer cache.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v137-home-browser-web-widgets-20270102"'), "The safer Android install route must invalidate the old installer cache.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The CI artifact must include checksum and verification records.");
 assert.ok(androidBuildWorkflow.includes("Retire historical public Android APK sideload assets"),
@@ -202,5 +202,35 @@ assert.ok(androidInstallPage.includes("Android 앱 소스 코드 보기") &&
 assert.ok(androidInstallPage.includes("Google Play Protect") &&
           androidInstallPage.includes("공식 스토어 심사와 게시가 완료되기 전까지 직접 APK 설치는 제공하지 않습니다."),
   "The installer must explain Play Protect and disable sideloading before store publication.");
+
+const webWidgetsPage = fs.readFileSync("web-widgets.html", "utf8");
+const calendarPage = fs.readFileSync("rockey-calendar.html", "utf8");
+const newsPage = fs.readFileSync("rockeynews.html", "utf8");
+assert.ok(manifest.shortcuts.some((item) => item.url === "./web-widgets.html"),
+  "The PWA manifest must provide a shortcut to browser-only web widgets.");
+assert.ok(webWidgetsPage.includes('src="./rockey-calendar.html?embed=web-widget"') &&
+          webWidgetsPage.includes('src="./rockeynews.html?embed=web-widget"'),
+  "The web widget dashboard must embed the existing calendar and newspaper pages.");
+assert.ok(calendarPage.includes('get("embed") === "web-widget"') &&
+          calendarPage.includes("web-widget-embed") &&
+          calendarPage.includes("로그인이 필요해요."),
+  "The calendar web widget must have a compact embed view and a clear login state.");
+assert.ok(newsPage.includes('get("embed") === "web-widget"') &&
+          newsPage.includes("web-widget-embed"),
+  "The newspaper page must support a compact web widget view.");
+assert.ok(androidInstallPage.includes('href="./web-widgets.html"') &&
+          androidInstallPage.includes("APK 없이 웹 위젯 바로 사용하기"),
+  "The Android installer guide must lead to the safe browser-only widget experience.");
+assert.ok(serviceWorker.includes('scopedUrl("web-widgets.html")') &&
+          serviceWorker.includes('scopedUrl("rockey-calendar.html")') &&
+          serviceWorker.includes('scopedUrl("readingrockeynews.html")'),
+  "The PWA app shell must cache the web widget dashboard and its existing service pages.");
+assert.ok(webWidgetsPage.includes("브라우저만으로는 Android 홈 화면의 위젯 선택기에") &&
+          webWidgetsPage.includes("AppWidgetProvider"),
+  "The web widget page must accurately explain the Android launcher widget boundary.");
+assert.ok(!webWidgetsPage.includes("doldolsite-android.apk") &&
+          !webWidgetsPage.includes("알 수 없는 앱 설치 허용"),
+  "The browser-only widget experience must not direct users to sideload an APK or weaken device security.");
+
 
 console.log("PWA static QA passed: browser-managed PWA installation, store-only Android availability, origin-scoped native bridge, no public sideload release, service-worker cache and offline shell.");
