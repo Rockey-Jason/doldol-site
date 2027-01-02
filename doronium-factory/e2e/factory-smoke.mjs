@@ -179,10 +179,10 @@ try {
   assert.equal(tickCoverage.length, 18, "The live game coordinator must report all 18 canonical tick stages");
   assert.ok(tickCoverage.every(row => ["executed", "delegated"].includes(row.status)),
     "Every live tick stage must execute or use a validated explicit delegation");
-  assert.equal(tickCoverage.filter(row => row.status === "executed").length, 11);
-  assert.equal(tickCoverage.filter(row => row.status === "delegated").length, 7);
+  assert.equal(tickCoverage.filter(row => row.status === "executed").length, 13);
+  assert.equal(tickCoverage.filter(row => row.status === "delegated").length, 5);
   assert.deepEqual(tickCoverage.filter(row => row.status === "delegated").map(row => row.stage),
-    ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]);
+    ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR"]);
   const replay = await desktop.evaluate(() => window.__doroniumFactoryTest.wholeGameReplayTest());
   assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically");
   assert.equal(replay.first.ticks, 600);
