@@ -402,7 +402,7 @@ test("fluid ownership audit rejects untyped, negative and over-capacity storage"
   });
   assert.equal(report.valid, false);
   assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-volume:")));
-  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-ownership-entry") || error.includes("fluidID")));
+  assert.ok(report.errors.some(error => error.startsWith("missing-fluid-type:")));
   assert.ok(report.errors.some(error => error.startsWith("fluid-capacity-exceeded:")));
 });
 
