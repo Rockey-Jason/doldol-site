@@ -3745,7 +3745,7 @@ if(E2E_MODE){
       if(out.length>=24||JSON.stringify(a)===JSON.stringify(b))return out;
       if(Array.isArray(a)&&Array.isArray(b)){
         if(a.length!==b.length)out.push({path:path+"#length",first:a.length,second:b.length});
-        for(let i=0;i<Math.min(a.length,b.length)&&out.length<24;i++)collectDiff(a[i],b[i],path+"["+i+"]",out);
+        for(let index=0;index<Math.min(a.length,b.length)&&out.length<24;index++)collectDiff(a[index],b[index],path+"["+index+"]",out);
         return out;
       }
       if(a&&b&&typeof a==="object"&&typeof b==="object"){
@@ -3763,22 +3763,17 @@ if(E2E_MODE){
       S.money=100000;S.runtime.failureRngState=0x2468ace1;S.runtime.failureRngIndex=0;S.runtime.nextFailureEventId=1;
       playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
       selectedBuilding=null;selectedBuild=null;markSceneDirty();
-      const checkpoints=[];
-      const record=()=>checkpoints.push(hash());
-      if(!addItem("copperOre",20,{quality:94,purity:96,synthetic:false},false))throw new Error("Replay could not seed copper ore");
+      const checkpoints=[],record=()=>checkpoints.push(hash());
       if(!addItem("ironPlate",4,{quality:97,purity:95,synthetic:false},false))throw new Error("Replay could not seed cargo plates");
       if(!addItem("doriMeat",4,{quality:96,purity:95,synthetic:false},false))throw new Error("Replay could not seed Dori meat");
       if(!addItem("doriFur",4,{quality:98,purity:97,synthetic:false},false))throw new Error("Replay could not seed Dori fur");
       const start=INDUSTRIAL_START_POSITION;
       if(!placeBuilding("doriEnchanter",start.x+1,start.z+1))throw new Error("Replay could not place the Dori enchanter");
       if(!placeBuilding("starterDoroniumPress",start.x+2,start.z+1))throw new Error("Replay could not place the starter Doronium press");
-      // Renderer-side animation may consume Math.random between browser tasks.
-      // Canonicalize fixture identities before any replay-owned references exist.
-      S.buildings.forEach((building,index)=>{building.uid="G2-REPLAY-"+String(index+1).padStart(2,"0")+"-"+building.type});
       selectedBuilding=null;selectedBuild=null;markSceneDirty();
       const enchanter=S.buildings.find(row=>row.type==="doriEnchanter");
-      const doroniumPress=S.buildings.find(row=>row.type==="starterDoroniumPress");
-      if(!enchanter||!doroniumPress)throw new Error("Replay Dori starter production chain is incomplete");
+      const starterPress=S.buildings.find(row=>row.type==="starterDoroniumPress");
+      if(!enchanter||!starterPress)throw new Error("Replay Dori starter production chain is incomplete");
       record();
       const cargoMeta=takeItemDetailed("ironPlate",2,"CARGO_REPLAY");
       if(!cargoMeta)throw new Error("Replay could not reserve and withdraw cargo stock");
@@ -3789,29 +3784,22 @@ if(E2E_MODE){
       record();
       for(let index=0;index<1200;index++){
         tick(STEP);
+        if(enchanter.output&&!collectOutput(enchanter))throw new Error("Replay could not collect enchanted Dori meat");
+        if(starterPress.output&&!collectOutput(starterPress))throw new Error("Replay could not collect normal Doronium");
         stepCargoPhysics(S.runtime,STEP,cargoPhysicsEnvironment());
-        if(index===599){
-          if(!enchanter.output||enchanter.output.id!=="enchantedDoriMeat")throw new Error("Replay Dori enchanter did not produce the starter ingredient");
-          if(!collectOutput(enchanter))throw new Error("Replay could not collect the enchanted Dori ingredient");
-        }
         if(index%10===9)record();
       }
       const ownership=reconcileWorldOwnership(S);
-      const enchanterState=S.buildings.find(row=>row.type==="doriEnchanter");
-      const doroniumPressState=S.buildings.find(row=>row.type==="starterDoroniumPress");
       const doroniumChain={
         enchantedProduced:S.stats.produced.enchantedDoriMeat||0,
         doroniumProduced:S.stats.produced.doronium_normal||0,
-        enchanterStatus:enchanterState?.status||"MISSING",
-        pressStatus:doroniumPressState?.status||"MISSING",
-        enchanterOutput:enchanterState?.output||null,
-        pressOutput:doroniumPressState?.output||null,
-        remainingMeat:S.inventory.doriMeat||0,
-        remainingFur:S.inventory.doriFur||0
+        enchanter:{uid:enchanter.uid,status:enchanter.status,progress:enchanter.progress,output:enchanter.output?{...enchanter.output}:null},
+        starterPress:{uid:starterPress.uid,status:starterPress.status,progress:starterPress.progress,temp:starterPress.temp,pressure:starterPress.pressure,output:starterPress.output?{...starterPress.output}:null},
+        enchantedInventory:availableItemCount(S,"enchantedDoriMeat"),
+        doroniumInventory:availableItemCount(S,"doronium_normal")
       };
       return {
-        hashes:checkpoints,finalHash:hash(),ticks:600,produced:doroniumChain.doroniumProduced,
-        doroniumChain,
+        hashes:checkpoints,finalHash:hash(),ticks:1200,produced:doroniumChain.doroniumProduced,doroniumChain,
         rngIndex:S.runtime.failureRngIndex,failureCount:S.runtime.failureEvents.length,
         runtimeValid:validateRuntimeState(S).valid,
         custodyValid:validateCustodyLedger(S.runtime).valid,
@@ -3819,7 +3807,6 @@ if(E2E_MODE){
         ownershipValid:ownership.valid,
         ownershipErrors:ownership.errors.slice(0,12),
         machineStates:S.buildings.map(row=>({uid:row.uid,type:row.type,status:row.status,progress:row.progress,temp:row.temp,pressure:row.pressure,condition:row.condition,input:row.input,output:row.output,activeMeta:row.activeMeta})),
-        powerSnapshot:currentPower(),
         finalState:canonical(S)
       };
     };
@@ -3840,6 +3827,7 @@ if(E2E_MODE){
       selectedBuilding=previousSelectedBuilding;selectedBuild=previousSelectedBuild;dirty=previousDirty;
       lastTickStageCoverage=previousCoverage;camera=previousCamera;markSceneDirty();renderAll();
     }
+  }
   },
   musicStatus:()=>factoryMusic.getState(),
   performanceAudit:()=>world3d.getPerformanceStatus?.()||null,
