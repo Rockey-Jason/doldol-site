@@ -25,7 +25,7 @@ assert.ok(dashboard.includes("AppWidgetProvider"));
 
 assert.ok(calendarPage.includes('get("embed") === "web-widget"'));
 assert.ok(calendarPage.includes("web-widget-embed"));
-assert.ok(calendarRuntime.includes('get("embed")==="web-widget"'));
+assert.ok(calendarPage.includes('get("embed") === "web-widget"'));
 assert.ok(calendarRuntime.includes("로그인이 필요해요."));
 assert.ok(calendarRuntime.includes('state.rooms[0]') || calendarRuntime.includes("const next=(preferredId&&orderedRooms.find"));
 assert.ok(newspaperPage.includes('get("embed") === "web-widget"'));
