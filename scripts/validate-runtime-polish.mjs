@@ -45,7 +45,7 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   gamepage.includes('href="./doronium-factory/"') &&
   gamepage.includes('도로늄 공장'),
   "The game directory must expose the Doronium Factory profile and a real entry link.");
-const factoryRuntimeVersion = factoryIndex.match(/factory\\.js\\?v=([^"]+)/)?.[1];
+const factoryRuntimeVersion = factoryIndex.match(/factory[.]js[?]v=([^"]+)/)?.[1];
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
   factoryIndex.includes('href="./factory.css?v=44"') &&
   factoryRuntimeVersion,
