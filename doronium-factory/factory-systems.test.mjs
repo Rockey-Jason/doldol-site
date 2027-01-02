@@ -213,3 +213,52 @@ test("truly unknown Doronium IDs remain visible as unmapped and are never remapp
  assert.deepEqual(result.unmappedIDs,["doronium_unknown_variant"]);
  assert.deepEqual(state,before);
 });
+
+
+test("a fully occupied conveyor loop rotates atomically instead of remaining deadlocked",()=>{
+ const dirs=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+ const belts=[
+  {uid:"ring-a",type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:2,meta:{sourceStackIDs:["IS-A"]}},moveTimer:0},
+  {uid:"ring-b",type:"belt",x:1,y:0,dir:2,item:{id:"copperWire",qty:3,meta:{sourceStackIDs:["IS-B"]}},moveTimer:0},
+  {uid:"ring-c",type:"belt",x:1,y:1,dir:3,item:{id:"steelPlate",qty:4,meta:{sourceStackIDs:["IS-C"]}},moveTimer:0},
+  {uid:"ring-d",type:"belt",x:0,y:1,dir:0,item:{id:"glass",qty:5,meta:{sourceStackIDs:["IS-D"]}},moveTimer:0}
+ ];
+ const map=new Map(belts.map(row=>[row.x+","+row.y,row]));
+ const before=belts.reduce((sum,row)=>sum+row.item.qty,0);
+ const result=transferConveyorItems({
+  buildings:belts,getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:type=>type==="belt",
+  directions:dirs,deltaSeconds:.75
+ });
+ assert.equal(result.resolvedDeadlockCycles,1);
+ assert.equal(result.beltMoves,4);
+ assert.equal(result.transfers.length,4);
+ assert.deepEqual(belts.map(row=>row.item.id),["glass","ironPlate","copperWire","steelPlate"]);
+ assert.equal(belts.reduce((sum,row)=>sum+row.item.qty,0),before);
+ assert.equal(new Set(belts.map(row=>row.item.meta.sourceStackIDs[0])).size,4);
+ assert.ok(belts.every(row=>row.moveTimer===0));
+ assert.deepEqual(result.transfers.map(row=>[row.fromOwner,row.toOwner]),[
+  ["BELT:ring-a","BELT:ring-b"],["BELT:ring-b","BELT:ring-c"],
+  ["BELT:ring-c","BELT:ring-d"],["BELT:ring-d","BELT:ring-a"]
+ ]);
+});
+
+test("a conveyor ring with one denied custody edge stays untouched",()=>{
+ const dirs=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+ const belts=[
+  {uid:"blocked-a",type:"belt",x:0,y:0,dir:1,item:{id:"ironPlate",qty:2,meta:{}},moveTimer:0},
+  {uid:"blocked-b",type:"belt",x:1,y:0,dir:2,item:{id:"copperWire",qty:3,meta:{}},moveTimer:0},
+  {uid:"blocked-c",type:"belt",x:1,y:1,dir:3,item:{id:"steelPlate",qty:4,meta:{}},moveTimer:0},
+  {uid:"blocked-d",type:"belt",x:0,y:1,dir:0,item:{id:"glass",qty:5,meta:{}},moveTimer:0}
+ ];
+ const original=belts.map(row=>row.item);
+ const map=new Map(belts.map(row=>[row.x+","+row.y,row]));
+ const result=transferConveyorItems({
+  buildings:belts,getBuildingAt:(x,y)=>map.get(x+","+y),isBelt:type=>type==="belt",
+  directions:dirs,deltaSeconds:.75,
+  canTransfer:({from})=>from.uid!=="blocked-c"
+ });
+ assert.equal(result.resolvedDeadlockCycles,0);
+ assert.equal(result.beltMoves,0);
+ assert.deepEqual(belts.map(row=>row.item),original);
+ assert.ok(belts.every(row=>row.moveTimer<=.75));
+});

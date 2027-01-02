@@ -164,3 +164,10 @@ New helpers in `ownership-runtime.js` keep litres separate from integer ItemStac
 **Still not complete:** the existing pipe graph treats pipes as connectors and does not persist per-segment volume/temperature/pressure/contamination or leak state. The new report therefore returns `complete=false` when a live fluid network exists and lists `PIPE_SEGMENT_VOLUME_AND_STATE` as unsupported. This closes an audit blind spot, not the full fluid-network G2 requirement.
 
 The earlier seven-stage wording in this document is corrected: the live coordinator has thirteen direct stage handlers and five validated forward delegations.
+
+
+## 9. Atomic recovery for fully occupied conveyor cycles
+
+`transferConveyorItems` now preflights eligible occupied-belt edges and identifies closed one-in/one-out cycles. If every edge passes the custody preflight and no extra source competes for a destination, the cycle rotates all payloads simultaneously in one atomic in-memory step. Every moved payload still emits its own `BELT:source → BELT:target` custody event. A denied edge, partial loop, duplicate inbound edge, or open-ended path is not rotated; ordinary backpressure behavior remains in force.
+
+Focused tests verify a four-belt fully occupied ring rotates without changing total quantity or stack provenance, and that one denied custody edge leaves the entire ring unchanged. This resolves the specific closed-loop full-occupancy deadlock pattern; it does **not** claim general large-network routing/deadlock recovery or solve merge conflicts across arbitrary graph topologies.

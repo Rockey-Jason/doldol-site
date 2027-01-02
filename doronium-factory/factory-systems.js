@@ -332,7 +332,70 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
   const belts=buildings.filter(b=>isBelt(b.type)).sort((a,b)=>String(a.uid).localeCompare(String(b.uid)));
   const occupied=new Set(belts.filter(b=>!!b.item).map(b=>String(b.uid))),reserved=new Set(),moves=[];
   const dt=Math.max(0,Number(deltaSeconds)||0);
+  const completedMoves=[],cycleMovedUids=new Set();
+  let resolvedDeadlockCycles=0;
+
+  // A completely occupied directed belt ring is otherwise a permanent
+  // one-slot deadlock. Preflight every edge first, then rotate only a closed
+  // one-in/one-out cycle as one atomic state change. Partial or conflicted
+  // cycles remain untouched and use the ordinary backpressure path below.
+  const edgeBySource=new Map(),incomingByTarget=new Map();
   for(const belt of belts){
+    if(!belt.item)continue;
+    const speed=typeof getBeltSpeed==="function"?Math.max(.1,Number(getBeltSpeed(belt))||1):1;
+    const eligibleTimer=Math.max(0,Number(belt.moveTimer)||0)+dt*speed;
+    if(eligibleTimer+1e-9<CONVEYOR_STEP_SECONDS)continue;
+    const index=((Number(belt.dir)||0)%directions.length+directions.length)%directions.length,dir=directions[index];
+    const target=getBuildingAt(belt.x+dir.x,belt.y+dir.y,Math.max(0,Math.floor(Number(belt.floor)||0)));
+    if(!target||!isBelt(target.type)||!target.item)continue;
+    if(typeof canTransfer==="function"&&!canTransfer({from:belt,to:target,item:belt.item,belt:true,fromOwner:"BELT:"+String(belt.uid),toOwner:"BELT:"+String(target.uid)}))continue;
+    const fromID=String(belt.uid),toID=String(target.uid);
+    edgeBySource.set(fromID,{from:belt,to:target,item:belt.item,belt:true});
+    incomingByTarget.set(toID,(incomingByTarget.get(toID)||0)+1);
+  }
+  const visitedSources=new Set();
+  for(const belt of belts){
+    const start=String(belt.uid);
+    if(visitedSources.has(start))continue;
+    const path=[],pathIndex=new Map();
+    let cursor=start;
+    while(edgeBySource.has(cursor)&&!visitedSources.has(cursor)&&!pathIndex.has(cursor)){
+      pathIndex.set(cursor,path.length);
+      path.push(cursor);
+      cursor=String(edgeBySource.get(cursor).to.uid);
+    }
+    if(pathIndex.has(cursor)){
+      const cycleIDs=path.slice(pathIndex.get(cursor));
+      if(cycleIDs.length>=2){
+        const cycleSet=new Set(cycleIDs);
+        const cycleEdges=cycleIDs.map(id=>edgeBySource.get(id));
+        const valid=cycleEdges.every(edge=>{
+          const fromID=String(edge?.from?.uid),toID=String(edge?.to?.uid);
+          return !!edge&&cycleSet.has(toID)&&edge.from.item===edge.item&&!!edge.to.item&&
+            incomingByTarget.get(toID)===1&&!cycleMovedUids.has(fromID)&&!reserved.has(toID);
+        });
+        if(valid){
+          const payloads=cycleEdges.map(edge=>edge.item);
+          for(const edge of cycleEdges){
+            edge.from.item=null;
+            edge.from.moveTimer=0;
+            cycleMovedUids.add(String(edge.from.uid));
+            reserved.add(String(edge.to.uid));
+          }
+          for(let i=0;i<cycleEdges.length;i++){
+            const edge=cycleEdges[i];
+            edge.to.item=payloads[i];
+            completedMoves.push({...edge,deadlockCycle:true});
+          }
+          resolvedDeadlockCycles++;
+        }
+      }
+    }
+    for(const id of path)visitedSources.add(id);
+  }
+
+  for(const belt of belts){
+    if(cycleMovedUids.has(String(belt.uid)))continue;
     if(!belt.item)continue;
     const speed=typeof getBeltSpeed==="function"?Math.max(.1,Number(getBeltSpeed(belt))||1):1;
     belt.moveTimer=Math.max(0,Number(belt.moveTimer)||0)+dt*speed;
@@ -349,7 +412,6 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     if(accepted)moves.push({from:belt,to:target,item:belt.item,belt:false,acceptance:accepted===true?null:accepted});
     else belt.moveTimer=Math.min(belt.moveTimer,CONVEYOR_STEP_SECONDS);
   }
-  const completedMoves=[];
   for(const move of moves){if(move.from.item!==move.item)continue;if(move.belt)move.to.item=move.item;move.from.item=null;move.from.moveTimer=0;completedMoves.push(move)}
 
   const outputs=[];
@@ -391,7 +453,7 @@ export function transferConveyorItems({buildings=[],getBuildingAt,isBelt,directi
     ...completedMoves.map(move=>custodyTransfer(move.item,"BELT:"+String(move.from.uid),move.belt?"BELT:"+String(move.to.uid):"MACHINE_INPUT:"+String(move.to.uid),"CONVEYOR_TRANSFER",move.acceptance)),
     ...completedOutputs.map(move=>custodyTransfer(move.item,"MACHINE_OUTPUT:"+String(move.source.uid),move.belt?"BELT:"+String(move.target.uid):"MACHINE_INPUT:"+String(move.target.uid),"CONVEYOR_OUTPUT_TRANSFER",move.acceptance))
   ].filter(event=>event.itemID&&Number.isSafeInteger(event.quantity)&&event.quantity>0);
-  return {beltMoves:completedMoves.length,outputMoves:completedOutputs.length,transfers};
+  return {beltMoves:completedMoves.length,outputMoves:completedOutputs.length,resolvedDeadlockCycles,transfers};
 }
 
 export function evaluateFusionReadiness({power,fusion,cooling,transformer,controlComputer,batteries=[]}={}){
