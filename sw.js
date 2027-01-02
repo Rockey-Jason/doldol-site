@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v136-android-safe-store-gate-20270102";
+const CACHE_NAME = "doldol-site-pwa-v136-home-android-safe-store-gate-20270102";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
