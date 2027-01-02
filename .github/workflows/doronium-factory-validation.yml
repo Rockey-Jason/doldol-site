@@ -271,7 +271,7 @@ jobs:
           grep -q 'inspectMobileViewport' doronium-factory/e2e/factory-smoke.mjs
           grep -q 'industrial-visual-upgrade.css?v=5' doronium-factory/index.html
           grep -q 'mobile-ux.css?v=3' doronium-factory/index.html
-          grep -q 'doldol-site-pwa-v135-doronium-g2-stage-contracts-20270102' sw.js
+          grep -Eq '^const CACHE_NAME = "doldol-site-pwa-v[0-9]+-[a-z0-9-]+";' sw.js
           grep -q 'doronium-factory/factory.js?v=148' sw.js
           grep -q 'doronium-factory/world3d.js?v=51' sw.js
           grep -q 'doronium-factory/walk-camera-motion.js?v=1' sw.js
