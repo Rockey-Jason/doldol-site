@@ -174,6 +174,15 @@ try {
   desktop.setDefaultTimeout(120000);
   capture(desktop, "desktop");
   const backend = await boot(desktop);
+  await desktop.waitForFunction(() => window.__doroniumFactoryTest.tickStageCoverage().length === 18, { timeout: 15000 });
+  const tickCoverage = await desktop.evaluate(() => window.__doroniumFactoryTest.tickStageCoverage());
+  assert.equal(tickCoverage.length, 18, "The live game coordinator must report all 18 canonical tick stages");
+  assert.ok(tickCoverage.every(row => ["executed", "delegated"].includes(row.status)),
+    "Every live tick stage must execute or use a validated explicit delegation");
+  assert.equal(tickCoverage.filter(row => row.status === "executed").length, 11);
+  assert.equal(tickCoverage.filter(row => row.status === "delegated").length, 7);
+  assert.deepEqual(tickCoverage.filter(row => row.status === "delegated").map(row => row.stage),
+    ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]);
   const beforePressure = await desktop.evaluate(() => window.__doroniumFactoryTest.performanceAudit());
   assert.ok(beforePressure?.visualProfile, "The WebGL renderer must expose its immutable initial visual profile");
   assert.equal(beforePressure.visualProfile.tier, beforePressure.initialTier,
