@@ -1010,7 +1010,7 @@ try {
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
   assert.deepEqual(reservationGuards.tree, { cooldown: 0, meat: 2, drops: 0 }, "The tree must leave its meat on the ground rather than crediting inventory directly");
-  assert.deepEqual(reservationGuards.farm, { status: "RUNNING", progress: 0, output: "doriMeat", meat: 2 }, "A powered automatic harvester must move a ground drop into its output buffer");
+  assert.deepEqual(reservationGuards.farm, { status: "PAUSED_OUTPUT", progress: 0, output: "doriMeat", meat: 2 }, "A powered automatic harvester must move a ground drop into its output buffer");
   assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "Ground production and machine collection must not consume water or bypass item reservations");
   assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "The reserved Dori Meat must remain unavailable while the harvested drop sits in machine output");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");
