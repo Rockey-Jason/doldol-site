@@ -33,7 +33,7 @@ assert.ok(cardImages.length >= 6 && cardImages.every(tag => /\bloading="lazy"/.t
 assert.ok(homeImages.some(tag => /\bid="돌이사진"/.test(tag) && /\bloading="eager"/.test(tag)),
   "The account avatar must remain eager-loaded.");
 const cacheName = serviceWorker.match(/const CACHE_NAME = "([^"]+)";/)?.[1];
-assert.ok(cacheName && /^doldol-site-pwa-v\\d+-[a-z0-9-]+$/.test(cacheName), "The app shell must declare a versioned descriptive cache.");
+assert.ok(cacheName && /^doldol-site-pwa-v[0-9]+-[a-z0-9-]+$/.test(cacheName), "The app shell must declare a versioned descriptive cache.");
 assert.ok(serviceWorker.includes('scopedUrl("css/home.css?v=' + homeStylesheetVersion + '")'),
   "The service worker must cache the exact homepage stylesheet version.");
 
