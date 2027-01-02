@@ -139,8 +139,9 @@ assert.equal(storeConfig.googlePlayEnabled, false,
   "Google Play must remain disabled until a listing is actually published.");
 assert.ok(androidInstallPage.includes(officialAndroidApkUrl),
   "The Android installer page must expose the official signed APK download.");
-assert.ok(androidInstallPage.includes('id="apk-download"') && androidInstallPage.includes("내 휴대폰에 맞는 공식 Android 앱 다운로드"),
-  "The Android installer must provide a device-aware official APK download.");
+assert.ok(androidInstallPage.includes('id="apk-download"') &&
+          androidInstallPage.includes("공식 Android 앱 다운로드 (위젯 포함)"),
+  "The Android installer must provide a clearly labelled official APK download for widget users.");
 assert.ok(androidInstallPage.includes('js/android-device-diagnostics.js?v=20270102-device-check-1'),
   "The Android installer must load the automatic device diagnostics script.");
 assert.ok(androidInstallPage.includes("One UI 버전") && androidInstallPage.includes("확인 불가"),
