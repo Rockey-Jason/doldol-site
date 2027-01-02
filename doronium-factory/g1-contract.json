@@ -1,10 +1,10 @@
 {
-  "contractVersion": 1,
+  "contractVersion": 2,
   "gate": "G1",
   "title": "Requirements traceability, architecture decisions, and save-data safety",
   "baseline": {
     "mainCommit": "faeedaa41d8095f04890125a9109cd0d723ccad9",
-    "workingBranch": "codex/doronium-ultimate-infinite-industry-20270101",
+    "workingBranch": "codex/doronium-3g-g1-core-completion-20270102",
     "workingCommitAtG1Start": "cd46bc1f5115624bdcc21f46e1d3341e86fc6223",
     "runtime": "Three.js browser game with renderer-independent simulation modules and Rapier cargo physics",
     "saveSchemaVersion": 5,
@@ -370,6 +370,143 @@
   ],
   "gateSequence": [
     {
+      "id": "G1",
+      "name": "Audit, product contract, architecture and save safety",
+      "sourceGateIds": [
+        "G0",
+        "G1"
+      ],
+      "exitCriteria": [
+        "Repository, main baseline, branch ancestry, PR/workflow risks and bug register are audited.",
+        "All twelve requirements and the complete former twelve-gate plan are preserved and mapped into the 3G plan.",
+        "Every requirement has source, implementation, tests, status and measurable acceptance criteria.",
+        "Architecture boundaries and unresolved decisions are explicit; no unresolved IDs, world scales or power units are guessed.",
+        "Save schema v5/runtime v5, three slots, three backups, legacy slot-1 key, storage keys/table and transactional write order match source evidence.",
+        "Contract tests and full required CI/browser workflow pass on the exact G1 candidate commit.",
+        "Reviewed changes are merged, production Pages deployment succeeds, and the live route is smoke-checked without changing runtime behavior or player data."
+      ]
+    },
+    {
+      "id": "G2",
+      "name": "Complete playable runtime and integrated industrial systems",
+      "sourceGateIds": [
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7"
+      ],
+      "exitCriteria": [
+        "All 18 tick stages have explicit execution or tested delegation contracts; real-game replay and saved RNG are deterministic.",
+        "Every item has exactly one authoritative owner; inventory, production, logistics, storage, packaging, delivery and save/load conserve quantities and metadata with atomic rollback.",
+        "Player movement, camera, world interaction and physical cargo behavior pass on the actual Rapier backend.",
+        "Production, recipes, reservations, output quality, machine failure/maintenance and in-progress save/resume pass integrated tests.",
+        "Conveyor routing, split/merge/sort, backpressure, deadlock recovery, storage and pallet custody pass dense-network tests.",
+        "Power and fluid networks pass topology, isolation, flow, pressure, loss and conservation tests without guessing blocked units.",
+        "Physical packaging, sale intake, shipping, contract settlement, insurance and duplicate prevention pass end-to-end.",
+        "Focused and full Node/browser regression suites pass on the exact candidate commit."
+      ]
+    },
+    {
+      "id": "G3",
+      "name": "Progression, presentation, quality, security and production release",
+      "sourceGateIds": [
+        "G8",
+        "G9",
+        "G10",
+        "G11"
+      ],
+      "exitCriteria": [
+        "Campaign, missions, rewards, research, every skill effect, economy progression and Infinity Fusion pass end-to-end and save/reload.",
+        "Visual assets, animation, PC/mobile UI, keyboard/focus/screen-reader/contrast/reduced-motion and audio pass review.",
+        "Starter, medium and dense factory performance budgets are measured, including representative low-end real hardware.",
+        "Security, save/cloud/RLS, offline/reconnect and authenticated cross-device conflict/recovery pass.",
+        "Full CI, browser regression, fault injection and required manual/device/long-session checks pass or remain explicit release blockers.",
+        "Reviewed release candidate is merged; production Pages deploy succeeds; live critical flows and rollback target are verified."
+      ]
+    }
+  ],
+  "g1ExitStatus": "validated",
+  "g1ValidationEvidence": {
+    "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+    "workflowRunId": 53155958187,
+    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53155958187",
+    "jobs": [
+      {
+        "name": "validate-web-game",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "browser-regression",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "note": "The evidence-recording commit itself was revalidated on the exact head commit; both validation and browser-regression jobs succeeded."
+  },
+  "gateExecution": [
+    {
+      "id": "G1",
+      "status": "in-progress",
+      "includesLegacyGates": [
+        "G0",
+        "G1"
+      ],
+      "testedCommit": null,
+      "workflowRunId": null,
+      "blockers": [
+        "3G plan migration must pass exact-commit contract and full CI/browser validation before merge and production deployment."
+      ]
+    },
+    {
+      "id": "G2",
+      "status": "in-progress",
+      "includesLegacyGates": [
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7"
+      ],
+      "branch": "codex/doronium-g2-simulation-invariants-20270102",
+      "parentCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
+      "implemented": [
+        "explicit tick-stage contracts and strict handler preflight",
+        "deterministic replay and per-tick FNV-1a state hashes",
+        "cross-domain item quantity conservation audit",
+        "ownership transaction rollback failure reporting",
+        "focused Node tests wired into canonical validation workflow"
+      ],
+      "blockers": [
+        "Live coordinator stage coverage and tested delegation for all 18 stages remain incomplete.",
+        "Whole-game replay using actual game commands and saved RNG remains incomplete.",
+        "One-authoritative-owner-per-item proof and cross-domain fault-injection remain incomplete.",
+        "Player/Rapier cargo, production, logistics, power/fluid and physical-sales inherited gate acceptance must all be revalidated end-to-end."
+      ]
+    },
+    {
+      "id": "G3",
+      "status": "not-started",
+      "includesLegacyGates": [
+        "G8",
+        "G9",
+        "G10",
+        "G11"
+      ],
+      "testedCommit": null,
+      "workflowRunId": null,
+      "blockers": [
+        "Campaign/progression, presentation/accessibility, real-device performance, security/cloud, and production-release acceptance have not yet been consolidated and passed as one gate."
+      ]
+    }
+  ],
+  "gatePlanVersion": 2,
+  "gateModel": "3G",
+  "legacyGateSequence": [
+    {
       "id": "G0",
       "name": "Repository and implementation audit",
       "exitCriteria": [
@@ -478,26 +615,7 @@
       ]
     }
   ],
-  "g1ExitStatus": "validated",
-  "g1ValidationEvidence": {
-    "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
-    "workflowRunId": 53155958187,
-    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53155958187",
-    "jobs": [
-      {
-        "name": "validate-web-game",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "name": "browser-regression",
-        "status": "completed",
-        "conclusion": "success"
-      }
-    ],
-    "note": "The evidence-recording commit itself was revalidated on the exact head commit; both validation and browser-regression jobs succeeded."
-  },
-  "gateExecution": [
+  "legacyGateExecution": [
     {
       "id": "G1",
       "status": "validated",
@@ -537,5 +655,7 @@
         "note": "Some production/environment work is grouped inside the existing machine tick call; these stages are not yet separately verified."
       }
     }
-  ]
+  ],
+  "gatePlanNote": "The former G0–G11 definitions and execution history are archived without deletion. New G1/G2/G3 absorb them in contiguous groups; all original requirements DF-REQ-001 through DF-REQ-012 remain active.",
+  "currentExecutionBranch": "codex/doronium-3g-g1-core-completion-20270102"
 }
