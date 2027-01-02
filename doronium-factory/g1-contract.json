@@ -481,6 +481,7 @@
         "focused Node tests wired into canonical validation workflow"
       ],
       "blockers": [
+        "whole-game replay using actual game command stream and saved RNG state",
         "Live coordinator stage coverage and tested delegation for all 18 stages remain incomplete.",
         "Whole-game replay using actual game commands and saved RNG remains incomplete.",
         "One-authoritative-owner-per-item proof and cross-domain fault-injection remain incomplete.",
