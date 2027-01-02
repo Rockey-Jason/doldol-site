@@ -252,16 +252,28 @@ public class MainActivity extends Activity {
                 && "install-widgets".equalsIgnoreCase(uri.getHost());
     }
 
+    private static final String WIDGET_AUTO_RETRY_KEY = "widget_pin_last_auto_attempt";
+    private static final long WIDGET_AUTO_RETRY_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private boolean widgetPinRequestScheduled;
+
     private void scheduleWidgetPinFlow(boolean explicitRequest) {
         SharedPreferences preferences = getSharedPreferences("doldol_widget_setup", MODE_PRIVATE);
-        String key = "initial_widget_pin_prompt_requested";
-        if (!explicitRequest && preferences.getBoolean(key, false)) return;
-        if (!explicitRequest) preferences.edit().putBoolean(key, true).apply();
+        if (!explicitRequest) {
+            // A dismissed/rejected launcher dialog must not permanently disable setup.
+            if (!WidgetPinCoordinator.hasMissingWidgets(this)) return;
+            long now = System.currentTimeMillis();
+            long lastAttempt = preferences.getLong(WIDGET_AUTO_RETRY_KEY, 0L);
+            if (lastAttempt > 0L && now - lastAttempt < WIDGET_AUTO_RETRY_INTERVAL_MS) return;
+            preferences.edit().putLong(WIDGET_AUTO_RETRY_KEY, now).apply();
+        }
 
+        if (widgetPinRequestScheduled) return;
+        widgetPinRequestScheduled = true;
         // Keep the activity in the foreground long enough for the launcher request.
         widgetSyncHandler.postDelayed(() -> {
+            widgetPinRequestScheduled = false;
             if (!isFinishing()) WidgetPinCoordinator.requestMissingWidgets(this);
-        }, 1200L);
+        }, explicitRequest ? 250L : 1200L);
     }
 
     private void configureSystemBars() {
@@ -280,6 +292,16 @@ public class MainActivity extends Activity {
         if ("https".equals(scheme) && SITE_HOST.equalsIgnoreCase(uri.getHost())
                 && (uri.getPath() == null || uri.getPath().startsWith(SITE_PATH))) {
             return false;
+        }
+
+        // Allow the first-party installer page to reopen the native widget setup flow.
+        if ("doldolsite".equals(scheme) && "install-widgets".equalsIgnoreCase(uri.getHost())) {
+            Intent setupIntent = new Intent(this, MainActivity.class)
+                    .setAction(Intent.ACTION_VIEW)
+                    .setData(uri)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(setupIntent);
+            return true;
         }
 
         if ("http".equals(scheme) || "https".equals(scheme)
