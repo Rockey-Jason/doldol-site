@@ -182,7 +182,11 @@ assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"
 assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v136-android-safe-store-gate-20270102"'), "The safer Android install route must invalidate the old installer cache.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The CI artifact must include checksum and verification records.");
-assert.ok(androidBuildWorkflow.includes("Keep public sideload publication disabled until official store release"));
+assert.ok(androidBuildWorkflow.includes("Retire historical public Android APK sideload assets"),
+  "The main-branch Android workflow must retire legacy public APK assets.");
+assert.ok(androidBuildWorkflow.includes('gh api --method DELETE') &&
+          androidBuildWorkflow.includes('select(.name | startswith("doldolsite-android") and endswith(".apk"))'),
+  "The workflow must remove only historical Doldol Android APK assets from public releases.");
 assert.ok(!androidBuildWorkflow.includes('gh release create "$TAG"') &&
           !androidBuildWorkflow.includes('gh release upload "$TAG"'),
   "The Android workflow must not publish public direct-install APK releases.");
