@@ -76,7 +76,7 @@ For every gate, in this order:
 ## 5. Current boundary and data safety
 
 - G1 is the current active gate. The previous G1 design/save foundation has exact successful CI evidence; this 3G consolidation still requires its own exact-commit validation and production deployment evidence.
-- G2 inherits the partially implemented former G2 work (tick contracts, deterministic test harness, conservation audit and rollback reporting), but remains open for the live-stage, whole-game replay, global custody, player/cargo, production, network, logistics and physical-sales acceptance criteria.
+- The earlier G2 prototype is preserved on its own unmerged branch (`codex/doronium-g2-simulation-invariants-20270102`). It is not included in the new G1 release. New G2 will audit and selectively integrate that work, then complete the full live-stage, whole-game replay, global custody, player/cargo, production, network, logistics and physical-sales acceptance criteria.
 - G3 is not started.
 - Current save schema/runtime schema remain v5; 3 slots and 3 backups per slot remain unchanged. No live save, account row, Supabase data or player progression is to be edited during this plan-consolidation gate.
 - No physical Android/iOS or low-end PC test is claimed by desktop/mobile browser emulation.
