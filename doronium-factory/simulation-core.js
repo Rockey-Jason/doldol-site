@@ -11,6 +11,26 @@ export const TICK_STAGE_ORDER = Object.freeze([
   "FAILURE_RESOLUTION","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER",
   "CONVEYOR_TRANSFER","METRICS","SAVE_SNAPSHOT_REQUEST"
 ]);
+export const TICK_STAGE_CONTRACTS = Object.freeze({
+  STATE_READ:{phase:"input",purpose:"Read authoritative state and advance the simulation clock."},
+  RESERVATION_RESOLVE:{phase:"economy",purpose:"Validate and resolve pending item reservations before production."},
+  POWER_RESOLVE:{phase:"networks",purpose:"Resolve the tick's power allocation exactly once."},
+  PRODUCTION_STATE:{phase:"production",purpose:"Resolve machine readiness and input availability."},
+  SPEED_RESOLVE:{phase:"production",purpose:"Resolve effective machine and process speed."},
+  TEMPERATURE_UPDATE:{phase:"environment",purpose:"Advance machine temperature and thermal constraints."},
+  PRESSURE_UPDATE:{phase:"environment",purpose:"Advance process pressure and fluid constraints."},
+  QUALITY:{phase:"production",purpose:"Resolve process accuracy and intermediate quality."},
+  WEAR:{phase:"maintenance",purpose:"Apply deterministic wear and maintenance state."},
+  POWER_STABILITY:{phase:"networks",purpose:"Finalize power stability without double-consuming energy."},
+  PRODUCTION_PROGRESS:{phase:"production",purpose:"Advance active machine jobs using the resolved tick inputs."},
+  FAILURE_CHECK:{phase:"reliability",purpose:"Evaluate saved-RNG failure hazards after process updates."},
+  FAILURE_RESOLUTION:{phase:"reliability",purpose:"Commit failure state transitions and their effects."},
+  OUTPUT_QUALITY_PURITY:{phase:"production",purpose:"Finalize output quality, purity and lineage metadata."},
+  COMPLETION_BUFFER:{phase:"production",purpose:"Commit completed outputs into bounded machine buffers."},
+  CONVEYOR_TRANSFER:{phase:"logistics",purpose:"Move items through logistics using atomic ownership transfers."},
+  METRICS:{phase:"telemetry",purpose:"Update derived metrics and progression projections."},
+  SAVE_SNAPSHOT_REQUEST:{phase:"persistence",purpose:"Request a save snapshot after committed state changes."}
+});
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
 const clone=value=>typeof structuredClone==="function"?structuredClone(value):JSON.parse(JSON.stringify(value));
 
@@ -258,11 +278,34 @@ export function qualityGrade(value){
   const q=clamp(value,0,100);
   return q<30?"불량":q<50?"하급":q<70?"일반":q<85?"고급":q<95?"희귀":"최고급";
 }
-export function runCanonicalTick(context,handlers={}){
+export function runCanonicalTick(context,handlers={},options={}){
+  if(!context||!context.state||typeof context.state!=="object")throw new TypeError("TICK_STATE_REQUIRED");
+  if(!Number.isFinite(Number(context.dt))||Number(context.dt)<=0)throw new RangeError("TICK_DELTA_INVALID");
+  const missing=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function");
+  context.unhandledStages=[...missing];
+  context.stageResults=[];
+  if(options.requireAllHandlers===true&&missing.length){
+    const error=new Error("TICK_STAGE_HANDLERS_MISSING:"+missing.join(","));
+    error.code="TICK_STAGE_HANDLERS_MISSING";
+    error.missingStages=[...missing];
+    throw error;
+  }
   const rt=context.state.runtime||(context.state.runtime=createRuntimeState()),trace=[];
   for(let i=0;i<TICK_STAGE_ORDER.length;i++){
-    const stage=TICK_STAGE_ORDER[i];trace.push(stage);
-    if(typeof handlers[stage]==="function")handlers[stage](context);
+    const stage=TICK_STAGE_ORDER[i],handler=handlers?.[stage];
+    trace.push(stage);
+    if(typeof handler!=="function"){
+      context.stageResults.push({stage,status:"unhandled",contract:TICK_STAGE_CONTRACTS[stage]});
+      continue;
+    }
+    try{
+      handler(context);
+      context.stageResults.push({stage,status:"executed",contract:TICK_STAGE_CONTRACTS[stage]});
+    }catch(error){
+      context.stageResults.push({stage,status:"failed",error:String(error?.message||error),contract:TICK_STAGE_CONTRACTS[stage]});
+      context.failedStage=stage;
+      throw error;
+    }
   }
   rt.lastTickStages=trace;
   rt.lastTick=Number(context.state.tick)||0;
