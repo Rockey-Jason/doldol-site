@@ -4108,7 +4108,10 @@ move:(dx,dy)=>movePlayer(dx,dy),
      return S.buildings.find(building=>building.type===type);
     };
     const runUntilOutput=machine=>{
-     for(let n=0;n<2400&&!machine.output;n++){S.tick++;tickMachine(machine,.1,1)}
+     for(let n=0;n<2400&&!machine.output;n++){
+      S.tick++;const pending=[];tickMachine(machine,.1,1,[],pending);
+      commitPendingOutputCompletions(resolvePendingOutputQuality(pending));
+     }
      if(!machine.output)throw new Error(machine.type+" did not produce an output from its actual recipe");
      return machine.output;
     };
