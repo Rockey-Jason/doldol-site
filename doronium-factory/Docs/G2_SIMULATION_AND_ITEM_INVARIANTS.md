@@ -102,7 +102,7 @@ G2 implementation now provides explicit tick-stage contracts, strict preflight, 
 
 ### 2.5 Live coordinator coverage snapshot
 
-The current `factory.js` tick call explicitly supplies these eleven direct handlers:
+The current `factory.js` tick call has thirteen direct handlers:
 
 - `STATE_READ`
 - `RESERVATION_RESOLVE`
@@ -112,20 +112,23 @@ The current `factory.js` tick call explicitly supplies these eleven direct handl
 - `FAILURE_CHECK`
 - `FAILURE_RESOLUTION`
 - `POWER_STABILITY`
+- `OUTPUT_QUALITY_PURITY`
+- `COMPLETION_BUFFER`
 - `CONVEYOR_TRANSFER`
 - `METRICS`
 - `SAVE_SNAPSHOT_REQUEST`
 
-Seven canonical machine-process stages are explicitly delegated to the real per-machine production coordinator:
+Five machine-process stages are explicitly delegated to the real production coordinator:
 
-- `SPEED_RESOLVE → PRODUCTION_PROGRESS`: `tickBuilding` resolves the local power ratio and `tickMachine` calls `resolveMachinePower`.
-- `TEMPERATURE_UPDATE → PRODUCTION_PROGRESS` and `PRESSURE_UPDATE → PRODUCTION_PROGRESS`: `tickMachine` calls `advanceMachineEnvironment`, which updates both values and validates their operating ranges.
-- `QUALITY → PRODUCTION_PROGRESS`: the production process computes output quality from actual input and process state.
-- `WEAR → PRODUCTION_PROGRESS`: `tickMachine` calls `applyMachineWear` and handles breakage/maintenance recommendation.
-- `OUTPUT_QUALITY_PURITY → PRODUCTION_PROGRESS`: the completed recipe computes output quality and purity from consumed input metadata and process state.
-- `COMPLETION_BUFFER → PRODUCTION_PROGRESS`: machine output is committed through the existing bounded output path; full completion/blocked-buffer boundary coverage remains a G2 test target.
+- `SPEED_RESOLVE → PRODUCTION_PROGRESS`
+- `TEMPERATURE_UPDATE → PRODUCTION_PROGRESS`
+- `PRESSURE_UPDATE → PRODUCTION_PROGRESS`
+- `QUALITY → PRODUCTION_PROGRESS`
+- `WEAR → PRODUCTION_PROGRESS`
 
-The coordinator calls `runCanonicalTick(..., { requireAllHandlers: true, delegations })`. A missing or invalid delegation fails before any stage mutates state. Delegation is explicit and reported as `delegated`; it is not represented as an independent handler. Remaining work is to strengthen per-stage behavior tests, capture actual live tick coverage in browser evidence, and prove whole-game replay using real game commands and saved RNG.
+Machine and resource producers enqueue completion intents during `PRODUCTION_PROGRESS`. After failure checks and resolution, `OUTPUT_QUALITY_PURITY` computes output metadata from captured process inputs, and `COMPLETION_BUFFER` commits through the bounded, custody-recorded output path. Infinity Fusion output uses the same two canonical stages. This avoids pretending that output commit happened earlier than the declared stage and prevents duplicate commits.
+
+The strict coordinator requires every stage to execute or have a validated explicit delegation before any mutation. Browser regression asserts 18 stage results, 13 direct executions and five delegations. The deterministic whole-game replay test uses live factory command/production/cargo functions and checks saved RNG progression, runtime validity, custody, cargo and ownership audit results.
 
 
 ## 7. Current 3G G2 execution slice
