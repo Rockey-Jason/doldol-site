@@ -1,7 +1,7 @@
 # DORONIUM FACTORY — BUG REGISTRY
 
 Baseline: `faeedaa41d8095f04890125a9109cd0d723ccad9` (main, 2027-01-01)
-Working branch: `codex/doronium-3g-g1-clean-20270102`
+Working branch: `codex/doronium-3g-g2-complete-runtime-20270102`
 Status values: CONFIRMED / NEEDS REPRODUCTION / DOCUMENTED GAP / SPEC CONFLICT / EXTERNAL CI / MANUAL GATE / FIXED-TEST-PENDING / FIXED-VERIFIED.
 
 | ID | Severity | Type | Area | Finding / reproduction | Required resolution | Status |
@@ -41,3 +41,13 @@ A bug is FIXED-VERIFIED only when the exact fix commit passes the focused regres
 ## 3G release boundary note
 
 The clean G1 branch is based on main and does not include any unmerged G2 runtime patch. Earlier G2 prototype fixes/statuses refer only to the separate unmerged branch `codex/doronium-g2-simulation-invariants-20270102`; they are not live-main fixes and must not be marked FIXED-VERIFIED or included in the G1 deployment. New G2 must re-audit and rerun their regression tests before selective integration.
+
+
+## 2027-01-02 — New G2 selective integration
+
+- New G2 work is isolated on `codex/doronium-3g-g2-complete-runtime-20270102`; no G2 runtime work is being merged directly into main.
+- `DF-PHYS-001` bounded Rapier backlog retention and dropped-time telemetry have been selectively integrated from the earlier prototype. Exact new-G2 regression evidence is pending.
+- `DF-SALES-001` now rejects negative-Y cargo at the ground-level intake. Exact new-G2 regression evidence is pending.
+- `DF-OWN-001` remains a system-wide documented gap. The conservation audit and stronger rollback reporting are present in the branch, but all live storage/production/cargo/packaging/shipping domains are not yet proven to have exactly one owner.
+- The 18-stage coordinator now uses strict handler/delegation preflight. Seven machine-process stages are explicitly delegated to the real per-machine production path; whole-game command replay remains a blocker.
+- No unresolved Doronium canonical IDs, world dimensions, or power/Fusion unit conversions are remapped or guessed.
