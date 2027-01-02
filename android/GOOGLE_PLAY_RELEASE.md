@@ -1,33 +1,60 @@
-# Google Play 배포 준비
+# Google Play 정식 배포 준비 및 승인 절차
 
-## 앱 고정 정보
+## 현재 상태
 
-- Android application ID: `com.rockey.doldolsite`
-- 현재 버전: `1.2.1` (versionCode `5`)
-- target SDK: `36` (Android 16)
-- 업로드 파일: 최신 Android GitHub Release의 `doldolsite-android.aab`
-- 앱 서명: 저장소의 기존 암호화 업로드 키를 유지합니다. 키를 새로 만들거나 교체하지 않습니다.
+- Google Play 등록: **미완료**
+- 사이트 설정: `android-store-config.json`의 `googlePlayEnabled: false`
+- 공개 설치 경로: 외부 APK 배포 중단
+- Android 앱 버전: `1.2.3` (`versionCode 7`)
+- Package ID: `com.rockey.doldolsite`
+- 업로드 대상: CI에서 서명·검증된 `doldolsite-android.aab`
+- 현재 앱 형태: Android WebView 래퍼 + 로키 캘린더/돌이신문 위젯 (TWA가 아님)
 
-## 설치 버튼 동작
+실제 Google Play의 테스트 트랙 또는 공개 스토어 페이지에서 올바른 게시자와 패키지 ID가 보이고 다운로드가 가능한지 확인하기 전에는 `googlePlayEnabled`를 `true`로 변경하지 않습니다.
 
-Android 설치 안내 페이지는 브라우저가 제공하는 기기 모델과 OS 버전을 자동 분석합니다. 현재 직접 배포는 Android 6.0(API 23) 이상용 공통 APK를 사용하며, Play Console에 AAB를 게시하면 Google Play가 기기별 최적화 APK 묶음을 구성합니다.
+## 계정 소유 및 보호자 승인
 
-사이트의 Android 설치 버튼은 다음 순서로 동작합니다.
+Google Play Console 개발자 계정은 **만 18세 이상**이어야 등록할 수 있습니다. 계정 소유자는 본인의 이름·신원 정보와 Google의 계약 절차를 직접 관리해야 하며, 계정 소유권을 임의로 빌리거나 나이 확인을 우회해서는 안 됩니다.
 
-1. 기존 앱이 설치되어 있으면 `doldolsite://install-widgets`를 열어 두 위젯의 추가 요청을 시작합니다.
-2. 앱이 설치되어 있지 않고 Google Play 등록이 활성화되어 있으면 공식 Play 스토어 앱 페이지로 이동합니다.
-3. 스토어 등록이 아직 끝나지 않았다면 APK를 내려받지 않고 `android-install.html` 안내 페이지를 표시합니다.
+따라서 성인 보호자 또는 적법한 성인 게시자가 계정 소유, 신원 확인, 결제·계약, 스토어 등록 및 출시 승인을 맡아야 합니다. 학생은 보호자 승인 아래 앱 설명·테스트 자료·버그 검증을 준비할 수 있지만 개발자 계정의 연령 요건을 대신 충족할 수는 없습니다.
 
-실제 등록이 완료되고 공개 또는 테스트 트랙의 설치 페이지가 작동하는 것을 확인한 뒤에만 `android-store-config.json`의 `googlePlayEnabled`를 `true`로 바꿉니다. application ID와 Google Play URL은 변경하지 않습니다.
+공식 안내:
+- [Play Console 개발자 계정 시작하기](https://support.google.com/googleplay/android-developer/answer/6112435)
+- [개발자 계정 정보 및 연령 확인](https://support.google.com/googleplay/android-developer/answer/13634888)
 
-## 계정 소유 및 출시 절차
+## 새 개인 개발자 계정의 테스트 요건
 
-Google Play Console 계정은 만 18세 이상인 성인이 본인 명의로 등록하고 소유해야 합니다. 학생 계정으로 등록하거나 다른 사람의 신원을 사용하는 방식은 사용하지 않습니다. 보호자 또는 적법한 성인 앱 게시자가 계정 소유와 신원 확인, 계약 및 게시 승인을 맡아야 합니다.
+Google의 현재 정책에 따르면 2023년 11월 13일 이후 생성된 새 개인 개발자 계정은 프로덕션 출시를 신청하기 전에 비공개 테스트에 최소 12명의 테스터가 14일 연속 참여해야 합니다. 계정 종류나 앱 심사 과정에 따라 추가 요건이 적용될 수 있습니다.
 
-Google Play의 현재 안내에 따르면 새 개인 개발자 계정(2023년 11월 13일 이후 생성)은 프로덕션 공개 신청 전에 최소 12명의 테스터가 14일 연속 비공개 테스트에 참여해야 합니다. 계정 유형 및 Google의 심사 요구에 따라 추가 절차가 있을 수 있습니다.
+공식 안내: [새 개인 개발자 계정의 테스트 요건](https://support.google.com/googleplay/android-developer/answer/14151465)
 
-게시 담당 성인은 앱 설명, 스크린샷, 개인정보처리방침, 콘텐츠 등급, 데이터 보안 양식 및 앱 접근 권한을 확인하고, Google Play App Signing을 포함한 Play Console 요구사항에 맞춰 AAB를 제출해야 합니다. 사용자 개인정보와 서비스 정책을 검토하지 않은 상태로 공개하지 않습니다.
+## AAB 제출 전 확인 목록
 
-## 서명 키 주의
+1. CI에서 만들어진 AAB가 현재 `versionCode 7` / `versionName 1.2.3`인지 확인
+2. AAB 서명 검증과 아카이브 무결성 검사 통과 확인
+3. 앱의 최종 병합 Manifest에서 모든 권한 검토
+4. 개인정보처리방침, 스토어 설명, 지원 연락처, 앱 아이콘 및 실제 스크린샷 준비
+5. 앱의 계정·캘린더·신문 데이터 처리 방식에 맞춰 Data safety 양식과 콘텐츠 등급을 정확히 작성
+6. Android App Bundle 및 Play App Signing 설정 검토
+7. 내부/비공개 테스트를 통해 로그인, 위젯, 데이터 동기화, 접근성 및 오류 처리를 실기기에서 확인
+8. 필요한 테스트 요건과 심사를 통과한 뒤 성인 계정 소유자가 프로덕션 출시를 신청
 
-기존 `android/doldol-upload-keystore.jks.enc`와 `DOLDOL_KEYSTORE_PASSWORD`를 계속 사용합니다. 업로드 키를 분실하거나 교체하면 앱 업데이트 경로에 문제가 생길 수 있으므로, 성인 계정 소유자가 안전하게 백업·관리해야 합니다. 원본 키나 비밀번호를 채팅, 공개 저장소, 배포 파일에 올리지 않습니다.
+저장소에 있는 업로드 키는 기존 앱 업데이트 호환성을 위해 그대로 유지합니다. Play App Signing 인증서와 업로드 키 인증서는 다를 수 있으므로, Play Console에 표시된 실제 앱 서명 인증서 지문을 별도로 확인해야 합니다.
+
+## 사이트 설치 버튼 전환 조건
+
+다음 조건을 모두 확인한 후에만 `android-store-config.json`을 변경합니다.
+
+- Google Play 테스트 또는 공개 트랙에 앱이 실제 등록됨
+- Play Store의 설치 URL이 해당 앱 ID로 열림
+- 스토어의 앱 이름·게시자·아이콘·버전이 돌이사이트 앱과 일치
+- 성인 계정 소유자가 게시 및 정책 검토를 승인
+- 테스트 기기에서 스토어 설치, 업데이트, 로그인, 위젯 동작을 확인
+
+조건이 충족되기 전에는 `googlePlayEnabled: false`를 유지하고 웹앱 사용만 안내합니다.
+
+## 보안 경계
+
+APK 서명, SHA-256 체크섬, GitHub 빌드 출처 증명은 산출물의 무결성과 생성 경로를 추적하는 수단입니다. 이 자료는 악성코드 판정, Google Play Protect 승인, Google Play 심사 통과를 보장하지 않습니다.
+
+외부 APK 설치를 위해 사용자의 Auto Blocker, Play Protect 또는 '이 출처 허용' 설정을 끄도록 요구하지 않습니다. 스토어 심사 전까지 직접 APK 배포를 재개하지 않습니다.
