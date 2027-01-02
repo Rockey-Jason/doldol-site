@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v134-home-doronium-physical-sales-startup-20270101";
+const CACHE_NAME = "doldol-site-pwa-v135-home-android-device-installer-20270102";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -56,6 +56,7 @@ const APP_SHELL = [
   scopedUrl("manifest.json"),
   scopedUrl("offline.html"),
   scopedUrl("android-install.html"),
+  scopedUrl("js/android-device-diagnostics.js?v=20270102-device-check-1"),
   scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3"),
   scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
   scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2"),

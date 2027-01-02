@@ -8,7 +8,7 @@ const serviceWorker = fs.readFileSync("sw.js", "utf8");
 const installScript = fs.readFileSync("js/pwa-install.js", "utf8");
 const storeConfig = JSON.parse(fs.readFileSync("android-store-config.json", "utf8"));
 const androidInstallPage = fs.readFileSync("android-install.html", "utf8");
-const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk";
+const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk";
 
 assert.ok(manifest.id, "The PWA must declare a stable app id.");
 assert.ok(manifest.name && manifest.short_name, "The PWA must declare its full and short names.");
@@ -139,6 +139,12 @@ assert.equal(storeConfig.googlePlayEnabled, false,
   "Google Play must remain disabled until a listing is actually published.");
 assert.ok(androidInstallPage.includes(officialAndroidApkUrl),
   "The Android installer page must expose the official signed APK download.");
+assert.ok(androidInstallPage.includes('id="apk-download"') && androidInstallPage.includes("내 휴대폰에 맞는 공식 Android 앱 다운로드"),
+  "The Android installer must provide a device-aware official APK download.");
+assert.ok(androidInstallPage.includes('js/android-device-diagnostics.js?v=20270102-device-check-1'),
+  "The Android installer must load the automatic device diagnostics script.");
+assert.ok(androidInstallPage.includes("One UI 버전") && androidInstallPage.includes("확인 불가"),
+  "The installer must not invent One UI data that the browser cannot expose.");
 assert.ok(androidInstallPage.includes("공식 서명 Android") &&
           androidInstallPage.includes("로키 캘린더") &&
           androidInstallPage.includes("돌이신문"),
@@ -147,6 +153,8 @@ assert.ok(androidInstallPage.includes("보안 기능을 끄도록 안내하지 �
   "The Android installer page must not instruct users to disable device security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
+assert.ok(serviceWorker.includes('scopedUrl("js/android-device-diagnostics.js?v=20270102-device-check-1")'),
+  "The PWA cache must include the Android device diagnostics script.");
 assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3")'),
   "The service worker must use the current installer script version.");
 assert.ok(serviceWorker.includes('scopedUrl("pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1")'),
@@ -168,7 +176,7 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
 assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v134-home-doronium-physical-sales-startup-20270101"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v135-home-android-device-installer-20270102"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The release must publish checksum and verification records.");
 assert.ok(androidBuildWorkflow.includes("uses: actions/attest@v4"), "The signed APK and AAB must receive GitHub build provenance attestations.");

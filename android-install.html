@@ -4,28 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071326">
-  <meta name="description" content="돌이사이트 공식 서명 Android 앱과 홈 화면 위젯 설치">
+  <meta name="description" content="삼성 갤럭시 기기를 자동 분석하고 돌이사이트 공식 Android 앱과 홈 화면 위젯을 설치합니다.">
   <title>돌이사이트 Android 설치</title>
   <style>
     :root{color-scheme:dark;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#071326;color:#edf3ff}
     *{box-sizing:border-box}
     body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0,rgba(213,177,99,.16),transparent 55%),linear-gradient(160deg,#10233c,#060d1b 75%)}
-    main{width:min(100%,520px);padding:30px;border:1px solid rgba(229,200,121,.25);border-radius:24px;background:rgba(12,27,47,.94);box-shadow:0 24px 70px rgba(0,0,0,.3)}
+    main{width:min(100%,560px);padding:clamp(20px,5vw,30px);border:1px solid rgba(229,200,121,.25);border-radius:24px;background:rgba(12,27,47,.96);box-shadow:0 24px 70px rgba(0,0,0,.3)}
     .mark{display:grid;place-items:center;width:54px;height:54px;border:1px solid rgba(229,200,121,.42);border-radius:17px;color:#f0d99b;background:rgba(229,200,121,.1);font-size:25px}
     .eyebrow{margin:22px 0 8px;color:#d8bd7e;font-size:11px;letter-spacing:.16em}
-    h1{margin:0;color:#f4e8c8;font-size:25px;font-weight:600;letter-spacing:-.04em}
+    h1{margin:0;color:#f4e8c8;font-size:25px;font-weight:650;letter-spacing:-.04em}
     p{color:#b9c8da;font-size:14px;line-height:1.85}
-    .status{display:flex;align-items:center;gap:9px;margin:22px 0 0;padding:13px;border:1px solid rgba(91,190,145,.24);border-radius:13px;background:rgba(91,190,145,.07);color:#b8e5ce;font-size:13px}
-    .dot{width:8px;height:8px;border-radius:50%;background:#75c99d;box-shadow:0 0 12px rgba(117,201,157,.6)}
-    .download{display:flex;justify-content:center;align-items:center;min-height:54px;margin-top:20px;border:1px solid rgba(229,200,121,.55);border-radius:13px;background:linear-gradient(135deg,#e9d49b,#c6a85f);color:#172238;text-decoration:none;font-size:16px;font-weight:700}
-    .widget{background:linear-gradient(135deg,#b9d8f4,#78a8d7);border-color:#d2e7fb;margin-top:12px}
-    .details{margin-top:18px;padding:15px;border:1px solid rgba(137,177,226,.22);border-radius:14px;background:rgba(52,94,139,.1)}
-    .details h2{margin:0 0 8px;color:#d6e7ff;font-size:15px;font-weight:600}
+    .status{display:flex;align-items:center;gap:9px;margin:20px 0 0;padding:13px;border:1px solid rgba(91,190,145,.24);border-radius:13px;background:rgba(91,190,145,.07);color:#b8e5ce;font-size:13px;line-height:1.6}
+    .status.warning{border-color:rgba(226,182,112,.32);background:rgba(128,88,36,.10);color:#e9d2a4}
+    .status.bad{border-color:rgba(226,118,118,.35);background:rgba(128,36,36,.12);color:#ffc1c1}
+    .dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:#75c99d;box-shadow:0 0 12px rgba(117,201,157,.6)}
+    .device-panel{margin-top:14px;padding:16px;border:1px solid rgba(137,177,226,.24);border-radius:15px;background:rgba(52,94,139,.11)}
+    .device-panel h2,.details h2{margin:0 0 7px;color:#d6e7ff;font-size:15px;font-weight:650}
+    .device-panel>p{margin:0 0 12px;font-size:12px}
+    .device-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .device-item{min-width:0;padding:10px 11px;border:1px solid rgba(165,190,222,.13);border-radius:10px;background:rgba(5,14,28,.28)}
+    .device-item dt{margin:0 0 4px;color:#91a9c5;font-size:11px}
+    .device-item dd{margin:0;color:#edf3ff;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+    .device-summary{margin:12px 0 0!important;color:#c8d6e8!important;font-size:12px!important}
+    .download{display:flex;justify-content:center;align-items:center;min-height:54px;margin-top:18px;padding:12px 16px;border:1px solid rgba(229,200,121,.55);border-radius:13px;background:linear-gradient(135deg,#e9d49b,#c6a85f);color:#172238;text-align:center;text-decoration:none;font-size:15px;font-weight:750}
+    .download:focus-visible,.verify-link:focus-visible,.back:focus-visible{outline:3px solid #fff;outline-offset:3px}
+    .download.disabled{background:#394456;border-color:#65748a;color:#d0d9e5;pointer-events:none}
+    .widget{background:linear-gradient(135deg,#b9d8f4,#78a8d7);border-color:#d2e7fb;margin-top:11px}
+    .details{margin-top:16px;padding:15px;border:1px solid rgba(137,177,226,.22);border-radius:14px;background:rgba(52,94,139,.1)}
     ol{padding-left:20px;margin:8px 0 0;color:#c4d0df;font-size:13px;line-height:1.95}
     .verify-link{display:block;margin-top:13px;color:#bcd7f4;text-align:center;font-size:12px;text-decoration:underline;text-underline-offset:3px}
-    .security-note{margin-top:16px;padding:13px;border:1px solid rgba(226,182,112,.25);border-radius:12px;background:rgba(128,88,36,.10);color:#d9c69f;font-size:12px;line-height:1.8}
-    small{display:block;margin-top:17px;color:#9aacc1;font-size:11px;line-height:1.8}
+    .security-note,.compat-note{margin-top:15px;padding:13px;border:1px solid rgba(226,182,112,.25);border-radius:12px;background:rgba(128,88,36,.10);color:#d9c69f;font-size:12px;line-height:1.8}
+    .compat-note{border-color:rgba(137,177,226,.22);background:rgba(52,94,139,.1);color:#c6d6e9}
+    small{display:block;margin-top:15px;color:#9aacc1;font-size:11px;line-height:1.8}
     .back{display:flex;justify-content:center;align-items:center;min-height:42px;margin-top:14px;color:#c7d5e6;text-decoration:none;font-size:13px}
+    @media(max-width:390px){body{padding:12px}.device-grid{grid-template-columns:1fr}h1{font-size:22px}}
   </style>
 </head>
 <body>
@@ -33,24 +46,53 @@
     <div class="mark" aria-hidden="true">✦</div>
     <div class="eyebrow">DOLDOL SITE · OFFICIAL ANDROID</div>
     <h1>돌이사이트 Android 앱 설치</h1>
-    <p>돌이사이트의 공식 서명 Android 설치 파일이에요. 로키 캘린더와 돌이신문 홈 화면 위젯 두 가지가 앱에 함께 포함되어 있어요.</p>
-    <div class="status"><span class="dot" aria-hidden="true"></span> 공식 APK 릴리스 · 버전 1.2.1</div>
-    <a class="download" href="https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android.apk">Android 앱 설치 파일 다운로드</a>
-    <a class="download widget" href="https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android-verification.txt" target="_blank" rel="noopener">서명·무결성 검증 기록 보기</a>
-    <a class="verify-link" href="https://github.com/Rockey-Jason/doldol-site/releases/download/android-v1.2.1/doldolsite-android-checksums.txt" target="_blank" rel="noopener">SHA-256 체크섬 파일 보기</a>
+    <p>먼저 현재 휴대폰의 기종과 Android 버전을 자동으로 확인한 뒤, 지원 여부에 맞춰 공식 설치 파일을 안내해요. 로키 캘린더와 돌이신문 위젯이 앱에 함께 포함되어 있어요.</p>
+
+    <div class="status" id="release-status" role="status">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="release-label">공식 서명 APK · 최신 정식 릴리스 확인 중</span>
+    </div>
+
+    <section class="device-panel" aria-labelledby="device-title">
+      <h2 id="device-title">내 휴대폰 자동 분석</h2>
+      <p>브라우저가 공개하는 기기 정보만 읽습니다. 계정·전화번호·고유 식별자는 수집하지 않아요.</p>
+      <dl class="device-grid">
+        <div class="device-item"><dt>제조사</dt><dd id="device-manufacturer">분석 중</dd></div>
+        <div class="device-item"><dt>모델</dt><dd id="device-model">분석 중</dd></div>
+        <div class="device-item"><dt>Android 버전</dt><dd id="device-android">분석 중</dd></div>
+        <div class="device-item"><dt>API 수준</dt><dd id="device-api">분석 중</dd></div>
+        <div class="device-item"><dt>브라우저</dt><dd id="device-browser">분석 중</dd></div>
+        <div class="device-item"><dt>화면 정보</dt><dd id="device-screen">분석 중</dd></div>
+        <div class="device-item"><dt>One UI 버전</dt><dd id="device-oneui">확인 불가</dd></div>
+      </dl>
+      <p class="device-summary" id="device-summary" aria-live="polite">현재 기기 정보를 확인하고 있어요.</p>
+      <div class="status" id="device-status" role="status" style="margin-top:12px">기기 호환성을 분석하고 있어요.</div>
+    </section>
+
+    <a class="download" id="apk-download" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk">내 휴대폰에 맞는 공식 Android 앱 다운로드</a>
+    <a class="download widget" id="verification-link" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android-verification.txt" target="_blank" rel="noopener">서명·무결성 검증 기록 보기</a>
+    <a class="verify-link" id="checksums-link" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android-checksums.txt" target="_blank" rel="noopener">최신 APK의 SHA-256 체크섬 확인</a>
+
+    <section class="compat-note" aria-label="기기별 파일 안내">
+      <b>왜 기종별 APK가 하나가 아니라 공통 APK인가요?</b><br>
+      현재 앱은 CPU 종류별 네이티브 라이브러리를 포함하지 않아 삼성 갤럭시 S·A·Z·M 시리즈와 갤럭시 탭에 같은 APK를 사용하는 것이 올바릅니다. Android가 화면 밀도와 시스템 호환 처리를 자동으로 적용합니다. Google Play에 AAB를 배포하면 Google Play가 기기별 최적화 설치 묶음을 자동으로 만듭니다. 이 페이지는 모델별 파일을 임의로 나누지 않고, 기기가 지원 범위인지 먼저 확인해 잘못된 파일 선택을 막습니다.
+    </section>
+
     <section class="details" aria-labelledby="widget-title">
       <h2 id="widget-title">위젯 추가 방법</h2>
       <ol>
-        <li>위의 설치 파일을 내려받고 Android 설치 확인 화면에서 설치해요.</li>
-        <li>돌이사이트 앱을 한 번 실행해요. 위젯 추가 요청이 표시되면 확인해요.</li>
+        <li>공식 서명 Android 설치 파일을 내려받고 Android의 시스템 설치 안내를 확인해요.</li>
+        <li>돌이사이트 앱을 한 번 실행하고 위젯 추가 요청이 표시되면 확인해요.</li>
         <li>나중에 추가하려면 삼성 홈 화면 빈 곳을 길게 누르고 <b>위젯</b>을 선택해요.</li>
         <li>앱 목록에서 <b>돌이사이트</b>를 찾아 로키 캘린더 또는 돌이신문을 눌러 추가해요.</li>
       </ol>
     </section>
+
     <section class="security-note" aria-label="보안 및 보호자 설정 안내">이 APK는 Google Play 외부에서 직접 배포되므로, Play Protect가 처음 보는 앱의 검사를 요청할 수 있어요. 검사 요청이 표시되면 보호 기능을 켠 상태로 검사를 진행해 주세요. Play Protect가 명시적으로 유해 앱이라고 경고하면 설치를 중단하고 확인해야 해요. Family Link가 설치를 제한하면 보호자에게 앱과 검증 기록을 보여 주고 승인을 요청해 주세요. 이 앱은 보호자 통제나 보안 검사를 우회하지 않습니다. <a href="https://developers.google.com/android/play-protect/warning-dev-guidance" target="_blank" rel="noopener" style="color:#d7e9ff">Google Play Protect 개발자 안내</a></section>
-    <small>위젯은 별도 앱이 아니라 이 APK에 포함된 Android 위젯 기능이에요. 서명 검증과 체크섬은 배포 파일이 빌드된 파일과 같은지 확인하는 자료이며, 악성코드 검사를 대신하지 않습니다. Android의 시스템 설치 확인은 직접 승인해야 하며, 보안 기능을 끄도록 안내하지 않습니다.</small>
+    <small>현재 APK의 최소 요구사항은 Android 6.0(API 23)입니다. 브라우저에서 One UI 버전 또는 일부 모델명이 가려지면 해당 항목은 추정하지 않고 확인 불가로 표시합니다. APK 서명·체크섬은 파일 무결성 자료이며 악성코드 검사를 대신하지 않습니다. Android의 시스템 설치 확인은 직접 승인해야 하며, 보안 기능을 끄도록 안내하지 않습니다.</small>
     <a class="back" href="./">돌이사이트 메인으로 돌아가기</a>
   </main>
-<script src="js/dori-global-profile.js?v=20261231-global-profile-1" defer></script>
+  <script src="js/android-device-diagnostics.js?v=20270102-device-check-1" defer></script>
+  <script src="js/dori-global-profile.js?v=20261231-global-profile-1" defer></script>
 </body>
 </html>

@@ -3,12 +3,14 @@
 ## 앱 고정 정보
 
 - Android application ID: `com.rockey.doldolsite`
-- 현재 버전: `1.1.0` (versionCode `3`)
+- 현재 버전: `1.2.1` (versionCode `5`)
 - target SDK: `36` (Android 16)
-- 업로드 파일: GitHub Release의 `doldolsite-android.aab`
+- 업로드 파일: 최신 Android GitHub Release의 `doldolsite-android.aab`
 - 앱 서명: 저장소의 기존 암호화 업로드 키를 유지합니다. 키를 새로 만들거나 교체하지 않습니다.
 
 ## 설치 버튼 동작
+
+Android 설치 안내 페이지는 브라우저가 제공하는 기기 모델과 OS 버전을 자동 분석합니다. 현재 직접 배포는 Android 6.0(API 23) 이상용 공통 APK를 사용하며, Play Console에 AAB를 게시하면 Google Play가 기기별 최적화 APK 묶음을 구성합니다.
 
 사이트의 Android 설치 버튼은 다음 순서로 동작합니다.
 
