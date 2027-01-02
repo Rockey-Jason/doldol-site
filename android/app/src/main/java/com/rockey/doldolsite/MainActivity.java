@@ -238,7 +238,7 @@ public class MainActivity extends Activity {
 
     private void installSecureWidgetBridge(WebView target) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            // Do not fall back to addJavascriptInterface: it exposes native methods to every iframe.
+            // Do not fall back to a legacy global native JavaScript interface; it exposes methods to every iframe.
             Toast.makeText(
                     this,
                     "이 기기의 Android System WebView가 안전한 위젯 연결 기능을 지원하지 않아요. WebView 업데이트가 필요해요.",
