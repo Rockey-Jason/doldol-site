@@ -17,6 +17,11 @@
     if (!match) return null;
     const major = Number(match[1]);
     const minor = Number(match[2] || 0);
+    if (major === 1) return 1;
+    if (major === 2) return minor >= 3 ? 9 : 5;
+    if (major === 3) return minor >= 2 ? 13 : minor === 1 ? 12 : 11;
+    if (major === 4) return minor >= 4 ? 19 : minor === 3 ? 18 : minor === 2 ? 17 : minor === 1 ? 16 : 15;
+    if (major === 5) return minor >= 1 ? 22 : 21;
     if (major === 6) return 23;
     if (major === 7) return minor >= 1 ? 25 : 24;
     if (major === 8) return minor >= 1 ? 27 : 26;
