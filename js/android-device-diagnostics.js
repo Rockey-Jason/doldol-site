@@ -1,14 +1,6 @@
 (function (root) {
   "use strict";
 
-  const RELEASES_API = "https://api.github.com/repos/Rockey-Jason/doldol-site/releases/latest";
-  const RELEASE_BASE = "https://github.com/Rockey-Jason/doldol-site/releases/latest/download/";
-  const RELEASE_FILES = {
-    apk: "doldolsite-android.apk",
-    verification: "doldolsite-android-verification.txt",
-    checksums: "doldolsite-android-checksums.txt"
-  };
-
   let lastProfile = null;
 
   function androidApiLevel(version) {
@@ -95,48 +87,38 @@
 
   function setCompatibilityState(profile) {
     const status = byId("device-status");
-    const download = byId("apk-download");
     const summary = byId("device-summary");
-    if (!status || !download || !summary) return;
+    if (!status || !summary) return;
 
     status.classList.remove("good", "warning", "bad");
     if (profile.compatibility === "not-android") {
       status.classList.add("warning");
-      status.textContent = "Android 휴대폰에서 설치 페이지를 열어 주세요.";
-      summary.textContent = "현재 브라우저에서 Android 기기로 확인되지 않았어요. 삼성 갤럭시의 Chrome 또는 Samsung Internet에서 이 페이지를 다시 열어 주세요.";
-      download.hidden = true;
+      status.textContent = "Android 휴대폰에서 호환 정보를 확인할 수 있어요.";
+      summary.textContent = "현재 브라우저는 Android 기기로 확인되지 않았어요. 기기 분석은 설치나 보안 승인을 의미하지 않습니다.";
       return;
     }
 
-    download.hidden = false;
     if (profile.compatibility === "unsupported") {
       status.classList.add("bad");
-      status.textContent = "이 기기의 Android 버전은 지원 범위보다 낮아요.";
-      summary.textContent = "현재 확인된 Android 버전은 " + profile.androidVersion + "입니다. 이 앱의 최소 요구사항은 Android 6.0(API 23)이므로 이 기기에는 설치할 수 없어요.";
-      download.removeAttribute("href");
-      download.setAttribute("aria-disabled", "true");
-      download.classList.add("disabled");
-      download.textContent = "지원되지 않는 Android 버전";
+      status.textContent = "이 기기의 Android 버전은 앱 최소 요구사항보다 낮아요.";
+      summary.textContent = "현재 확인된 Android 버전은 " + profile.androidVersion +
+        "입니다. 앱의 최소 요구사항은 Android 6.0(API 23)이므로 이 기기에서는 실행할 수 없습니다.";
       return;
     }
-
-    download.href = RELEASE_BASE + RELEASE_FILES.apk;
-    download.removeAttribute("aria-disabled");
-    download.classList.remove("disabled");
-    download.textContent = "내 휴대폰에 맞는 공식 Android 앱 다운로드";
 
     if (profile.compatibility === "unknown-version") {
       status.classList.add("warning");
-      status.textContent = "기기 종류는 확인했지만 Android 버전은 숨겨져 있어요.";
-      summary.textContent = "기기 정보가 제한되어 Android 버전을 읽지 못했어요. 설정에서 Android 6.0 이상인지 확인한 뒤 공통 APK를 설치해 주세요.";
-    } else {
-      status.classList.add("good");
-      status.textContent = profile.isSamsung
-        ? "삼성 갤럭시 호환 확인 · 공통 APK 선택 완료"
-        : "Android 호환 범위 확인 · 공통 APK 선택 완료";
-      summary.textContent = "이 기기는 Android " + profile.androidVersion +
-        " (API " + profile.sdkInt + ")으로 확인됐어요. 이 앱은 CPU별 네이티브 라이브러리가 없는 공통 APK이므로, 이 모델에 별도 APK를 잘못 선택할 위험 없이 같은 정식 파일을 사용합니다.";
+      status.textContent = "기기 종류는 확인했지만 Android 버전은 확인할 수 없어요.";
+      summary.textContent = "브라우저가 Android 버전을 공개하지 않았어요. 임의로 호환된다고 판단하지 않습니다.";
+      return;
     }
+
+    status.classList.add("warning");
+    status.textContent = profile.isSamsung
+      ? "삼성 갤럭시 기기 정보 확인 완료 · 공식 스토어 배포 대기"
+      : "Android 기기 정보 확인 완료 · 공식 스토어 배포 대기";
+    summary.textContent = "Android " + profile.androidVersion + " (API " + profile.sdkInt +
+      ") 기기로 확인됐어요. 기기 호환성 확인은 Google Play Protect 검사나 설치 승인이 아닙니다. 공식 스토어 게시가 완료되기 전까지 APK 직접 설치는 제공하지 않아요.";
   }
 
   async function readHigherEntropyDeviceInfo() {
@@ -158,32 +140,6 @@
       }
     }
     return combined;
-  }
-
-  function updateReleaseLinks(release) {
-    if (!release || !/^android-v\d+\.\d+\.\d+$/.test(String(release.tag_name || ""))) return false;
-    const expectedPrefix = "https://github.com/Rockey-Jason/doldol-site/releases/download/" +
-      release.tag_name + "/";
-    const assets = Array.isArray(release.assets) ? release.assets : [];
-    const apkAsset = assets.find((item) => item && item.name === RELEASE_FILES.apk &&
-      item.browser_download_url === expectedPrefix + RELEASE_FILES.apk);
-    if (!apkAsset) return false;
-    const names = [
-      ["apk-download", RELEASE_FILES.apk],
-      ["verification-link", RELEASE_FILES.verification],
-      ["checksums-link", RELEASE_FILES.checksums]
-    ];
-    for (const [id, filename] of names) {
-      const asset = assets.find((item) => item && item.name === filename);
-      const expectedUrl = expectedPrefix + filename;
-      const element = byId(id);
-      if (element && !(id === "apk-download" && element.getAttribute("aria-disabled") === "true") &&
-          asset && asset.browser_download_url === expectedUrl) {
-        element.href = expectedUrl;
-      }
-    }
-    put("release-label", "공식 서명 APK · 최신 정식 릴리스 " + release.tag_name.replace("android-v", "v"));
-    return true;
   }
 
   async function initializePage() {
@@ -208,15 +164,7 @@
     put("device-oneui", "브라우저에서 버전 확인 불가");
     setCompatibilityState(profile);
 
-    // GitHub's stable latest/download route remains usable if its metadata API is rate-limited.
-    try {
-      const response = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
-      if (!response.ok) throw new Error("Release metadata unavailable");
-      const release = await response.json();
-      if (!updateReleaseLinks(release)) throw new Error("Latest release is not a Doldol Android release");
-    } catch (_) {
-      put("release-label", "공식 서명 APK · 최신 정식 릴리스 주소 사용");
-    }
+    put("release-label", "공식 스토어 등록 전 · APK 직접 설치 중단");
 
     lastProfile = profile;
   }
