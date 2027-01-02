@@ -541,22 +541,21 @@ export function validateFluidOwnershipSnapshot(snapshot, tolerance = 1e-8) {
   let entryCount = 0;
   for (const row of snapshot.entries) {
     entryCount++;
-    if (!row || !row.location || !row.ownerID || !row.locationID || !row.fluidID) {
+    if (!row || !row.location || !row.ownerID || !row.locationID) {
       errors.push("invalid-fluid-ownership-entry");
       continue;
     }
-    const key = row.location + "|" + row.ownerID + "|" + row.locationID + "|" + row.fluidID;
+    const key = row.location + "|" + row.ownerID + "|" + row.locationID + "|" + String(row.fluidID || "");
     if (seen.has(key)) errors.push("duplicate-fluid-owner:" + key);
     seen.add(key);
-    if (!Number.isFinite(row.volumeL) || row.volumeL < 0) {
-      errors.push("invalid-fluid-volume:" + key);
-      continue;
-    }
+    const validVolume = Number.isFinite(row.volumeL) && row.volumeL >= 0;
+    if (!validVolume) errors.push("invalid-fluid-volume:" + key);
+    if (!row.fluidID && validVolume && row.volumeL > tolerance) errors.push("missing-fluid-type:" + key);
     if (row.capacityL !== null && row.capacityL !== undefined) {
       if (!Number.isFinite(row.capacityL) || row.capacityL < 0) errors.push("invalid-fluid-capacity:" + key);
-      else if (row.volumeL > row.capacityL + tolerance) errors.push("fluid-capacity-exceeded:" + key);
+      else if (validVolume && row.volumeL > row.capacityL + tolerance) errors.push("fluid-capacity-exceeded:" + key);
     }
-    calculated[row.fluidID] = (calculated[row.fluidID] || 0) + row.volumeL;
+    if (row.fluidID && validVolume) calculated[row.fluidID] = (calculated[row.fluidID] || 0) + row.volumeL;
   }
   if (entryCount !== snapshot.entryCount) errors.push("fluid-owner-entry-count-mismatch");
   const reported = snapshot.litersByFluid && typeof snapshot.litersByFluid === "object" ? snapshot.litersByFluid : {};
