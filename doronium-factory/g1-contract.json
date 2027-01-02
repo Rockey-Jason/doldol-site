@@ -463,7 +463,7 @@
     },
     {
       "id": "G2",
-      "status": "not-started",
+      "status": "in-progress",
       "includesLegacyGates": [
         "G2",
         "G3",
@@ -475,7 +475,6 @@
       "testedCommit": null,
       "workflowRunId": null,
       "blockers": [
-        "G2 must not begin production integration until new G1 is merged and deployed.",
         "All 18 live tick stages require explicit execution or tested delegation contracts.",
         "Whole-game replay must use actual game commands and saved RNG state.",
         "Every live item must have exactly one authoritative owner with cross-domain conservation and rollback proof.",
@@ -486,7 +485,9 @@
         "commit": "9ce82b07b871a38782de32032402e8b099f97137",
         "status": "unmerged and not part of new G1",
         "disposition": "Preserved on its own branch for audit and selective integration during new G2; no incomplete G2 implementation is merged by the G1 release."
-      }
+      },
+      "currentBranch": "codex/doronium-3g-g2-complete-runtime-20270102",
+      "startedFromCommit": "72e62f36d9ab83aefcb24be16224d147e14ccc59"
     },
     {
       "id": "G3",
@@ -658,5 +659,5 @@
     }
   ],
   "gatePlanNote": "The former G0–G11 definitions and execution history are archived without deletion. New G1/G2/G3 absorb them in contiguous groups. All original requirement areas remain active. The previous G2 prototype remains on a separate unmerged branch and is not included in the G1 release.",
-  "currentExecutionBranch": "codex/doronium-3g-g1-clean-20270102"
+  "currentExecutionBranch": "codex/doronium-3g-g2-complete-runtime-20270102"
 }
