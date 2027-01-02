@@ -74,7 +74,7 @@ assert.ok(!installer.includes('href="doldolsite://install-widgets"'));
 assert.ok(installer.includes('id="apk-download"'));
 assert.ok(installer.includes("공식 스토어 배포 준비 중"));
 assert.ok(installer.includes("보안 설정을 바꿔 설치해야 하는 외부 APK를 제공하지 않아요."));
-assert.ok(installer.includes("Chrome에서 웹사이트를 앱처럼 설치하는 PWA와 Android 위젯은 서로 달라요."));
+assert.ok(installer.includes("웹사이트를 홈 화면에 추가하는 PWA와 Android 위젯은 서로 달라요."));
 assert.ok(appGradle.includes("versionCode 7"));
 assert.ok(appGradle.includes("versionName '1.2.3'"));
 assert.ok(worker.includes("WidgetDataRepository.load"));
