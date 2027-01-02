@@ -1,7 +1,7 @@
-# G1 — Requirements Traceability, Architecture Decisions & Save Safety
+# G1 — Audit, Product Contract, Architecture & Save Safety
 
-- Gate: G1 of the 12-gate G0–G11 delivery sequence
-- Prepared against branch: `codex/doronium-ultimate-infinite-industry-20270101`
+- Gate: new G1 of the consolidated 3G delivery sequence (absorbs former G0–G1)
+- Prepared against branch: `codex/doronium-3g-g1-core-completion-20270102`
 - Baseline at G1 start: `cd46bc1f5115624bdcc21f46e1d3341e86fc6223`
 - Main baseline remains: `faeedaa41d8095f04890125a9109cd0d723ccad9`
 - Contract: `g1-contract.json`
@@ -18,7 +18,7 @@ G1 establishes the following source hierarchy:
 4. User-facing feature descriptions in `README.md`.
 5. Historical phase/release reports and older specifications, only as historical evidence where they do not conflict with the active direction.
 
-The original `도로늄 공장을 만드는 법.md` v4.5.0 source is not present in the repository tree. Therefore exact line-by-line compliance with that absent document is not claimed. The active `MASTER_PLAN.md` (2026-12-23) supersedes the former survival-first direction. The older five-phase report is historical release history; G0–G11 is the current cross-cutting quality and delivery gate sequence, not a claim that the old Phase 5 report was rewritten.
+The original `도로늄 공장을 만드는 법.md` v4.5.0 source is not present in the repository tree. Therefore exact line-by-line compliance with that absent document is not claimed. The active `MASTER_PLAN.md` (2026-12-23) supersedes the former survival-first direction. The older five-phase report is historical release history. The former G0–G11 sequence is preserved verbatim in `g1-contract.json` as `legacyGateSequence` and consolidated into three comprehensive delivery gates; see `Docs/THREE_GATE_MASTER_PLAN.md`.
 
 When sources disagree, preserve live behavior and data, record a blocked decision, and do not guess.
 
@@ -48,7 +48,7 @@ A `partial` status means that code exists but the entire end-to-end acceptance c
 
 The 12 requirement areas cover product/runtime identity; industrial estate/world; player/cargo physics; production; item identity/ownership; conveyor/logistics; power/fluids; packaging/sales/shipping; campaign/research/skills; visuals/UI/accessibility/audio; performance/reliability; and security/cloud/CI/release.
 
-Each future G gate has measurable exit criteria in the same JSON contract. A gate cannot be skipped or closed on the basis of an untested implementation.
+The three new gates each have measurable exit criteria in the same JSON contract. Their mapping covers every former G0–G11 gate exactly once; a gate cannot be skipped or closed on the basis of an untested implementation.
 
 ## 4. Persistent data safety contract
 
@@ -107,7 +107,7 @@ The current campaign/quest wording in older product-decision and historical docu
 
 `g1-contract.test.mjs` verifies:
 
-- exactly 12 ordered gates (G0–G11), each with measurable exit criteria;
+- exactly three ordered gates (G1–G3), each with measurable exit criteria, plus a verbatim archive of all twelve former gates (G0–G11) and a one-to-one mapping;
 - 12 unique requirement IDs, valid statuses, non-empty source/implementation/test links, and existence of every referenced file;
 - eight accepted architecture decisions with rationale and consequences;
 - save schema, runtime schema, slots, backup count, legacy slot-1 behavior, storage keys/table, and write-order safety against the actual implementation/docs;
@@ -117,12 +117,13 @@ The test is added to the canonical Doronium Factory validation workflow. Existin
 
 ## 7. G1 exit criteria and exclusions
 
-G1 is ready to close only when:
+New G1 (former G0–G1) is ready to close only when:
 - the contract JSON parses and all 12 traceability areas resolve to existing source/test files;
 - the architecture and product boundaries are explicit;
 - the save contract matches source and compatibility documentation;
 - G1 tests pass on the exact branch commit;
-- the complete canonical validation and browser regression workflow passes on that same commit.
+- the complete canonical validation and browser regression workflow passes on that same commit;
+- the reviewed change is merged through the approved process, the production Pages deployment succeeds, and the live route is smoke-checked. This planning/compatibility gate must not change game runtime behavior or player data.
 
 G1 does **not** claim that all 12 feature areas are complete, that actual player saves were inspected, that physical devices were tested, or that production was deployed. Those belong to later gates and manual acceptance.
 
@@ -142,3 +143,16 @@ G1 adds a machine-readable design contract, a test, and documentation/workflow r
 - The exact evidence-recording commit passed both workflow jobs; G1 is closed.
 
 This closes G1's requirements/architecture/save-safety foundation. It does not close G2–G11, certify physical-device/low-end hardware performance, or claim production deployment. All feature-area statuses remain partial where end-to-end acceptance is still outstanding.
+
+
+## 10. Three-gate consolidation
+
+The delivery model is now **G1 / G2 / G3**, not twelve sequential gates:
+
+- **New G1** absorbs former G0–G1: repository audit, complete requirements ledger, architecture decisions, save compatibility and release-safe planning.
+- **New G2** absorbs former G2–G7: simulation/determinism/item custody, player and Rapier cargo, production, logistics/storage, power/fluids, physical sales and shipping.
+- **New G3** absorbs former G8–G11: campaign/research/skills, visuals/UI/accessibility/audio, full QA/security/performance and production release/deployment.
+
+All former gate names and exit criteria remain archived in the machine-readable contract. The new G1 consolidation is separately subject to exact-commit CI/browser evidence and a production Pages deployment; the prior G1 validation record is historical evidence, not a substitute for validating this new contract revision.
+
+The three-gate master plan is `Docs/THREE_GATE_MASTER_PLAN.md`. No live save, account data, schema, storage key, Supabase row or game runtime is modified by the consolidation itself.
