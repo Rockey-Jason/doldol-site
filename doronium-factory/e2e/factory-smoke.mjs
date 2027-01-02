@@ -184,6 +184,12 @@ try {
   assert.deepEqual(tickCoverage.filter(row => row.status === "delegated").map(row => row.stage),
     ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR"]);
   const replay = await desktop.evaluate(() => window.__doroniumFactoryTest.wholeGameReplayTest());
+  console.log("DORONIUM_WHOLE_GAME_REPLAY_DIAGNOSTICS", JSON.stringify({
+    deterministic: replay.deterministic, mismatchIndex: replay.mismatchIndex,
+    firstHash: replay.first?.finalHash, secondHash: replay.second?.finalHash,
+    first: replay.first && {ticks:replay.first.ticks,produced:replay.first.produced,rngIndex:replay.first.rngIndex,failureCount:replay.first.failureCount,ownershipValid:replay.first.ownershipValid,cargoValid:replay.first.cargoValid},
+    second: replay.second && {ticks:replay.second.ticks,produced:replay.second.produced,rngIndex:replay.second.rngIndex,failureCount:replay.second.failureCount,ownershipValid:replay.second.ownershipValid,cargoValid:replay.second.cargoValid}
+  }));
   assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically");
   assert.equal(replay.first.ticks, 600);
   assert.ok(replay.first.produced > 0, "The real solar-powered wire mill must produce during replay");
