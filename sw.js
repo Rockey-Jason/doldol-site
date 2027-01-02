@@ -7,6 +7,8 @@ const APP_SHELL = [
   scopedUrl("web-widgets.html"),
   scopedUrl("rockey-calendar.html"),
   scopedUrl("readingrockeynews.html"),
+  scopedUrl("rockey-calendar.html?embed=web-widget"),
+  scopedUrl("rockeynews.html?embed=web-widget"),
   scopedUrl("gamepage.html"),
   scopedUrl("doronium-factory/index.html"),
   scopedUrl("doronium-factory/cover.svg"),
