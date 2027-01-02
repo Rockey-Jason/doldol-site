@@ -1617,217 +1617,153 @@
     });
 
     /* =========================
-       로그인
+       로그인 연결 및 계정 인증
     ========================= */
 
-    window.로그인 =
-      async () => {
+    async function lookupEmailForLogin(loginId) {
+      const maxAttempts = 2;
 
-        const loginId =
-          document
-            .getElementById("id")
-            .value
-            .trim()
-            .toLowerCase();
-
-
-        const password =
-          document
-            .getElementById("password")
-            .value;
-
-
-        const loginButton =
-          document.getElementById(
-            "로그인버튼"
-          );
-
-
-        const buttonText =
-          loginButton.querySelector(
-            ".button-text"
-          );
-
-
-        if (!loginId || !password) {
-
-          alert(
-            "아이디와 비밀번호를 입력하세요."
-          );
-
-          return;
-
-        }
-
-
-        /* 로그인 버튼 상태 */
-
-        loginButton.disabled = true;
-
-        loginButton.classList.add(
-          "loading"
-        );
-
-        buttonText.textContent =
-          "로그인 중...";
-
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+        let response;
 
         try {
-
-          /*
-            아이디를 서버에 전달.
-
-            super-worker가
-            login_id → 실제 이메일을 찾고
-            Supabase Auth 인증을 처리해야 함.
-          */
-
-          // Keep the HTTP response visible instead of collapsing it into a generic SDK fetch error.
-          const lookupController = new AbortController();
-          const lookupTimeout = window.setTimeout(() => lookupController.abort(), 15000);
-          let lookupResponse;
-          try {
-            lookupResponse = await fetch(
-              SUPABASE_URL + "/functions/v1/super-worker",
-              {
-                method: "POST",
-                mode: "cors",
-                credentials: "omit",
-                cache: "no-store",
-                headers: {
-                  "Content-Type": "application/json",
-                  "apikey": LEGACY_SUPABASE_ANON_KEY,
-                  "Authorization": "Bearer " + LEGACY_SUPABASE_ANON_KEY
-                },
-                body: JSON.stringify({ loginId }),
-                signal: lookupController.signal
-              }
-            );
-          } finally {
-            window.clearTimeout(lookupTimeout);
-          }
-
-          const lookupPayload = await lookupResponse.json().catch(() => null);
-          const data = lookupPayload;
-          if (!lookupResponse.ok) {
-            console.warn("[Dori Login] Account lookup rejected:", {
-              status: lookupResponse.status,
-              message: lookupPayload?.message || "No response message"
-            });
-            alert(
-              lookupPayload?.message ||
-              "로그인 서버가 요청을 처리하지 못했습니다. (HTTP " + lookupResponse.status + ")"
-            );
-            return;
-          }
-
-
-          if (!data || !data.success) {
-
-            alert(
-              data?.message ||
-              "아이디 또는 비밀번호가 올바르지 않습니다."
-            );
-
-            return;
-
-          }
-
-
-          /*
-            super-worker가
-            로그인에 필요한 이메일을 반환한다면
-            해당 이메일로 Supabase Auth 세션을 생성한다.
-          */
-
-          if (!data.email) {
-
-            console.error(
-              "로그인 이메일이 반환되지 않았습니다.",
-              data
-            );
-
-            alert(
-              "로그인 처리 중 문제가 발생했습니다.\n" +
-              "관리자에게 문의해주세요."
-            );
-
-            return;
-
-          }
-
-
-          const {
-            error: loginError
-          } =
-            await supabase.auth.signInWithPassword(
-              {
-                email: data.email,
-                password
-              }
-            );
-
-
-          if (loginError) {
-
-            console.error(
-              "Supabase Auth login error:",
-              loginError
-            );
-
-            alert(
-              "로그인에 실패했습니다.\n\n" +
-              loginError.message
-            );
-
-            return;
-
-          }
-
-
-          /* 로그인 성공 */
-
-          buttonText.textContent =
-            "로그인 완료 ✓";
-
-
-          alert(
-            "로그인 성공!"
+          response = await fetch(
+            SUPABASE_URL + "/functions/v1/super-worker",
+            {
+              method: "POST",
+              mode: "cors",
+              credentials: "omit",
+              cache: "no-store",
+              headers: {
+                "Content-Type": "application/json",
+                "apikey": LEGACY_SUPABASE_ANON_KEY,
+                "Authorization": "Bearer " + LEGACY_SUPABASE_ANON_KEY
+              },
+              body: JSON.stringify({ loginId }),
+              signal: controller.signal
+            }
           );
+        } catch (error) {
+          const retryable =
+            error?.name === "TypeError" || error?.name === "AbortError";
 
+          if (retryable && attempt + 1 < maxAttempts) {
+            await new Promise(resolve => window.setTimeout(resolve, 650));
+            continue;
+          }
 
-          location.href =
-            "index.html";
+          if (error?.name === "AbortError") {
+            const timeoutError = new Error("로그인 서버 응답 시간이 초과되었습니다.");
+            timeoutError.name = "LoginLookupTimeoutError";
+            throw timeoutError;
+          }
 
-
-        } catch (err) {
-
-          console.error(
-            "Login error:",
-            err
-          );
-
-
-          alert(
-            "로그인 중 오류가 발생했습니다.\n\n" +
-            (err?.message || err)
-          );
-
-
+          throw error;
         } finally {
-
-          loginButton.disabled = false;
-
-          loginButton.classList.remove(
-            "loading"
-          );
-
-          buttonText.textContent =
-            "로그인하기 →";
-
+          window.clearTimeout(timeoutId);
         }
 
-      };
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          const lookupError = new Error(
+            data?.message ||
+            "로그인 서버가 요청을 처리하지 못했습니다. (HTTP " + response.status + ")"
+          );
+          lookupError.name = "LoginLookupHttpError";
+          lookupError.status = response.status;
+          throw lookupError;
+        }
+
+        if (!data?.success || typeof data.email !== "string" || !data.email) {
+          const lookupError = new Error(
+            data?.message || "아이디 또는 비밀번호를 확인해 주세요."
+          );
+          lookupError.name = "LoginLookupError";
+          throw lookupError;
+        }
+
+        return data.email;
+      }
+
+      throw new Error("로그인 서버에 연결하지 못했습니다.");
+    }
+
+    window.로그인 = async () => {
+      const loginId = document.getElementById("id").value.trim().toLowerCase();
+      const password = document.getElementById("password").value;
+      const loginButton = document.getElementById("로그인버튼");
+      const buttonText = loginButton.querySelector(".button-text");
+
+      if (!loginId || !password) {
+        alert("아이디와 비밀번호를 입력하세요.");
+        return;
+      }
+
+      loginButton.disabled = true;
+      loginButton.classList.add("loading");
+      buttonText.textContent = "로그인 중...";
+
+      let loginStage = loginId.includes("@") ? "비밀번호 인증" : "아이디 확인";
+
+      try {
+        // Email login can go straight to Supabase Auth; username login uses
+        // the private server-side ID-to-email lookup first.
+        const email = loginId.includes("@")
+          ? loginId
+          : await lookupEmailForLogin(loginId);
+
+        loginStage = "비밀번호 인증";
+        const { error: loginError } = await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (loginError) throw loginError;
+
+        buttonText.textContent = "로그인 완료 ✓";
+        alert("로그인 성공!");
+        location.href = "index.html";
+      } catch (error) {
+        const rawMessage = String(error?.message || error || "");
+        const isNetworkError =
+          error?.name === "TypeError" ||
+          error?.name === "AbortError" ||
+          error?.name === "LoginLookupTimeoutError" ||
+          /failed to fetch|networkerror|load failed/i.test(rawMessage);
+
+        // Do not write login IDs, email addresses, passwords or tokens to logs.
+        console.error("[Dori Login] Request failed:", {
+          stage: loginStage,
+          name: error?.name || "Error",
+          code: error?.code || null,
+          status: error?.status || null
+        });
+
+        let userMessage;
+        if (isNetworkError && loginStage === "아이디 확인") {
+          userMessage =
+            "아이디 조회 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요. 급한 경우에는 가입 이메일 주소로 로그인할 수 있습니다.";
+        } else if (isNetworkError) {
+          userMessage =
+            "인증 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+        } else if (/invalid login credentials/i.test(rawMessage)) {
+          userMessage = "아이디 또는 비밀번호가 올바르지 않습니다.";
+        } else if (/email not confirmed/i.test(rawMessage)) {
+          userMessage = "가입 이메일 인증을 완료한 뒤 다시 로그인해 주세요.";
+        } else {
+          userMessage = rawMessage || "로그인 처리 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+        }
+
+        alert("로그인 중 오류가 발생했습니다.\n\n" + userMessage);
+      } finally {
+        loginButton.disabled = false;
+        loginButton.classList.remove("loading");
+        buttonText.textContent = "로그인하기 →";
+      }
+    };
 
   </script>  <script type="module" src="js/achievements.js?v=20261023-shared-client-2"></script>
 <script src="js/doldol-theme.js?v=20261231-global-profile-1"></script>

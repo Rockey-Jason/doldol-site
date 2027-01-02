@@ -13,8 +13,14 @@ const authMigration = await readFile(
   "utf8",
 );
 
-const lookupStart = loginHtml.indexOf('fetch(\n              SUPABASE_URL + "/functions/v1/super-worker"');
-assert.notEqual(lookupStart, -1, "Login page must call the super-worker endpoint directly.");
+const lookupStart = loginHtml.indexOf('SUPABASE_URL + "/functions/v1/super-worker"');
+assert.notEqual(lookupStart, -1, "Username login must call the super-worker endpoint.");
+assert.ok(loginHtml.includes("async function lookupEmailForLogin(loginId)"), "Username lookup must use the bounded network retry helper.");
+assert.match(loginHtml, /attempt < maxAttempts/, "Username lookup must have a bounded retry count.");
+assert.ok(loginHtml.includes('const email = loginId.includes("@")'), "Email login must bypass the username lookup endpoint.");
+assert.match(loginHtml, /LoginLookupTimeoutError/, "Lookup timeout must be distinguishable from credential errors.");
+assert.match(loginHtml, /아이디 조회 서버에 연결하지 못했습니다/, "Lookup network errors must explain the failed stage.");
+assert.match(loginHtml, /인증 서버에 연결하지 못했습니다/, "Auth network errors must explain the failed stage.");
 assert.ok(loginHtml.includes("LEGACY_SUPABASE_ANON_KEY"), "Lookup request must use the project public JWT key.");
 assert.match(loginHtml, /"apikey": LEGACY_SUPABASE_ANON_KEY/);
 assert.match(loginHtml, /"Authorization": "Bearer " \+ LEGACY_SUPABASE_ANON_KEY/);
