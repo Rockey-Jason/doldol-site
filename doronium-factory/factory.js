@@ -2546,9 +2546,9 @@ function tickBuilding(b,dt,power,failureCandidates=[],pendingCompletions=[]){con
  if(d.kind==="power"||d.kind==="powerStorage"||d.kind==="utility"||b.type==="solar"||b.type==="wind"||b.type==="cooling"||b.type==="storage"||b.type==="warehouse"||b.type==="market"||isBeltType(b.type)||b.type==="relay"||b.type==="core"||b.type==="lab")return;
  const ratio=localRatio;
  if(b.output){b.status="PAUSED_OUTPUT";return}
- if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){const id=d.resource;queueOutputCompletion(pendingCompletions,b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-1)});}return}
- if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){queueOutputCompletion(pendingCompletions,b,"water",3,{quality:100,purity:100,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-3)});}return}
- if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){queueOutputCompletion(pendingCompletions,b,"crudeOil",1,{quality:90,purity:88,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-1)});}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){queueOutputCompletion(pendingCompletions,b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false},null,()=>{b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")});}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){
+ if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount-pendingSourceQuantity(pendingCompletions,node)<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){const id=d.resource;queueOutputCompletion(pendingCompletions,b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-1)},node,1);}return}
+ if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);const available=Math.max(0,node?.amount-pendingSourceQuantity(pendingCompletions,node));if(!node||available<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){const quantity=Math.min(3,Math.floor(available));queueOutputCompletion(pendingCompletions,b,"water",quantity,{quality:100,purity:100,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-quantity)},node,quantity);}return}
+ if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount-pendingSourceQuantity(pendingCompletions,node)<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){queueOutputCompletion(pendingCompletions,b,"crudeOil",1,{quality:90,purity:88,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-1)},node,1);}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount-pendingSourceQuantity(pendingCompletions,node)>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){queueOutputCompletion(pendingCompletions,b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false},null,()=>{b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")},deposit,1);}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){
   if(ratio<.8){b.status="PAUSED_POWER";return}
   const target=findNearbyDoriNode(b.x,b.y),tree=target?.node;
   if(!tree){b.status="NO_INPUT";return}
@@ -2556,7 +2556,8 @@ function tickBuilding(b,dt,power,failureCandidates=[],pendingCompletions=[]){con
   if(!drop){b.status="GROWING";b.progress=0;return}
   if(b.output){b.status="PAUSED_OUTPUT";return}
   const harvested=drop.drop;
-  queueOutputCompletion(pendingCompletions,b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id},null,()=>{removeMeatDrop(S.nodes,harvested.id);b.progress=0;log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");markDirty()});
+  if(pendingSourceQuantity(pendingCompletions,harvested)>0){b.status="WAITING_INPUT";return}
+  queueOutputCompletion(pendingCompletions,b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id},null,()=>{removeMeatDrop(S.nodes,harvested.id);b.progress=0;log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");markDirty()},harvested,1);
   return
  }
  if(b.type==="fusion")return;
@@ -2683,11 +2684,15 @@ function advanceMachineMaintenance(b,dt){
 function repairMachine(b){
  return startMachineMaintenance(b);
 }
-function queueOutputCompletion(queue,b,itemID,quantity,meta={},qualityInputs=null,afterCommit=null){
+function pendingSourceQuantity(queue,sourceRef){
+ if(!Array.isArray(queue)||!sourceRef)return 0;
+ return queue.reduce((sum,row)=>sum+(row.sourceRef===sourceRef?Math.max(0,Number(row.sourceQuantity)||0):0),0);
+}
+function queueOutputCompletion(queue,b,itemID,quantity,meta={},qualityInputs=null,afterCommit=null,sourceRef=null,sourceQuantity=0){
  if(!Array.isArray(queue))return false;
  const qty=Math.floor(Number(quantity));
  if(!b||!itemID||!Number.isSafeInteger(qty)||qty<=0)return false;
- queue.push({machineID:String(b.uid||b.type),itemID:String(itemID),quantity:qty,meta:{...meta},qualityInputs:qualityInputs?{...qualityInputs}:null,afterCommit});
+ queue.push({machineID:String(b.uid||b.type),itemID:String(itemID),quantity:qty,meta:{...meta},qualityInputs:qualityInputs?{...qualityInputs}:null,afterCommit,sourceRef,sourceQuantity:Math.max(0,Number(sourceQuantity)||0)});
  return true;
 }
 function resolvePendingOutputQuality(queue=[]){
