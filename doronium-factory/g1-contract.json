@@ -430,9 +430,9 @@
   ],
   "g1ExitStatus": "validated",
   "g1ValidationEvidence": {
-    "testedCommit": "1dbf72687e243f28e187b6e64a90534447cfb414",
-    "workflowRunId": 53155958187,
-    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53155958187",
+    "testedCommit": "5e8a01a435536eca5b85ad0a97bed22a591fda29",
+    "workflowRunId": 53240409672,
+    "workflowRunUrl": "https://github.com/Rockey-Jason/doldol-site/actions/runs/53240409672",
     "jobs": [
       {
         "name": "validate-web-game",
@@ -445,25 +445,52 @@
         "conclusion": "success"
       }
     ],
-    "note": "The evidence-recording commit itself was revalidated on the exact head commit; both validation and browser-regression jobs succeeded."
+    "systemsTestRunId": 53240409692,
+    "systemsTestConclusion": "success",
+    "siteQualityRunId": 53240409623,
+    "siteQualityConclusion": "success",
+    "pagesDeploymentRunId": 53241966456,
+    "pagesDeploymentConclusion": "success",
+    "liveRouteSmoke": "passed",
+    "mergeCommit": "72e62f36d9ab83aefcb24be16224d147e14ccc59",
+    "note": "The exact reviewed PR candidate passed the full validation/browser regression, systems suite and site quality checks. The squash merge was deployed to GitHub Pages; the deployment job then successfully fetched and validated the public homepage, Doronium Factory route, PWA manifest and runtime module."
   },
   "gateExecution": [
     {
       "id": "G1",
-      "status": "in-progress",
+      "status": "completed",
       "includesLegacyGates": [
         "G0",
         "G1"
       ],
-      "testedCommit": null,
-      "workflowRunId": null,
-      "blockers": [
-        "Exact-commit G1 validation, clean PR review, merge, successful production Pages deployment, and live game-route smoke test are still required."
-      ]
+      "testedCommit": "5e8a01a435536eca5b85ad0a97bed22a591fda29",
+      "workflowRunId": 53240409672,
+      "blockers": [],
+      "evidence": {
+        "pullRequest": 170,
+        "pullRequestUrl": "https://github.com/Rockey-Jason/doldol-site/pull/170",
+        "mergeCommit": "72e62f36d9ab83aefcb24be16224d147e14ccc59",
+        "validationRunIds": [
+          53240409672,
+          53240379693
+        ],
+        "systemsTestRunId": 53240409692,
+        "siteQualityRunId": 53240409623,
+        "pagesDeploymentRunId": 53241966456,
+        "pagesUrl": "https://rockey-jason.github.io/doldol-site/",
+        "gameUrl": "https://rockey-jason.github.io/doldol-site/doronium-factory/",
+        "liveRouteSmoke": "passed",
+        "liveChecks": [
+          "homepage HTML",
+          "Doronium Factory HTML shell, menu and canvas",
+          "PWA manifest",
+          "published factory.js runtime module"
+        ]
+      }
     },
     {
       "id": "G2",
-      "status": "not-started",
+      "status": "in-progress",
       "includesLegacyGates": [
         "G2",
         "G3",
@@ -475,7 +502,6 @@
       "testedCommit": null,
       "workflowRunId": null,
       "blockers": [
-        "G2 must not begin production integration until new G1 is merged and deployed.",
         "All 18 live tick stages require explicit execution or tested delegation contracts.",
         "Whole-game replay must use actual game commands and saved RNG state.",
         "Every live item must have exactly one authoritative owner with cross-domain conservation and rollback proof.",
@@ -658,5 +684,5 @@
     }
   ],
   "gatePlanNote": "The former G0–G11 definitions and execution history are archived without deletion. New G1/G2/G3 absorb them in contiguous groups. All original requirement areas remain active. The previous G2 prototype remains on a separate unmerged branch and is not included in the G1 release.",
-  "currentExecutionBranch": "codex/doronium-3g-g1-clean-20270102"
+  "currentExecutionBranch": "codex/doronium-3g-g2-complete-runtime-20270102"
 }
