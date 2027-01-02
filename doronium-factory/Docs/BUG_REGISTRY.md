@@ -1,0 +1,43 @@
+# DORONIUM FACTORY — BUG REGISTRY
+
+Baseline: `faeedaa41d8095f04890125a9109cd0d723ccad9` (main, 2027-01-01)
+Working branch: `codex/doronium-3g-g1-clean-20270102`
+Status values: CONFIRMED / NEEDS REPRODUCTION / DOCUMENTED GAP / SPEC CONFLICT / EXTERNAL CI / MANUAL GATE / FIXED-TEST-PENDING / FIXED-VERIFIED.
+
+| ID | Severity | Type | Area | Finding / reproduction | Required resolution | Status |
+|---|---|---|---|---|---|---|
+| DF-TICK-001 | P1 | Documented gap | Simulation tick orchestration | The 18-stage list previously recorded missing handlers as though they ran; several production responsibilities are grouped inside `PRODUCTION_PROGRESS`. | Keep explicit stage contracts, report unhandled/failed stages, strict-preflight complete handler sets, and prove whole-game deterministic replay plus stage delegation. | DOCUMENTED GAP |\n| DF-PHYS-001 | P2 | Confirmed API edge case | Rapier cargo timing | A direct 250ms engine delta is 15× 60Hz steps, but baseline accumulator was capped at eight steps; seven steps (~116.7ms) were discarded. Current animationFrame clamps input to 80ms, so this direct reproduction is not reachable through the ordinary main-loop path. | Retain bounded backlog, preserve eight-step/frame budget, expose overload dropped-time telemetry, add regression tests. | FIXED-TEST-PENDING |
+| DF-SALES-001 | P1 | Confirmed defect | Physical sales intake | The ground-level intake helper used `Math.abs(y) <= height`, so a crate below the ground plane could be accepted when its negative Y magnitude remained within the intake height. | Require `0 <= y <= intakeHeight`; add a negative-Y regression case. | FIXED-TEST-PENDING |
+| DF-OWN-001 | P1 | Documented gap | Global item ownership | Current docs state full ownership/provenance across inventory, machines, belts, warehouses, packaging, pallets and shipments is incomplete. | Single authoritative owner ledger, atomic transfer, conservation invariant, rollback and fault-injection/property tests. | DOCUMENTED GAP |
+| DF-LOG-001 | P1 | Documented gap | Logistics | Sorter/splitter/merger, loop/deadlock, backpressure and large-network routing policies incomplete. | Deterministic graph routing and bounded queue policies; cyclic occupancy and recovery tests. | DOCUMENTED GAP |
+| DF-PWR-001 | P1 | Documented gap | Power | Full NetworkID/port topology, transmission loss and deterministic graph behavior incomplete. | Explicit network graph, port compatibility, battery and loss accounting tests. | DOCUMENTED GAP |
+| DF-FLUID-001 | P1 | Documented gap | Fluids | Pressure, temperature, contamination, leaks, branch flow and multi-fluid behavior incomplete. | Directional flow/pressure model with conservation, isolation and persistence tests. | DOCUMENTED GAP |
+| DF-DATA-001 | P0 | Spec conflict | Doronium IDs | Existing 15 IDs differ from the B9 canonical set; some historic IDs are ambiguous. | Freeze manifest, inventory all save fixtures, implement only proven versioned mappings; preserve unknown IDs. | SPEC CONFLICT |
+| DF-WORLD-001 | P0 | Spec conflict | World geometry | Current 192×160 tile world differs from a historical 2048m×2048m target; no lossless migration is verified. | Preserve current world; resolve product decision before any world-scale conversion. | SPEC CONFLICT |
+| DF-ECON-001 | P0 | Spec conflict | Power/Fusion economy | Fusion stage demand units conflict with current power economy. | Define canonical units and verify generator/output accounting before balancing. | SPEC CONFLICT |
+| DF-MACH-001 | P1 | Documented gap | Machine failure | Per-machine failure profiles, residue/scrap and repair-material recipes incomplete. | Machine-family profile registry, deterministic RNG, fault/recovery/save-resume tests. | DOCUMENTED GAP |
+| DF-SKILL-001 | P2 | Documented gap | Skills | Some purchased skill nodes do not yet apply all described live effects. | Map every node to an active subsystem and test effect plus persistence. | DOCUMENTED GAP |
+| DF-BP-001 | P1 | Documented gap | Blueprints/building | Multi-tile footprint, port compatibility and atomic cancellation/refund incomplete. | Placement transaction and idempotent refund tests. | DOCUMENTED GAP |
+| DF-CONTENT-001 | P2 | Documented gap | Campaign/content | Chapter model, Lore Archive, audio asset coverage and reward claim coverage incomplete. | Unified campaign requirements and idempotent RewardClaimID tests. | DOCUMENTED GAP |
+| DF-ART-001 | P2 | Documented gap | 3D assets | Authored GLB coverage and visual acceptance are incomplete; procedural fallback is not equivalent to a complete authored asset library. | Validate all catalogue assets, LOD budgets, fallback and real GPU review. | DOCUMENTED GAP |
+| DF-UX-001 | P2 | Documented gap | UI/accessibility | Full keyboard/screen-reader/focus/contrast/reduced-motion and mobile viewport coverage incomplete. | Automated accessibility contracts and PC/mobile screenshot plus device review. | DOCUMENTED GAP |
+| DF-PERF-001 | P1 | Manual gate | Performance | CI cannot establish low-end PC sustained FPS, GPU memory or real 60-minute memory/thermal behavior. | Benchmark starter/mid/dense factory on actual hardware; record p50/p95/p99 and RAM/GPU metrics. | MANUAL GATE |
+| DF-CLOUD-001 | P1 | Manual gate | Cloud saves | Authenticated live Supabase sync, cross-device conflict, offline/reconnect and RLS need real account testing. | Isolated test account, non-destructive fixtures, conflict and offline test matrix. | MANUAL GATE |
+| DF-ANDROID-001 | P2 | External CI | PWA install | Main push-triggered PWA QA passed, but downstream workflow_run API 35 Android Chrome install job failed. | Inspect uploaded artifact, exact assertion and device state; rerun after targeted fix. | EXTERNAL CI |
+| DF-WIDGET-001 | P2 | External CI | Android widgets | API 33 widget runtime job failed while API 35 matrix job passed. Not a Doronium Factory gameplay test. | Inspect artifact/log and isolate widget compatibility regression separately. | EXTERNAL CI |
+| DF-PR-001 | P1 | Integration risk | Open PRs | PR #166 and #149 are substantially divergent from main; duplicate/stale changes must not be merged wholesale. | Compare exact file patches and tests; cherry-pick only verified non-duplicated changes. | NEEDS REPRODUCTION |
+
+## Current first fix
+
+DF-PHYS-001 is addressed in the working branch with bounded backlog retention and dropped-time diagnostics. Its API-level regression tests passed the static/unit validation job; the full browser regression remains required. The ordinary animation loop's 80ms delta clamp means it is recorded as defensive hardening, not an observed production-frame failure.
+
+DF-SALES-001 is corrected in the working branch by rejecting negative-Y cargo at the ground-level sales intake. It remains FIXED-TEST-PENDING until the exact branch commit passes focused tests and the full browser regression.
+
+## Closure rule
+
+A bug is FIXED-VERIFIED only when the exact fix commit passes the focused regression, relevant broader regression, and required runtime evidence. A code edit, green unrelated workflow, or untested deployment is not closure evidence.
+
+
+## 3G release boundary note
+
+The clean G1 branch is based on main and does not include any unmerged G2 runtime patch. Earlier G2 prototype fixes/statuses refer only to the separate unmerged branch `codex/doronium-g2-simulation-invariants-20270102`; they are not live-main fixes and must not be marked FIXED-VERIFIED or included in the G1 deployment. New G2 must re-audit and rerun their regression tests before selective integration.
