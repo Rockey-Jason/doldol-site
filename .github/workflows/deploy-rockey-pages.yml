@@ -116,3 +116,13 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Checkout deployed source for live route smoke test
+        uses: actions/checkout@v4
+      - name: Set up Node for live route smoke test
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify deployed homepage and Doronium Factory routes
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node scripts/smoke-doronium-pages.mjs

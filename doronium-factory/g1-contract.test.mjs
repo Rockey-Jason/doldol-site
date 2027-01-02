@@ -107,3 +107,18 @@ test("unresolved product decisions remain blocked rather than guessed",()=>{
   assert.ok(contract.requirements.some(r=>r.id==="DF-REQ-002"&&r.status==="partial"));
   assert.ok(contract.requirements.some(r=>r.id==="DF-REQ-007"&&r.status==="partial"));
 });
+
+
+test("production Pages deployment verifies the public homepage and Doronium Factory routes",()=>{
+  const workflow=read(".github/workflows/deploy-rockey-pages.yml");
+  const smoke=read("scripts/smoke-doronium-pages.mjs");
+  assert.match(workflow,/Verify deployed homepage and Doronium Factory routes/);
+  assert.match(workflow,/PAGES_URL:\s*\$\{\{\s*steps\.deployment\.outputs\.page_url\s*\}\}/);
+  assert.match(workflow,/run:\s*node scripts\/smoke-doronium-pages\.mjs/);
+  assert.match(smoke,/doronium-factory/);
+  assert.match(smoke,/id="game-root"/);
+  assert.match(smoke,/id="main-menu"/);
+  assert.match(smoke,/id="world-canvas"/);
+  assert.match(smoke,/orientation/);
+  assert.match(smoke,/AbortSignal\.timeout/);
+});
