@@ -69,7 +69,9 @@
       <div class="status" id="device-status" role="status" style="margin-top:12px">기기 호환성을 분석하고 있어요.</div>
     </section>
 
-    <a class="download" id="apk-download" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk">내 휴대폰에 맞는 공식 Android 앱 다운로드</a>
+    <a class="download" id="apk-download" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk">공식 Android 앱 다운로드 (위젯 포함)</a>
+    <a class="download widget" id="widget-setup-retry" href="doldolsite://install-widgets">앱 설치 후 위젯 추가 다시 열기</a>
+    <p class="device-summary">위젯 추가 창을 닫았거나 처음 요청이 실패했다면, 앱을 설치한 휴대폰에서 위의 파란색 버튼을 눌러 다시 요청할 수 있어요. 이 버튼은 설치된 돌이사이트 Android 앱을 엽니다.</p>
     <a class="download widget" id="verification-link" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android-verification.txt" target="_blank" rel="noopener">서명·무결성 검증 기록 보기</a>
     <a class="verify-link" id="checksums-link" href="https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android-checksums.txt" target="_blank" rel="noopener">최신 APK의 SHA-256 체크섬 확인</a>
 
@@ -78,13 +80,18 @@
       현재 앱은 CPU 종류별 네이티브 라이브러리를 포함하지 않아 삼성 갤럭시 S·A·Z·M 시리즈와 갤럭시 탭에 같은 APK를 사용하는 것이 올바릅니다. Android가 화면 밀도와 시스템 호환 처리를 자동으로 적용합니다. Google Play에 AAB를 배포하면 Google Play가 기기별 최적화 설치 묶음을 자동으로 만듭니다. 이 페이지는 모델별 파일을 임의로 나누지 않고, 기기가 지원 범위인지 먼저 확인해 잘못된 파일 선택을 막습니다.
     </section>
 
+    <section class="compat-note" aria-label="위젯 설치 방식 안내">
+      <b>중요: 웹사이트 바로가기와 Android 위젯은 달라요.</b><br>
+      Chrome에서 웹사이트를 앱처럼 설치하는 PWA만으로는 홈 화면 위젯이 등록되지 않습니다. 달력·신문 위젯을 사용하려면 위의 공식 Android APK를 설치해야 해요. APK 설치 후 앱을 한 번 실행하거나, 파란색 재시도 버튼을 눌러 위젯 추가를 요청하세요.
+    </section>
+
     <section class="details" aria-labelledby="widget-title">
       <h2 id="widget-title">위젯 추가 방법</h2>
       <ol>
-        <li>공식 서명 Android 설치 파일을 내려받고 Android의 시스템 설치 안내를 확인해요.</li>
-        <li>돌이사이트 앱을 한 번 실행하고 위젯 추가 요청이 표시되면 확인해요.</li>
-        <li>나중에 추가하려면 삼성 홈 화면 빈 곳을 길게 누르고 <b>위젯</b>을 선택해요.</li>
-        <li>앱 목록에서 <b>돌이사이트</b>를 찾아 로키 캘린더 또는 돌이신문을 눌러 추가해요.</li>
+        <li>공식 Android APK를 내려받고 Android가 표시하는 설치 확인을 진행해요.</li>
+        <li>돌이사이트 앱을 실행하고 시스템 위젯 추가 창이 나타나면 <b>홈 화면에 추가</b>를 승인해요.</li>
+        <li>창을 닫았거나 아무 창도 나타나지 않았다면, 위의 <b>앱 설치 후 위젯 추가 다시 열기</b>를 눌러 재시도해요.</li>
+        <li>직접 추가하려면 삼성 홈 화면 빈 곳을 길게 누른 뒤 <b>위젯</b>에서 돌이사이트를 찾아 <b>로키 캘린더 위젯</b> 또는 <b>돌이신문 위젯</b>을 선택해요.</li>
       </ol>
     </section>
 
