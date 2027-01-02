@@ -16,6 +16,8 @@ const authMigration = await readFile(
 const lookupStart = loginHtml.indexOf('SUPABASE_URL + "/functions/v1/super-worker"');
 assert.notEqual(lookupStart, -1, "Username login must call the super-worker endpoint.");
 assert.ok(loginHtml.includes("async function lookupEmailForLogin(loginId)"), "Username lookup must use the bounded network retry helper.");
+assert.ok(loginHtml.includes('"apikey": SUPABASE_PUBLISHABLE_KEY'), "Function requests must use the active publishable API key.");
+assert.match(loginHtml, /const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_[^"]+"/, "Login must use the active publishable API key format.");
 assert.match(loginHtml, /attempt < maxAttempts/, "Username lookup must have a bounded retry count.");
 assert.ok(loginHtml.includes('const email = loginId.includes("@")'), "Email login must bypass the username lookup endpoint.");
 assert.match(loginHtml, /LoginLookupTimeoutError/, "Lookup timeout must be distinguishable from credential errors.");
