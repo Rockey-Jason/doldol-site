@@ -2435,7 +2435,9 @@ function runFusionDiagnostics(){
 }
 function updateFusion(dt,power=currentPower()){
  if(S.factoryAutomationPaused||!S.fusionJob)return;
- const job=S.fusionJob,b=S.buildings.find(x=>x.type==="fusion");
+ const job=S.fusionJob;
+ if(job.pendingOutput)return;
+ const b=S.buildings.find(x=>x.type==="fusion");
  if(!b){abortFusionJob("퓨전 설비를 찾을 수 없어 공정이 중단되었습니다.");return}
  if(job.inputCustody!=="reserved"||!validateFusionReservations(S,VARIANTS,job.reservationIDs)){
   abortFusionJob("퓨전 입력 예약 검증에 실패했습니다. 원료를 안전하게 반환했습니다.");return;
@@ -2453,24 +2455,36 @@ function updateFusion(dt,power=currentPower()){
   b.status=ratio>=1?"RUNNING":"BROWNOUT_RUNNING";
  }else b.status=ratio<.8?"PAUSED_POWER":"CALIBRATING";
  if(job.progress<stage.time)return;
-
  log("퓨전 단계 완료 · "+stage.name,"good");
  job.stage++;job.progress=0;
  if(job.stage>=FUSION_STAGES.length){
   const committed=commitFusionInputs(S,VARIANTS,job.reservationIDs);
   if(!committed.ok){abortFusionJob("퓨전 원료 확정에 실패했습니다. 출력 결정을 생성하지 않았습니다.");return}
   syncLegacyInventory(S);
-  if(!createOutput(b,"infinity",1,{quality:100,purity:100,synthetic:false})){
-   S.fusionJob=null;log("인피니티 출력 버퍼 확보 실패 · 입력은 소비되었으나 출력이 보류되었습니다.","warn");
-   markDirty();renderFactory();return;
-  }
-  S.fusionJob=null;S.fusionDone=true;questCheck();
-  log("인피니티 도로늄 결정화 성공 · 출력 버퍼에 정확히 1개 생성","good");
-  toast("인피니티 도로늄 제작 성공 · 퓨전 설비의 출력 버퍼에서 회수하세요.");
-  $("orbit-dialogue").textContent="“Infinity Doronum secured. Three stabilization relays are still required.”";
-  showModal("INFINITY DORONUM 생성 완료","<p>7단계 결정화 공정이 완료되었습니다. 인피니티 도로늄 정확히 1개가 퓨전 설비의 출력 버퍼에 생성되었습니다.</p><p>설비에서 출력물을 회수한 뒤 중앙 안정화 코어에 장착할 수 있습니다.</p>",[{label:"계속 진행",cls:"primary",action:closeModal}]);
+  job.inputCustody="committed";
+  job.pendingOutput=true;
+  job.outputMeta={quality:100,purity:100,synthetic:false};
+  job.outputQualityResolved=false;
+  markDirty();
  }else toast("퓨전 "+(job.stage+1)+"/7 단계로 이동합니다.");
  markDirty();renderMissions();renderFactory();renderMachineDetails();renderInventory();
+}
+function commitPendingFusionOutput(){
+ const job=S.fusionJob;
+ if(!job?.pendingOutput||!job.outputQualityResolved)return false;
+ const b=S.buildings.find(x=>x.type==="fusion");
+ if(!b||b.output||b.status==="PAUSED_FAILURE"||b.status==="BROKEN")return false;
+ const meta=job.outputMeta||{quality:100,purity:100,synthetic:false};
+ if(!createOutput(b,"infinity",1,meta))return false;
+ S.fusionJob=null;S.fusionDone=true;questCheck();
+ log("인피니티 도로늄 결정화 성공 · 출력 버퍼에 정확히 1개 생성","good");
+ toast("인피니티 도로늄 제작 성공 · 퓨전 설비의 출력 버퍼에서 회수하세요.");
+ if(!E2E_MODE){
+  const dialogue=$("orbit-dialogue");if(dialogue)dialogue.textContent="“Infinity Doronum secured. Three stabilization relays are still required.”";
+  showModal("INFINITY DORONUM 생성 완료","<p>7단계 결정화 공정이 완료되었습니다. 인피니티 도로늄 정확히 1개가 퓨전 설비의 출력 버퍼에 생성되었습니다.</p><p>설비에서 출력물을 회수한 뒤 중앙 안정화 코어에 장착할 수 있습니다.</p>",[{label:"계속 진행",cls:"primary",action:closeModal}]);
+ }
+ markDirty();renderMissions();renderFactory();renderMachineDetails();renderInventory();
+ return true;
 }
 function startFusion(){
  if(S.fusionJob){toast("이미 퓨전이 진행 중입니다.");return}
