@@ -57,6 +57,9 @@ jobs:
       - name: Validate PWA manifest, launcher icons, install prompt and offline cache
         run: node scripts/validate-pwa.mjs
 
+      - name: Validate browser-only calendar and newspaper widgets
+        run: node scripts/validate-web-widgets.mjs
+
       - name: Validate Android and PWA original artwork branding
         run: node scripts/validate-android-branding.mjs
 
