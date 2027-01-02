@@ -1,6 +1,6 @@
 # 돌이사이트 Android 앱
 
-이 프로젝트는 GitHub Pages의 돌이사이트 웹앱을 Android System WebView 안에서 실행하는 Android 앱입니다. 현재 구현은 Chrome Trusted Web Activity(TWA)가 아니라 네이티브 WebView 래퍼입니다.
+이 프로젝트는 GitHub Pages의 돌이사이트 웹앱을 Android System WebView 안에서 실행하는 Android 앱입니다. 현재 구현은 Chrome Trusted Web Activity(TWA)가 아니라 네이티브 WebView 래퍼입니다. Android 6.0(API 23) 이상을 지원하며, CPU별 네이티브 라이브러리가 없는 공통 APK로 삼성 Galaxy S/A/Z/M 시리즈와 Galaxy Tab에서 같은 설치 파일을 사용합니다.
 
 - Package: com.rockey.doldolsite
 - Start URL: https://rockey-jason.github.io/doldol-site/
@@ -9,7 +9,7 @@
 - Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
 - Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
 - App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
-- App version: 1.2.0 (versionCode 4)
+- App version: 1.2.1 (versionCode 5)
 - Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
 
 ## 1. Android Studio 없이 GitHub에서 서명 키 만들기
@@ -117,6 +117,8 @@ Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **
 
 
 ## 웹사이트에서 Android 앱 설치 및 위젯 자동 추가
+
+`android-install.html`은 브라우저가 공개하는 모델명·Android 버전·화면 정보를 분석하고 최소 SDK 지원 여부를 먼저 안내합니다. 최신 서명 APK와 검증 기록은 GitHub Releases의 `latest/download` 경로에서 가져오므로 버전 번호를 HTML에 고정하지 않습니다. 일부 브라우저는 모델명·One UI 버전을 숨기므로 이를 추측하지 않고 확인 불가로 표시합니다. 직접 APK 배포에는 기종별 ABI 파일이 필요하지 않습니다. Google Play에 AAB를 게시하면 Play가 기기별 APK split을 생성합니다.
 
 - 돌이사이트의 **앱 설치하기** 버튼은 Android 브라우저에서 `doldolsite://install-widgets` 앱 링크를 엽니다.
 - 앱이 이미 설치되어 있으면 앱으로 바로 이동해 아직 없는 위젯을 추가하도록 요청합니다.
