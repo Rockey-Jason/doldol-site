@@ -28,6 +28,15 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.webkit.DownloadListener;
 
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONObject;
+
+import java.util.Collections;
+
 public class MainActivity extends Activity {
     private static final String HOME_URL = "https://rockey-jason.github.io/doldol-site/";
     private static final String SITE_HOST = "rockey-jason.github.io";
@@ -60,7 +69,7 @@ public class MainActivity extends Activity {
         }
 
         webView = new WebView(this);
-        webView.addJavascriptInterface(new WidgetAuthBridge(this), "DoriWidgetBridge");
+        installSecureWidgetBridge(webView);
         webView.setBackgroundColor(Color.rgb(0, 0, 16));
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -200,18 +209,77 @@ public class MainActivity extends Activity {
 
     private void syncWidgetSessionFromPage() {
         if (webView == null || !isFirstPartySiteUrl(webView.getUrl())) return;
-        String script = "(function(){try{"
-                + "var b=window.DoriWidgetBridge;if(!b)return;"
+        String script = "(async function(){"
+                + "try{"
+                + "var nativeBridge=window.DoriWidgetNative;if(!nativeBridge)return;"
+                + "if(!window.__doriWidgetBridge){"
+                + "var pending=Object.create(null),sequence=0;"
+                + "nativeBridge.onmessage=function(event){try{var message=JSON.parse(event.data);var complete=pending[message.id];if(!complete)return;delete pending[message.id];complete(message);}catch(ignore){}};"
+                + "window.__doriWidgetBridge={call:function(method,payload){return new Promise(function(resolve){var id=String(Date.now())+'-'+(++sequence);var settled=false;var timer=setTimeout(function(){if(settled)return;settled=true;delete pending[id];resolve(null);},5000);pending[id]=function(message){if(settled)return;settled=true;clearTimeout(timer);resolve(message);};try{nativeBridge.postMessage(JSON.stringify({id:id,method:method,payload:payload||{}}));}catch(ignore){clearTimeout(timer);delete pending[id];resolve(null);}});}};"
+                + "window.dispatchEvent(new Event('dori-widget-bridge-ready'));"
+                + "}"
+                + "var b=window.__doriWidgetBridge;"
+                + "if(window.__doriWidgetAuthSyncRunning)return;"
+                + "window.__doriWidgetAuthSyncRunning=true;"
+                + "try{"
+                + "var result=await b.call('getSession',{});if(!result||!result.ok)return;"
+                + "var nativeRaw=result.value||'';"
                 + "var k='sb-scttowfhygcpdirrekqm-auth-token';"
                 + "var local=localStorage.getItem(k);"
-                + "var nativeRaw=b.getSession();"
                 + "var web=local?JSON.parse(local):null;"
                 + "var nativeSession=nativeRaw?JSON.parse(nativeRaw):null;"
                 + "if(nativeSession&&nativeSession.access_token&&(!web||Number(nativeSession.expires_at||0)>Number(web.expires_at||0)+10)){localStorage.setItem(k,nativeRaw);location.reload();return;}"
-                + "if(local){b.updateSession(local);}else{b.clearSession();}"
-                + "if(window.doriSupabase&&window.doriSupabase.auth&&!window.__doriWidgetAuthHooked){window.__doriWidgetAuthHooked=true;window.doriSupabase.auth.onAuthStateChange(function(event,session){if(event==='SIGNED_OUT'||!session){b.clearSession();}else{b.updateSession(JSON.stringify(session));}});}"
-                + "}catch(e){}})();";
+                + "if(local){await b.call('updateSession',{session:local});}else{await b.call('clearSession',{});}"
+                + "if(window.doriSupabase&&window.doriSupabase.auth&&!window.__doriWidgetAuthHooked){window.__doriWidgetAuthHooked=true;window.doriSupabase.auth.onAuthStateChange(function(event,session){if(event==='SIGNED_OUT'||!session){b.call('clearSession',{});}else{b.call('updateSession',{session:JSON.stringify(session)});}});}"
+                + "}finally{window.__doriWidgetAuthSyncRunning=false;}"
+                + "}catch(e){window.__doriWidgetAuthSyncRunning=false;}"
+                + "})();";
         webView.evaluateJavascript(script, null);
+    }
+
+    private void installSecureWidgetBridge(WebView target) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            // Do not fall back to addJavascriptInterface: it exposes native methods to every iframe.
+            Toast.makeText(
+                    this,
+                    "이 기기의 Android System WebView가 안전한 위젯 연결 기능을 지원하지 않아요. WebView 업데이트가 필요해요.",
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        WebViewCompat.addWebMessageListener(
+                target,
+                "DoriWidgetNative",
+                Collections.singleton("https://rockey-jason.github.io"),
+                (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                    if (!isMainFrame
+                            || !isTrustedWidgetBridgeOrigin(sourceOrigin)
+                            || !isFirstPartySiteUrl(view.getUrl())) return;
+
+                    String raw = message.getData();
+                    if (raw == null || raw.length() > 8192) return;
+
+                    try {
+                        JSONObject request = new JSONObject(raw);
+                        String requestId = request.optString("id", "");
+                        if (requestId.isEmpty() || requestId.length() > 80) return;
+
+                        JSONObject response = WidgetAuthBridge.handleMessage(this, request);
+                        response.put("id", requestId);
+                        replyProxy.postMessage(response.toString());
+                    } catch (Exception ignored) {
+                        // Never log message data: it may contain an authentication token.
+                    }
+                }
+        );
+    }
+
+    private boolean isTrustedWidgetBridgeOrigin(Uri uri) {
+        return uri != null
+                && "https".equalsIgnoreCase(uri.getScheme())
+                && SITE_HOST.equalsIgnoreCase(uri.getHost())
+                && (uri.getPort() == -1 || uri.getPort() == 443);
     }
 
     @Override
