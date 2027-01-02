@@ -179,7 +179,7 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
 assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The CI workflow must verify APK and AAB signatures before storing restricted artifacts.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v136-android-safe-store-gate-20270102"'), "The safer Android install route must invalidate the old installer cache.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v136-home-android-safe-store-gate-20270102"'), "The safer Android install route must invalidate the old installer cache.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The CI artifact must include checksum and verification records.");
 assert.ok(androidBuildWorkflow.includes("Retire historical public Android APK sideload assets"),
