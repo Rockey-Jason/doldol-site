@@ -3671,6 +3671,74 @@ if(E2E_MODE){
   },
   snapshot:()=>structuredClone(S),
   tickStageCoverage:()=>structuredClone(lastTickStageCoverage),
+  wholeGameReplayTest(){
+    const previousState=S,previousMotion={...playerMotion,path:[...(playerMotion.path||[])]};
+    const previousSelectedBuilding=selectedBuilding,previousSelectedBuild=selectedBuild,previousDirty=dirty;
+    const previousCoverage=structuredClone(lastTickStageCoverage),previousCamera={...camera};
+    const originalRandom=Math.random;
+    const canonical=value=>{
+      if(value===null||typeof value!=="object")return typeof value==="number"&&!Number.isFinite(value)?null:value;
+      if(Array.isArray(value))return value.map(canonical);
+      const out={};for(const key of Object.keys(value).sort())if(value[key]!==undefined)out[key]=canonical(value[key]);return out;
+    };
+    const hash=()=>checksumText(JSON.stringify(canonical(S)));
+    const runReplay=()=>{
+      let randomState=0x13579bdf;
+      Math.random=()=>{randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/0x100000000};
+      S=freshState(20270102);
+      S.money=100000;S.runtime.failureRngState=0x2468ace1;S.runtime.failureRngIndex=0;S.runtime.nextFailureEventId=1;
+      playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
+      selectedBuilding=null;selectedBuild=null;markSceneDirty();
+      const checkpoints=[];
+      const record=()=>checkpoints.push(hash());
+      if(!addItem("copperOre",20,{quality:94,purity:96,synthetic:false},false))throw new Error("Replay could not seed copper ore");
+      if(!addItem("ironPlate",4,{quality:97,purity:95,synthetic:false},false))throw new Error("Replay could not seed cargo plates");
+      const start=INDUSTRIAL_START_POSITION;
+      if(!placeBuilding("solar",start.x+1,start.z+1))throw new Error("Replay could not place the solar generator");
+      if(!placeBuilding("wiremill",start.x+2,start.z+1))throw new Error("Replay could not place the wire mill");
+      const wiremill=S.buildings.find(row=>row.type==="wiremill");
+      if(!wiremill)throw new Error("Replay wire mill is missing");
+      wiremill.temp=250;wiremill.pressure=50;
+      record();
+      const cargoMeta=takeItemDetailed("ironPlate",2,"CARGO_REPLAY");
+      if(!cargoMeta)throw new Error("Replay could not reserve and withdraw cargo stock");
+      const cargo=createCargoCrate(S.runtime,{id:"ironPlate",qty:2,stackID:cargoMeta.sourceStackIDs?.[0]||null,meta:{quality:cargoMeta.quality,purity:cargoMeta.purity,synthetic:cargoMeta.synthetic,sourceStackIDs:cargoMeta.sourceStackIDs||[]}},{x:(start.x+12)*32,y:24,z:(start.z+12)*32},{mass:8,halfX:11,halfY:11,halfZ:11});
+      if(!cargo.ok)throw new Error("Replay could not create physical cargo");
+      if(!recordCustody("ironPlate",2,"CARGO_REPLAY","CRATE:"+cargo.body.id,"G2_REPLAY_CARGO",cargoMeta,cargoMeta.sourceStackIDs||[]))throw new Error("Replay cargo custody commit failed");
+      if(!applyCargoImpulse(S.runtime,cargo.body.id,{x:12,y:8,z:6,angularY:1}))throw new Error("Replay cargo impulse failed");
+      record();
+      for(let index=0;index<600;index++){
+        tick(STEP);
+        stepCargoPhysics(S.runtime,STEP,cargoPhysicsEnvironment());
+        if(index%10===9)record();
+      }
+      const ownership=reconcileWorldOwnership(S);
+      return {
+        hashes:checkpoints,finalHash:hash(),ticks:600,produced:S.stats.produced.wire||0,
+        rngIndex:S.runtime.failureRngIndex,failureCount:S.runtime.failureEvents.length,
+        runtimeValid:validateRuntimeState(S).valid,
+        custodyValid:validateCustodyLedger(S.runtime).valid,
+        cargoValid:validateCargoPhysicsState(S.runtime).valid,
+        ownershipValid:ownership.valid,
+        ownershipErrors:ownership.errors.slice(0,12)
+      };
+    };
+    try{
+      const first=runReplay(),second=runReplay();
+      let mismatchIndex=-1;
+      for(let index=0;index<Math.min(first.hashes.length,second.hashes.length);index++){
+        if(first.hashes[index]!==second.hashes[index]){mismatchIndex=index;break}
+      }
+      return {
+        deterministic:mismatchIndex===-1&&first.hashes.length===second.hashes.length&&first.finalHash===second.finalHash,
+        mismatchIndex,checkpoints:first.hashes.length,first,second
+      };
+    }finally{
+      Math.random=originalRandom;S=previousState;playerMotion=previousMotion;
+      selectedBuilding=previousSelectedBuilding;selectedBuild=previousSelectedBuild;dirty=previousDirty;
+      lastTickStageCoverage=previousCoverage;camera=previousCamera;markSceneDirty();renderAll();
+    }
+  },
   musicStatus:()=>factoryMusic.getState(),
   performanceAudit:()=>world3d.getPerformanceStatus?.()||null,
   performancePressureTest:(frameMs,samples)=>world3d.simulatePerformancePressureForTest?.(frameMs,samples)||null,
