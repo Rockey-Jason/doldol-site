@@ -178,7 +178,7 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
-assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
+assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The CI workflow must verify APK and AAB signatures before storing restricted artifacts.");
 assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v136-android-safe-store-gate-20270102"'), "The safer Android install route must invalidate the old installer cache.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
 assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The CI artifact must include checksum and verification records.");
@@ -191,12 +191,12 @@ assert.ok(androidBuildWorkflow.includes("attestations: write") && androidBuildWo
 assert.ok(androidReleaseVerifier.includes('verify --verbose --print-certs "$APK_PATH"'), "APK signature verification is required.");
 assert.ok(androidReleaseVerifier.includes("KEYSTORE_CERT_SHA256") && androidReleaseVerifier.includes("APK_CERT_SHA256"), "The APK certificate must match the configured release keystore.");
 assert.ok(androidReleaseVerifier.includes("jarsigner -verify") && androidReleaseVerifier.includes("unzip -tq"), "The AAB signature and archive must be verified.");
-assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "Published checksum records must be checked during the build.");
+assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "CI checksum records must be checked during the build.");
 assert.ok(androidInstallPage.includes("Android 앱 소스 코드 보기") &&
           androidInstallPage.includes("소스 변경 기록 보기"),
   "The installer must expose source code and change history for provenance.");
 assert.ok(androidInstallPage.includes("Google Play Protect") &&
-          androidInstallPage.includes("공식 스토어 등록이 완료되기 전까지 직접 APK 설치는 제공하지 않습니다."),
+          androidInstallPage.includes("공식 스토어 심사와 게시가 완료되기 전까지 직접 APK 설치는 제공하지 않습니다."),
   "The installer must explain Play Protect and disable sideloading before store publication.");
 
 console.log("PWA static QA passed: browser-managed PWA installation, store-only Android availability, origin-scoped native bridge, no public sideload release, service-worker cache and offline shell.");
