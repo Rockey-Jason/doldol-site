@@ -82,9 +82,10 @@ test("the live factory coordinator requires every canonical tick stage to execut
 });
 
 
-test("the live coordinator explicitly enables completed-owner delegation for post-production subphases",async()=>{
+test("the live coordinator resolves and commits outputs in canonical post-failure stages",async()=>{
   const source=await readText("./factory.js");
-  assert.match(source,/allowCompletedOwnerDelegation:\s*true/);
-  assert.match(source,/OUTPUT_QUALITY_PURITY:\s*"PRODUCTION_PROGRESS"/);
-  assert.match(source,/COMPLETION_BUFFER:\s*"PRODUCTION_PROGRESS"/);
+  assert.match(source,/OUTPUT_QUALITY_PURITY\(\)\s*\{\s*context\.resolvedCompletions=resolvePendingOutputQuality/);
+  assert.match(source,/COMPLETION_BUFFER\(\)\s*\{\s*commitPendingOutputCompletions\(context\.resolvedCompletions\)/);
+  assert.match(source,/tickBuilding\(b,dt,context\.power\|\|currentPower\(\),context\.failureCandidates,context\.pendingCompletions\)/);
+  assert.doesNotMatch(source,/allowCompletedOwnerDelegation:\s*true/);
 });
