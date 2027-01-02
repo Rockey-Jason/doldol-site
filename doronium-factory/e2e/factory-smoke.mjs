@@ -187,8 +187,8 @@ try {
   console.log("DORONIUM_WHOLE_GAME_REPLAY_DIAGNOSTICS", JSON.stringify({
     deterministic: replay.deterministic, mismatchIndex: replay.mismatchIndex,
     firstHash: replay.first?.finalHash, secondHash: replay.second?.finalHash,
-    first: replay.first && {ticks:replay.first.ticks,produced:replay.first.produced,rngIndex:replay.first.rngIndex,failureCount:replay.first.failureCount,wiremill:replay.first.wiremill,ownershipValid:replay.first.ownershipValid,cargoValid:replay.first.cargoValid},
-    second: replay.second && {ticks:replay.second.ticks,produced:replay.second.produced,rngIndex:replay.second.rngIndex,failureCount:replay.second.failureCount,wiremill:replay.second.wiremill,ownershipValid:replay.second.ownershipValid,cargoValid:replay.second.cargoValid}
+    first: replay.first && {ticks:replay.first.ticks,produced:replay.first.produced,rngIndex:replay.first.rngIndex,failureCount:replay.first.failureCount,doroniumChain:replay.first.doroniumChain,ownershipValid:replay.first.ownershipValid,cargoValid:replay.first.cargoValid},
+    second: replay.second && {ticks:replay.second.ticks,produced:replay.second.produced,rngIndex:replay.second.rngIndex,failureCount:replay.second.failureCount,doroniumChain:replay.second.doroniumChain,ownershipValid:replay.second.ownershipValid,cargoValid:replay.second.cargoValid}
   }));
   console.log("DORONIUM_WHOLE_GAME_REPLAY", JSON.stringify(replay));
   assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically: " + JSON.stringify(replay));
