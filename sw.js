@@ -1,4 +1,4 @@
-const CACHE_NAME = "doldol-site-pwa-v136-home-doronium-g2-stage-contracts-20270102";
+const CACHE_NAME = "doldol-site-pwa-v137-home-doronium-g2-fluid-audit-20270102";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
@@ -20,7 +20,7 @@ const APP_SHELL = [
   scopedUrl("doronium-factory/physics-runtime.js?v=1"),
   scopedUrl("doronium-factory/physical-sales-runtime.js?v=2"),
   scopedUrl("doronium-factory/rapier-cargo-runtime.js?v=2"),
-  scopedUrl("doronium-factory/ownership-runtime.js?v=4"),
+  scopedUrl("doronium-factory/ownership-runtime.js?v=5"),
   scopedUrl("doronium-factory/warehouse-runtime.js?v=1"),
   scopedUrl("doronium-factory/pallet-runtime.js?v=1"),
   scopedUrl("doronium-factory/maintenance-runtime.js?v=1"),
