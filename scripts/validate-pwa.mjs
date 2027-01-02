@@ -168,7 +168,7 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
 assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v135-doronium-g2-stage-contracts-20270102"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v136-home-doronium-g2-stage-contracts-20270102"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=148")'), "The service worker must cache the G2 factory coordinator version.");
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/simulation-core.js?v=8")'), "The service worker must cache the strict simulation core.");
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/rapier-cargo-runtime.js?v=2")'), "The service worker must cache the corrected Rapier cargo runtime.");
