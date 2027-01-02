@@ -183,6 +183,15 @@ try {
   assert.equal(tickCoverage.filter(row => row.status === "delegated").length, 7);
   assert.deepEqual(tickCoverage.filter(row => row.status === "delegated").map(row => row.stage),
     ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]);
+  const replay = await desktop.evaluate(() => window.__doroniumFactoryTest.wholeGameReplayTest());
+  assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically");
+  assert.equal(replay.first.ticks, 600);
+  assert.ok(replay.first.produced > 0, "The real solar-powered wire mill must produce during replay");
+  assert.ok(replay.first.rngIndex > 0, "The saved deterministic machine-failure RNG must advance during replay");
+  assert.equal(replay.first.runtimeValid, true);
+  assert.equal(replay.first.custodyValid, true);
+  assert.equal(replay.first.cargoValid, true);
+  assert.equal(replay.first.ownershipValid, true, JSON.stringify(replay.first.ownershipErrors));
   const beforePressure = await desktop.evaluate(() => window.__doroniumFactoryTest.performanceAudit());
   assert.ok(beforePressure?.visualProfile, "The WebGL renderer must expose its immutable initial visual profile");
   assert.equal(beforePressure.visualProfile.tier, beforePressure.initialTier,
