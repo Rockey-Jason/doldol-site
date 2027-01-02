@@ -27,9 +27,13 @@ assert.ok(calendarPage.includes('get("embed") === "web-widget"'));
 assert.ok(calendarPage.includes("web-widget-embed"));
 assert.ok(calendarPage.includes('get("embed") === "web-widget"'));
 assert.ok(calendarRuntime.includes("로그인이 필요해요."));
+assert.ok(calendarRuntime.includes('link.target="_top"'));
+assert.ok(calendarRuntime.includes('link.href="./login.html"'));
 assert.ok(calendarRuntime.includes('state.rooms[0]') || calendarRuntime.includes("const next=(preferredId&&orderedRooms.find"));
 assert.ok(newspaperPage.includes('get("embed") === "web-widget"'));
 assert.ok(newspaperPage.includes("web-widget-embed"));
+assert.ok(newspaperPage.includes("웹위젯로그인안내표시"));
+assert.ok(newspaperPage.includes('login.target = "_top"'));
 
 assert.ok(homepage.includes('<a href="./web-widgets.html">돌이사이트 웹 위젯</a>'));
 assert.ok(manifest.shortcuts.some((shortcut) => shortcut.url === "./web-widgets.html"));
