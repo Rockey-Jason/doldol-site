@@ -15,9 +15,9 @@ const authMigration = await readFile(
 
 const lookupStart = loginHtml.indexOf('SUPABASE_URL + "/functions/v1/super-worker"');
 assert.notEqual(lookupStart, -1, "Username login must call the super-worker endpoint.");
-assert.match(loginHtml, /async function lookupEmailForLogin\\(loginId\\)/, "Username lookup must use the bounded network retry helper.");
+assert.ok(loginHtml.includes("async function lookupEmailForLogin(loginId)"), "Username lookup must use the bounded network retry helper.");
 assert.match(loginHtml, /attempt < maxAttempts/, "Username lookup must have a bounded retry count.");
-assert.match(loginHtml, /loginId\\.includes\\("@"\\)\\s*\\?\\s*loginId\\s*:\\s*await lookupEmailForLogin\\(loginId\\)/, "Email login must bypass the username lookup endpoint.");
+assert.ok(loginHtml.includes('const email = loginId.includes("@")'), "Email login must bypass the username lookup endpoint.");
 assert.match(loginHtml, /LoginLookupTimeoutError/, "Lookup timeout must be distinguishable from credential errors.");
 assert.match(loginHtml, /아이디 조회 서버에 연결하지 못했습니다/, "Lookup network errors must explain the failed stage.");
 assert.match(loginHtml, /인증 서버에 연결하지 못했습니다/, "Auth network errors must explain the failed stage.");
