@@ -3760,6 +3760,10 @@ if(E2E_MODE){
       const start=INDUSTRIAL_START_POSITION;
       if(!placeBuilding("solar",start.x+1,start.z+1))throw new Error("Replay could not place the solar generator");
       if(!placeBuilding("wiremill",start.x+2,start.z+1))throw new Error("Replay could not place the wire mill");
+      // Renderer-side animation may consume Math.random between browser tasks.
+      // Canonicalize fixture identities before any replay-owned references exist.
+      S.buildings.forEach((building,index)=>{building.uid="G2-REPLAY-"+String(index+1).padStart(2,"0")+"-"+building.type});
+      selectedBuilding=null;selectedBuild=null;markSceneDirty();
       const wiremill=S.buildings.find(row=>row.type==="wiremill");
       if(!wiremill)throw new Error("Replay wire mill is missing");
       record();
@@ -3787,6 +3791,8 @@ if(E2E_MODE){
         cargoValid:validateCargoPhysicsState(S.runtime).valid,
         ownershipValid:ownership.valid,
         ownershipErrors:ownership.errors.slice(0,12),
+        machineStates:S.buildings.map(row=>({uid:row.uid,type:row.type,status:row.status,progress:row.progress,temp:row.temp,pressure:row.pressure,condition:row.condition,input:row.input,output:row.output,activeMeta:row.activeMeta})),
+        powerSnapshot:currentPower(),
         finalState:canonical(S)
       };
     };
