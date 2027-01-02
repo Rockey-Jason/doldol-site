@@ -44,6 +44,19 @@
   "orientation": "any",
   "shortcuts": [
     {
+      "name": "돌이사이트 웹 위젯",
+      "short_name": "웹 위젯",
+      "description": "로키 캘린더와 돌이신문을 웹 위젯으로 확인",
+      "url": "./web-widgets.html",
+      "icons": [
+        {
+          "src": "./pwa-icons/rockeysite-icon-192.png?v=20261227-pwa-installability-1",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Dori Life",
       "short_name": "Dori Life",
       "description": "돌이의 하루를 만나보세요.",
@@ -74,19 +87,6 @@
       "short_name": "로키 스터디",
       "description": "학습 도구 열기",
       "url": "./rockey-study.html",
-      "icons": [
-        {
-          "src": "./rockeysite-icon-3.png?v=20261214-original-art",
-          "sizes": "1536x1536",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "돌이사이트 웹 위젯",
-      "short_name": "웹 위젯",
-      "description": "로키 캘린더와 돌이신문을 웹 위젯으로 확인",
-      "url": "./web-widgets.html",
       "icons": [
         {
           "src": "./rockeysite-icon-3.png?v=20261214-original-art",
