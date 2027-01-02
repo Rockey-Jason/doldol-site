@@ -237,6 +237,8 @@ try {
   assert.equal(meatTreeFlow.automaticOutput, true, "A powered Dori harvester must transfer a real ground drop into its output buffer");
   assert.equal(meatTreeFlow.automaticDropRemoved, true, "The automatic harvester may remove the drop only after output storage succeeds");
   assert.equal(meatTreeFlow.runtimeValid, true, "Manual and automated pickup must preserve inventory/runtime invariants");
+  assert.equal(meatTreeFlow.custodyValid, true, "Automated harvesting must transfer custody from the meat tree to machine output");
+  assert.equal(meatTreeFlow.ownershipValid, true, "Automated harvesting must preserve exactly-one active item ownership");
   const treeHud = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeTargetHudTest());
   assert.equal(treeHud.aimedVisible, true, "The meat-tree status must appear only when the crosshair raycast targets the tree");
   assert.equal(treeHud.hiddenForOtherTarget, true, "The meat-tree status must hide when the crosshair targets another object");
