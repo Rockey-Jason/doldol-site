@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  SIMULATION_STEP_SECONDS, TICK_STAGE_ORDER, TICK_STAGE_CONTRACTS
+} from "./simulation-core.js";
+import { validateItemConservation } from "./ownership-runtime.js";
+
+const readJSON = async path => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
+
+test("G2 contract tracks exact 0.1s simulation and all canonical stage contracts", () => {
+  assert.equal(SIMULATION_STEP_SECONDS, 0.1);
+  assert.equal(TICK_STAGE_ORDER.length, 18);
+  assert.equal(new Set(TICK_STAGE_ORDER).size, TICK_STAGE_ORDER.length);
+  assert.deepEqual(Object.keys(TICK_STAGE_CONTRACTS).sort(), [...TICK_STAGE_ORDER].sort());
+  for (const stage of TICK_STAGE_ORDER) {
+    assert.ok(TICK_STAGE_CONTRACTS[stage].phase);
+    assert.ok(TICK_STAGE_CONTRACTS[stage].purpose);
+  }
+});
+
+test("G2 execution remains open until whole-game replay and live stage integration pass", async () => {
+  const contract = await readJSON("./g1-contract.json");
+  const g2 = contract.gateExecution.find(gate => gate.id === "G2");
+  assert.equal(g2.status, "in-progress");
+  assert.ok(g2.blockers.includes("whole-game replay using actual game command stream and saved RNG state"));
+  assert.equal(contract.saveContract.schemaVersion, 5);
+  assert.equal(contract.saveContract.runtimeSchemaVersion, 5);
+  assert.equal(contract.saveContract.localBaseKey, "doronium_factory_infinite_industry_local_v1");
+  assert.equal(contract.saveContract.cloudTable, "dori_cloud_storage");
+});
+
+test("G2 conservation contract rejects an unaccounted resource delta", () => {
+  const valid = validateItemConservation({
+    before: { ore: 4 }, after: { ore: 2, plate: 2 },
+    consumed: { ore: 2 }, created: { plate: 2 }
+  });
+  const invalid = validateItemConservation({
+    before: { ore: 4 }, after: { ore: 1, plate: 2 },
+    consumed: { ore: 2 }, created: { plate: 2 }
+  });
+  assert.equal(valid.valid, true);
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.includes("item-conservation-mismatch:ore"));
+});
