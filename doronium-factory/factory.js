@@ -3748,8 +3748,7 @@ if(E2E_MODE){
       out.push({path,first:a,second:b});return out;
     };
     const runReplay=()=>{
-      let randomState=0x13579bdf;
-      Math.random=()=>{randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/0x100000000};
+      Math.random=()=>0.5;
       S=freshState(20270102);
       S.money=100000;S.runtime.failureRngState=0x2468ace1;S.runtime.failureRngIndex=0;S.runtime.nextFailureEventId=1;
       playerMotion={x:S.player.x,z:S.player.y,y:0,velocityY:0,grounded:true,yaw:0,pitch:-.12,path:[],moving:false,facing:0,onArrive:null};
@@ -3777,9 +3776,12 @@ if(E2E_MODE){
         if(index%10===9)record();
       }
       const ownership=reconcileWorldOwnership(S);
+      const powerAudit=currentPower(),wiremillState=S.buildings.find(row=>row.type==="wiremill");
       return {
         hashes:checkpoints,finalHash:hash(),ticks:600,produced:S.stats.produced.wire||0,
         rngIndex:S.runtime.failureRngIndex,failureCount:S.runtime.failureEvents.length,
+        power:{gen:powerAudit.gen,used:powerAudit.used,ratio:powerAudit.ratio,localRatio:powerRatioForBuilding(wiremillState,powerAudit)},
+        wiremill:{status:wiremillState?.status,progress:wiremillState?.progress,recipe:recipeFor(wiremillState)?.id||recipeFor(wiremillState)?.output,temp:wiremillState?.temp,pressure:wiremillState?.pressure,active:!!wiremillState?.activeMeta,output:wiremillState?.output||null,inputCopper:S.inventory.copperOre||0},
         runtimeValid:validateRuntimeState(S).valid,
         custodyValid:validateCustodyLedger(S.runtime).valid,
         cargoValid:validateCargoPhysicsState(S.runtime).valid,
