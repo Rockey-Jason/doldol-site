@@ -4,7 +4,7 @@ import {
   createRuntimeState, ensureItemStacks, addItemStack, removeItemStacks,
   calculateOutputQuality, calculateOutputPurity, accuracyQuality,
   reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations,
-  splitItemStack, mergeItemStacks, validateRuntimeState, availableItemCount,
+  splitItemStack, mergeItemStacks, validateRuntimeState, validateReservationLedger, availableItemCount,
   runCanonicalTick, TICK_STAGE_ORDER
 } from "./simulation-core.js";
 
