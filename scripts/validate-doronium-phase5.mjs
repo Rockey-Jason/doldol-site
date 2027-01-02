@@ -100,8 +100,8 @@ assert.equal(largeAudit.stackCount,25000,"large inventories must validate withou
 function deterministicReplay(){
   const sim={runtime:createRuntimeState(),tick:0,productionSeconds:0};
   for(let tick=0;tick<1200;tick++){
-    runCanonicalTick({state:sim,deltaSeconds:0.1},{
-      PRODUCTION_PROGRESS:context=>{context.state.productionSeconds+=context.deltaSeconds}
+    runCanonicalTick({state:sim,dt:0.1},{
+      PRODUCTION_PROGRESS:context=>{context.state.productionSeconds+=context.dt}
     });
     sim.tick++;
   }
