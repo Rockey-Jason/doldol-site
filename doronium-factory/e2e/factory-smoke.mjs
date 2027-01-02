@@ -190,7 +190,8 @@ try {
     first: replay.first && {ticks:replay.first.ticks,produced:replay.first.produced,rngIndex:replay.first.rngIndex,failureCount:replay.first.failureCount,ownershipValid:replay.first.ownershipValid,cargoValid:replay.first.cargoValid},
     second: replay.second && {ticks:replay.second.ticks,produced:replay.second.produced,rngIndex:replay.second.rngIndex,failureCount:replay.second.failureCount,ownershipValid:replay.second.ownershipValid,cargoValid:replay.second.cargoValid}
   }));
-  assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically");
+  console.log("DORONIUM_WHOLE_GAME_REPLAY", JSON.stringify(replay));
+  assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically: " + JSON.stringify(replay));
   assert.equal(replay.first.ticks, 600);
   assert.ok(replay.first.produced > 0, "The real solar-powered wire mill must produce during replay");
   assert.ok(replay.first.rngIndex > 0, "The saved deterministic machine-failure RNG must advance during replay");
