@@ -71,6 +71,9 @@ test("the live factory coordinator requires every canonical tick stage to execut
   assert.match(source, /RESERVATION_LEDGER_INTEGRITY_FAILED/);
   assert.match(source, /POWER_SNAPSHOT_INVALID/);
   assert.match(source, /validateReservationLedger\(S\)/);
+  assert.match(source, /function nextBuildingUID\(\)/);
+  assert.match(source, /uid:nextBuildingUID\(\)/);
+  assert.doesNotMatch(source, /uid:"B"\+\(\+S\.tick\).*Math\.random/);
   assert.match(html, /factory\.js\?v=148/);
   assert.match(browser, /tickStageCoverage\(\)/);
   assert.match(browser, /wholeGameReplayTest\(\)/);
