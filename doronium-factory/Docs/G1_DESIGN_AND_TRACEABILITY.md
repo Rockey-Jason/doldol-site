@@ -161,3 +161,20 @@ The three-gate master plan is `Docs/THREE_GATE_MASTER_PLAN.md`. No live save, ac
 ## 11. Clean gate isolation
 
 The new G1 release branch is based directly on the reviewed main baseline `faeedaa41d8095f04890125a9109cd0d723ccad9`. It contains the three-gate plan, requirement contract, audit/bug-register documentation and G1 contract tests only; it does not contain the unmerged G2 prototype implementation. The earlier G2 work remains on `codex/doronium-g2-simulation-invariants-20270102` for review and selective integration in new G2.
+
+
+## 12. Final 3G G1 closure — 2027-01-02
+
+- **New G1 status: COMPLETED.** Former G0–G1 are consolidated and preserved; no G2 runtime patch was included in the G1 release.
+- Reviewed PR: [#170](https://github.com/Rockey-Jason/doldol-site/pull/170).
+- Exact PR candidate tested: `5e8a01a435536eca5b85ad0a97bed22a591fda29`.
+- Validation run [#53240409672](https://github.com/Rockey-Jason/doldol-site/actions/runs/53240409672): `validate-web-game` and `browser-regression` both succeeded.
+- Systems tests run [#53240409692](https://github.com/Rockey-Jason/doldol-site/actions/runs/53240409692): success.
+- Site quality run [#53240409623](https://github.com/Rockey-Jason/doldol-site/actions/runs/53240409623): success.
+- Main merge commit: `72e62f36d9ab83aefcb24be16224d147e14ccc59`.
+- GitHub Pages deployment run [#53241966456](https://github.com/Rockey-Jason/doldol-site/actions/runs/53241966456): build and deploy succeeded.
+- The deployment job's **live HTTPS smoke test passed** against the deployment action's actual `page_url`: homepage, Doronium Factory HTML shell/menu/canvas, PWA manifest and published `factory.js` runtime module were all reachable and valid.
+- Public routes: [Dori Site](https://rockey-jason.github.io/doldol-site/) · [Doronium Factory](https://rockey-jason.github.io/doldol-site/doronium-factory/).
+- No game runtime, save schema, account data, or Supabase row was modified by this G1 closure record.
+
+G1 is closed. New G2 is now active on `codex/doronium-3g-g2-complete-runtime-20270102`; the earlier G2 prototype remains an audit source only and is not merged wholesale.
