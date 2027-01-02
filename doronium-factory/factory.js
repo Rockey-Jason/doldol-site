@@ -3767,6 +3767,8 @@ if(E2E_MODE){
       const record=()=>checkpoints.push(hash());
       if(!addItem("copperOre",20,{quality:94,purity:96,synthetic:false},false))throw new Error("Replay could not seed copper ore");
       if(!addItem("ironPlate",4,{quality:97,purity:95,synthetic:false},false))throw new Error("Replay could not seed cargo plates");
+      if(!addItem("doriMeat",4,{quality:96,purity:95,synthetic:false},false))throw new Error("Replay could not seed Dori meat");
+      if(!addItem("doriFur",4,{quality:98,purity:97,synthetic:false},false))throw new Error("Replay could not seed Dori fur");
       const start=INDUSTRIAL_START_POSITION;
       if(!placeBuilding("solar",start.x+1,start.z+1))throw new Error("Replay could not place the solar generator");
       if(!placeBuilding("wiremill",start.x+2,start.z+1))throw new Error("Replay could not place the wire mill");
