@@ -1463,6 +1463,7 @@
 
     const SUPABASE_URL = "https://scttowfhygcpdirrekqm.supabase.co";
     const LEGACY_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjdHRvd2ZoeWdjcGRpcnJla3FtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxOTg0MjYsImV4cCI6MjA5NTc3NDQyNn0.XwdQhJ4Ku_C61yXz0k65AztMF9Rfe7Qzn3Av7iWRBqY";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_-ZvJjR5oRhWxGge0l-l86g_Nv0ttZLF";
 
     // The shared client owns the user session. Account lookup uses an explicit
     // public-key fetch, independent of the shared client auth state.
@@ -1638,7 +1639,7 @@
               cache: "no-store",
               headers: {
                 "Content-Type": "application/json",
-                "apikey": LEGACY_SUPABASE_ANON_KEY,
+                "apikey": SUPABASE_PUBLISHABLE_KEY,
                 "Authorization": "Bearer " + LEGACY_SUPABASE_ANON_KEY
               },
               body: JSON.stringify({ loginId }),
