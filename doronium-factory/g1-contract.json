@@ -502,7 +502,7 @@
       "testedCommit": null,
       "workflowRunId": null,
       "blockers": [
-        "general arbitrary-player-command recording/replay with saved RNG continuity across save/reload",
+        "The whole-game actual game command recording/replay system with saved RNG continuity across save/reload remains incomplete; the current Dori-to-Doronium scenario is a fixed regression fixture, not a general event recorder.",
         "exhaustive live-item registry proving exactly one current owner/physical StackID across all runtime stores, with complete cross-domain fault injection and rollback",
         "power network still uses spatial-range hubs rather than the GDD port/NetworkID graph; connector compatibility, transmission loss and network-edge isolation are incomplete",
         "fluid runtime lacks per-segment pressure gradients, temperature, contamination, leakage and per-edge volume conservation",

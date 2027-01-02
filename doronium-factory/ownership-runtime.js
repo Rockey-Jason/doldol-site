@@ -499,7 +499,7 @@ export function snapshotFluidOwnershipByLocation(state) {
       const wholeLiters = numericVolume(building.input?.[fluidID]);
       const fractionalLiters = numericVolume(building.fluidRemainders?.[fluidID]);
       const volumeL = wholeLiters + fractionalLiters;
-      if (volumeL !== 0 || !Number.isFinite(volumeL)) {
+      if (volumeL !== 0 || !Number.isFinite(volumeL) || wholeLiters !== 0 || fractionalLiters !== 0 || !Number.isFinite(wholeLiters) || !Number.isFinite(fractionalLiters)) {
         fluidEntries.push({
           location: "MACHINE_BUFFER",
           ownerID: "MACHINE_FLUID_BUFFER:" + uid,
