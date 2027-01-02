@@ -60,7 +60,7 @@ test("the live factory coordinator requires every canonical tick stage to execut
   for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]) {
     assert.match(source, new RegExp(stage + ':\\s*"PRODUCTION_PROGRESS"'));
   }
-  assert.match(source, /ITEM_RUNTIME_INTEGRITY_FAILED/);
+  assert.match(source, /RESERVATION_LEDGER_INTEGRITY_FAILED/);
   assert.match(source, /POWER_SNAPSHOT_INVALID/);
   assert.match(source, /validateRuntimeState\(S\)/);
   assert.match(html, /factory\.js\?v=148/);
