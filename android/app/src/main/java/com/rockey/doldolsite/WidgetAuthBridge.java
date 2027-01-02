@@ -8,7 +8,7 @@ import org.json.JSONObject;
 
 /**
  * Handles structured messages received through an origin-restricted WebMessageListener.
- * This class is deliberately not exposed with WebView.addJavascriptInterface.
+ * This class is deliberately not injected into web page JavaScript.
  */
 final class WidgetAuthBridge {
     private static final String PREFS = "dori_widget_settings";
