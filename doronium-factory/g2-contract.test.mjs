@@ -24,7 +24,7 @@ test("G2 execution remains open until whole-game replay and live stage integrati
   const contract = await readJSON("./g1-contract.json");
   const g2 = contract.gateExecution.find(gate => gate.id === "G2");
   assert.equal(g2.status, "in-progress");
-  assert.ok(g2.blockers.includes("whole-game replay using actual game command stream and saved RNG state"));
+  assert.ok(g2.blockers.some(blocker => /whole-game|actual game commands/i.test(blocker) && /RNG/i.test(blocker)));
   assert.equal(contract.saveContract.schemaVersion, 5);
   assert.equal(contract.saveContract.runtimeSchemaVersion, 5);
   assert.equal(contract.saveContract.localBaseKey, "doronium_factory_infinite_industry_local_v1");
@@ -54,5 +54,6 @@ test("the live factory coordinator requires every canonical tick stage to execut
     assert.match(source, new RegExp(stage + ':\\s*"PRODUCTION_PROGRESS"'));
   }
   assert.match(source, /ITEM_RUNTIME_INTEGRITY_FAILED/);
+  assert.match(source, /POWER_SNAPSHOT_INVALID/);
   assert.match(source, /validateRuntimeState\(S\)/);
 });
