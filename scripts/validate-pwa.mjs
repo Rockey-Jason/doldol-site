@@ -213,7 +213,7 @@ assert.ok(webWidgetsPage.includes('src="./rockey-calendar.html?embed=web-widget"
   "The web widget dashboard must embed the existing calendar and newspaper pages.");
 assert.ok(calendarPage.includes('get("embed") === "web-widget"') &&
           calendarPage.includes("web-widget-embed") &&
-          calendarPage.includes("로그인이 필요해요."),
+          calendarRuntime.includes("로그인이 필요해요."),
   "The calendar web widget must have a compact embed view and a clear login state.");
 assert.ok(newsPage.includes('get("embed") === "web-widget"') &&
           newsPage.includes("web-widget-embed"),
