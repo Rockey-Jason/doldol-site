@@ -9,6 +9,8 @@
     checksums: "doldolsite-android-checksums.txt"
   };
 
+  let lastProfile = null;
+
   function androidApiLevel(version) {
     if (!version) return null;
     const match = String(version).match(/^(\d+)(?:\.(\d+))?/);
@@ -167,7 +169,8 @@
       const asset = assets.find((item) => item && item.name === filename);
       const expectedUrl = expectedPrefix + filename;
       const element = byId(id);
-      if (element && asset && asset.browser_download_url === expectedUrl) {
+      if (element && !(id === "apk-download" && element.getAttribute("aria-disabled") === "true") &&
+          asset && asset.browser_download_url === expectedUrl) {
         element.href = expectedUrl;
       }
     }
@@ -207,10 +210,14 @@
       put("release-label", "공식 서명 APK · 최신 정식 릴리스 주소 사용");
     }
 
-    root.DoldolAndroidDeviceDiagnostics.lastProfile = profile;
+    lastProfile = profile;
   }
 
-  root.DoldolAndroidDeviceDiagnostics = Object.freeze({ detect, androidApiLevel });
+  root.DoldolAndroidDeviceDiagnostics = Object.freeze({
+    detect,
+    androidApiLevel,
+    get lastProfile() { return lastProfile; }
+  });
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", initializePage, { once: true });
