@@ -192,7 +192,7 @@ try {
   }));
   console.log("DORONIUM_WHOLE_GAME_REPLAY", JSON.stringify(replay));
   assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically: " + JSON.stringify(replay));
-  assert.equal(replay.first.ticks, 600);
+  assert.equal(replay.first.ticks, 1200);
   assert.ok(replay.first.produced > 0, "The real Dori starter chain must produce Doronium during replay");
   assert.ok(replay.first.doroniumChain.enchantedProduced > 0, "The Dori enchanter must create enchanted Dori meat");
   assert.ok(replay.first.doroniumChain.doroniumProduced > 0, "The starter press must create normal Doronium without external power");
