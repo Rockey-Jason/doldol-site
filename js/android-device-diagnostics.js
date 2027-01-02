@@ -160,6 +160,9 @@
     const expectedPrefix = "https://github.com/Rockey-Jason/doldol-site/releases/download/" +
       release.tag_name + "/";
     const assets = Array.isArray(release.assets) ? release.assets : [];
+    const apkAsset = assets.find((item) => item && item.name === RELEASE_FILES.apk &&
+      item.browser_download_url === expectedPrefix + RELEASE_FILES.apk);
+    if (!apkAsset) return false;
     const names = [
       ["apk-download", RELEASE_FILES.apk],
       ["verification-link", RELEASE_FILES.verification],
