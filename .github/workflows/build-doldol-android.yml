@@ -227,12 +227,21 @@ jobs:
             aab-signature-verification.txt
           if-no-files-found: error
 
-      - name: Keep public sideload publication disabled until official store release
+      - name: Retire historical public Android APK sideload assets
         if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("android-store-config.json","utf8")); if(c.googlePlayEnabled!==false) process.exit(1);'
-          echo "PASS: signed APK/AAB retained as restricted CI artifacts; no public sideload release is created."
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | .assets[]? | select(.name | startswith("doldolsite-android") and endswith(".apk")) | .id' |
+            while IFS= read -r asset_id; do
+              test -n "$asset_id" || continue
+              echo "Retiring public Android APK release asset $asset_id"
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
+            done
+          echo "PASS: historical public APKs are withdrawn; store-only distribution remains enforced."
       - name: Clean signing key
         if: always()
         run: rm -f android/doldol-upload-keystore.jks
