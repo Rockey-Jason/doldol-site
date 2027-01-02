@@ -4423,7 +4423,7 @@ move:(dx,dy)=>movePlayer(dx,dy),
    const treeSite=INDUSTRIAL_OUTDOOR_SITES.meatTree;
    const tree={type:"meatTree",amount:1,cooldown:0,seed:123,meatDrops:[],meatDropCounter:0,nextMeatDropAt:S.seconds+MEAT_TREE_DROP_INTERVAL_SECONDS};S.nodes[surfaceKey(treeSite.x,treeSite.z)]=tree;
    S.seconds=tree.nextMeatDropAt;advanceMeatTreeProductionInGame(S.seconds);
-   const farm={uid:"test-dori-farm",type:"doriFarm",x:treeSite.x,y:treeSite.z,progress:0,condition:100,status:"IDLE",output:null};tickBuilding(farm,1,{ratio:1});
+   const farm={uid:"test-dori-farm",type:"doriFarm",x:treeSite.x,y:treeSite.z,progress:0,condition:100,status:"IDLE",output:null};S.buildings.push(farm);const pendingFarm=[];tickBuilding(farm,1,{ratio:1},[],pendingFarm);commitPendingOutputCompletions(resolvePendingOutputQuality(pendingFarm));
    S.nodes={};S.money=10000;S.research.push("logistics");
     const expansion=purchaseIndustrialPlot(S.industrial,2,2,0,S.money);
     if(!expansion.ok)throw new Error("Unable to purchase reserved-material test plot");
