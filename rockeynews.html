@@ -1711,6 +1711,22 @@ function 신문카드생성(
 }
 
 
+function 웹위젯로그인안내표시() {
+    신문개수.textContent = "로그인 필요";
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    const title = document.createElement("strong");
+    title.textContent = "로그인이 필요해요.";
+    const description = document.createElement("p");
+    description.textContent = "로그인하면 계정에서 읽을 수 있는 돌이신문이 여기에 표시됩니다.";
+    const login = document.createElement("a");
+    login.href = "./login.html";
+    login.target = "_top";
+    login.textContent = "돌이사이트 로그인";
+    empty.append(title, description, login);
+    신문목록영역.replaceChildren(empty);
+}
+
 // =====================================================
 // 메인 실행
 // =====================================================
@@ -1731,16 +1747,13 @@ async function 시작() {
 
 
     if (!session) {
-
-        alert(
-            "로그인을 하지 않아 이 기능을 사용할 수 없습니다. 먼저 로그인을 완료해주세요."
-        );
-
-        location.href =
-            "login.html";
-
+        if (new URLSearchParams(location.search).get("embed") === "web-widget") {
+            웹위젯로그인안내표시();
+        } else {
+            alert("로그인을 하지 않아 이 기능을 사용할 수 없습니다. 먼저 로그인을 완료해주세요.");
+            location.href = "./login.html";
+        }
         return;
-
     }
 
 
@@ -1932,13 +1945,12 @@ supabase.auth.onAuthStateChange(
         );
 
 
-        if (
-            event === "SIGNED_OUT"
-        ) {
-
-            location.href =
-                "login.html";
-
+        if (event === "SIGNED_OUT") {
+            if (new URLSearchParams(location.search).get("embed") === "web-widget") {
+                웹위젯로그인안내표시();
+            } else {
+                location.href = "./login.html";
+            }
         }
 
     }
