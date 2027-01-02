@@ -311,8 +311,9 @@ export function runCanonicalTick(context,handlers={},options={}){
   const stageIndex=new Map(TICK_STAGE_ORDER.map((stage,index)=>[stage,index]));
   const validDelegation=(stage)=>{
     const target=delegations[stage];
-    return typeof target==="string"&&stageIndex.has(target)&&stageIndex.get(target)>stageIndex.get(stage)&&
-      typeof handlers?.[target]==="function";
+    if(typeof target!=="string"||!stageIndex.has(target)||target===stage||typeof handlers?.[target]!=="function")return false;
+    const isForward=stageIndex.get(target)>stageIndex.get(stage);
+    return isForward||options.allowCompletedOwnerDelegation===true;
   };
   const missing=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function"&&!validDelegation(stage));
   context.unhandledStages=[...missing];
