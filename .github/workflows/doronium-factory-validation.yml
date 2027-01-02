@@ -59,6 +59,9 @@ jobs:
           node --check doronium-factory/catalog.test.mjs
           node --check doronium-factory/simulation-core.js
           node --check doronium-factory/simulation-core.test.mjs
+          node --check doronium-factory/simulation-determinism.js
+          node --check doronium-factory/simulation-determinism.test.mjs
+          node --test doronium-factory/simulation-determinism.test.mjs
           node --check doronium-factory/fusion-runtime.js
           node --check doronium-factory/fusion-runtime.test.mjs
           node --check doronium-factory/game-data-validation.js
@@ -79,6 +82,8 @@ jobs:
           node --check doronium-factory/save-store.test.mjs
           node --check doronium-factory/g1-contract.test.mjs
           node --test doronium-factory/g1-contract.test.mjs
+          node --check doronium-factory/g2-contract.test.mjs
+          node --test doronium-factory/g2-contract.test.mjs
           node --check doronium-factory/delivery-runtime.js
           node --check doronium-factory/delivery-runtime.test.mjs
           node --check doronium-factory/terrain-system.test.mjs
@@ -163,6 +168,9 @@ jobs:
           test -s doronium-factory/catalog.test.mjs
           test -s doronium-factory/simulation-core.js
           test -s doronium-factory/simulation-core.test.mjs
+          test -s doronium-factory/g2-contract.test.mjs
+          test -s doronium-factory/simulation-determinism.js
+          test -s doronium-factory/simulation-determinism.test.mjs
           test -s doronium-factory/fusion-runtime.js
           test -s doronium-factory/fusion-runtime.test.mjs
           test -s doronium-factory/game-data-validation.js
