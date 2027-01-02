@@ -19,7 +19,7 @@ assert.ok(dashboard.includes('src="./rockey-calendar.html?embed=web-widget"'));
 assert.ok(dashboard.includes('src="./rockeynews.html?embed=web-widget"'));
 assert.ok(dashboard.includes('title="로키 캘린더 웹 위젯"'));
 assert.ok(dashboard.includes('title="돌이신문 웹 위젯"'));
-assert.ok(dashboard.includes("APK 설치 파일을 내려받지 않아도 돼요"));
+assert.ok(dashboard.includes("앱 설치 파일을 내려받지 않아도 돼요"));
 assert.ok(dashboard.includes("브라우저만으로는 Android 홈 화면의 위젯 선택기에"));
 assert.ok(dashboard.includes("AppWidgetProvider"));
 
