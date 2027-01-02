@@ -50,6 +50,7 @@ cat > "$OUTPUT_DIR/doldolsite-android-verification.txt" <<EOF
 DOLDOL SITE ANDROID RELEASE VERIFICATION RECORD
 Repository: ${GITHUB_REPOSITORY:-Rockey-Jason/doldol-site}
 Source commit: ${GITHUB_SHA:-local-build}
+Distribution: restricted CI verification artifact; not an approved public sideload
 Package ID: $APPLICATION_ID
 Version name: $VERSION_NAME
 Version code: $VERSION_CODE
