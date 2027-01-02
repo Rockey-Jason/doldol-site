@@ -3001,6 +3001,7 @@ function tick(dt){
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  },{
   requireAllHandlers:true,
+  allowCompletedOwnerDelegation:true,
   delegations:{
    SPEED_RESOLVE:"PRODUCTION_PROGRESS",
    TEMPERATURE_UPDATE:"PRODUCTION_PROGRESS",
