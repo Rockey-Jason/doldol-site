@@ -2675,7 +2675,44 @@ function advanceMachineMaintenance(b,dt){
 function repairMachine(b){
  return startMachineMaintenance(b);
 }
-function tickMachine(b,dt,ratio,failureCandidates=[]){
+function queueOutputCompletion(queue,b,itemID,quantity,meta={},qualityInputs=null,afterCommit=null){
+ if(!Array.isArray(queue))return false;
+ const qty=Math.floor(Number(quantity));
+ if(!b||!itemID||!Number.isSafeInteger(qty)||qty<=0)return false;
+ queue.push({machineID:String(b.uid||b.type),itemID:String(itemID),quantity:qty,meta:{...meta},qualityInputs:qualityInputs?{...qualityInputs}:null,afterCommit});
+ return true;
+}
+function resolvePendingOutputQuality(queue=[]){
+ const resolved=[];
+ for(const completion of queue){
+  const b=S.buildings.find(row=>String(row.uid||row.type)===completion.machineID);
+  if(!b||b.output||b.status==="PAUSED_FAILURE"||b.status==="BROKEN"||Number(b.condition??b.durability??100)<=0)continue;
+  const meta={...(completion.meta||{})},q=completion.qualityInputs;
+  if(q){
+   meta.quality=calculateOutputQuality({materialQuality:q.materialQuality,temperatureQuality:q.temperatureQuality,pressureQuality:q.pressureQuality,machineConditionQuality:q.machineConditionQuality,powerStability:q.powerStability,recipeModifier:q.recipeModifier,pollutionPenalty:q.pollutionPenalty});
+   meta.purity=calculateOutputPurity({inputPurity:q.inputPurity,processLoss:q.processLoss,purificationBonus:q.purificationBonus,modifier:q.modifier});
+   meta.synthetic=!!q.synthetic;
+  }else{
+   meta.quality=clamp(meta.quality??90,0,100);
+   meta.purity=clamp(meta.purity??90,0,100);
+   meta.synthetic=!!meta.synthetic;
+  }
+  resolved.push({...completion,meta});
+ }
+ return resolved;
+}
+function commitPendingOutputCompletions(queue=[]){
+ let committed=0;
+ for(const completion of queue){
+  const b=S.buildings.find(row=>String(row.uid||row.type)===completion.machineID);
+  if(!b||b.output||b.status==="PAUSED_FAILURE"||b.status==="BROKEN"||Number(b.condition??b.durability??100)<=0)continue;
+  if(!createOutput(b,completion.itemID,completion.quantity,completion.meta))continue;
+  if(typeof completion.afterCommit==="function")completion.afterCommit(b);
+  committed++;
+ }
+ return committed;
+}
+function tickMachine(b,dt,ratio,failureCandidates=[],pendingCompletions=[]){
  if(S.factoryAutomationPaused){b.status="PAUSED_CONTROL";return}
  const r=recipeFor(b);if(!r){b.status="ERROR";b.errorCode="NO_RECIPE";return}
  if(b.output){b.status="PAUSED_OUTPUT";return}
@@ -2703,10 +2740,8 @@ function tickMachine(b,dt,ratio,failureCandidates=[]){
  }
  if(b.progress<r.time)return;
  const id=b.type==="variantLab"?b.variant||"doronium_blue":r.output;
- const qualityOut=calculateOutputQuality({materialQuality:b.activeMeta.quality,temperatureQuality:environment.temperatureQuality,pressureQuality:environment.pressureQuality,machineConditionQuality:wear.condition,powerStability:clamp(ratio*100,0,100),recipeModifier:(Number(r.qualityModifier)||0)+(r.allowSkillQualityBonus===true?calculateSkillBonuses(S.skills).recipeQualityModifier:0),pollutionPenalty:Number(b.pollutionPenalty)||0});
- const purityOut=calculateOutputPurity({inputPurity:b.activeMeta.purity,processLoss:Number(r.purityLoss??2),purificationBonus:S.research.includes("purity")?12:0,modifier:S.research.includes("chemistry")?2:0});
- const meta={quality:qualityOut,purity:purityOut,synthetic:b.activeMeta.synthetic};
- if(createOutput(b,id,r.qty||1,meta)){b.progress=0;b.activeMeta=null;b.activeRecipe=null}
+ const qualityInputs={materialQuality:b.activeMeta.quality,temperatureQuality:environment.temperatureQuality,pressureQuality:environment.pressureQuality,machineConditionQuality:wear.condition,powerStability:clamp(ratio*100,0,100),recipeModifier:(Number(r.qualityModifier)||0)+(r.allowSkillQualityBonus===true?calculateSkillBonuses(S.skills).recipeQualityModifier:0),pollutionPenalty:Number(b.pollutionPenalty)||0,inputPurity:b.activeMeta.purity,processLoss:Number(r.purityLoss??2),purificationBonus:S.research.includes("purity")?12:0,modifier:S.research.includes("chemistry")?2:0,synthetic:b.activeMeta.synthetic};
+ queueOutputCompletion(pendingCompletions,b,id,r.qty||1,{sourceStackIDs:[...(b.activeMeta.sourceStackIDs||[])]},qualityInputs,()=>{b.progress=0;b.activeMeta=null;b.activeRecipe=null});
 }
 function logisticsDirection(b,item){
  if(b.type==="catalog_sorter"){
