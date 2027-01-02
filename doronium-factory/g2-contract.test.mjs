@@ -48,6 +48,8 @@ test("G2 conservation contract rejects an unaccounted resource delta", () => {
 
 test("the live factory coordinator requires every canonical tick stage to execute or delegate", async () => {
   const source = await readText("./factory.js");
+  const html = await readText("./index.html");
+  const worker = await readText("../sw.js");
   assert.match(source, /requireAllHandlers:\s*true/);
   assert.match(source, /RESERVATION_RESOLVE\(\)/);
   for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]) {
@@ -56,4 +58,11 @@ test("the live factory coordinator requires every canonical tick stage to execut
   assert.match(source, /ITEM_RUNTIME_INTEGRITY_FAILED/);
   assert.match(source, /POWER_SNAPSHOT_INVALID/);
   assert.match(source, /validateRuntimeState\(S\)/);
+  assert.match(html, /factory\.js\?v=148/);
+  assert.match(worker, /doldol-site-pwa-v135-doronium-g2-stage-contracts-20270102/);
+  for (const asset of [
+    "factory.js?v=148", "simulation-core.js?v=8",
+    "rapier-cargo-runtime.js?v=2", "physical-sales-runtime.js?v=2",
+    "ownership-runtime.js?v=4"
+  ]) assert.ok(worker.includes(asset), "PWA shell must cache " + asset);
 });
