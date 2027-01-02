@@ -333,7 +333,14 @@ export function transferOwnershipAtomically({
   const rollback = reasonCode => {
     if (before !== undefined && !restoreAttempted) {
       restoreAttempted = true;
-      restore(before);
+      try {
+        restore(before);
+      } catch (rollbackError) {
+        return {
+          ok: false, reason: "ROLLBACK_FAILED", failureReason: reasonCode,
+          rollbackError: String(rollbackError?.message || rollbackError)
+        };
+      }
     }
     return { ok: false, reason: reasonCode };
   };
@@ -371,7 +378,65 @@ export function transferOwnershipAtomically({
     }
     return { ok: true, transferred: qty, stacks: stacks.map(stack => ({ ...stack })), source };
   } catch (error) {
-    rollback("TRANSFER_EXCEPTION");
+    const rolledBack = rollback("TRANSFER_EXCEPTION");
+    if (rolledBack.reason === "ROLLBACK_FAILED") {
+      return { ...rolledBack, error: String(error?.message || error) };
+    }
     return { ok: false, reason: "TRANSFER_EXCEPTION", error: String(error?.message || error) };
   }
+}
+
+
+/**
+ * Verifies item quantity conservation between two ownership snapshots.
+ * Recipe transformations must declare consumed inputs and created outputs;
+ * ordinary ownership transfers should pass empty created/consumed maps.
+ * This is an audit only: it never repairs or mutates either snapshot.
+ */
+export function validateItemConservation({ before, after, created = {}, consumed = {} } = {}) {
+  const errors = [];
+  const readTotals = (value, label) => {
+    const source = value?.quantityByItem && typeof value.quantityByItem === "object"
+      ? value.quantityByItem : value;
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      errors.push("invalid-conservation-totals:" + label);
+      return {};
+    }
+    const totals = {};
+    for (const [itemID, quantity] of Object.entries(source)) {
+      if (!itemID || !Number.isSafeInteger(quantity) || quantity < 0) {
+        errors.push("invalid-conservation-quantity:" + label + ":" + itemID);
+        continue;
+      }
+      if (quantity > 0) totals[itemID] = quantity;
+    }
+    return totals;
+  };
+  const beforeTotals = readTotals(before, "before");
+  const afterTotals = readTotals(after, "after");
+  const createdTotals = readTotals(created, "created");
+  const consumedTotals = readTotals(consumed, "consumed");
+  const itemIDs = [...new Set([
+    ...Object.keys(beforeTotals), ...Object.keys(afterTotals),
+    ...Object.keys(createdTotals), ...Object.keys(consumedTotals)
+  ])].sort();
+  const expectedTotals = {};
+  const actualTotals = {};
+  const deltas = {};
+  for (const itemID of itemIDs) {
+    const start = beforeTotals[itemID] || 0;
+    const added = createdTotals[itemID] || 0;
+    const removed = consumedTotals[itemID] || 0;
+    const expected = start + added - removed;
+    const actual = afterTotals[itemID] || 0;
+    if (!Number.isSafeInteger(expected) || expected < 0) {
+      errors.push("invalid-conservation-balance:" + itemID);
+      continue;
+    }
+    if (expected > 0) expectedTotals[itemID] = expected;
+    if (actual > 0) actualTotals[itemID] = actual;
+    deltas[itemID] = actual - expected;
+    if (actual !== expected) errors.push("item-conservation-mismatch:" + itemID);
+  }
+  return { valid: errors.length === 0, errors, expectedTotals, actualTotals, deltas };
 }
