@@ -9,17 +9,29 @@ const root=resolve(here,"..");
 const contract=JSON.parse(readFileSync(resolve(here,"g1-contract.json"),"utf8"));
 const read=(path)=>readFileSync(resolve(root,path),"utf8");
 
-test("G1 contract contains the complete ordered 12-gate delivery sequence",()=>{
-  assert.equal(contract.gate,"G1");
-  assert.equal(contract.gateSequence.length,12);
-  assert.deepEqual(contract.gateSequence.map(g=>g.id),Array.from({length:12},(_,i)=>"G"+i));
+test("3G plan contains exactly three ordered gates and preserves all former twelve gates",()=>{
+  assert.equal(contract.gateModel,"3G");
+  assert.equal(contract.gatePlanVersion,2);
+  assert.deepEqual(contract.gateSequence.map(g=>g.id),["G1","G2","G3"]);
+  const legacy=contract.legacyGateSequence;
+  assert.equal(legacy.length,12);
+  assert.deepEqual(legacy.map(g=>g.id),Array.from({length:12},(_,i)=>"G"+i));
+  const map=contract.gateSequence.map(g=>g.sourceGateIds);
+  assert.deepEqual(map,[["G0","G1"],["G2","G3","G4","G5","G6","G7"],["G8","G9","G10","G11"]]);
+  assert.deepEqual(map.flat(),legacy.map(g=>g.id));
   for(const gate of contract.gateSequence){
     assert.ok(gate.name,gate.id+" must have a name");
-    assert.ok(Array.isArray(gate.exitCriteria)&&gate.exitCriteria.length>=2,gate.id+" must have measurable exit criteria");
+    assert.ok(Array.isArray(gate.exitCriteria)&&gate.exitCriteria.length>=6,gate.id+" needs complete measurable exit criteria");
   }
+  for(const gate of legacy){
+    assert.ok(gate.name&&Array.isArray(gate.exitCriteria)&&gate.exitCriteria.length>=2,
+      gate.id+" must retain its original name and exit criteria");
+  }
+  assert.ok(contract.legacyGateExecution.some(g=>g.id==="G2"&&g.status==="in-progress"),
+    "the previous G2 execution history must not be discarded");
 });
 
-test("every requirement has traceable source, implementation, tests, status and acceptance",()=>{
+test("every requirement retains source, implementation, tests, status and acceptance",()=>{
   assert.equal(contract.requirements.length,12);
   const ids=new Set();
   for(const requirement of contract.requirements){
@@ -37,7 +49,7 @@ test("every requirement has traceable source, implementation, tests, status and 
   }
 });
 
-test("architecture decisions explicitly protect the existing runtime and user data",()=>{
+test("architecture decisions explicitly protect runtime and user data",()=>{
   const decisions=contract.architectureDecisions;
   assert.equal(decisions.length,8);
   assert.equal(new Set(decisions.map(d=>d.id)).size,decisions.length);
@@ -50,7 +62,7 @@ test("architecture decisions explicitly protect the existing runtime and user da
   assert.ok(contract.productInvariants.some(v=>v.includes("feature branch")));
 });
 
-test("G1 save contract matches the implemented schema, slots and recovery policy",()=>{
+test("G1 save contract matches implementation, slots and recovery policy",()=>{
   const save=contract.saveContract;
   const source=read("doronium-factory/save-store.js");
   const compatibility=read("doronium-factory/Docs/SAVE_COMPATIBILITY_REPORT.md");
@@ -75,7 +87,16 @@ test("G1 save contract matches the implemented schema, slots and recovery policy
   assert.ok(save.failClosedRules.some(v=>v.includes("real player save")));
 });
 
-test("unresolved product decisions remain blocked rather than being guessed",()=>{
+test("new three-gate master plan documents the full scope and release protocol",()=>{
+  const plan=read("doronium-factory/Docs/THREE_GATE_MASTER_PLAN.md");
+  for(const marker of ["G1 — Audit","G2 — Complete playable runtime","G3 — Progression",
+    "main merge","production Pages deployment","rollback","physical-device","Infinity Fusion"]){
+    assert.ok(plan.toLowerCase().includes(marker.toLowerCase()),"missing plan marker: "+marker);
+  }
+  assert.ok(contract.gatePlanNote.includes("without deletion"));
+});
+
+test("unresolved product decisions remain blocked rather than guessed",()=>{
   const decisions=read("doronium-factory/Docs/PRODUCT_DECISIONS.md");
   const gaps=read("doronium-factory/Docs/SPEC_GAP_MATRIX.md");
   assert.match(decisions,/DEC-002/);
