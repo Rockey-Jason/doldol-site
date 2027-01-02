@@ -235,13 +235,13 @@ jobs:
           set -euo pipefail
           node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("android-store-config.json","utf8")); if(c.googlePlayEnabled!==false) process.exit(1);'
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '.[] | .assets[]? | select(.name | startswith("doldolsite-android") and endswith(".apk")) | .id' |
+            --jq '.[] | .assets[]? | select(.name | startswith("doldolsite-android") and (endswith(".apk") or endswith(".aab"))) | .id' |
             while IFS= read -r asset_id; do
               test -n "$asset_id" || continue
-              echo "Retiring public Android APK release asset $asset_id"
+              echo "Retiring public Android package release asset $asset_id"
               gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
             done
-          echo "PASS: historical public APKs are withdrawn; store-only distribution remains enforced."
+          echo "PASS: historical public APK/AAB assets are withdrawn; store-only distribution remains enforced."
       - name: Clean signing key
         if: always()
         run: rm -f android/doldol-upload-keystore.jks
