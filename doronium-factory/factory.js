@@ -3786,9 +3786,13 @@ if(E2E_MODE){
       if(!recordCustody("ironPlate",2,"CARGO_REPLAY","CRATE:"+cargo.body.id,"G2_REPLAY_CARGO",cargoMeta,cargoMeta.sourceStackIDs||[]))throw new Error("Replay cargo custody commit failed");
       if(!applyCargoImpulse(S.runtime,cargo.body.id,{x:12,y:8,z:6,angularY:1}))throw new Error("Replay cargo impulse failed");
       record();
-      for(let index=0;index<600;index++){
+      for(let index=0;index<1200;index++){
         tick(STEP);
         stepCargoPhysics(S.runtime,STEP,cargoPhysicsEnvironment());
+        if(index===599){
+          if(!enchanter.output||enchanter.output.id!=="enchantedDoriMeat")throw new Error("Replay Dori enchanter did not produce the starter ingredient");
+          if(!collectOutput(enchanter))throw new Error("Replay could not collect the enchanted Dori ingredient");
+        }
         if(index%10===9)record();
       }
       const ownership=reconcileWorldOwnership(S);
