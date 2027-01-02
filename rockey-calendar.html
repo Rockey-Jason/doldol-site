@@ -540,6 +540,43 @@ body{
  touch-action:pan-y!important;
 }
 </style>
+<script>
+if (new URLSearchParams(window.location.search).get("embed") === "web-widget") {
+  document.documentElement.classList.add("web-widget-embed");
+}
+</script>
+<style id="dori-web-widget-calendar">
+html.web-widget-embed,html.web-widget-embed body{min-height:0;background:#071426}
+html.web-widget-embed body{overflow-x:hidden;overflow-y:auto}
+html.web-widget-embed .shell{width:100%;max-width:none;margin:0;padding:7px}
+html.web-widget-embed .top,
+html.web-widget-embed .room-section,
+html.web-widget-embed .room-head,
+html.web-widget-embed .side-stack,
+html.web-widget-embed .footer{display:none!important}
+html.web-widget-embed .workspace{display:block!important;grid-template-columns:minmax(0,1fr)!important;gap:0}
+html.web-widget-embed .calendar-panel{border-radius:13px;box-shadow:none}
+html.web-widget-embed .calendar-tools-row,
+html.web-widget-embed .calendar-holiday-guide,
+html.web-widget-embed .calendar-font-panel,
+html.web-widget-embed .date-color-toolbar,
+html.web-widget-embed .monthly-memo-panel{display:none!important}
+html.web-widget-embed .calendar-controls .calendar-font-toggle,
+html.web-widget-embed .calendar-controls .date-color-open{display:none!important}
+html.web-widget-embed .calendar-head{padding:8px 9px}
+html.web-widget-embed .calendar-body{padding:5px 3px}
+html.web-widget-embed .month-day{min-height:clamp(56px,9vw,78px);padding:4px 3px}
+html.web-widget-embed .event-chip{padding:2px 3px;font-size:7px}
+html.web-widget-embed #emptyState{margin:0;padding:24px 15px;border-radius:13px}
+html.web-widget-embed #emptyState a{display:inline-flex;margin-top:10px;padding:7px 10px;border:1px solid rgba(229,200,121,.36);border-radius:8px;color:#f0dfa9;text-decoration:none}
+html.web-widget-embed .notice{margin:7px 0}
+@media(max-width:560px){
+ html.web-widget-embed .shell{padding:5px}
+ html.web-widget-embed .month-day{min-height:58px;padding:3px 1px}
+ html.web-widget-embed .day-number{width:19px;height:19px}
+}
+</style>
+
 </head>
 <body>
 <div class="shell">
@@ -677,7 +714,7 @@ body{
 
 <script src="js/supabase.min.js?v=2.117.2"></script>
 <script src="js/dori-korean-holidays.js?v=20261206-official-2026-2027"></script>
-<script src="js/rockey-shared-calendar.js?v=20261215-horizontal-scroll-longpress-v4"></script>
+<script src="js/rockey-shared-calendar.js?v=20270102-origin-scoped-android-bridge-1"></script>
 <script src="js/rockey-calendar-invites.js?v=20261123-2"></script>
 <script src="js/rockey-calendar-mention-alerts.js?v=20261123-3"></script>
 <script src="js/dori-text-scale.js?v=20261126-font-scale-stability-1"></script>

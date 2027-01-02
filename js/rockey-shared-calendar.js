@@ -270,7 +270,7 @@ async function openRoom(roomId){
  if(state.todayRefreshTimer){clearTimeout(state.todayRefreshTimer);state.todayRefreshTimer=null;}
  state.todayAgendaDate=null;state.todayRequestToken++;
  if(state.channel){state.sb.removeChannel(state.channel);state.channel=null;}
- state.room=room;window.DoriWidgetBridge?.setCalendarRoom?.(room.id,room.name);state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
+ state.room=room;const syncNativeWidgetRoom=()=>{const bridge=window.__doriWidgetBridge;if(bridge?.call)void bridge.call("setCalendarRoom",{roomId:room.id,roomName:room.name});};if(window.__doriWidgetBridge)syncNativeWidgetRoom();else window.addEventListener("dori-widget-bridge-ready",syncNativeWidgetRoom,{once:true});state.events=[];state.todayEvents=[];state.todayOccurrences=null;state.management=[];state.deletionActive=[];state.deletionTrash=[];state.overrides.clear();state.members=[];state.dayColors.clear();state.memberMap.clear();state.roomRole="member";
  state.dateColorSelection.clear();state.dateColorSelectionActive=false;state.dateColorPanelOpen=false;
  state.selected=civilDateFromKey(seoulDateKey(new Date()));state.month=monthStart(state.selected);state.viewMode="month";
  $("calendarSurface").replaceChildren();$("agendaList").replaceChildren();$("memberList").replaceChildren();$("memberMini").replaceChildren();
@@ -1601,7 +1601,18 @@ function wire(){
 async function init(){
  try{
   fillRecurrenceSelectors();wire();const sb=getClient();const {data:{session},error}=await sb.auth.getSession();if(error)throw error;
-  if(!session?.user){$("loginLink").hidden=false;showLoginRequired();$("roomList").innerHTML='<div class="empty-state">로그인한 뒤 내 공유 캘린더와 초대를 확인할 수 있어요.</div>';return;}
+  if(!session?.user){
+   $("loginLink").hidden=false;showLoginRequired();
+   $("roomList").innerHTML='<div class="empty-state">로그인한 뒤 내 공유 캘린더와 초대를 확인할 수 있어요.</div>';
+   if(new URLSearchParams(location.search).get("embed")==="web-widget"){
+    const empty=$("emptyState");empty.hidden=false;empty.replaceChildren();
+    const title=document.createElement("strong");title.textContent="로그인이 필요해요.";
+    const detail=document.createTextNode("로그인하면 내 캘린더 일정이 이 웹 위젯에 표시됩니다.");
+    const link=document.createElement("a");link.href="./login.html";link.target="_top";link.textContent="돌이사이트 로그인";
+    empty.append(title,detail,link);
+   }
+   return;
+  }
   state.user=session.user;$("loginLink").hidden=true;
   const params=new URLSearchParams(location.search);
   await loadRooms(params.get("room"));

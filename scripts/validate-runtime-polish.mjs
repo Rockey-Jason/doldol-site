@@ -57,7 +57,7 @@ assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
   "The service worker must cache the 3D factory title scene and its visual fallback.");
-assert.ok(serviceWorker.includes("doldol-site-pwa-v135-home-android-device-installer-20270102") &&
+assert.ok(serviceWorker.includes("doldol-site-pwa-v137-home-browser-web-widgets-20270102") &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=147")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.css?v=44")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5")') &&

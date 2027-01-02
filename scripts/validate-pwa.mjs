@@ -8,7 +8,7 @@ const serviceWorker = fs.readFileSync("sw.js", "utf8");
 const installScript = fs.readFileSync("js/pwa-install.js", "utf8");
 const storeConfig = JSON.parse(fs.readFileSync("android-store-config.json", "utf8"));
 const androidInstallPage = fs.readFileSync("android-install.html", "utf8");
-const officialAndroidApkUrl = "https://github.com/Rockey-Jason/doldol-site/releases/latest/download/doldolsite-android.apk";
+const calendarRuntime = fs.readFileSync("js/rockey-shared-calendar.js", "utf8");
 
 assert.ok(manifest.id, "The PWA must declare a stable app id.");
 assert.ok(manifest.name && manifest.short_name, "The PWA must declare its full and short names.");
@@ -137,24 +137,27 @@ assert.equal(storeConfig.applicationId, "com.rockey.doldolsite",
   "The reserved Google Play package ID must remain stable for a future store release.");
 assert.equal(storeConfig.googlePlayEnabled, false,
   "Google Play must remain disabled until a listing is actually published.");
-assert.ok(androidInstallPage.includes(officialAndroidApkUrl),
-  "The Android installer page must expose the official signed APK download.");
+const androidDiagnostics = fs.readFileSync("js/android-device-diagnostics.js", "utf8");
+assert.ok(!androidInstallPage.includes("releases/latest/download/doldolsite-android.apk") &&
+          !androidDiagnostics.includes("doldolsite-android.apk") &&
+          !androidDiagnostics.includes("RELEASES_API"),
+  "The public Android page and device detector must not offer direct APK sideloading.");
 assert.ok(androidInstallPage.includes('id="apk-download"') &&
-          androidInstallPage.includes("공식 Android 앱 다운로드 (위젯 포함)"),
-  "The Android installer must provide a clearly labelled official APK download for widget users.");
-assert.ok(androidInstallPage.includes('js/android-device-diagnostics.js?v=20270102-device-check-1'),
-  "The Android installer must load the automatic device diagnostics script.");
+          androidInstallPage.includes("공식 스토어 배포 준비 중 · 현재 설치 제공 안 함"),
+  "The Android page must clearly disable installation until an official store listing exists.");
+assert.ok(androidInstallPage.includes('js/android-device-diagnostics.js?v=20270102-secure-store-gate-1'),
+  "The Android page must load the updated store-only device diagnostics.");
 assert.ok(androidInstallPage.includes("One UI 버전") && androidInstallPage.includes("확인 불가"),
   "The installer must not invent One UI data that the browser cannot expose.");
-assert.ok(androidInstallPage.includes("공식 Android 앱 다운로드 (위젯 포함)") &&
-          androidInstallPage.includes("로키 캘린더 위젯") &&
+assert.ok(androidInstallPage.includes("로키 캘린더 위젯") &&
           androidInstallPage.includes("돌이신문 위젯"),
-  "The Android installer page must identify the official APK and both widget provider names.");
-assert.ok(androidInstallPage.includes("보안 기능을 끄도록 안내하지 않습니다"),
-  "The Android installer page must not instruct users to disable device security.");
+  "The Android page must identify both included widget providers.");
+assert.ok(androidInstallPage.includes("보안 설정을 바꾸지 마세요.") &&
+          androidInstallPage.includes("Google Play Protect"),
+  "The Android page must explicitly preserve device security protections.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
   "The pending installation page must be included in the offline app shell.");
-assert.ok(serviceWorker.includes('scopedUrl("js/android-device-diagnostics.js?v=20270102-device-check-1")'),
+assert.ok(serviceWorker.includes('scopedUrl("js/android-device-diagnostics.js?v=20270102-secure-store-gate-1")'),
   "The PWA cache must include the Android device diagnostics script.");
 assert.ok(serviceWorker.includes('scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3")'),
   "The service worker must use the current installer script version.");
@@ -176,17 +179,62 @@ assert.equal(serviceWorker.split("<\\/script>").length - 1, 4,
 
 const androidBuildWorkflow = fs.readFileSync(".github/workflows/build-doldol-android.yml", "utf8");
 const androidReleaseVerifier = fs.readFileSync("scripts/verify-android-release.sh", "utf8");
-assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The release workflow must verify APK and AAB signatures before publication.");
-assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v135-home-android-device-installer-20270102"'), "Login transport changes must invalidate the previous PWA shell cache and refresh installed clients.");
+assert.ok(androidBuildWorkflow.includes("bash scripts/verify-android-release.sh"), "The CI workflow must verify APK and AAB signatures before storing restricted artifacts.");
+assert.ok(serviceWorker.includes('const CACHE_NAME = "doldol-site-pwa-v137-home-browser-web-widgets-20270102"'), "The safer Android install route must invalidate the old installer cache.");
 assert.ok(serviceWorker.includes('scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2")'), "The PWA must cache the fixed global profile account-navigation script.");
-assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The release must publish checksum and verification records.");
+assert.ok(androidBuildWorkflow.includes("doldolsite-android-checksums.txt") && androidBuildWorkflow.includes("doldolsite-android-verification.txt"), "The CI artifact must include checksum and verification records.");
+assert.ok(androidBuildWorkflow.includes("Retire historical public Android APK sideload assets"),
+  "The main-branch Android workflow must retire legacy public APK assets.");
+assert.ok(androidBuildWorkflow.includes('gh api --method DELETE') &&
+          androidBuildWorkflow.includes('select(.name | startswith("doldolsite-android") and (endswith(".apk") or endswith(".aab")))'),
+  "The workflow must remove only historical Doldol Android APK assets from public releases.");
+assert.ok(!androidBuildWorkflow.includes('gh release create "$TAG"') &&
+          !androidBuildWorkflow.includes('gh release upload "$TAG"'),
+  "The Android workflow must not publish public direct-install APK releases.");
 assert.ok(androidBuildWorkflow.includes("uses: actions/attest@v4"), "The signed APK and AAB must receive GitHub build provenance attestations.");
 assert.ok(androidBuildWorkflow.includes("attestations: write") && androidBuildWorkflow.includes("id-token: write"), "The build must grant only the provenance action the required attestation permissions.");
 assert.ok(androidReleaseVerifier.includes('verify --verbose --print-certs "$APK_PATH"'), "APK signature verification is required.");
 assert.ok(androidReleaseVerifier.includes("KEYSTORE_CERT_SHA256") && androidReleaseVerifier.includes("APK_CERT_SHA256"), "The APK certificate must match the configured release keystore.");
 assert.ok(androidReleaseVerifier.includes("jarsigner -verify") && androidReleaseVerifier.includes("unzip -tq"), "The AAB signature and archive must be verified.");
-assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "Published checksum records must be checked during the build.");
-assert.ok(androidInstallPage.includes("doldolsite-android-verification.txt") && androidInstallPage.includes("doldolsite-android-checksums.txt"), "The installer must link the signed-build evidence.");
-assert.ok(androidInstallPage.includes("Google Play Protect") && androidInstallPage.includes("Family Link"), "The installer must explain Play Protect and supervised-device restrictions.");
+assert.ok(androidReleaseVerifier.includes("sha256sum --check"), "CI checksum records must be checked during the build.");
+assert.ok(androidInstallPage.includes("Android 앱 소스 코드 보기") &&
+          androidInstallPage.includes("소스 변경 기록 보기"),
+  "The installer must expose source code and change history for provenance.");
+assert.ok(androidInstallPage.includes("Google Play Protect") &&
+          androidInstallPage.includes("공식 스토어 심사와 게시가 완료되기 전까지 직접 APK 설치는 제공하지 않습니다."),
+  "The installer must explain Play Protect and disable sideloading before store publication.");
 
-console.log("PWA static QA passed: browser-managed PWA installation, separate Android widget guide, no direct APK download from the main install action, signature evidence links, service-worker cache and offline shell.");
+const webWidgetsPage = fs.readFileSync("web-widgets.html", "utf8");
+const calendarPage = fs.readFileSync("rockey-calendar.html", "utf8");
+const newsPage = fs.readFileSync("rockeynews.html", "utf8");
+assert.ok(manifest.shortcuts.some((item) => item.url === "./web-widgets.html"),
+  "The PWA manifest must provide a shortcut to browser-only web widgets.");
+assert.ok(webWidgetsPage.includes('src="./rockey-calendar.html?embed=web-widget"') &&
+          webWidgetsPage.includes('src="./rockeynews.html?embed=web-widget"'),
+  "The web widget dashboard must embed the existing calendar and newspaper pages.");
+assert.ok(calendarPage.includes('get("embed") === "web-widget"') &&
+          calendarPage.includes("web-widget-embed") &&
+          calendarRuntime.includes("로그인이 필요해요."),
+  "The calendar web widget must have a compact embed view and a clear login state.");
+assert.ok(newsPage.includes('get("embed") === "web-widget"') &&
+          newsPage.includes("web-widget-embed"),
+  "The newspaper page must support a compact web widget view.");
+assert.ok(androidInstallPage.includes('href="./web-widgets.html"') &&
+          androidInstallPage.includes("APK 없이 웹 위젯 바로 사용하기"),
+  "The Android installer guide must lead to the safe browser-only widget experience.");
+assert.ok(serviceWorker.includes('scopedUrl("web-widgets.html")') &&
+          serviceWorker.includes('scopedUrl("rockey-calendar.html")') &&
+          serviceWorker.includes('scopedUrl("readingrockeynews.html")'),
+  "The PWA app shell must cache the web widget dashboard and its existing service pages.");
+assert.ok(serviceWorker.includes('scopedUrl("rockey-calendar.html?embed=web-widget")') &&
+          serviceWorker.includes('scopedUrl("rockeynews.html?embed=web-widget")'),
+  "The PWA app shell must cache the compact web widget routes.");
+assert.ok(webWidgetsPage.includes("브라우저만으로는 Android 홈 화면의 위젯 선택기에") &&
+          webWidgetsPage.includes("AppWidgetProvider"),
+  "The web widget page must accurately explain the Android launcher widget boundary.");
+assert.ok(!webWidgetsPage.includes("doldolsite-android.apk") &&
+          !webWidgetsPage.includes("알 수 없는 앱 설치 허용"),
+  "The browser-only widget experience must not direct users to sideload an APK or weaken device security.");
+
+
+console.log("PWA static QA passed: browser-managed PWA installation, store-only Android availability, origin-scoped native bridge, no public sideload release, service-worker cache and offline shell.");

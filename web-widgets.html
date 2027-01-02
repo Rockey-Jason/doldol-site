@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071326">
+  <meta name="description" content="APK 설치 없이 브라우저에서 로키 캘린더와 돌이신문을 바로 확인하는 돌이사이트 웹 위젯입니다.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://rockey-jason.github.io/doldol-site/web-widgets.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>돌이사이트 웹 위젯</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:#071326;color:#edf3ff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,rgba(213,177,99,.15),transparent 48%),linear-gradient(155deg,#10233c,#060d1b 75%)}
+    a{color:#d9eaff;text-underline-offset:3px}
+    a:focus-visible{outline:2px solid #f0d99b;outline-offset:3px}
+    .page{width:min(1180px,100%);margin:0 auto;padding:clamp(14px,3vw,30px)}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+    .brand{display:flex;align-items:center;gap:10px;color:#f1dda2;text-decoration:none;font-size:13px}
+    .mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(229,200,121,.4);border-radius:12px;background:rgba(229,200,121,.1);font-size:18px}
+    .back{color:#a9bfd6;font-size:12px;text-decoration:none}
+    .eyebrow{margin:10px 0 7px;color:#d8bd7e;font-size:10px;letter-spacing:.19em}
+    h1{margin:0;color:#f3e7c8;font-size:clamp(25px,4vw,36px);font-weight:550;letter-spacing:-.045em}
+    .intro{max-width:760px;margin:10px 0 0;color:#b8c8da;font-size:14px;line-height:1.8}
+    .availability{display:flex;align-items:flex-start;gap:10px;margin:18px 0 22px;padding:13px 15px;border:1px solid rgba(97,181,146,.24);border-radius:13px;background:rgba(41,117,89,.09);color:#c5e5d6;font-size:12px;line-height:1.75}
+    .availability strong{display:block;margin-bottom:2px;color:#e0f3e9;font-weight:600}
+    .dot{width:8px;height:8px;flex:0 0 8px;margin-top:6px;border-radius:50%;background:#7cd6a7;box-shadow:0 0 12px rgba(124,214,167,.4)}
+    .widgets{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:16px;align-items:start}
+    .widget{min-width:0;overflow:hidden;border:1px solid rgba(144,179,214,.2);border-radius:18px;background:rgba(8,23,41,.92);box-shadow:0 16px 42px rgba(0,0,0,.2)}
+    .widget-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;border-bottom:1px solid rgba(144,179,214,.14)}
+    .widget-title{display:flex;align-items:center;gap:10px;min-width:0}
+    .widget-icon{display:grid;place-items:center;width:35px;height:35px;flex:0 0 35px;border:1px solid rgba(229,200,121,.24);border-radius:11px;color:#e9d49b;background:rgba(229,200,121,.08);font-size:17px}
+    .widget-title strong{display:block;color:#edf3fc;font-size:14px;font-weight:550}
+    .widget-title small{display:block;margin-top:3px;color:#91a9c3;font-size:10px}
+    .open-link{flex:0 0 auto;color:#cbdcf0;font-size:11px;text-decoration:none}
+    .open-link:hover{color:#f3dea3}
+    iframe{display:block;width:100%;height:520px;border:0;background:#071426}
+    .news-frame{height:550px}
+    .guide{margin-top:22px;padding:16px;border:1px solid rgba(144,179,214,.17);border-radius:15px;background:rgba(13,30,50,.72)}
+    .guide h2{margin:0 0 7px;color:#e5d29e;font-size:15px;font-weight:550}
+    .guide p{margin:5px 0;color:#b9c8da;font-size:12px;line-height:1.8}
+    .guide ol{margin:9px 0 0;padding-left:20px;color:#c7d5e4;font-size:12px;line-height:1.9}
+    .boundary{margin-top:14px;padding:13px 14px;border:1px solid rgba(226,182,112,.24);border-radius:12px;background:rgba(128,88,36,.09);color:#decca8;font-size:12px;line-height:1.8}
+    .boundary strong{color:#f0d9a1}
+    .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px;color:#8298af;font-size:10px}
+    @media(max-width:820px){.widgets{grid-template-columns:1fr}.news-frame{height:520px}}
+    @media(max-width:520px){.page{padding:12px}.top{margin-bottom:14px}.intro{font-size:12px}.widget-head{padding:11px}.widget-title strong{font-size:12px}iframe{height:485px}.news-frame{height:500px}.guide{padding:13px}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <a class="brand" href="./"><span class="mark" aria-hidden="true">✦</span><span>돌이사이트</span></a>
+      <a class="back" href="./">메인으로 돌아가기</a>
+    </header>
+
+    <p class="eyebrow">DORI SITE · WEB WIDGETS</p>
+    <h1>돌이사이트 웹 위젯</h1>
+    <p class="intro">앱 설치 파일을 내려받지 않아도 돼요. 브라우저에서 로그인하면 로키 캘린더와 돌이신문을 이 화면에서 바로 확인할 수 있어요. 위젯 데이터는 기존 돌이사이트 페이지와 계정 권한을 그대로 사용합니다.</p>
+
+    <div class="availability" role="status">
+      <span class="dot" aria-hidden="true"></span>
+      <div><strong>브라우저에서 바로 사용하는 웹 위젯</strong>외부 APK나 '알 수 없는 앱 설치' 권한을 요구하지 않습니다. 계정에 로그인하면 개인 캘린더와 신문 목록이 표시됩니다.</div>
+    </div>
+
+    <section class="widgets" aria-label="돌이사이트 웹 위젯 목록">
+      <article class="widget">
+        <header class="widget-head">
+          <div class="widget-title"><span class="widget-icon" aria-hidden="true">▦</span><span><strong>로키 캘린더</strong><small>내 캘린더 · 월간 일정</small></span></div>
+          <a class="open-link" href="./rockey-calendar.html" target="_blank" rel="noopener">전체 화면 ↗</a>
+        </header>
+        <iframe src="./rockey-calendar.html?embed=web-widget" title="로키 캘린더 웹 위젯" loading="eager" referrerpolicy="same-origin"></iframe>
+      </article>
+
+      <article class="widget">
+        <header class="widget-head">
+          <div class="widget-title"><span class="widget-icon" aria-hidden="true">▤</span><span><strong>돌이신문</strong><small>최신 발행 목록</small></span></div>
+          <a class="open-link" href="./rockeynews.html" target="_blank" rel="noopener">전체 화면 ↗</a>
+        </header>
+        <iframe class="news-frame" src="./rockeynews.html?embed=web-widget" title="돌이신문 웹 위젯" loading="lazy" referrerpolicy="same-origin"></iframe>
+      </article>
+    </section>
+
+    <section class="guide" aria-labelledby="home-screen-guide">
+      <h2 id="home-screen-guide">휴대폰에서 앱처럼 바로 여는 방법</h2>
+      <p>웹 위젯 화면 자체를 브라우저 홈 화면에 바로가기로 추가할 수 있어요. 이 방법은 APK 설치가 아니라 브라우저의 웹사이트 바로가기 기능을 사용합니다.</p>
+      <ol>
+        <li>휴대폰에서 Chrome으로 돌이사이트 웹 위젯 페이지를 열어요.</li>
+        <li>브라우저 메뉴에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 선택해요. 표시되는 항목은 브라우저와 기기 버전에 따라 달라질 수 있어요.</li>
+        <li>홈 화면에 추가된 돌이사이트를 열면 캘린더와 신문 웹 위젯을 바로 볼 수 있어요.</li>
+      </ol>
+    </section>
+
+    <aside class="boundary">
+      <strong>안드로이드 홈 화면의 독립형 위젯과는 구분돼요.</strong>
+      브라우저만으로는 Android 홈 화면의 위젯 선택기에 캘린더·신문 위젯을 등록할 수 없습니다. 그 형태의 시스템 위젯은 Android 앱의 위젯 제공자(AppWidgetProvider)가 필요해요. 이 웹 버전은 앱 설치 경고를 피하려고 보안을 낮추는 대신, 웹사이트와 웹앱 안에서 위젯을 사용할 수 있게 만든 방식입니다. 독립형 홈 화면 위젯은 공식 스토어 배포가 승인된 뒤에만 다시 제공하는 것이 안전합니다.
+    </aside>
+
+    <footer class="foot"><span>DOLDOL SITE · WEB WIDGETS</span><span>개인 캘린더는 계정 권한에 따라 표시됩니다.</span></footer>
+  </main>
+</body>
+</html>

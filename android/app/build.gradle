@@ -16,8 +16,8 @@ android {
         applicationId 'com.rockey.doldolsite'
         minSdk 23
         targetSdk 36
-        versionCode 6
-        versionName '1.2.2'
+        versionCode 7
+        versionName '1.2.3'
     }
 
     compileOptions {
@@ -51,6 +51,7 @@ android {
 }
 
 dependencies {
-    // 2.11.2 retains API 23 support; 2.12 raises the minimum to API 24.
+    // WebKit 1.15.0 includes WebMessageListener and retains minSdk 23 support.
+    implementation "androidx.webkit:webkit:1.15.0"
     implementation "androidx.work:work-runtime:2.11.2"
 }

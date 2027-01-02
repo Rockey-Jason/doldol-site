@@ -1,9 +1,14 @@
-const CACHE_NAME = "doldol-site-pwa-v135-home-android-device-installer-20270102";
+const CACHE_NAME = "doldol-site-pwa-v137-home-browser-web-widgets-20270102";
 const SITE_SCOPE = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, SITE_SCOPE).href;
 const APP_SHELL = [
   scopedUrl("./"),
   scopedUrl("index.html"),
+  scopedUrl("web-widgets.html"),
+  scopedUrl("rockey-calendar.html"),
+  scopedUrl("readingrockeynews.html"),
+  scopedUrl("rockey-calendar.html?embed=web-widget"),
+  scopedUrl("rockeynews.html?embed=web-widget"),
   scopedUrl("gamepage.html"),
   scopedUrl("doronium-factory/index.html"),
   scopedUrl("doronium-factory/cover.svg"),
@@ -42,6 +47,11 @@ const APP_SHELL = [
   scopedUrl("js/rockey-study-formula-game.js?v=20261123-3"),
   scopedUrl("rockey-study-periodic.html"),
   scopedUrl("rockeynews.html"),
+  scopedUrl("js/supabase.min.js?v=2.117.2"),
+  scopedUrl("js/rockey-shared-calendar.js?v=20270102-origin-scoped-android-bridge-1"),
+  scopedUrl("js/dori-korean-holidays.js?v=20261206-official-2026-2027"),
+  scopedUrl("js/rockey-calendar-invites.js?v=20261123-2"),
+  scopedUrl("js/rockey-calendar-mention-alerts.js?v=20261123-3"),
   scopedUrl("dori-life.html"),
   scopedUrl("assets/dori-life/dori-official.webp?v=20261113-official-cutout"),
   scopedUrl("assets/dori-mascot.webp"),
@@ -56,7 +66,7 @@ const APP_SHELL = [
   scopedUrl("manifest.json"),
   scopedUrl("offline.html"),
   scopedUrl("android-install.html"),
-  scopedUrl("js/android-device-diagnostics.js?v=20270102-device-check-1"),
+  scopedUrl("js/android-device-diagnostics.js?v=20270102-secure-store-gate-1"),
   scopedUrl("js/pwa-install.js?v=20261231-browser-native-install-3"),
   scopedUrl("js/dori-notification-center.js?v=20261128-global-push-2"),
   scopedUrl("js/dori-global-profile.js?v=20261231-global-profile-auth-nav-2"),

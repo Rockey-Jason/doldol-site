@@ -1,135 +1,95 @@
 # 돌이사이트 Android 앱
 
-이 프로젝트는 GitHub Pages의 돌이사이트 웹앱을 Android System WebView 안에서 실행하는 Android 앱입니다. 현재 구현은 Chrome Trusted Web Activity(TWA)가 아니라 네이티브 WebView 래퍼입니다. Android 6.0(API 23) 이상을 지원하며, CPU별 네이티브 라이브러리가 없는 공통 APK로 삼성 Galaxy S/A/Z/M 시리즈와 Galaxy Tab에서 같은 설치 파일을 사용합니다.
+돌이사이트 Android 앱은 공식 웹사이트를 Android WebView에서 표시하고, 로키 캘린더·돌이신문 홈 화면 위젯을 제공하는 네이티브 앱입니다. 현재 구현은 Chrome Trusted Web Activity(TWA)가 아닌 WebView 래퍼입니다.
 
-- Package: com.rockey.doldolsite
-- Start URL: https://rockey-jason.github.io/doldol-site/
-- targetSdk: 36
-- minSdk: 23
-- Network: `android.permission.INTERNET` 및 `ACCESS_NETWORK_STATE`
-- Dori Life 원본 텍스처: 웹사이트의 `assets/dori-life/dori-official.webp`에서 첫 온라인 실행 시 로드
-- App icon: 원본 `rockeysite-icon-3.png`를 Android drawable-nodpi 리소스로 공유해 런처·적응형 아이콘·Android 12+ 시작 화면에서 동일하게 사용
-- App version: 1.2.1 (versionCode 5)
-- Offline: 앱 셸과 버전이 지정된 Dori Life 텍스처를 서비스 워커 Cache Storage에 저장 (Android WebView 서비스 워커 지원은 API 24 이상)
+## 현재 빌드 정보
 
-## 1. Android Studio 없이 GitHub에서 서명 키 만들기
+- Package ID: `com.rockey.doldolsite`
+- 앱 시작 주소: `https://rockey-jason.github.io/doldol-site/`
+- 현재 소스 버전: `1.2.3` (`versionCode 7`)
+- `minSdk 23` / `targetSdk 36`
+- AndroidX WebKit: `1.15.0` (API 23 이상 지원, origin 제한 WebMessageListener 사용)
+- WorkManager: `2.11.2`
+- 앱 소스 매니페스트가 직접 선언하는 권한: `INTERNET`, `ACCESS_NETWORK_STATE`
+- 위젯: `CalendarWidgetProvider`, `NewsWidgetProvider`
 
-서명 키는 앱 업데이트 때마다 동일한 키가 필요하므로 처음 한 번만 생성합니다. Android Studio, PowerShell, 프로젝트 열기, 개인용 토큰은 필요하지 않습니다.
+최종 스토어 제출 전에는 라이브러리 매니페스트 병합 결과까지 포함한 실제 AAB의 권한 목록을 다시 검토해야 합니다. 소스 매니페스트만으로 최종 권한 목록을 단정하지 않습니다.
 
-### 처음 한 번만 등록할 GitHub Secret
+## 배포 상태 — 중요
 
-저장소 Settings → Secrets and variables → Actions → New repository secret에서 다음 하나만 등록합니다.
+Google Play 등록이 아직 완료되지 않았으며 `android-store-config.json`의 `googlePlayEnabled`는 `false`로 유지합니다.
 
-- `DOLDOL_KEYSTORE_PASSWORD`: 비밀번호 관리자가 생성한 32자 이상의 무작위 비밀번호
+- 웹사이트에서는 외부 APK 다운로드를 제공하지 않습니다.
+- 서명된 APK/AAB는 CI 검증 산출물일 뿐, 사용자 설치용 공개 배포물이 아닙니다.
+- 공식 스토어 게시가 확인되기 전에는 APK 설치를 시도하거나 Android 보안 설정을 바꾸지 않습니다.
+- Google Play 등록 후 실제 테스트 트랙 설치 페이지가 확인된 경우에만 설치 안내를 스토어로 전환합니다.
+- PWA는 브라우저에서 안전하게 사용하는 웹앱이며, 네이티브 Android 홈 화면 위젯을 설치하지 않습니다.
 
-이 비밀번호는 서명 키 암호화와 APK 서명에 함께 사용됩니다. 안전한 비밀번호 관리자에 별도로 보관하고, 채팅이나 코드에 붙여 넣지 않습니다. 공개 저장소에 암호문만 보관하므로 짧거나 추측하기 쉬운 비밀번호를 사용하면 안 됩니다.
+삼성 Auto Blocker는 공식 스토어 밖에서 받은 APK를 차단하도록 설계되어 있습니다. 파일 서명이나 체크섬이 정상이어도 스토어 출처 요건을 대신하지 않습니다.
 
-## 2. GitHub Actions에서 키 생성 실행
+## 보안 구현
 
-1. 이 PR이 `main`에 반영된 후 저장소의 Actions 탭을 엽니다.
-2. **Set up Doldol Android Signing Key**를 선택합니다.
-3. Run workflow를 누르고 확인 체크를 선택합니다.
-4. 성공하면 Actions가 JKS를 생성하고 AES-256-GCM과 scrypt로 암호화한 `android/doldol-upload-keystore.jks.enc` 파일만 저장소에 커밋합니다.
-5. 원본 JKS는 작업이 끝나면 실행 환경에서 삭제됩니다. 암호문은 비밀번호 없이는 복호화할 수 없으며 Actions Artifact로 업로드되지 않습니다.
-6. 키 생성이 끝나면 정식 APK/AAB 빌드와 GitHub Release 게시를 자동으로 시작하므로 별도로 빌드 workflow를 실행할 필요가 없습니다.
-7. 암호문 파일이 이미 존재하면 기존 키를 절대 덮어쓰지 않도록 설정 작업이 중단됩니다.
+- Android WebView의 `Safe Browsing` 사용 가능 시 활성화
+- HTTPS가 아닌 명확한 텍스트 전송 차단 (`usesCleartextTraffic=false`)
+- SSL 인증서 오류 시 항상 요청 취소
+- WebView 파일 시스템 접근 비활성화
+- 제3자 쿠키 차단
+- 이전 `addJavascriptInterface` 전역 브리지를 제거하고 AndroidX WebKit `addWebMessageListener`로 교체
+- 허용 origin은 `https://rockey-jason.github.io`로 한정하고, 메시지 수신 때 최상위 프레임·origin·현재 앱 경로를 재확인
+- 브리지 요청 크기, 요청 ID, 허용 메서드, 캘린더 UUID 형식을 검사
+- 세션 토큰이 포함될 수 있는 메시지 내용은 로그로 출력하지 않음
+- WebMessageListener가 지원되지 않는 WebView에서는 위험한 구형 브리지로 대체하지 않고 네이티브 위젯 동기화 기능을 제한
+- 위젯 세션은 AndroidKeyStore 기반 암호화 저장소를 사용
 
-**중요:** 이 설정 작업은 딱 한 번만 실행합니다. 기존 암호문 파일이나 서명 키를 삭제하거나 새 키로 교체하면 기존 앱 업데이트와 호환되지 않을 수 있습니다.
+WebView 브리지는 앱의 동일 출처 페이지를 위한 기능입니다. 페이지의 모든 스크립트가 신뢰된다는 뜻은 아니므로, 새 외부 스크립트나 iframe을 추가할 때는 브리지 노출 범위를 다시 검토해야 합니다.
 
-## 3. 자동 빌드
+## 서명 키 관리 및 CI
 
-서명 키 설정 workflow가 Build Doldol Android App workflow를 자동 실행하면:
+기존 업로드 키를 유지합니다. 앱 업데이트 경로를 보존하기 위해 서명 키를 새로 만들거나 교체하지 않습니다.
 
-1. GitHub Secret 비밀번호로 암호화 JKS를 임시 복원
-2. release APK/AAB 서명
-3. JKS의 실제 SHA-256 인증서 지문 계산
-4. .well-known/assetlinks.json 자동 생성
-5. 변경된 assetlinks.json을 GitHub에 자동 커밋
-6. release APK/AAB를 Actions Artifact로 업로드
-7. 작업 종료 후 임시 JKS 삭제
+GitHub Actions Secret:
+- `DOLDOL_KEYSTORE_PASSWORD`
 
-즉, SHA-256을 직접 복사해서 코드에 하드코딩하지 않아도 됩니다.
+키 암호문은 `android/doldol-upload-keystore.jks.enc`로 저장하고, 빌드 중에만 임시 복원합니다. 원본 JKS와 비밀번호를 저장소·아티팩트·로그·채팅에 올리지 않습니다. 빌드 종료 시 임시 키 파일을 삭제합니다.
 
-## 4. 중요한 Google Play 주의사항
+Android 빌드 워크플로는 다음을 수행합니다.
+1. JDK 17과 Gradle 8.11.1 설정
+2. Android debug/release 빌드
+3. release APK 서명과 keystore 인증서 지문 대조
+4. AAB 서명과 아카이브 검사
+5. SHA-256 체크섬 및 빌드 검증 기록 생성
+6. 테스트·검증용 GitHub Actions artifact 업로드
+7. 임시 서명 키 삭제
 
-Google Play App Signing을 사용하면 Play가 사용하는 앱 서명 인증서와 업로드에 사용하는 upload key 인증서가 서로 다를 수 있습니다.
+현재 워크플로는 공개 GitHub Release에 APK를 게시하지 않습니다. CI artifact를 일반 사용자 설치 파일로 안내하지 않습니다.
 
-Play Console에서 앱 서명 인증서의 SHA-256을 확인한 뒤, 실제 Play 설치 앱까지 TWA 검증을 확실하게 하려면 해당 지문도 assetlinks.json에 추가해야 합니다.
+## 위젯
 
-현재 자동화는 저장소의 release/upload keystore 지문을 자동 반영합니다. Play Console에서 App Signing certificate SHA-256을 확인한 후에는 그 지문을 두 번째 값으로 추가하는 단계를 진행해야 합니다.
+Android 앱에는 다음 위젯이 포함됩니다.
+- 로키 캘린더: 월간 달력과 다가오는 일정 표시
+- 돌이신문: 최신 돌이신문 항목 표시
 
-## 5. 앱 아이콘 및 시작 화면
+위젯은 공식 Android 앱이 설치된 뒤 홈 화면의 위젯 선택기에서 추가합니다. 앱 설치와 위젯 추가는 별도 단계이며, 위젯 고정 요청은 Android 런처의 확인을 받아야 합니다.
 
-런처 아이콘과 Android 12 이상 시스템 시작 화면은 `rockeysite-icon-3.png` 원본 비트맵을 사용합니다. 동일한 원본 Blob을 `drawable-nodpi/dori_original_icon.png`라는 전용 리소스 이름으로 연결해 손상된 구형 JPG 리소스가 선택되지 않도록 합니다. Android 11 이하의 시작 창은 브랜드 네이비 배경을 사용하며, 사이트 첫 화면은 원본 앱 이미지를 표시합니다.
+## 로컬/CI 검사
 
-## 6. Android 테스트 빌드 확인
+주요 검사:
+```bash
+node scripts/validate-android-widgets.mjs
+node scripts/validate-android-device-diagnostics.mjs
+node scripts/validate-android-branding.mjs
+node scripts/validate-pwa.mjs
+bash -n scripts/verify-android-release.sh
+```
 
-GitHub Actions의 `Build Doldol Android App`은 Android 프로젝트뿐 아니라 Dori Life HTML, 원본 텍스처, 서비스 워커 캐시가 변경될 때도 debug APK를 다시 만듭니다.
+Android 빌드:
+```bash
+cd android
+./gradlew :app:assembleDebug :app:bundleDebug
+```
 
-기기에서 확인할 항목:
-1. 인터넷 연결 상태에서 앱을 실행하고 Dori Life에 진입합니다.
-2. 원본 코기 이미지가 표시되고 호흡·눈 깜빡임·걷기 등 캔버스 애니메이션이 재생되는지 확인합니다.
-3. 앱을 완전히 종료한 뒤 비행기 모드를 켭니다.
-4. 앱을 다시 열고 Dori Life에 진입해 원본 텍스처와 애니메이션이 유지되는지 확인합니다.
+실제 삼성 기기 확인은 에뮬레이터 테스트와 구분해 기록합니다. 에뮬레이터가 통과해도 Galaxy/One UI 실기기에서 성공했다고 주장하지 않습니다.
 
-이 수동 기기 확인은 GitHub Actions의 APK 컴파일 성공과 별개입니다. 에뮬레이터 또는 실제 Android 기기에서 확인하기 전에는 실기기 검증 완료로 표시하지 않습니다.
+## Google Play 정식 배포
 
-## 7. 최종 출시 흐름
-
-    upload keystore 생성
-            ↓
-    GitHub Secrets 등록
-            ↓
-    Actions release AAB 빌드
-            ↓
-    SHA-256 자동 계산
-            ↓
-    .well-known/assetlinks.json 자동 반영
-            ↓
-    Play Console AAB 업로드
-            ↓
-    Play App Signing 인증서 SHA-256 확인
-            ↓
-    assetlinks.json에 Play 서명 지문 추가
-            ↓
-    TWA 전체화면 검증
-
-현재 workflow는 debug APK/AAB와 release APK/AAB를 모두 생성합니다.
-`android/doldol-upload-keystore.jks.enc`는 AES-256-GCM 암호문만 저장합니다. 원본 JKS는 빌드/설정 실행 중에만 임시 복원되며 artifact로 업로드되지 않습니다.
-
-
-## 홈 화면 위젯 테스트 빌드
-
-GitHub Actions의 `doldolsite-android` artifact에 포함된 `app-debug.apk`는 `com.rockey.doldolsite.debug` 패키지로 빌드됩니다. 정식 앱(`com.rockey.doldolsite`)과 별도로 설치되므로, 기존 앱의 데이터나 로그인을 제거하지 않고 위젯을 시험할 수 있습니다. 정식 배포 APK/AAB는 원래 패키지 ID를 유지합니다.
-
-위젯 테스트:
-1. 디버그 APK 설치 후 앱을 열고 돌이사이트에 로그인합니다.
-2. 로키 캘린더 페이지에서 표시할 캘린더를 선택합니다.
-3. 홈 화면을 길게 누르고 위젯 메뉴에서 돌이사이트 디버그 앱의 로키 캘린더 또는 돌이신문 위젯을 추가합니다.
-4. 위젯의 새로고침 아이콘을 눌러 즉시 데이터를 확인합니다.
-
-
-## 로키 캘린더 홈 화면 위젯
-
-로키 캘린더 위젯은 이번 달의 6주 달력과 날짜별 일정 표시(금색 점), 아래쪽 향후 7일 일정 목록을 함께 보여줍니다. 날짜 칸을 누르면 앱의 해당 날짜가 선택된 캘린더 화면으로 이동합니다. 위젯 크기를 늘리면 아래 일정 목록에 더 많은 항목이 표시됩니다.
-
-Samsung One UI에서는 앱 설치 후 홈 화면 빈 곳을 길게 누르고 **위젯**을 열어 **돌이사이트**를 선택하면 `로키 캘린더 위젯`과 `돌이신문 위젯`이 각각 표시됩니다. 두 위젯은 AndroidManifest의 공개 AppWidgetProvider 수신기와 `APPWIDGET_UPDATE` 등록, `home_screen` 카테고리, 개별 provider XML, 위젯 미리보기 레이아웃을 통해 런처 목록에 노출됩니다. 앱 첫 실행의 빠른 추가 요청을 거절하거나 나중에 위젯을 다시 추가할 때도 이 위젯 목록에서 선택할 수 있습니다.
-
-
-## 웹사이트에서 Android 앱 설치 및 위젯 자동 추가
-
-`android-install.html`은 브라우저가 공개하는 모델명·Android 버전·화면 정보를 분석하고 최소 SDK 지원 여부를 먼저 안내합니다. 최신 서명 APK와 검증 기록은 GitHub Releases의 `latest/download` 경로에서 가져오므로 버전 번호를 HTML에 고정하지 않습니다. 일부 브라우저는 모델명·One UI 버전을 숨기므로 이를 추측하지 않고 확인 불가로 표시합니다. 직접 APK 배포에는 기종별 ABI 파일이 필요하지 않습니다. Google Play에 AAB를 게시하면 Play가 기기별 APK split을 생성합니다.
-
-- 돌이사이트의 **앱 설치하기** 버튼은 Android 브라우저에서 `doldolsite://install-widgets` 앱 링크를 엽니다.
-- 앱이 이미 설치되어 있으면 앱으로 바로 이동해 아직 없는 위젯을 추가하도록 요청합니다.
-- 앱이 없으면 GitHub Releases의 `doldolsite-android.apk`로 이동해 설치 파일을 받습니다.
-- 새 설치 후 앱을 처음 열면 로키 캘린더 위젯 추가를 요청하고, 승인하면 돌이신문 위젯 추가 요청이 이어집니다.
-- Android 런처의 시스템 확인은 반드시 사용자가 승인해야 합니다. Android 8.0(API 26) 이상이며 현재 런처가 빠른 위젯 추가를 지원할 때 자동 요청이 가능합니다. 미지원 기기에서는 홈 화면의 위젯 메뉴를 사용해야 합니다.
-- 웹사이트 설치 버튼이 사용할 최신 APK는 `main` 브랜치에 서명 키가 설정된 상태로 Android 빌드가 성공하면 `android-v[versionName]` GitHub Release의 `doldolsite-android.apk`로 게시됩니다.
-
-정식 APK 배포 시 빌드 워크플로는 `DOLDOL_KEYSTORE_PASSWORD` 하나로 저장소의 암호문을 복원하고 서명합니다. 원본 JKS는 저장소나 Actions Artifact에 올리지 않습니다.
-
-
-## Google Play 정식 배포 준비
-
-정식 Google Play 등록 및 설치 버튼 전환 절차는 [`GOOGLE_PLAY_RELEASE.md`](./GOOGLE_PLAY_RELEASE.md)를 확인합니다. Android 설치 버튼은 기존 앱이 있으면 앱의 위젯 설정을 열고, 앱이 없으면 등록이 활성화된 경우에만 Google Play로 연결합니다. 실제 스토어 등록 전에는 APK 자동 다운로드를 하지 않고 준비 안내 페이지를 표시합니다. 빌드 workflow는 서명된 `doldolsite-android.aab`를 GitHub Release에도 게시합니다.
+스토어 등록과 출시 과정은 [GOOGLE_PLAY_RELEASE.md](./GOOGLE_PLAY_RELEASE.md)를 따릅니다. Play Console은 만 18세 이상 성인만 개발자 계정을 등록·소유할 수 있습니다. 보호자 또는 적법한 성인 게시자가 계정, 신원 확인, 스토어 계약과 앱 게시 승인을 맡아야 합니다. 학생 본인 명의 계정을 만들거나 나이·신원 확인을 우회하지 않습니다.
