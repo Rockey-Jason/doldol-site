@@ -446,6 +446,64 @@ async function testAndroidWidgetRoute() {
   }
 }
 
+async function testWebWidgetDashboard() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 393, height: 852 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: "allow"
+    });
+    const page = await context.newPage();
+    const failures = [];
+    page.on("pageerror", error => failures.push(String(error)));
+    const response = await page.goto(new URL("web-widgets.html", BASE_URL).href, {
+      waitUntil: "domcontentloaded",
+      timeout: 30000
+    });
+    assert.ok(response && response.ok(), "Web widget dashboard must return HTTP 200");
+    await page.getByRole("heading", { name: "돌이사이트 웹 위젯" }).waitFor({ state: "visible" });
+
+    const calendarFrame = page.frameLocator('iframe[title="로키 캘린더 웹 위젯"]');
+    await calendarFrame.locator("#emptyState strong").waitFor({ state: "visible", timeout: 20000 });
+    assert.equal(
+      await calendarFrame.locator("#emptyState strong").textContent(),
+      "로그인이 필요해요.",
+      "Calendar iframe must keep its own login state and show an in-frame sign-in card."
+    );
+    const calendarLogin = calendarFrame.locator("#emptyState a");
+    assert.equal(await calendarLogin.getAttribute("target"), "_top");
+    assert.equal(await calendarLogin.getAttribute("href"), "./login.html");
+
+    const newsFrame = page.frameLocator('iframe[title="돌이신문 웹 위젯"]');
+    await newsFrame.locator("#신문목록 .empty-state strong").waitFor({ state: "visible", timeout: 20000 });
+    assert.equal(
+      await newsFrame.locator("#신문목록 .empty-state strong").textContent(),
+      "로그인이 필요해요.",
+      "Newspaper iframe must not trap a full login page inside the widget."
+    );
+    const newsLogin = newsFrame.locator("#신문목록 .empty-state a");
+    assert.equal(await newsLogin.getAttribute("target"), "_top");
+    assert.equal(await newsLogin.getAttribute("href"), "./login.html");
+
+    const dashboardBounds = await page.locator(".widgets").boundingBox();
+    assert.ok(dashboardBounds && dashboardBounds.width > 0 && dashboardBounds.x >= 0,
+      "Web widget dashboard must have a visible responsive layout.");
+    const frameCount = await page.locator(".widgets iframe").count();
+    assert.equal(frameCount, 2, "Dashboard must display both calendar and newspaper frames.");
+    await page.screenshot({
+      path: path.join(OUTPUT, "web-widget-dashboard-mobile.png"),
+      fullPage: true
+    });
+    assert.deepEqual(failures, [], "Web widget pages must not throw uncaught browser errors.");
+    await context.close();
+    console.log("PASS web widgets: mobile dashboard, two same-origin service frames, and top-level login handoff.");
+  } finally {
+    await browser.close();
+  }
+}
+
 let localServer;
 const configuredUrl = process.env.DORI_PWA_BASE_URL;
 let BASE_URL;
@@ -461,6 +519,7 @@ if (configuredUrl) {
 
 try {
   console.log("PWA browser QA target: " + BASE_URL);
+  await testWebWidgetDashboard();
   await testChromiumInstallPrompt();
   await testFirefoxFallback();
   await testSafariIosGuidance();
