@@ -281,8 +281,16 @@ export function qualityGrade(value){
 export function runCanonicalTick(context,handlers={},options={}){
   if(!context||!context.state||typeof context.state!=="object")throw new TypeError("TICK_STATE_REQUIRED");
   if(!Number.isFinite(Number(context.dt))||Number(context.dt)<=0)throw new RangeError("TICK_DELTA_INVALID");
-  const missing=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function");
+  const delegations=options.delegations&&typeof options.delegations==="object"?options.delegations:{};
+  const stageIndex=new Map(TICK_STAGE_ORDER.map((stage,index)=>[stage,index]));
+  const validDelegation=(stage)=>{
+    const target=delegations[stage];
+    return typeof target==="string"&&stageIndex.has(target)&&stageIndex.get(target)>stageIndex.get(stage)&&
+      typeof handlers?.[target]==="function";
+  };
+  const missing=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function"&&!validDelegation(stage));
   context.unhandledStages=[...missing];
+  context.delegatedStages=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function"&&validDelegation(stage));
   context.stageResults=[];
   if(options.requireAllHandlers===true&&missing.length){
     const error=new Error("TICK_STAGE_HANDLERS_MISSING:"+missing.join(","));
@@ -295,13 +303,24 @@ export function runCanonicalTick(context,handlers={},options={}){
     const stage=TICK_STAGE_ORDER[i],handler=handlers?.[stage];
     trace.push(stage);
     if(typeof handler!=="function"){
-      context.stageResults.push({stage,status:"unhandled",contract:TICK_STAGE_CONTRACTS[stage]});
+      if(validDelegation(stage)){
+        context.stageResults.push({stage,status:"delegated",delegatedTo:delegations[stage],contract:TICK_STAGE_CONTRACTS[stage]});
+      }else{
+        context.stageResults.push({stage,status:"unhandled",contract:TICK_STAGE_CONTRACTS[stage]});
+      }
       continue;
     }
     try{
       handler(context);
       context.stageResults.push({stage,status:"executed",contract:TICK_STAGE_CONTRACTS[stage]});
     }catch(error){
+      for(const result of context.stageResults){
+        if(result.status==="delegated"&&result.delegatedTo===stage){
+          result.status="failed";
+          result.failureStage=stage;
+          result.error=String(error?.message||error);
+        }
+      }
       context.stageResults.push({stage,status:"failed",error:String(error?.message||error),contract:TICK_STAGE_CONTRACTS[stage]});
       context.failedStage=stage;
       throw error;
