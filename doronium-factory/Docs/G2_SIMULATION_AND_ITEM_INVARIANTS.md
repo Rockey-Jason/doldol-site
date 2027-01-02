@@ -12,7 +12,7 @@
 
 The existing simulation core already defines a 0.1-second step and 18 ordered stage labels. The game coordinator calls `tick(STEP)` from a fixed-step accumulator. However, `runCanonicalTick` previously invoked only handlers supplied by the caller and silently continued when a handler was absent. It still recorded every stage label in `lastTickStages`, which could make a partially handled tick appear complete.
 
-The current factory coordinator now runs in strict coverage mode. `RESERVATION_RESOLVE` is a direct validation handler; seven machine-process stages use explicit delegation to `PRODUCTION_PROGRESS`, whose live handler calls `tickBuilding` → `tickMachine` and the existing production runtime functions. Delegated stages are reported as `delegated`, never falsely labelled `executed`. If a delegated owner handler fails, its delegated stage results are marked failed and the tick stops.
+The current factory coordinator now runs in strict coverage mode. `RESERVATION_RESOLVE` is a direct validation handler; five machine-process stages use explicit delegation to `PRODUCTION_PROGRESS`, whose live handler calls `tickBuilding` → `tickMachine` and the existing production runtime functions. Delegated stages are reported as `delegated`, never falsely labelled `executed`. If a delegated owner handler fails, its delegated stage results are marked failed and the tick stops.
 
 ## 2. Implemented contracts
 
@@ -136,7 +136,7 @@ The strict coordinator requires every stage to execute or have a validated expli
 The new G2 branch selectively reuses audited prototype changes rather than merging the prototype branch wholesale:
 
 - explicit stage contracts and strict delegation support in `simulation-core.js`;
-- real coordinator coverage: reservation-ledger validation plus seven named per-machine delegations;
+- real coordinator coverage: reservation-ledger validation plus five named per-machine delegations;
 - deterministic replay/hash helper and regression tests;
 - cross-domain quantity conservation audit and rollback-failure visibility;
 - bounded Rapier fixed-step backlog with overload telemetry;
@@ -150,3 +150,17 @@ These are foundational G2 changes, not full G2 completion. Whole-game command re
 The live coordinator owns output quality/purity and completion-buffer commits as distinct direct stages after failure resolution. They are not delegated backwards to the earlier production-progress handler. The strict tick runner accepts only forward delegations, rejects a missing handler before any mutation, and reports all 18 stage results without falsely attributing later work to an already completed stage.
 
 The browser regression checks 13 directly executed stages and five forward delegations.
+
+## 8. Fluid-volume ownership audit (read-only)
+
+New helpers in `ownership-runtime.js` keep litres separate from integer ItemStack counts:
+
+- `snapshotFluidOwnershipByLocation` samples world water/oil deposits, tank contents, and machine fluid inputs. A machine's whole-litre input and fractional `fluidRemainders` are combined into one owner entry so the fractional carry is not omitted or double-counted.
+- `validateFluidOwnershipSnapshot` checks owner uniqueness, finite non-negative litre values, tank/source capacities, and the reported per-fluid totals.
+- `validateFluidConservation` checks `after L = before L + created L - consumed L` using an explicit numeric tolerance.
+- `reconcileWorldOwnership` now includes a separate `fluidAudit` report; fluid litres are never added to the ItemStack quantity ledger.
+- The audit does not mutate state or alter the save schema.
+
+**Still not complete:** the existing pipe graph treats pipes as connectors and does not persist per-segment volume/temperature/pressure/contamination or leak state. The new report therefore returns `complete=false` when a live fluid network exists and lists `PIPE_SEGMENT_VOLUME_AND_STATE` as unsupported. This closes an audit blind spot, not the full fluid-network G2 requirement.
+
+The earlier seven-stage wording in this document is corrected: the live coordinator has thirteen direct stage handlers and five validated forward delegations.

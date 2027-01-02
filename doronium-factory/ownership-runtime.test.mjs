@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, validateItemConservation } from "./ownership-runtime.js";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, validateItemConservation, snapshotFluidOwnershipByLocation, validateFluidOwnershipSnapshot, reconcileWorldFluidOwnership, validateFluidConservation } from "./ownership-runtime.js";
 
 test("snapshots every declared item ownership domain with item totals", () => {
   const state={
@@ -365,4 +365,69 @@ test("atomic transfer reports rollback failure rather than hiding a partial-stat
   assert.equal(result.failureReason, "DESTINATION_REJECTED");
   assert.match(result.rollbackError, /restore fixture failed/);
   assert.equal(source, 0);
+});
+
+
+test("fluid ownership audit counts deposits, tanks, and whole plus fractional machine buffers in litres", () => {
+  const state = {
+    nodes: {
+      "1,1": { type: "water", amount: 10, max: 100 },
+      "2,2": { type: "oil", amount: 5, max: 50 }
+    },
+    buildings: [
+      { uid: "tank-water", type: "fluidTank", fluidType: "water", fluidAmount: 4.25, fluidCapacityL: 50 },
+      { uid: "refinery", type: "catalog_refinery", input: { crudeOil: 2, waterBucket: 3 }, fluidRemainders: { crudeOil: 0.125 } },
+      { uid: "pipe-1", type: "fluidPipe" }
+    ]
+  };
+  const before = JSON.stringify(state);
+  const snapshot = snapshotFluidOwnershipByLocation(state);
+  const report = validateFluidOwnershipSnapshot(snapshot);
+  assert.equal(report.valid, true, JSON.stringify(report.errors));
+  assert.equal(report.complete, false);
+  assert.ok(report.unsupportedLocations.includes("PIPE_SEGMENT_VOLUME_AND_STATE"));
+  assert.equal(snapshot.litersByFluid.water, 14.25);
+  assert.equal(snapshot.litersByFluid.crudeOil, 7.125);
+  assert.equal(snapshot.entries.find(row => row.locationID === "refinery:crudeOil").volumeL, 2.125);
+  assert.equal(JSON.stringify(state), before);
+});
+
+test("fluid ownership audit rejects untyped, negative and over-capacity storage", () => {
+  const report = reconcileWorldFluidOwnership({
+    nodes: { "3,3": { type: "water", amount: -1, max: 5 } },
+    buildings: [
+      { uid: "bad-tank", type: "fluidTank", fluidType: null, fluidAmount: 5, fluidCapacityL: 4 },
+      { uid: "bad-machine", type: "machine", input: { water: -0.25 }, fluidRemainders: {} }
+    ]
+  });
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-volume:")));
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-ownership-entry") || error.includes("fluidID")));
+  assert.ok(report.errors.some(error => error.startsWith("fluid-capacity-exceeded:")));
+});
+
+test("fluid ownership audit detects duplicate owners and modified totals", () => {
+  const snapshot = snapshotFluidOwnershipByLocation({
+    nodes: { "4,4": { type: "water", amount: 3, max: 10 } },
+    buildings: []
+  });
+  snapshot.entries.push({ ...snapshot.entries[0] });
+  snapshot.entryCount++;
+  snapshot.litersByFluid.water = 7;
+  const result = validateFluidOwnershipSnapshot(snapshot);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.startsWith("duplicate-fluid-owner:")));
+  assert.ok(result.errors.includes("fluid-total-mismatch:water"));
+});
+
+test("fluid conservation accepts declared production/consumption and detects silent loss", () => {
+  const before = { water: 10, crudeOil: 4 };
+  const after = { water: 7, crudeOil: 6 };
+  const conserved = validateFluidConservation({
+    before, after, created: { crudeOil: 2 }, consumed: { water: 3 }
+  });
+  assert.equal(conserved.valid, true, JSON.stringify(conserved.errors));
+  const lost = validateFluidConservation({ before: { water: 10 }, after: { water: 9.875 } });
+  assert.equal(lost.valid, false);
+  assert.ok(lost.errors.includes("fluid-conservation-mismatch:water"));
 });
