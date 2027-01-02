@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically } from "./ownership-runtime.js";
+import { snapshotOwnershipByDomain, validateOwnershipSnapshot, reconcileWorldOwnership, transferOwnershipAtomically, validateItemConservation, snapshotFluidOwnershipByLocation, validateFluidOwnershipSnapshot, reconcileWorldFluidOwnership, validateFluidConservation } from "./ownership-runtime.js";
 
 test("snapshots every declared item ownership domain with item totals", () => {
   const state={
@@ -36,7 +36,11 @@ test("snapshots every declared item ownership domain with item totals", () => {
   assert.equal(snap.domains.INVENTORY.length,1);
   assert.equal(snap.domains.GROUND_DROP.length,2);
   assert.equal(snap.domains.CARRIED.length,1);
-  assert.equal(snap.domains.MACHINE_INPUT.length,2);
+  assert.equal(snap.domains.MACHINE_INPUT.length,1);
+  assert.equal(snap.domains.MERGER_QUEUE.length,1);
+  assert.equal(snap.domains.MERGER_QUEUE[0].ownerID,"MERGER_QUEUE:merge");
+  assert.equal(snap.domains.MERGER_QUEUE[0].itemID,"circuit");
+  assert.equal(snap.domains.MERGER_QUEUE[0].quantity,2);
   assert.equal(snap.domains.MACHINE_OUTPUT.length,1);
   assert.equal(snap.domains.CONVEYOR.length,1);
   assert.equal(snap.domains.ELEVATOR_BUFFER.length,1);
@@ -55,7 +59,7 @@ test("empty state produces complete empty domain arrays", () => {
   const snap=snapshotOwnershipByDomain({runtime:{},buildings:[],nodes:{}});
   assert.equal(validateOwnershipSnapshot(snap).valid,true);
   assert.equal(snap.entryCount,0);
-  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(12).fill(0));
+  assert.deepEqual(Object.values(snap.domains).map(rows=>rows.length),Array(13).fill(0));
 });
 
 test("reconciliation reports domain counts and tracked quantity without mutating state", () => {
@@ -270,4 +274,215 @@ test("maintenance spare parts are audited in an independent owner domain",()=>{
  assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.ironPlate,2);
  assert.equal(snap.quantityByDomainAndItem.MAINTENANCE_BUFFER.bearing,1);
  assert.equal(validateOwnershipSnapshot(snap).valid,true);
+});
+
+
+test("ordinary ownership transfers conserve every item quantity across domains", () => {
+  const before = snapshotOwnershipByDomain({
+    runtime: { itemStacks: [{ runtimeID: "IS-A", itemID: "ironPlate", quantity: 7 }] },
+    buildings: []
+  });
+  const after = snapshotOwnershipByDomain({
+    runtime: { itemStacks: [] },
+    buildings: [{ uid: "warehouse-1", input: { ironPlate: 7 }, inputMeta: {} }]
+  });
+  const result = validateItemConservation({ before, after });
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.deltas, { ironPlate: 0 });
+});
+
+test("recipe accounting requires explicit consumed inputs and created outputs", () => {
+  const result = validateItemConservation({
+    before: { ironOre: 5, coal: 2 },
+    after: { ironOre: 2, coal: 1, ironPlate: 3 },
+    consumed: { ironOre: 3, coal: 1 },
+    created: { ironPlate: 3 }
+  });
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.expectedTotals, { ironOre: 2, coal: 1, ironPlate: 3 });
+});
+
+test("conservation audit detects missing, duplicated and silently transformed items", () => {
+  const result = validateItemConservation({
+    before: { ironOre: 5, ironPlate: 1 },
+    after: { ironOre: 3, ironPlate: 2 }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("item-conservation-mismatch:ironOre"));
+  assert.ok(result.errors.includes("item-conservation-mismatch:ironPlate"));
+});
+
+test("conservation audit rejects unsafe or negative quantities without mutating inputs", () => {
+  const before = { ironOre: 5 };
+  const after = { ironOre: 4 };
+  const created = { ironPlate: -1 };
+  const snapshot = JSON.stringify({ before, after, created });
+  const result = validateItemConservation({ before, after, created });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes("invalid-conservation-quantity:created:ironPlate"));
+  assert.equal(JSON.stringify({ before, after, created }), snapshot);
+});
+
+
+test("atomic transfer rolls back domain state and custody journal when journal commit fails midway", () => {
+  const runtime = { custodyLedger: {
+    schemaVersion: 1, nextEventID: Number.MAX_SAFE_INTEGER - 1,
+    totalEventCount: 0, events: []
+  } };
+  let state = { source: 2, destination: 0 };
+  const initialLedger = structuredClone(runtime.custodyLedger);
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "ironPlate", quantity: 2,
+    fromOwner: "WAREHOUSE:W-1", toOwner: "INVENTORY",
+    snapshot: () => ({ state: structuredClone(state), ledger: structuredClone(runtime.custodyLedger) }),
+    restore: before => { state = before.state; runtime.custodyLedger = before.ledger; },
+    withdraw: () => {
+      state.source -= 2;
+      return { ok: true, stacks: [
+        { stackID: "WH-A", itemID: "ironPlate", quantity: 1 },
+        { stackID: "WH-B", itemID: "ironPlate", quantity: 1 }
+      ] };
+    },
+    deposit: stack => { state.destination += stack.quantity; return true; }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "CUSTODY_COMMIT_FAILED");
+  assert.deepEqual(state, { source: 2, destination: 0 });
+  assert.deepEqual(runtime.custodyLedger, initialLedger);
+});
+
+test("atomic transfer reports rollback failure rather than hiding a partial-state risk", () => {
+  const runtime = { custodyLedger: {
+    schemaVersion: 1, nextEventID: 1, totalEventCount: 0, events: []
+  } };
+  let source = 3;
+  const result = transferOwnershipAtomically({
+    runtime, itemID: "wire", quantity: 3,
+    fromOwner: "INVENTORY", toOwner: "WAREHOUSE:W-1",
+    snapshot: () => ({ source }),
+    restore: () => { throw new Error("restore fixture failed"); },
+    withdraw: () => { source = 0; return { ok: true, stacks: [{ itemID: "wire", quantity: 3 }] }; },
+    deposit: () => false
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "ROLLBACK_FAILED");
+  assert.equal(result.failureReason, "DESTINATION_REJECTED");
+  assert.match(result.rollbackError, /restore fixture failed/);
+  assert.equal(source, 0);
+});
+
+
+test("fluid ownership audit counts deposits, tanks, and whole plus fractional machine buffers in litres", () => {
+  const state = {
+    nodes: {
+      "1,1": { type: "water", amount: 10, max: 100 },
+      "2,2": { type: "oil", amount: 5, max: 50 }
+    },
+    buildings: [
+      { uid: "tank-water", type: "fluidTank", fluidType: "water", fluidAmount: 4.25, fluidCapacityL: 50 },
+      { uid: "refinery", type: "catalog_refinery", input: { crudeOil: 2, waterBucket: 3 }, fluidRemainders: { crudeOil: 0.125 } },
+      { uid: "pipe-1", type: "fluidPipe" }
+    ]
+  };
+  const before = JSON.stringify(state);
+  const snapshot = snapshotFluidOwnershipByLocation(state);
+  const report = validateFluidOwnershipSnapshot(snapshot);
+  assert.equal(report.valid, true, JSON.stringify(report.errors));
+  assert.equal(report.complete, false);
+  assert.ok(report.unsupportedLocations.includes("PIPE_SEGMENT_VOLUME_AND_STATE"));
+  assert.equal(snapshot.litersByFluid.water, 14.25);
+  assert.equal(snapshot.litersByFluid.crudeOil, 7.125);
+  assert.equal(snapshot.entries.find(row => row.locationID === "refinery:crudeOil").volumeL, 2.125);
+  assert.equal(JSON.stringify(state), before);
+});
+
+test("fluid ownership audit rejects untyped, negative and over-capacity storage", () => {
+  const report = reconcileWorldFluidOwnership({
+    nodes: { "3,3": { type: "water", amount: -1, max: 5 } },
+    buildings: [
+      { uid: "bad-tank", type: "fluidTank", fluidType: null, fluidAmount: 5, fluidCapacityL: 4 },
+      { uid: "bad-machine", type: "machine", input: { water: -0.25 }, fluidRemainders: {} }
+    ]
+  });
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-volume:")));
+  assert.ok(report.errors.some(error => error.startsWith("missing-fluid-type:")));
+  assert.ok(report.errors.some(error => error.startsWith("fluid-capacity-exceeded:")));
+});
+
+test("fluid ownership audit detects duplicate owners and modified totals", () => {
+  const snapshot = snapshotFluidOwnershipByLocation({
+    nodes: { "4,4": { type: "water", amount: 3, max: 10 } },
+    buildings: []
+  });
+  snapshot.entries.push({ ...snapshot.entries[0] });
+  snapshot.entryCount++;
+  snapshot.litersByFluid.water = 7;
+  const result = validateFluidOwnershipSnapshot(snapshot);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.startsWith("duplicate-fluid-owner:")));
+  assert.ok(result.errors.includes("fluid-total-mismatch:water"));
+});
+
+test("fluid conservation accepts declared production/consumption and detects silent loss", () => {
+  const before = { water: 10, crudeOil: 4 };
+  const after = { water: 7, crudeOil: 6 };
+  const conserved = validateFluidConservation({
+    before, after, created: { crudeOil: 2 }, consumed: { water: 3 }
+  });
+  assert.equal(conserved.valid, true, JSON.stringify(conserved.errors));
+  const lost = validateFluidConservation({ before: { water: 10 }, after: { water: 9.875 } });
+  assert.equal(lost.valid, false);
+  assert.ok(lost.errors.includes("fluid-conservation-mismatch:water"));
+});
+
+test("merger queue is a distinct custody domain matching its journal owner prefix", () => {
+  const snapshot = snapshotOwnershipByDomain({
+    runtime: {}, buildings: [{
+      uid: "merge-9", type: "catalog_merger",
+      mergeQueue: [{ payload: { id: "ironPlate", qty: 2, meta: { quality: 95, purity: 96, sourceStackIDs: ["IS-90"] } } }]
+    }]
+  });
+  assert.equal(snapshot.domains.MACHINE_INPUT.length, 0);
+  assert.equal(snapshot.domains.MERGER_QUEUE.length, 1);
+  assert.equal(snapshot.domains.MERGER_QUEUE[0].ownerID, "MERGER_QUEUE:merge-9");
+  assert.deepEqual(snapshot.domains.MERGER_QUEUE[0].sourceStackIDs, ["IS-90"]);
+  assert.equal(validateOwnershipSnapshot(snapshot).valid, true);
+});
+
+test("fluid buffer audit rejects negative whole litres even when positive fractional carry cancels them", () => {
+  const report = reconcileWorldFluidOwnership({
+    nodes: {},
+    buildings: [{ uid: "corrupt-buffer", type: "catalog_refinery", input: { water: -1 }, fluidRemainders: { water: 2 } }]
+  });
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-component-volume:") && error.endsWith(":wholeInput")));
+});
+
+test("fluid buffer audit preserves zero-sum corrupt components for validation", () => {
+  const report = reconcileWorldFluidOwnership({
+    nodes: {},
+    buildings: [{
+      uid: "zero-sum-corruption", type: "catalog_refinery",
+      input: { water: -1 }, fluidRemainders: { water: 1 }
+    }]
+  });
+  assert.equal(report.snapshot.entries.length, 1);
+  assert.equal(report.snapshot.entries[0].volumeL, 0);
+  assert.equal(report.valid, false);
+  assert.ok(report.errors.some(error => error.startsWith("invalid-fluid-component-volume:") && error.endsWith(":wholeInput")));
+});
+
+test("fluid ownership and conservation audits reject unknown fluid identifiers", () => {
+  const ownership = reconcileWorldFluidOwnership({
+    nodes: {},
+    buildings: [{ uid: "bad-fluid-tank", type: "fluidTank", fluidType: "unknownLiquid", fluidAmount: 1, fluidCapacityL: 10 }]
+  });
+  const conservation = validateFluidConservation({
+    before: { unknownLiquid: 1 }, after: { unknownLiquid: 1 }
+  });
+  assert.equal(ownership.valid, false);
+  assert.ok(ownership.errors.some(error => error.startsWith("unknown-fluid-type:")));
+  assert.equal(conservation.valid, false);
+  assert.ok(conservation.errors.some(error => error.startsWith("unknown-fluid-conservation-type:")));
 });

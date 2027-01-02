@@ -14,7 +14,7 @@ The Playwright runner is `doronium-factory/e2e/factory-smoke.mjs`. Current cover
 - Analog joystick pointer-drag movement, immediate release-to-neutral, 360-degree direction input, landscape PWA manifest, expanded 844×390 menu height, and factory-only suppression of global cloud-sync/notification injection.
 - Player movement/jump/input cleanup, collision, safe spawn and camera obstruction.
 - Speed-scaled first-/third-person walking and sprint camera motion, including smooth stop fade and reduced-motion suppression.
-- Registry audits, item/reservation invariants, production/power/conveyor, Fusion and machine failure/repair.
+- Registry audits, 18 canonical tick-stage results (13 direct + five explicit delegations), fixed real-game Dori-to-Doronium deterministic replay, ItemStack/fluid ownership audits, reservation invariants, production/power/conveyor (including closed-loop atomic rotation), Fusion and machine failure/repair.
 - Save/reload, multi-slot restoration, delivery in-transit/reload/settlement and duplicate-claim prevention.
 - Virtual 36,000 fixed 0.1-second ticks with production and resource-ledger checks.
 - Unified main campaign: eight chapter / twelve mission manifest, starter-resource-to-first-Doronium production flow, first-ingredient collection persistence, campaign HUD, mission ordering, and absence of separate Academy/tutorial UI.
@@ -69,3 +69,11 @@ A task is complete only when the exact relevant tests passed on the exact commit
 - Screen orientation: factory-scoped PWA manifest requests landscape; session start, title-menu return, pageshow, focus, fullscreen and visibility resume retry native orientation locking. Manual rotation remains the fallback where browser APIs refuse locking.
 - Mobile menu: the ≡ panel uses the full available viewport height; movement/action controls are hidden while the panel is open.
 - Cache contracts: `factory.js?v=143`, `world3d.js?v=50`, `walk-camera-motion.js?v=1`, `mobile-ux.css?v=3`, and the v130 service-worker shell are validated together.
+
+
+## G2 added regression coverage
+
+- ItemStack ownership includes a distinct `MERGER_QUEUE` domain so the snapshot owner matches the custody-journal owner.
+- Fluid volumes use litres separately from integer ItemStack counts; tank capacity, total conservation, whole-input and fractional-remainder component validation are tested.
+- A fully occupied four-belt directed cycle rotates atomically while preserving quantity and source Stack IDs; a denied custody edge leaves the whole cycle unchanged.
+- These tests cover specific regressions only. They do not prove arbitrary graph deadlock recovery, full fluid physics or exhaustive world-wide single-owner registration.

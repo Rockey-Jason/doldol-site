@@ -11,6 +11,26 @@ export const TICK_STAGE_ORDER = Object.freeze([
   "FAILURE_RESOLUTION","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER",
   "CONVEYOR_TRANSFER","METRICS","SAVE_SNAPSHOT_REQUEST"
 ]);
+export const TICK_STAGE_CONTRACTS = Object.freeze({
+  STATE_READ:{phase:"input",purpose:"Read authoritative state and advance the simulation clock."},
+  RESERVATION_RESOLVE:{phase:"economy",purpose:"Validate and resolve pending item reservations before production."},
+  POWER_RESOLVE:{phase:"networks",purpose:"Resolve the tick's power allocation exactly once."},
+  PRODUCTION_STATE:{phase:"production",purpose:"Resolve machine readiness and input availability."},
+  SPEED_RESOLVE:{phase:"production",purpose:"Resolve effective machine and process speed."},
+  TEMPERATURE_UPDATE:{phase:"environment",purpose:"Advance machine temperature and thermal constraints."},
+  PRESSURE_UPDATE:{phase:"environment",purpose:"Advance process pressure and fluid constraints."},
+  QUALITY:{phase:"production",purpose:"Resolve process accuracy and intermediate quality."},
+  WEAR:{phase:"maintenance",purpose:"Apply deterministic wear and maintenance state."},
+  POWER_STABILITY:{phase:"networks",purpose:"Finalize power stability without double-consuming energy."},
+  PRODUCTION_PROGRESS:{phase:"production",purpose:"Advance active machine jobs using the resolved tick inputs."},
+  FAILURE_CHECK:{phase:"reliability",purpose:"Evaluate saved-RNG failure hazards after process updates."},
+  FAILURE_RESOLUTION:{phase:"reliability",purpose:"Commit failure state transitions and their effects."},
+  OUTPUT_QUALITY_PURITY:{phase:"production",purpose:"Finalize output quality, purity and lineage metadata."},
+  COMPLETION_BUFFER:{phase:"production",purpose:"Commit completed outputs into bounded machine buffers."},
+  CONVEYOR_TRANSFER:{phase:"logistics",purpose:"Move items through logistics using atomic ownership transfers."},
+  METRICS:{phase:"telemetry",purpose:"Update derived metrics and progression projections."},
+  SAVE_SNAPSHOT_REQUEST:{phase:"persistence",purpose:"Request a save snapshot after committed state changes."}
+});
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
 const clone=value=>typeof structuredClone==="function"?structuredClone(value):JSON.parse(JSON.stringify(value));
 
@@ -184,32 +204,58 @@ export function removeItemStacks(state,itemID,quantity){
   rt.itemStacks=rt.itemStacks.filter(s=>s.quantity>0);
   return removed;
 }
-export function validateRuntimeState(state){
-  const rt=ensureItemStacks(state),errors=[],ids=new Set(),stackByID=new Map();
-  for(const stack of rt.itemStacks){
-    if(ids.has(stack.runtimeID))errors.push("duplicate-stack-id:"+stack.runtimeID);
-    ids.add(stack.runtimeID);stackByID.set(stack.runtimeID,stack);
-    if(!stack.itemID||!Number.isInteger(stack.quantity)||stack.quantity<=0||stack.quantity>ITEM_STACK_LIMIT)errors.push("invalid-stack:"+stack.runtimeID);
+export function validateReservationLedger(state){
+  const rt=state?.runtime,errors=[];
+  if(!rt||typeof rt!=="object")return {valid:false,errors:["missing-runtime-state"],reservationCount:0,stackCount:0};
+  if(!rt.reservations||typeof rt.reservations!=="object"||Array.isArray(rt.reservations))return {valid:false,errors:["invalid-reservation-ledger"],reservationCount:0,stackCount:0};
+  const active=Object.values(rt.reservations).filter(row=>row&&row.status==="reserved");
+  if(!active.length)return {valid:true,errors,reservationCount:0,stackCount:0};
+  if(!Array.isArray(rt.itemStacks))return {valid:false,errors:["missing-item-stack-ledger"],reservationCount:active.length,stackCount:0};
+  const requiredIDs=new Set();
+  for(const reservation of active)for(const allocation of Array.isArray(reservation.allocations)?reservation.allocations:[]){
+    if(typeof allocation?.stackID==="string")requiredIDs.add(allocation.stackID);
   }
-  const reserved=reservedByStack(rt);
+  const stackByID=new Map();
+  for(const stack of rt.itemStacks){
+    if(!stack||!requiredIDs.has(stack.runtimeID))continue;
+    if(stackByID.has(stack.runtimeID)){errors.push("duplicate-stack-id:"+stack.runtimeID);continue}
+    stackByID.set(stack.runtimeID,stack);
+    if(!stack.itemID||!Number.isSafeInteger(stack.quantity)||stack.quantity<=0||stack.quantity>ITEM_STACK_LIMIT)errors.push("invalid-stack:"+stack.runtimeID);
+  }
+  const reserved=new Map();
+  for(const reservation of active){
+    if(!reservation.ownerID||!Array.isArray(reservation.allocations)||reservation.allocations.length===0){
+      errors.push("invalid-reservation:"+String(reservation.reservationID||"unknown"));continue;
+    }
+    const declared=Number(reservation.quantity);
+    const allocated=reservation.allocations.reduce((sum,row)=>sum+(Number(row?.quantity)||0),0);
+    if(!Number.isSafeInteger(declared)||declared<=0||allocated!==declared)errors.push("reservation-quantity-mismatch:"+reservation.reservationID);
+    for(const allocation of reservation.allocations){
+      const stack=stackByID.get(allocation?.stackID);
+      const quantity=Number(allocation?.quantity);
+      if(!stack||stack.itemID!==reservation.itemID||!Number.isSafeInteger(quantity)||quantity<=0){
+        errors.push("invalid-reservation-allocation:"+reservation.reservationID);continue;
+      }
+      reserved.set(stack.runtimeID,(reserved.get(stack.runtimeID)||0)+quantity);
+    }
+  }
   for(const [stackID,quantity] of reserved){
     const stack=stackByID.get(stackID);
     if(!stack||quantity>stack.quantity)errors.push("reservation-overflow:"+stackID);
   }
-  for(const reservation of Object.values(rt.reservations)){
-    if(reservation.status!=="reserved")continue;
-    const allocations=Array.isArray(reservation.allocations)?reservation.allocations:[];
-    if(!reservation.ownerID||allocations.length===0)errors.push("invalid-reservation:"+reservation.reservationID);
-    const declared=Number(reservation.quantity);
-    const allocated=allocations.reduce((sum,allocation)=>sum+(Number(allocation?.quantity)||0),0);
-    if(!Number.isSafeInteger(declared)||declared<=0||allocated!==declared)errors.push("reservation-quantity-mismatch:"+reservation.reservationID);
-    for(const allocation of allocations){
-      const stack=stackByID.get(allocation?.stackID);
-      if(!stack||stack.itemID!==reservation.itemID||!Number.isSafeInteger(Number(allocation.quantity))||Number(allocation.quantity)<=0){
-        errors.push("invalid-reservation-allocation:"+reservation.reservationID);
-      }
-    }
+  return {valid:errors.length===0,errors,reservationCount:active.length,stackCount:stackByID.size};
+}
+
+export function validateRuntimeState(state){
+  ensureItemStacks(state);
+  const rt=state.runtime,errors=[],ids=new Set();
+  for(const stack of rt.itemStacks){
+    if(ids.has(stack.runtimeID))errors.push("duplicate-stack-id:"+stack.runtimeID);
+    ids.add(stack.runtimeID);
+    if(!stack.itemID||!Number.isInteger(stack.quantity)||stack.quantity<=0||stack.quantity>ITEM_STACK_LIMIT)errors.push("invalid-stack:"+stack.runtimeID);
   }
+  const reservationAudit=validateReservationLedger(state);
+  errors.push(...reservationAudit.errors);
   let maxID=0;
   for(const id of ids){const n=Number(String(id).replace(/^IS-/,""));if(Number.isSafeInteger(n)&&n>maxID)maxID=n}
   if(rt.nextStackId<=maxID)errors.push("stack-id-counter-not-advanced");
@@ -217,9 +263,9 @@ export function validateRuntimeState(state){
   if(!Number.isSafeInteger(rt.failureRngIndex)||rt.failureRngIndex<0)errors.push("invalid-failure-rng-index");
   if(!Number.isSafeInteger(rt.nextFailureEventId)||rt.nextFailureEventId<1)errors.push("invalid-failure-event-counter");
   const failureIDs=new Set();let maxFailureID=0;
-  for(const event of rt.failureEvents){if(!event?.failureEventID||failureIDs.has(event.failureEventID))errors.push("duplicate-failure-event:"+event?.failureEventID);failureIDs.add(event?.failureEventID);const n=Number(String(event?.failureEventID||"").replace(/^FAIL-/,""));if(Number.isSafeInteger(n))maxFailureID=Math.max(maxFailureID,n)}
+  for(const event of rt.failureEvents){if(!event?.failureEventID||failureIDs.has(event.failureEventID))errors.push("duplicate-failure-event:"+event?.failureEventID);failureIDs.add(event.failureEventID);const n=Number(String(event?.failureEventID||"").replace(/^FAIL-/,""));if(Number.isSafeInteger(n))maxFailureID=Math.max(maxFailureID,n)}
   if(rt.nextFailureEventId<=maxFailureID)errors.push("failure-event-counter-not-advanced");
-  return {valid:errors.length===0,errors,stackCount:rt.itemStacks.length,reservationCount:Object.values(rt.reservations).filter(r=>r.status==="reserved").length,failureEventCount:rt.failureEvents.length};
+  return {valid:errors.length===0,errors,stackCount:rt.itemStacks.length,reservationCount:reservationAudit.reservationCount,failureEventCount:rt.failureEvents.length};
 }
 export function availableItemCount(state,itemID){
   const rt=ensureItemStacks(state),reserved=reservedByStack(rt);
@@ -258,11 +304,53 @@ export function qualityGrade(value){
   const q=clamp(value,0,100);
   return q<30?"불량":q<50?"하급":q<70?"일반":q<85?"고급":q<95?"희귀":"최고급";
 }
-export function runCanonicalTick(context,handlers={}){
+export function runCanonicalTick(context,handlers={},options={}){
+  if(!context||!context.state||typeof context.state!=="object")throw new TypeError("TICK_STATE_REQUIRED");
+  if(!Number.isFinite(Number(context.dt))||Number(context.dt)<=0)throw new RangeError("TICK_DELTA_INVALID");
+  const delegations=options.delegations&&typeof options.delegations==="object"?options.delegations:{};
+  const stageIndex=new Map(TICK_STAGE_ORDER.map((stage,index)=>[stage,index]));
+  const validDelegation=(stage)=>{
+    const target=delegations[stage];
+    if(typeof target!=="string"||!stageIndex.has(target)||target===stage||typeof handlers?.[target]!=="function")return false;
+    return stageIndex.get(target)>stageIndex.get(stage);
+  };
+  const missing=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function"&&!validDelegation(stage));
+  context.unhandledStages=[...missing];
+  context.delegatedStages=TICK_STAGE_ORDER.filter(stage=>typeof handlers?.[stage]!=="function"&&validDelegation(stage));
+  context.stageResults=[];
+  if(options.requireAllHandlers===true&&missing.length){
+    const error=new Error("TICK_STAGE_HANDLERS_MISSING:"+missing.join(","));
+    error.code="TICK_STAGE_HANDLERS_MISSING";
+    error.missingStages=[...missing];
+    throw error;
+  }
   const rt=context.state.runtime||(context.state.runtime=createRuntimeState()),trace=[];
   for(let i=0;i<TICK_STAGE_ORDER.length;i++){
-    const stage=TICK_STAGE_ORDER[i];trace.push(stage);
-    if(typeof handlers[stage]==="function")handlers[stage](context);
+    const stage=TICK_STAGE_ORDER[i],handler=handlers?.[stage];
+    trace.push(stage);
+    if(typeof handler!=="function"){
+      if(validDelegation(stage)){
+        context.stageResults.push({stage,status:"delegated",delegatedTo:delegations[stage],contract:TICK_STAGE_CONTRACTS[stage]});
+      }else{
+        context.stageResults.push({stage,status:"unhandled",contract:TICK_STAGE_CONTRACTS[stage]});
+      }
+      continue;
+    }
+    try{
+      handler(context);
+      context.stageResults.push({stage,status:"executed",contract:TICK_STAGE_CONTRACTS[stage]});
+    }catch(error){
+      for(const result of context.stageResults){
+        if(result.status==="delegated"&&result.delegatedTo===stage){
+          result.status="failed";
+          result.failureStage=stage;
+          result.error=String(error?.message||error);
+        }
+      }
+      context.stageResults.push({stage,status:"failed",error:String(error?.message||error),contract:TICK_STAGE_CONTRACTS[stage]});
+      context.failedStage=stage;
+      throw error;
+    }
   }
   rt.lastTickStages=trace;
   rt.lastTick=Number(context.state.tick)||0;

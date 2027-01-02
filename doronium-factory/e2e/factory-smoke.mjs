@@ -174,6 +174,33 @@ try {
   desktop.setDefaultTimeout(120000);
   capture(desktop, "desktop");
   const backend = await boot(desktop);
+  await desktop.waitForFunction(() => window.__doroniumFactoryTest.tickStageCoverage().length === 18, { timeout: 15000 });
+  const tickCoverage = await desktop.evaluate(() => window.__doroniumFactoryTest.tickStageCoverage());
+  assert.equal(tickCoverage.length, 18, "The live game coordinator must report all 18 canonical tick stages");
+  assert.ok(tickCoverage.every(row => ["executed", "delegated"].includes(row.status)),
+    "Every live tick stage must execute or use a validated explicit delegation");
+  assert.equal(tickCoverage.filter(row => row.status === "executed").length, 13);
+  assert.equal(tickCoverage.filter(row => row.status === "delegated").length, 5);
+  assert.deepEqual(tickCoverage.filter(row => row.status === "delegated").map(row => row.stage),
+    ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR"]);
+  const replay = await desktop.evaluate(() => window.__doroniumFactoryTest.wholeGameReplayTest());
+  console.log("DORONIUM_WHOLE_GAME_REPLAY_DIAGNOSTICS", JSON.stringify({
+    deterministic: replay.deterministic, mismatchIndex: replay.mismatchIndex,
+    firstHash: replay.first?.finalHash, secondHash: replay.second?.finalHash,
+    first: replay.first && {ticks:replay.first.ticks,produced:replay.first.produced,rngIndex:replay.first.rngIndex,failureCount:replay.first.failureCount,doroniumChain:replay.first.doroniumChain,ownershipValid:replay.first.ownershipValid,cargoValid:replay.first.cargoValid},
+    second: replay.second && {ticks:replay.second.ticks,produced:replay.second.produced,rngIndex:replay.second.rngIndex,failureCount:replay.second.failureCount,doroniumChain:replay.second.doroniumChain,ownershipValid:replay.second.ownershipValid,cargoValid:replay.second.cargoValid}
+  }));
+  console.log("DORONIUM_WHOLE_GAME_REPLAY", JSON.stringify(replay));
+  assert.equal(replay.deterministic, true, "The actual game command stream, fixed ticks, production, saved RNG and cargo physics must replay identically: " + JSON.stringify(replay));
+  assert.equal(replay.first.ticks, 1200);
+  assert.ok(replay.first.produced > 0, "The real Dori starter chain must produce Doronium during replay");
+  assert.ok(replay.first.doroniumChain.enchantedProduced > 0, "The Dori enchanter must create enchanted Dori meat");
+  assert.ok(replay.first.doroniumChain.doroniumProduced > 0, "The starter press must create normal Doronium without external power");
+  assert.ok(replay.first.rngIndex > 0, "The saved deterministic machine-failure RNG must advance during replay");
+  assert.equal(replay.first.runtimeValid, true);
+  assert.equal(replay.first.custodyValid, true);
+  assert.equal(replay.first.cargoValid, true);
+  assert.equal(replay.first.ownershipValid, true, JSON.stringify(replay.first.ownershipErrors));
   const beforePressure = await desktop.evaluate(() => window.__doroniumFactoryTest.performanceAudit());
   assert.ok(beforePressure?.visualProfile, "The WebGL renderer must expose its immutable initial visual profile");
   assert.equal(beforePressure.visualProfile.tier, beforePressure.initialTier,
@@ -210,6 +237,8 @@ try {
   assert.equal(meatTreeFlow.automaticOutput, true, "A powered Dori harvester must transfer a real ground drop into its output buffer");
   assert.equal(meatTreeFlow.automaticDropRemoved, true, "The automatic harvester may remove the drop only after output storage succeeds");
   assert.equal(meatTreeFlow.runtimeValid, true, "Manual and automated pickup must preserve inventory/runtime invariants");
+  assert.equal(meatTreeFlow.custodyValid, true, "Automated harvesting must transfer custody from the meat tree to machine output");
+  assert.equal(meatTreeFlow.ownershipValid, true, "Automated harvesting must preserve exactly-one active item ownership");
   const treeHud = await desktop.evaluate(() => window.__doroniumFactoryTest.meatTreeTargetHudTest());
   assert.equal(treeHud.aimedVisible, true, "The meat-tree status must appear only when the crosshair raycast targets the tree");
   assert.equal(treeHud.hiddenForOtherTarget, true, "The meat-tree status must hide when the crosshair targets another object");
@@ -981,7 +1010,7 @@ try {
   assert.equal(reservationGuards.moneyAfter, reservationGuards.moneyBefore, "Selling locked inventory must not mint currency");
   assert.equal(reservationGuards.soldAfter, reservationGuards.soldBefore, "A rejected sale must not increase the sales ledger");
   assert.deepEqual(reservationGuards.tree, { cooldown: 0, meat: 2, drops: 0 }, "The tree must leave its meat on the ground rather than crediting inventory directly");
-  assert.deepEqual(reservationGuards.farm, { status: "RUNNING", progress: 0, output: "doriMeat", meat: 2 }, "A powered automatic harvester must move a ground drop into its output buffer");
+  assert.deepEqual(reservationGuards.farm, { status: "PAUSED_OUTPUT", progress: 0, output: "doriMeat", meat: 2 }, "A powered automatic harvester must move a ground drop into its output buffer");
   assert.deepEqual(reservationGuards.stock, { water: 8, doriMeat: 2, blue: 100 }, "Ground production and machine collection must not consume water or bypass item reservations");
   assert.deepEqual(reservationGuards.available, { water: 0, doriMeat: 0, blue: 0 }, "The reserved Dori Meat must remain unavailable while the harvested drop sits in machine output");
   assert.equal(reservationGuards.runtimeValid, true, "All reservation-guard checks must preserve valid runtime state");

@@ -5,10 +5,23 @@ export const MEAT_TREE_PICKUP_RADIUS = 1.8;
 
 const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const treeEntryCache = new WeakMap();
+
+export function invalidateMeatTreeIndex(nodes) {
+  if (nodes && typeof nodes === "object") treeEntryCache.delete(nodes);
+}
 
 function treeEntries(nodes) {
-  return Object.entries(nodes && typeof nodes === "object" ? nodes : {})
-    .filter(([, node]) => node && node.type === "meatTree");
+  if (!nodes || typeof nodes !== "object") return [];
+  const cached = treeEntryCache.get(nodes);
+  if (cached) {
+    const valid = cached.filter(([key, node]) => nodes[key] === node && node?.type === "meatTree");
+    if (valid.length !== cached.length) treeEntryCache.set(nodes, valid);
+    return valid;
+  }
+  const indexed = Object.entries(nodes).filter(([, node]) => node && node.type === "meatTree");
+  treeEntryCache.set(nodes, indexed);
+  return indexed;
 }
 
 function normalizedDrop(drop, treeKey, index) {

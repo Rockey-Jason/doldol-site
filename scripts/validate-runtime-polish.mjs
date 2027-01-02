@@ -33,7 +33,7 @@ assert.ok(cardImages.length >= 6 && cardImages.every(tag => /\bloading="lazy"/.t
 assert.ok(homeImages.some(tag => /\bid="돌이사진"/.test(tag) && /\bloading="eager"/.test(tag)),
   "The account avatar must remain eager-loaded.");
 const cacheName = serviceWorker.match(/const CACHE_NAME = "([^"]+)";/)?.[1];
-assert.ok(cacheName && cacheName.includes("home"), "The app shell must declare a versioned homepage cache.");
+assert.ok(cacheName && /^doldol-site-pwa-v[0-9]+-[a-z0-9-]+$/.test(cacheName), "The app shell must declare a versioned descriptive cache.");
 assert.ok(serviceWorker.includes('scopedUrl("css/home.css?v=' + homeStylesheetVersion + '")'),
   "The service worker must cache the exact homepage stylesheet version.");
 
@@ -45,9 +45,10 @@ assert.ok(gamepage.includes('id="도로늄게임프로필"') &&
   gamepage.includes('href="./doronium-factory/"') &&
   gamepage.includes('도로늄 공장'),
   "The game directory must expose the Doronium Factory profile and a real entry link.");
+const factoryRuntimeVersion = factoryIndex.match(/factory[.]js[?]v=([^"]+)/)?.[1];
 assert.ok(factoryIndex.includes('id="main-menu-backdrop"') &&
   factoryIndex.includes('href="./factory.css?v=44"') &&
-  factoryIndex.includes('src="./factory.js?v=147"'),
+  factoryRuntimeVersion,
   "The title-menu canvas host and its versioned runtime assets must be present.");
 assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
   factoryTitleScene.includes("new THREE.WebGLRenderer") &&
@@ -57,14 +58,13 @@ assert.ok(factory.includes('import("./title-scene.js?v=1")') &&
 assert.ok(serviceWorker.includes('scopedUrl("doronium-factory/title-scene.js?v=1")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/cover.svg")'),
   "The service worker must cache the 3D factory title scene and its visual fallback.");
-assert.ok(serviceWorker.includes("doldol-site-pwa-v134-home-doronium-physical-sales-startup-20270101") &&
-  serviceWorker.includes('scopedUrl("doronium-factory/factory.js?v=147")') &&
+assert.ok(serviceWorker.includes(`scopedUrl("doronium-factory/factory.js?v=${factoryRuntimeVersion}")`) &&
   serviceWorker.includes('scopedUrl("doronium-factory/factory.css?v=44")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/industrial-visual-upgrade.css?v=5")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/mobile-ux.css?v=3")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/world3d.js?v=51")') &&
   serviceWorker.includes('scopedUrl("doronium-factory/walk-camera-motion.js?v=1")'),
-  "The PWA shell must cache the current unified campaign runtime and responsive styles.");
+  "The PWA shell must cache the exact current factory runtime and responsive styles.");
 
 // Execute the real shared frame module with small DOM-compatible test doubles.
 const executableFrameSource = frameSource.replace(/\bexport\s+(?=function\s)/g, "");
@@ -253,7 +253,7 @@ assert.ok(factoryWorld.includes("attachProfessionalMachineModel") &&
   "The renderer must attach dedicated, animated 3D models to existing specialist machine IDs.");
 assert.ok(factory.includes("function readActiveSaveSlotPreference"),
   "The selected factory save slot must survive a browser reload.");
-assert.ok(factoryIndex.includes('src="./factory.js?v=147"'),
+assert.ok(factoryIndex.includes(`src="./factory.js?v=${factoryRuntimeVersion}"`),
   "The updated factory controller must use the current cache version.");
 assert.ok(factory.includes('factoryMusic.start(resolveFactoryMusicTier(S.research));') &&
   !factory.includes('factoryMusic.setEnabled') &&

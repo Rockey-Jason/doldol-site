@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  RAPIER_VERSION, RAPIER_CARGO_STEP, loadRapierModule,
+  RAPIER_VERSION, RAPIER_CARGO_STEP, RAPIER_MAX_ACCUMULATED_SECONDS, loadRapierModule,
   createRapierCargoEngine
 } from "./rapier-cargo-runtime.js";
 
@@ -115,4 +115,31 @@ test("removes runtime bodies and rebuilds fixed colliders when the factory layou
 test("reports the intended pinned compatibility build and non-zero body count",()=>{
   assert.match(RAPIER_VERSION,/^0\.21\.0$/);
   assert.ok(RAPIER_CARGO_STEP>0);
+});
+
+
+test("retains fixed-step backlog after a short render stall instead of dropping elapsed physics time",()=>{
+  const fake=makeFakeRapier(),runtime=makeRuntime();
+  const engine=createRapierCargoEngine(fake,runtime);
+  const stalled=engine.advance(runtime,.25,{bounds:{minX:0,maxX:1000,minZ:0,maxZ:1000}});
+  assert.equal(stalled.steps,8,"the per-frame work budget must remain bounded");
+  assert.ok(stalled.accumulator>=7*RAPIER_CARGO_STEP-1e-6,"unprocessed fixed steps must remain queued");
+  assert.equal(stalled.droppedTimeSeconds,0,"a single supported frame stall must not discard physics time");
+  const caughtUp=engine.advance(runtime,0,{bounds:{minX:0,maxX:1000,minZ:0,maxZ:1000}});
+  assert.equal(caughtUp.steps,7,"the next frame must consume the retained fixed-step backlog");
+  assert.ok(caughtUp.accumulator<RAPIER_CARGO_STEP,"the retained backlog should be fully consumed");
+  assert.equal(caughtUp.droppedTimeSeconds,0);
+  engine.dispose();
+});
+
+test("bounds sustained physics backlog and exposes any discarded time in diagnostics",()=>{
+  const fake=makeFakeRapier(),runtime=makeRuntime();
+  const engine=createRapierCargoEngine(fake,runtime);
+  let result;
+  for(let i=0;i<4;i++) result=engine.advance(runtime,.25,{bounds:{minX:0,maxX:1000,minZ:0,maxZ:1000}});
+  assert.ok(result.accumulator<=RAPIER_MAX_ACCUMULATED_SECONDS);
+  assert.ok(result.droppedTimeSeconds>0,"overload time must be measurable rather than silently discarded");
+  assert.equal(engine.inspect().droppedTimeSeconds,result.droppedTimeSeconds);
+  assert.equal(engine.inspect().maxAccumulatedSeconds,RAPIER_MAX_ACCUMULATED_SECONDS);
+  engine.dispose();
 });

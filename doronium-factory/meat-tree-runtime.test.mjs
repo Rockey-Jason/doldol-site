@@ -7,7 +7,8 @@ import {
   ensureMeatTreeProductionState,
   findMeatDropById,
   findNearestMeatDrop,
-  removeMeatDrop
+  removeMeatDrop,
+  invalidateMeatTreeIndex
 } from "./meat-tree-runtime.js";
 
 function fixture(extra = {}) {
@@ -87,4 +88,16 @@ test("nearest pickup observes radius and exact collection removes one item only"
   assert.equal(nodes["56,80"].meatDrops.length, 0);
   assert.equal(removeMeatDrop(nodes, drop.id), null);
   assert.equal(MEAT_TREE_DROP_INTERVAL_SECONDS, 60);
+});
+
+
+test("meat-tree index cache refreshes after explicit world-node invalidation", () => {
+  const nodes = {
+    "1,1": { type: "meatTree", seed: 1, meatDrops: [], meatDropCounter: 0, nextMeatDropAt: 45 }
+  };
+  assert.equal(advanceMeatTreeProduction(nodes, 45).count, 1);
+  nodes["2,2"] = { type: "meatTree", seed: 2, meatDrops: [], meatDropCounter: 0, nextMeatDropAt: 45 };
+  invalidateMeatTreeIndex(nodes);
+  assert.equal(advanceMeatTreeProduction(nodes, 45).count, 1);
+  assert.equal(nodes["2,2"].meatDrops.length, 1);
 });

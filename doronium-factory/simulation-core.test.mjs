@@ -4,7 +4,7 @@ import {
   createRuntimeState, ensureItemStacks, addItemStack, removeItemStacks,
   calculateOutputQuality, calculateOutputPurity, accuracyQuality,
   reserveItemStacks, reserveItemBatch, releaseItemReservation, commitItemReservations,
-  splitItemStack, mergeItemStacks, validateRuntimeState, availableItemCount,
+  splitItemStack, mergeItemStacks, validateRuntimeState, validateReservationLedger, availableItemCount,
   runCanonicalTick, TICK_STAGE_ORDER
 } from "./simulation-core.js";
 
@@ -177,4 +177,46 @@ test("runtime save validation checks deterministic failure journal counters and 
  assert.equal(validateRuntimeState(state).valid,true);
  state.runtime.failureEvents.push({failureEventID:"FAIL-1"});
  assert.ok(validateRuntimeState(state).errors.some(x=>x.startsWith("duplicate-failure-event:")));
+});
+
+
+test("per-tick reservation validation is read-only and validates only active reservations",()=>{
+  const state={runtime:createRuntimeState(),inventory:{},meta:{},tick:3};
+  const stack=addItemStack(state,"ironOre",10);
+  const reservation=reserveItemStacks(state,"ironOre",7,"machine");
+  assert.ok(reservation);
+  const before=structuredClone(state.runtime);
+  const valid=validateReservationLedger(state);
+  assert.equal(valid.valid,true);
+  assert.deepEqual(state.runtime,before);
+  state.runtime.reservations[reservation].allocations[0].quantity=11;
+  const invalid=validateReservationLedger(state);
+  assert.equal(invalid.valid,false);
+  assert.ok(invalid.errors.includes("reservation-quantity-mismatch:"+reservation));
+  assert.ok(invalid.errors.includes("reservation-overflow:"+stack));
+});
+
+
+test("strict tick rejects backward delegation and accepts forward delegation",()=>{
+  const state={runtime:createRuntimeState(),tick:10};
+  const backwardHandlers=Object.fromEntries(TICK_STAGE_ORDER
+    .filter(stage=>stage!=="PRODUCTION_PROGRESS")
+    .map(stage=>[stage,()=>{}]));
+  assert.throws(
+    ()=>runCanonicalTick({state,dt:.1},backwardHandlers,{
+      requireAllHandlers:true,
+      delegations:{OUTPUT_QUALITY_PURITY:"PRODUCTION_PROGRESS",COMPLETION_BUFFER:"PRODUCTION_PROGRESS"}
+    }),
+    /TICK_STAGE_HANDLERS_MISSING/
+  );
+
+  const forwardDelegations={SPEED_RESOLVE:"PRODUCTION_PROGRESS"};
+  const forwardHandlers=Object.fromEntries(TICK_STAGE_ORDER
+    .filter(stage=>stage!=="SPEED_RESOLVE")
+    .map(stage=>[stage,()=>{}]));
+  const trace=runCanonicalTick({state,dt:.1},forwardHandlers,{
+    requireAllHandlers:true,delegations:forwardDelegations
+  });
+  assert.deepEqual(trace,TICK_STAGE_ORDER);
+  assert.deepEqual(state.runtime.lastTickStages,TICK_STAGE_ORDER);
 });

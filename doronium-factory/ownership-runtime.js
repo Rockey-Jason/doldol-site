@@ -3,9 +3,10 @@
  * transfer journal. It never changes item quantities or silently repairs state.
  */
 import { canRecordCustodyTransfer, recordCustodyTransfer } from "./custody-runtime.js";
+import { isFluidResource } from "./fluid-runtime.js";
 
 export const OWNERSHIP_DOMAIN_ORDER = Object.freeze([
-  "INVENTORY","GROUND_DROP","CARRIED","MACHINE_INPUT","MACHINE_OUTPUT",
+  "INVENTORY","GROUND_DROP","CARRIED","MACHINE_INPUT","MACHINE_OUTPUT","MERGER_QUEUE",
   "CONVEYOR","ELEVATOR_BUFFER","WAREHOUSE_STORAGE","PACKAGING","PALLET","MAINTENANCE_BUFFER","IN_TRANSIT"
 ]);
 
@@ -121,7 +122,7 @@ export function snapshotOwnershipByDomain(state) {
       }
     }
     if (Array.isArray(building.mergeQueue)) {
-      building.mergeQueue.forEach((row, index) => addPayload(domains, "MACHINE_INPUT", "MERGER_QUEUE:" + uid, row?.payload || row, uid + ":queue:" + index));
+      building.mergeQueue.forEach((row, index) => addPayload(domains, "MERGER_QUEUE", "MERGER_QUEUE:" + uid, row?.payload || row, uid + ":queue:" + index));
     }
     if (building.item) addPayload(domains, "CONVEYOR", "BELT:" + uid, building.item, uid);
     if (building.liftBuffer && typeof building.liftBuffer === "object") {
@@ -298,7 +299,8 @@ export function reconcileWorldOwnership(state) {
     snapshot,
     totalTrackedQuantity: Object.values(snapshot.quantityByItem).reduce((sum, quantity) => sum + quantity, 0),
     hasIndependentWarehouseStore: !!(state?.warehouseStorage && typeof state.warehouseStorage === "object"),
-    note: "Inventory, drops, carried crates, machine buffers, conveyor items, elevator buffers, packaging outputs and in-transit shipments are sampled. A separate warehouse ledger is only reported when the runtime exposes one."
+    note: "ItemStack ownership is sampled across declared item domains. Fluid quantity is audited separately because litres are not integer ItemStack counts.",
+    fluidAudit: reconcileWorldFluidOwnership(state)
   };
 }
 
@@ -333,7 +335,14 @@ export function transferOwnershipAtomically({
   const rollback = reasonCode => {
     if (before !== undefined && !restoreAttempted) {
       restoreAttempted = true;
-      restore(before);
+      try {
+        restore(before);
+      } catch (rollbackError) {
+        return {
+          ok: false, reason: "ROLLBACK_FAILED", failureReason: reasonCode,
+          rollbackError: String(rollbackError?.message || rollbackError)
+        };
+      }
     }
     return { ok: false, reason: reasonCode };
   };
@@ -371,7 +380,270 @@ export function transferOwnershipAtomically({
     }
     return { ok: true, transferred: qty, stacks: stacks.map(stack => ({ ...stack })), source };
   } catch (error) {
-    rollback("TRANSFER_EXCEPTION");
+    const rolledBack = rollback("TRANSFER_EXCEPTION");
+    if (rolledBack.reason === "ROLLBACK_FAILED") {
+      return { ...rolledBack, error: String(error?.message || error) };
+    }
     return { ok: false, reason: "TRANSFER_EXCEPTION", error: String(error?.message || error) };
   }
+}
+
+
+/**
+ * Verifies item quantity conservation between two ownership snapshots.
+ * Recipe transformations must declare consumed inputs and created outputs;
+ * ordinary ownership transfers should pass empty created/consumed maps.
+ * This is an audit only: it never repairs or mutates either snapshot.
+ */
+export function validateItemConservation({ before, after, created = {}, consumed = {} } = {}) {
+  const errors = [];
+  const readTotals = (value, label) => {
+    const source = value?.quantityByItem && typeof value.quantityByItem === "object"
+      ? value.quantityByItem : value;
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      errors.push("invalid-conservation-totals:" + label);
+      return {};
+    }
+    const totals = {};
+    for (const [itemID, quantity] of Object.entries(source)) {
+      if (!itemID || !Number.isSafeInteger(quantity) || quantity < 0) {
+        errors.push("invalid-conservation-quantity:" + label + ":" + itemID);
+        continue;
+      }
+      if (quantity > 0) totals[itemID] = quantity;
+    }
+    return totals;
+  };
+  const beforeTotals = readTotals(before, "before");
+  const afterTotals = readTotals(after, "after");
+  const createdTotals = readTotals(created, "created");
+  const consumedTotals = readTotals(consumed, "consumed");
+  const itemIDs = [...new Set([
+    ...Object.keys(beforeTotals), ...Object.keys(afterTotals),
+    ...Object.keys(createdTotals), ...Object.keys(consumedTotals)
+  ])].sort();
+  const expectedTotals = {};
+  const actualTotals = {};
+  const deltas = {};
+  for (const itemID of itemIDs) {
+    const start = beforeTotals[itemID] || 0;
+    const added = createdTotals[itemID] || 0;
+    const removed = consumedTotals[itemID] || 0;
+    const expected = start + added - removed;
+    const actual = afterTotals[itemID] || 0;
+    if (!Number.isSafeInteger(expected) || expected < 0) {
+      errors.push("invalid-conservation-balance:" + itemID);
+      continue;
+    }
+    if (expected > 0) expectedTotals[itemID] = expected;
+    if (actual > 0) actualTotals[itemID] = actual;
+    deltas[itemID] = actual - expected;
+    if (actual !== expected) errors.push("item-conservation-mismatch:" + itemID);
+  }
+  return { valid: errors.length === 0, errors, expectedTotals, actualTotals, deltas };
+}
+
+
+/* Fluid volume has its own litre-based ownership ledger. It must never be
+ * merged into integer ItemStack totals: machine whole-litre inputs and their
+ * fractional carry are one logical fluid buffer, while tanks and world
+ * deposits remain independent owners. This report is read-only. */
+const isStoredFluidID = fluidID => {
+  const id = String(fluidID || "");
+  return !!id && !/Bucket$/i.test(id) && isFluidResource(id);
+};
+const numericVolume = value => value === undefined || value === null ? 0 : Number(value);
+
+export function snapshotFluidOwnershipByLocation(state) {
+  const fluidEntries = [];
+  const sourceTypes = { water: "water", oil: "crudeOil", crudeOil: "crudeOil" };
+  if (!state || typeof state !== "object") {
+    return { entries: fluidEntries, litersByFluid: {}, entryCount: 0,
+      supportedLocations: [], unsupportedLocations: ["NO_STATE"] };
+  }
+  for (const [sourceKey, node] of entries(state.nodes)) {
+    const fluidID = sourceTypes[String(node?.type || "")];
+    if (!fluidID) continue;
+    fluidEntries.push({
+      location: "WORLD_SOURCE",
+      ownerID: "WORLD_SOURCE:" + sourceKey,
+      locationID: String(sourceKey),
+      fluidID,
+      volumeL: numericVolume(node?.amount),
+      capacityL: node?.max === undefined ? null : numericVolume(node.max)
+    });
+  }
+
+  for (const building of Array.isArray(state.buildings) ? state.buildings : []) {
+    if (!building || typeof building !== "object") continue;
+    const uid = String(building.uid || building.type || "unknown");
+    if (building.type === "fluidTank") {
+      const volumeL = numericVolume(building.fluidAmount);
+      if (volumeL !== 0 || !Number.isFinite(volumeL) || wholeLiters !== 0 || fractionalLiters !== 0 || !Number.isFinite(wholeLiters) || !Number.isFinite(fractionalLiters)) {
+        fluidEntries.push({
+          location: "TANK_STORAGE",
+          ownerID: "FLUID_TANK:" + uid,
+          locationID: uid,
+          fluidID: String(building.fluidType || ""),
+          volumeL,
+          capacityL: numericVolume(building.fluidCapacityL ?? 1000)
+        });
+      }
+    }
+
+    const fluidIDs = new Set([
+      ...Object.keys(building.input || {}),
+      ...Object.keys(building.fluidRemainders || {})
+    ].filter(isStoredFluidID));
+    for (const fluidID of fluidIDs) {
+      const wholeLiters = numericVolume(building.input?.[fluidID]);
+      const fractionalLiters = numericVolume(building.fluidRemainders?.[fluidID]);
+      const volumeL = wholeLiters + fractionalLiters;
+      if (volumeL !== 0 || !Number.isFinite(volumeL)) {
+        fluidEntries.push({
+          location: "MACHINE_BUFFER",
+          ownerID: "MACHINE_FLUID_BUFFER:" + uid,
+          locationID: uid + ":" + fluidID,
+          fluidID,
+          volumeL,
+          componentsL: { wholeInput: wholeLiters, fractionalRemainder: fractionalLiters },
+          capacityL: null
+        });
+      }
+    }
+  }
+
+  const litersByFluid = {};
+  for (const row of fluidEntries) {
+    if (row.fluidID && Number.isFinite(row.volumeL) && row.volumeL > 0) {
+      litersByFluid[row.fluidID] = (litersByFluid[row.fluidID] || 0) + row.volumeL;
+    }
+  }
+  const hasPipeNetwork = (Array.isArray(state.buildings) ? state.buildings : [])
+    .some(building => ["fluidPipe", "fluidTank", "fluidValve", "fluidPump"].includes(building?.type));
+  return {
+    entries: fluidEntries,
+    litersByFluid,
+    entryCount: fluidEntries.length,
+    supportedLocations: ["WORLD_SOURCE", "TANK_STORAGE", "MACHINE_BUFFER"],
+    // The current graph treats pipes as connectors, not as persistent fluid
+    // stores. Do not claim node/edge pressure-volume custody until implemented.
+    unsupportedLocations: hasPipeNetwork ? ["PIPE_SEGMENT_VOLUME_AND_STATE"] : []
+  };
+}
+
+export function validateFluidOwnershipSnapshot(snapshot, tolerance = 1e-8) {
+  const errors = [];
+  if (!snapshot || typeof snapshot !== "object" || !Array.isArray(snapshot.entries)) {
+    return { valid: false, complete: false, errors: ["invalid-fluid-ownership-snapshot"], entryCount: 0 };
+  }
+  const seen = new Set();
+  const calculated = {};
+  let entryCount = 0;
+  for (const row of snapshot.entries) {
+    entryCount++;
+    if (!row || !row.location || !row.ownerID || !row.locationID) {
+      errors.push("invalid-fluid-ownership-entry");
+      continue;
+    }
+    const key = row.location + "|" + row.ownerID + "|" + row.locationID + "|" + String(row.fluidID || "");
+    if (seen.has(key)) errors.push("duplicate-fluid-owner:" + key);
+    seen.add(key);
+    const validVolume = Number.isFinite(row.volumeL) && row.volumeL >= 0;
+    if (!validVolume) errors.push("invalid-fluid-volume:" + key);
+    if (row.componentsL && typeof row.componentsL === "object") {
+      let componentTotal = 0;
+      let componentsValid = true;
+      for (const [componentID, componentVolume] of entries(row.componentsL)) {
+        if (!Number.isFinite(componentVolume) || componentVolume < 0) {
+          errors.push("invalid-fluid-component-volume:" + key + ":" + componentID);
+          componentsValid = false;
+        } else componentTotal += componentVolume;
+      }
+      if (componentsValid && Math.abs(componentTotal - row.volumeL) > tolerance) {
+        errors.push("fluid-component-total-mismatch:" + key);
+      }
+    }
+    if (!row.fluidID && validVolume && row.volumeL > tolerance) errors.push("missing-fluid-type:" + key);
+    else if (row.fluidID && !isFluidResource(row.fluidID)) errors.push("unknown-fluid-type:" + key);
+    if (row.capacityL !== null && row.capacityL !== undefined) {
+      if (!Number.isFinite(row.capacityL) || row.capacityL < 0) errors.push("invalid-fluid-capacity:" + key);
+      else if (validVolume && row.volumeL > row.capacityL + tolerance) errors.push("fluid-capacity-exceeded:" + key);
+    }
+    if (row.fluidID && validVolume) calculated[row.fluidID] = (calculated[row.fluidID] || 0) + row.volumeL;
+  }
+  if (entryCount !== snapshot.entryCount) errors.push("fluid-owner-entry-count-mismatch");
+  const reported = snapshot.litersByFluid && typeof snapshot.litersByFluid === "object" ? snapshot.litersByFluid : {};
+  if (!snapshot.litersByFluid || typeof snapshot.litersByFluid !== "object") errors.push("missing-fluid-total-ledger");
+  for (const fluidID of new Set([...Object.keys(calculated), ...Object.keys(reported)])) {
+    const value = Number(reported[fluidID] || 0);
+    if (!Number.isFinite(value) || value < 0 || Math.abs((calculated[fluidID] || 0) - value) > tolerance) {
+      errors.push("fluid-total-mismatch:" + fluidID);
+    }
+  }
+  const unsupportedLocations = Array.isArray(snapshot.unsupportedLocations) ? [...snapshot.unsupportedLocations] : ["UNKNOWN_FLUID_LOCATIONS"];
+  return {
+    valid: errors.length === 0,
+    complete: errors.length === 0 && unsupportedLocations.length === 0,
+    errors,
+    entryCount,
+    litersByFluid: calculated,
+    unsupportedLocations
+  };
+}
+
+export function reconcileWorldFluidOwnership(state) {
+  const snapshot = snapshotFluidOwnershipByLocation(state);
+  const validation = validateFluidOwnershipSnapshot(snapshot);
+  return {
+    ...validation,
+    snapshot,
+    totalTrackedLiters: Object.values(snapshot.litersByFluid).reduce((sum, amount) => sum + amount, 0),
+    note: "Audits world water/oil deposits, fluid tanks, and machine whole/fractional input buffers. Persistent per-pipe segment volume/state is not currently represented by the runtime."
+  };
+}
+
+function fluidTotals(value) {
+  if (value && typeof value === "object" && value.litersByFluid && typeof value.litersByFluid === "object") return value.litersByFluid;
+  return value && typeof value === "object" ? value : {};
+}
+
+/** Checks litre conservation separately from integer ItemStack accounting. */
+export function validateFluidConservation({ before, after, created = {}, consumed = {}, tolerance = 1e-8 } = {}) {
+  const beforeTotals = fluidTotals(before);
+  const afterTotals = fluidTotals(after);
+  const createdTotals = fluidTotals(created);
+  const consumedTotals = fluidTotals(consumed);
+  const errors = [];
+  const expectedTotals = {};
+  const actualTotals = {};
+  const validMap = (label, map) => {
+    for (const [fluidID, volume] of entries(map)) {
+      if (!fluidID || !Number.isFinite(Number(volume)) || Number(volume) < 0) {
+        errors.push("invalid-fluid-conservation-volume:" + label + ":" + fluidID);
+      }
+      if (fluidID && !isFluidResource(fluidID)) errors.push("unknown-fluid-conservation-type:" + label + ":" + fluidID);
+    }
+  };
+  validMap("before", beforeTotals);
+  validMap("after", afterTotals);
+  validMap("created", createdTotals);
+  validMap("consumed", consumedTotals);
+  for (const fluidID of new Set([
+    ...Object.keys(beforeTotals), ...Object.keys(afterTotals),
+    ...Object.keys(createdTotals), ...Object.keys(consumedTotals)
+  ])) {
+    const initial = Number(beforeTotals[fluidID] || 0);
+    const produced = Number(createdTotals[fluidID] || 0);
+    const used = Number(consumedTotals[fluidID] || 0);
+    const actual = Number(afterTotals[fluidID] || 0);
+    const expected = initial + produced - used;
+    expectedTotals[fluidID] = expected;
+    actualTotals[fluidID] = actual;
+    if (!Number.isFinite(expected) || expected < -tolerance ||
+        !Number.isFinite(actual) || Math.abs(expected - actual) > tolerance) {
+      errors.push("fluid-conservation-mismatch:" + fluidID);
+    }
+  }
+  return { valid: errors.length === 0, errors, expectedTotals, actualTotals, tolerance };
 }

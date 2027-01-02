@@ -512,7 +512,9 @@
         "commit": "9ce82b07b871a38782de32032402e8b099f97137",
         "status": "unmerged and not part of new G1",
         "disposition": "Preserved on its own branch for audit and selective integration during new G2; no incomplete G2 implementation is merged by the G1 release."
-      }
+      },
+      "currentBranch": "codex/doronium-3g-g2-complete-runtime-20270102",
+      "startedFromCommit": "72e62f36d9ab83aefcb24be16224d147e14ccc59"
     },
     {
       "id": "G3",
