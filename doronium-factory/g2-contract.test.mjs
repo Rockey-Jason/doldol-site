@@ -52,12 +52,16 @@ test("the live factory coordinator requires every canonical tick stage to execut
   const worker = await readText("../sw.js");
   const browser = await readText("./e2e/factory-smoke.mjs");
   assert.match(source, /requireAllHandlers:\s*true/);
+  assert.match(source, /OUTPUT_QUALITY_PURITY\(\)/);
+  assert.match(source, /COMPLETION_BUFFER\(\)/);
+  assert.match(source, /queueOutputCompletion\(/);
+  assert.match(source, /commitPendingOutputCompletions\(/);
   for (const dependency of [
     "simulation-core.js?v=8", "rapier-cargo-runtime.js?v=2",
     "physical-sales-runtime.js?v=2", "ownership-runtime.js?v=4"
   ]) assert.ok(source.includes(dependency), "Factory must load " + dependency);
   assert.match(source, /RESERVATION_RESOLVE\(\)/);
-  for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR","OUTPUT_QUALITY_PURITY","COMPLETION_BUFFER"]) {
+  for (const stage of ["SPEED_RESOLVE","TEMPERATURE_UPDATE","PRESSURE_UPDATE","QUALITY","WEAR"]) {
     assert.match(source, new RegExp(stage + ':\\s*"PRODUCTION_PROGRESS"'));
   }
   assert.match(source, /RESERVATION_LEDGER_INTEGRITY_FAILED/);
