@@ -1602,8 +1602,8 @@ function consumeRecipe(b,r){
  syncLegacyInventory(S);markDirty();
  return {quality:weight?qsum/weight:90,purity:weight?psum/weight:90,synthetic:hasSynthetic,sourceStackIDs:[...new Set(sourceStackIDs)]};
 }
-function createOutput(b,id,qty,meta){
- const machineID=String(b.uid||b.type),fromOwner="MACHINE_PROCESS:"+machineID,toOwner="MACHINE_OUTPUT:"+machineID;
+function createOutput(b,id,qty,meta,sourceOwner=null){
+ const machineID=String(b.uid||b.type),fromOwner=sourceOwner?String(sourceOwner):"MACHINE_PROCESS:"+machineID,toOwner="MACHINE_OUTPUT:"+machineID;
  const quantity=Math.floor(Number(qty));
  if(!Number.isSafeInteger(quantity)||quantity<=0||(!RESOURCE[id]&&!CATALOG_ITEMS[id]))return false;
  if(!canRecordCustodyTransfer(S.runtime,{itemID:id,quantity,fromOwner,toOwner}))return false;
@@ -2567,7 +2567,7 @@ function tickBuilding(b,dt,power,failureCandidates=[],pendingCompletions=[]){con
   if(b.output){b.status="PAUSED_OUTPUT";return}
   const harvested=drop.drop;
   if(pendingSourceQuantity(pendingCompletions,harvested)>0){b.status="WAITING_INPUT";return}
-  queueOutputCompletion(pendingCompletions,b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id},null,()=>{removeMeatDrop(S.nodes,harvested.id);b.progress=0;log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");markDirty()},harvested,1);
+  queueOutputCompletion(pendingCompletions,b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id},null,()=>{removeMeatDrop(S.nodes,harvested.id);b.progress=0;log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");markDirty()},harvested,1,"MEAT_TREE:"+target.key);
   return
  }
  if(b.type==="fusion")return;
@@ -2698,11 +2698,11 @@ function pendingSourceQuantity(queue,sourceRef){
  if(!Array.isArray(queue)||!sourceRef)return 0;
  return queue.reduce((sum,row)=>sum+(row.sourceRef===sourceRef?Math.max(0,Number(row.sourceQuantity)||0):0),0);
 }
-function queueOutputCompletion(queue,b,itemID,quantity,meta={},qualityInputs=null,afterCommit=null,sourceRef=null,sourceQuantity=0){
+function queueOutputCompletion(queue,b,itemID,quantity,meta={},qualityInputs=null,afterCommit=null,sourceRef=null,sourceQuantity=0,sourceOwner=null){
  if(!Array.isArray(queue))return false;
  const qty=Math.floor(Number(quantity));
  if(!b||!itemID||!Number.isSafeInteger(qty)||qty<=0)return false;
- queue.push({machineID:String(b.uid||b.type),itemID:String(itemID),quantity:qty,meta:{...meta},qualityInputs:qualityInputs?{...qualityInputs}:null,afterCommit,sourceRef,sourceQuantity:Math.max(0,Number(sourceQuantity)||0)});
+ queue.push({machineID:String(b.uid||b.type),itemID:String(itemID),quantity:qty,meta:{...meta},qualityInputs:qualityInputs?{...qualityInputs}:null,afterCommit,sourceRef,sourceQuantity:Math.max(0,Number(sourceQuantity)||0),sourceOwner:sourceOwner?String(sourceOwner):null});
  return true;
 }
 function resolvePendingOutputQuality(queue=[]){
@@ -2729,7 +2729,7 @@ function commitPendingOutputCompletions(queue=[]){
  for(const completion of queue){
   const b=S.buildings.find(row=>String(row.uid||row.type)===completion.machineID);
   if(!b||b.output||b.status==="PAUSED_FAILURE"||b.status==="BROKEN"||Number(b.condition??b.durability??100)<=0)continue;
-  if(!createOutput(b,completion.itemID,completion.quantity,completion.meta))continue;
+  if(!createOutput(b,completion.itemID,completion.quantity,completion.meta,completion.sourceOwner))continue;
   if(typeof completion.afterCommit==="function")completion.afterCommit(b);
   committed++;
  }
