@@ -200,9 +200,10 @@ test("per-tick reservation validation is read-only and validates only active res
 test("strict tick can explicitly delegate a later subphase to an already executed owner stage",()=>{
   const state={runtime:createRuntimeState(),tick:10};
   const calls=[];
-  const handlers={};
-  handlers.PRODUCTION_PROGRESS=()=>calls.push("production-owner");
   const delegations={OUTPUT_QUALITY_PURITY:"PRODUCTION_PROGRESS",COMPLETION_BUFFER:"PRODUCTION_PROGRESS"};
+  const handlers=Object.fromEntries(TICK_STAGE_ORDER
+    .filter(stage=>!Object.hasOwn(delegations,stage))
+    .map(stage=>[stage,()=>{if(stage==="PRODUCTION_PROGRESS")calls.push("production-owner")} ]));
   assert.throws(
     ()=>runCanonicalTick({state,dt:.1},handlers,{requireAllHandlers:true,delegations}),
     /TICK_STAGE_HANDLERS_MISSING/
