@@ -51,7 +51,7 @@ android {
 }
 
 dependencies {
-    // Retain API 23 support while using origin-scoped WebView messaging.
-    implementation "androidx.webkit:webkit:1.18.0"
+    // WebKit 1.15.0 includes WebMessageListener and retains minSdk 23 support.
+    implementation "androidx.webkit:webkit:1.15.0"
     implementation "androidx.work:work-runtime:2.11.2"
 }
