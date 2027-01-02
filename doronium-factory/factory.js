@@ -4063,8 +4063,10 @@ move:(dx,dy)=>movePlayer(dx,dy),
     const resolved=resolvePendingOutputQuality(pending);
     commitPendingOutputCompletions(resolved);
     const automaticOutput=farm.output?.id==="doriMeat"&&farm.output?.qty===1;
+    const custodyValid=validateCustodyLedger(S.runtime).valid;
+    const ownershipValid=reconcileWorldOwnership(S).valid;
     const automaticDropRemoved=!tree.meatDrops.some(item=>item.id===automatedSpawn.spawned[0]?.drop.id);
-    return {earlySpawn:early.count,spawned:produced.count,pickupMeshCount:visual.groundMeatPickupCount,pickupIDs:visual.groundMeatPickupIDs,persisted,rangeRejected,collected,inventoryCount,gathered,producedCount,remaining,automatedSpawn:automatedSpawn.count,automaticOutput,automaticDropRemoved,runtimeValid:validateRuntimeState(S).valid};
+    return {earlySpawn:early.count,spawned:produced.count,pickupMeshCount:visual.groundMeatPickupCount,pickupIDs:visual.groundMeatPickupIDs,persisted,rangeRejected,collected,inventoryCount,gathered,producedCount,remaining,automatedSpawn:automatedSpawn.count,automaticOutput,automaticDropRemoved,runtimeValid:validateRuntimeState(S).valid,custodyValid,ownershipValid};
    }finally{world3d.pickTarget=originalPicker;adventureKeys.delete("e");S=previous;selectedBuilding=previousSelected;playerMotion=previousMotion;markSceneDirty();renderAll()}
   },
   meatTreeTargetHudTest(){
