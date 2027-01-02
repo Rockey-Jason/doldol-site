@@ -1,7 +1,7 @@
-# G2 — Simulation Core & Item Invariants
+# G2 scope — Simulation Core & Item Invariants (within the new 3G plan)
 
-- Gate: G2 of the approved G0–G11 sequence
-- Working branch: `codex/doronium-g2-simulation-invariants-20270102`
+- Gate: new G2, which absorbs former G2–G7
+- Working branch: `codex/doronium-3g-g1-core-completion-20270102`
 - Parent G1 evidence commit: `1dbf72687e243f28e187b6e64a90534447cfb414`
 - Runtime: existing Three.js browser game; deterministic domain modules; Rapier remains the cargo physics backend
 - Save compatibility: schema v5 and all established storage keys remain unchanged
@@ -126,4 +126,4 @@ These eight canonical stages do not yet have independent handlers at the coordin
 - `OUTPUT_QUALITY_PURITY`
 - `COMPLETION_BUFFER`
 
-Some process/environment behavior is performed inside the existing machine-production call path, but the coordinator does not expose those responsibilities as separately verified stages. The strict mode and stage-result trace make this gap explicit; they do not pretend the production path is already split. G2 remains open until each stage has a tested handler or a documented, executable delegation contract.
+Some process/environment behavior is performed inside the existing machine-production call path, but the coordinator does not expose those responsibilities as separately verified stages. The strict mode and stage-result trace make this gap explicit; they do not pretend the production path is already split. New G2 remains open until each stage has a tested handler or a documented, executable delegation contract.
