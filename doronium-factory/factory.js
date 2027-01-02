@@ -2559,6 +2559,7 @@ function tickBuilding(b,dt,power,failureCandidates=[],pendingCompletions=[]){con
   queueOutputCompletion(pendingCompletions,b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id},null,()=>{removeMeatDrop(S.nodes,harvested.id);b.progress=0;log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");markDirty()});
   return
  }
+ if(b.type==="fusion")return;
  if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio,failureCandidates,pendingCompletions);return}
 }
 function recipeHasSyntheticInput(b,r){
@@ -3028,18 +3029,20 @@ function tickBelts(dt){
 
 function tick(dt){
  if(S.paused||S.victory)return;
- const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[]};
+ const context={state:S,dt,power:null,failureCandidates:[],pendingFailures:[],pendingCompletions:[],resolvedCompletions:[]};
  runCanonicalTick(context,{
   STATE_READ(){S.seconds+=dt;S.tick++;ensureCooldownIndex();for(const key of activeCooldownKeys){const node=S.nodes?.[key];if(!node||!(node.cooldown>0)){activeCooldownKeys.delete(key);continue}node.cooldown=Math.max(0,node.cooldown-dt);if(node.cooldown<=0)activeCooldownKeys.delete(key)}advanceMeatTreeProductionInGame(S.seconds);},
   RESERVATION_RESOLVE(){const audit=validateReservationLedger(S);if(!audit.valid){S.runtime.reservationIntegrityError=true;markDirty();throw new Error("RESERVATION_LEDGER_INTEGRITY_FAILED:"+audit.errors.join("|"))}if(S.runtime.reservationIntegrityError)delete S.runtime.reservationIntegrityError},
   PRODUCTION_STATE(){for(const b of S.buildings){if(b.type==="coalgen"&&b.fuelTimer<=0&&availableItemCount(S,"coal")>0&&takeItem("coal",1)){b.fuelTimer=24;b.status="RUNNING"}}},
   POWER_RESOLVE(){context.power=currentPower(dt,true)},
-  PRODUCTION_PROGRESS(){tickFluids(dt,context.power||currentPower());for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower(),context.failureCandidates)},
+  PRODUCTION_PROGRESS(){tickFluids(dt,context.power||currentPower());for(const b of S.buildings)tickBuilding(b,dt,context.power||currentPower(),context.failureCandidates,context.pendingCompletions);if(S.fusionJob)updateFusion(dt,context.power||currentPower())},
   FAILURE_CHECK(){for(const candidate of context.failureCandidates){const machine=S.buildings.find(row=>String(row.uid||row.type)===candidate.machineID);if(!machine)continue;machine.tick=S.tick;const hazard=calculateFailureHazard(candidate.profile,candidate.risks,candidate.deltaSeconds);const event=rollMachineFailure(S.runtime,machine,candidate.profile,hazard);if(event)context.pendingFailures.push(event)}},
   FAILURE_RESOLUTION(){for(const event of context.pendingFailures){const machine=S.buildings.find(row=>String(row.uid||row.type)===event.machineID);if(machine)applyMachineFailure(machine,event)}},
   POWER_STABILITY(){const snapshot=context.power;if(!snapshot||!Number.isFinite(Number(snapshot.ratio))||!Number.isFinite(Number(snapshot.used))||!Number.isFinite(Number(snapshot.gen)))throw new Error("POWER_SNAPSHOT_INVALID");context.powerStabilityValidated=true},
+  OUTPUT_QUALITY_PURITY(){context.resolvedCompletions=resolvePendingOutputQuality(context.pendingCompletions);if(S.fusionJob?.pendingOutput){const meta=S.fusionJob.outputMeta||{};S.fusionJob.outputMeta={quality:clamp(meta.quality??100,0,100),purity:clamp(meta.purity??100,0,100),synthetic:false};S.fusionJob.outputQualityResolved=true}},
+  COMPLETION_BUFFER(){commitPendingOutputCompletions(context.resolvedCompletions);commitPendingFusionOutput()},
   CONVEYOR_TRANSFER(){tickMergerBuffers();tickBelts(dt)},
-  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.fusionJob)updateFusion(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
+  METRICS(){const completedDeliveries=advanceDeliveryShipments(S,S.tick);for(const shipment of completedDeliveries){for(const [itemID,quantity] of Object.entries(shipment.cargo||{}))recordCustody(itemID,quantity,"SHIPMENT:"+String(shipment.claimId||""),shipment.status==="DELIVERED"?"DELIVERY_DELIVERED":"DELIVERY_LOST","DELIVERY_"+shipment.status,shipment.cargoMeta?.[itemID]||{},shipment.cargoMeta?.[itemID]?.sourceStackIDs||[]);const contract=DELIVERY_CONTRACTS.find(row=>row.id===shipment.contractId);if(shipment.status==="DELIVERED")log("배송 완료 · "+(contract?.title||shipment.contractId)+" · +"+fmt(shipment.reward)+" D");else if(shipment.status==="INSURED_LOSS")log("배송 사고 · 보험 보상 +"+fmt(shipment.insurancePayout||0)+" D","warn");else log("배송 사고 · 화물 손실","warn")}if(completedDeliveries.length){markDirty();if(!E2E_MODE)toast(completedDeliveries.every(row=>row.status==="DELIVERED")?"배송 계약이 도착해 보상을 받았습니다.":"배송 정산 완료 · 운송 결과를 확인하세요.")}tickResearch(dt,context.power||currentPower());if(S.tick%10===0){questCheck();if(!E2E_MODE){renderHud();if(activePanel==="factory")renderFactory();if(activePanel==="inventory")renderInventory();if(activePanel==="mission")renderMissions();if(activePanel==="research")renderResearch()}}},
   SAVE_SNAPSHOT_REQUEST(){if(S.tick%5===0){S.runtime.saveSnapshotRequested=true;markDirty()}else S.runtime.saveSnapshotRequested=false}
  },{
   requireAllHandlers:true,
@@ -3050,8 +3053,7 @@ function tick(dt){
    PRESSURE_UPDATE:"PRODUCTION_PROGRESS",
    QUALITY:"PRODUCTION_PROGRESS",
    WEAR:"PRODUCTION_PROGRESS",
-   OUTPUT_QUALITY_PURITY:"PRODUCTION_PROGRESS",
-   COMPLETION_BUFFER:"PRODUCTION_PROGRESS"
+
   }
  });
  if(E2E_MODE)lastTickStageCoverage=context.stageResults.map(row=>({stage:row.stage,status:row.status,delegatedTo:row.delegatedTo||null,failureStage:row.failureStage||null}));
