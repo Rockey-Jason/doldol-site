@@ -3770,14 +3770,15 @@ if(E2E_MODE){
       if(!addItem("doriMeat",4,{quality:96,purity:95,synthetic:false},false))throw new Error("Replay could not seed Dori meat");
       if(!addItem("doriFur",4,{quality:98,purity:97,synthetic:false},false))throw new Error("Replay could not seed Dori fur");
       const start=INDUSTRIAL_START_POSITION;
-      if(!placeBuilding("solar",start.x+1,start.z+1))throw new Error("Replay could not place the solar generator");
-      if(!placeBuilding("wiremill",start.x+2,start.z+1))throw new Error("Replay could not place the wire mill");
+      if(!placeBuilding("doriEnchanter",start.x+1,start.z+1))throw new Error("Replay could not place the Dori enchanter");
+      if(!placeBuilding("starterDoroniumPress",start.x+2,start.z+1))throw new Error("Replay could not place the starter Doronium press");
       // Renderer-side animation may consume Math.random between browser tasks.
       // Canonicalize fixture identities before any replay-owned references exist.
       S.buildings.forEach((building,index)=>{building.uid="G2-REPLAY-"+String(index+1).padStart(2,"0")+"-"+building.type});
       selectedBuilding=null;selectedBuild=null;markSceneDirty();
-      const wiremill=S.buildings.find(row=>row.type==="wiremill");
-      if(!wiremill)throw new Error("Replay wire mill is missing");
+      const enchanter=S.buildings.find(row=>row.type==="doriEnchanter");
+      const doroniumPress=S.buildings.find(row=>row.type==="starterDoroniumPress");
+      if(!enchanter||!doroniumPress)throw new Error("Replay Dori starter production chain is incomplete");
       record();
       const cargoMeta=takeItemDetailed("ironPlate",2,"CARGO_REPLAY");
       if(!cargoMeta)throw new Error("Replay could not reserve and withdraw cargo stock");
@@ -3796,13 +3797,22 @@ if(E2E_MODE){
         if(index%10===9)record();
       }
       const ownership=reconcileWorldOwnership(S);
-      const powerAudit=currentPower(),wiremillState=S.buildings.find(row=>row.type==="wiremill");
+      const enchanterState=S.buildings.find(row=>row.type==="doriEnchanter");
+      const doroniumPressState=S.buildings.find(row=>row.type==="starterDoroniumPress");
+      const doroniumChain={
+        enchantedProduced:S.stats.produced.enchantedDoriMeat||0,
+        doroniumProduced:S.stats.produced.doronium_normal||0,
+        enchanterStatus:enchanterState?.status||"MISSING",
+        pressStatus:doroniumPressState?.status||"MISSING",
+        enchanterOutput:enchanterState?.output||null,
+        pressOutput:doroniumPressState?.output||null,
+        remainingMeat:S.inventory.doriMeat||0,
+        remainingFur:S.inventory.doriFur||0
+      };
       return {
-        hashes:checkpoints,finalHash:hash(),ticks:600,produced:S.stats.produced.wire||0,
-        wiremill:{uid:wiremill.uid,status:wiremill.status,progress:wiremill.progress,temp:wiremill.temp,pressure:wiremill.pressure,input:{...(wiremill.input||{})},output:wiremill.output?{...wiremill.output}:null,active:!!wiremill.activeMeta,powerRatio:powerRatioForBuilding(wiremill,currentPower())},
+        hashes:checkpoints,finalHash:hash(),ticks:600,produced:doroniumChain.doroniumProduced,
+        doroniumChain,
         rngIndex:S.runtime.failureRngIndex,failureCount:S.runtime.failureEvents.length,
-        power:{gen:powerAudit.gen,used:powerAudit.used,ratio:powerAudit.ratio,localRatio:powerRatioForBuilding(wiremillState,powerAudit)},
-        wiremill:{status:wiremillState?.status,progress:wiremillState?.progress,recipe:recipeFor(wiremillState)?.id||recipeFor(wiremillState)?.output,temp:wiremillState?.temp,pressure:wiremillState?.pressure,active:!!wiremillState?.activeMeta,output:wiremillState?.output||null,inputCopper:S.inventory.copperOre||0},
         runtimeValid:validateRuntimeState(S).valid,
         custodyValid:validateCustodyLedger(S.runtime).valid,
         cargoValid:validateCargoPhysicsState(S.runtime).valid,
