@@ -2507,7 +2507,7 @@ function startFusion(){
   toast("INFINITY FUSION STARTED");closeModal();markDirty();renderFactory();renderMachineDetails();renderInventory();
  }}]);
 }
-function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.type);if(!d)return;const localRatio=powerRatioForBuilding(b,power);
+function tickBuilding(b,dt,power,failureCandidates=[],pendingCompletions=[]){const d=buildingDef(b.type);if(!d)return;const localRatio=powerRatioForBuilding(b,power);
  if(b.maintenanceJob){advanceMachineMaintenance(b,dt);return}
  if(b.type==="catalog_control_computer"){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
  if(["catalog_air_conditioner","catalog_fan","catalog_heater"].includes(b.type)){b.status=localRatio>=.8?"RUNNING":"PAUSED_POWER";return}
@@ -2525,19 +2525,16 @@ function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.typ
   const duration=b.type==="catalog_resource_copier"?30:45;
   if(b.progress>=duration){
    const sourceQuality=quality(S,copyID),sourcePurity=purity(S,copyID);
-   if(createOutput(b,copyID,1,{quality:Math.max(55,sourceQuality-5),purity:Math.max(50,sourcePurity-3),synthetic:true})){
-    b.progress=0;b.copyCount=(b.copyCount||0)+1;
-    log((d.name||"복사기")+" 생산 · "+item.name+" · 합성 복제품");
-   }
+   queueOutputCompletion(pendingCompletions,b,copyID,1,{quality:Math.max(55,sourceQuality-5),purity:Math.max(50,sourcePurity-3),synthetic:true},null,()=>{b.progress=0;b.copyCount=(b.copyCount||0)+1;log((d.name||"복사기")+" 생산 · "+item.name+" · 합성 복제품")});
   }
   return;
  }
  if(d.kind==="power"||d.kind==="powerStorage"||d.kind==="utility"||b.type==="solar"||b.type==="wind"||b.type==="cooling"||b.type==="storage"||b.type==="warehouse"||b.type==="market"||isBeltType(b.type)||b.type==="relay"||b.type==="core"||b.type==="lab")return;
  const ratio=localRatio;
  if(b.output){b.status="PAUSED_OUTPUT";return}
- if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){b.progress=0;node.amount=Math.max(0,node.amount-1);const id=d.resource;createOutput(b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false});}return}
- if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){b.progress=0;node.amount=Math.max(0,node.amount-3);createOutput(b,"water",3,{quality:100,purity:100,synthetic:false})}return}
- if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){b.progress=0;node.amount=Math.max(0,node.amount-1);createOutput(b,"crudeOil",1,{quality:90,purity:88,synthetic:false})}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);createOutput(b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false});log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){
+ if(b.type==="minerIron"||b.type==="minerCopper"||b.type==="minerCoal"||d.kind==="miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=8){const id=d.resource;queueOutputCompletion(pendingCompletions,b,id,1,{quality:86+(node.seed%12),purity:88,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-1)});}return}
+ if(b.type==="pump"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.amount<=0){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=5){queueOutputCompletion(pendingCompletions,b,"water",3,{quality:100,purity:100,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-3)});}return}
+ if(b.type==="catalog_oil_drill"){if(ratio<.8){b.status="PAUSED_POWER";return}const node=tileNode(b.x,b.y);if(!node||node.type!=="oil"||node.amount<=0){b.status="NO_INPUT";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=12){queueOutputCompletion(pendingCompletions,b,"crudeOil",1,{quality:90,purity:88,synthetic:false},null,()=>{b.progress=0;node.amount=Math.max(0,node.amount-1)});}return}if(b.type==="catalog_auto_miner"){if(ratio<.8){b.status="PAUSED_POWER";return}const deposits=Object.values(S.mineDeposits||{}).filter(node=>node.amount>0).sort((a,b)=>a.level-b.level||b.amount-a.amount);const deposit=deposits[0];if(!deposit){b.status="DEPLETED";return}b.progress+=dt*(ratio>=1?1:ratio);b.status="RUNNING";if(b.progress>=18){queueOutputCompletion(pendingCompletions,b,deposit.type,1,{quality:84+Math.min(14,deposit.level*2),purity:90,synthetic:false},null,()=>{b.progress=0;deposit.amount=Math.max(0,deposit.amount-1);log("자동 채굴 · "+RESOURCE[deposit.type].name+" · 광산 "+deposit.level+"층")});}return}if(b.type==="doriFarm"||b.type==="catalog_dori_harvester"){
   if(ratio<.8){b.status="PAUSED_POWER";return}
   const target=findNearbyDoriNode(b.x,b.y),tree=target?.node;
   if(!tree){b.status="NO_INPUT";return}
@@ -2545,14 +2542,10 @@ function tickBuilding(b,dt,power,failureCandidates=[]){const d=buildingDef(b.typ
   if(!drop){b.status="GROWING";b.progress=0;return}
   if(b.output){b.status="PAUSED_OUTPUT";return}
   const harvested=drop.drop;
-  const stored=createOutput(b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id});
-  if(!stored){b.status="PAUSED_OUTPUT";return}
-  removeMeatDrop(S.nodes,harvested.id);
-  b.progress=0;b.status="RUNNING";
-  log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");
-  markDirty();return
+  queueOutputCompletion(pendingCompletions,b,"doriMeat",harvested.qty||1,{quality:harvested.quality,purity:harvested.purity,synthetic:false,sourceDropID:harvested.id},null,()=>{removeMeatDrop(S.nodes,harvested.id);b.progress=0;log((buildingDef(b.type)?.name||"돌이 고기 수확기")+" · 바닥 돌이고기 자동 회수");markDirty()});
+  return
  }
- if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio,failureCandidates);return}
+ if(d.kind==="machine"||d.kind==="reactor"||d.kind==="variant"){tickMachine(b,dt,ratio,failureCandidates,pendingCompletions);return}
 }
 function recipeHasSyntheticInput(b,r){
  const reservedByStack=new Map();
