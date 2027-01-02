@@ -189,7 +189,7 @@ test("per-tick reservation validation is read-only and validates only active res
   const valid=validateReservationLedger(state);
   assert.equal(valid.valid,true);
   assert.deepEqual(state.runtime,before);
-  state.runtime.reservations[reservation].allocations[0].quantity=8;
+  state.runtime.reservations[reservation].allocations[0].quantity=11;
   const invalid=validateReservationLedger(state);
   assert.equal(invalid.valid,false);
   assert.ok(invalid.errors.includes("reservation-quantity-mismatch:"+reservation));
