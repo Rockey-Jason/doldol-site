@@ -146,10 +146,10 @@ assert.ok(androidInstallPage.includes('js/android-device-diagnostics.js?v=202701
   "The Android installer must load the automatic device diagnostics script.");
 assert.ok(androidInstallPage.includes("One UI 버전") && androidInstallPage.includes("확인 불가"),
   "The installer must not invent One UI data that the browser cannot expose.");
-assert.ok(androidInstallPage.includes("공식 서명 Android") &&
-          androidInstallPage.includes("로키 캘린더") &&
-          androidInstallPage.includes("돌이신문"),
-  "The Android installer page must identify the official app and both included widget providers.");
+assert.ok(androidInstallPage.includes("공식 Android 앱 다운로드 (위젯 포함)") &&
+          androidInstallPage.includes("로키 캘린더 위젯") &&
+          androidInstallPage.includes("돌이신문 위젯"),
+  "The Android installer page must identify the official APK and both widget provider names.");
 assert.ok(androidInstallPage.includes("보안 기능을 끄도록 안내하지 않습니다"),
   "The Android installer page must not instruct users to disable device security.");
 assert.ok(serviceWorker.includes('scopedUrl("android-install.html")'),
