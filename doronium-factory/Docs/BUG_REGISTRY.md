@@ -1,7 +1,7 @@
 # DORONIUM FACTORY — BUG REGISTRY
 
 Baseline: `faeedaa41d8095f04890125a9109cd0d723ccad9` (main, 2027-01-01)
-Working branch: `codex/doronium-g2-simulation-invariants-20270102`
+Working branch: `codex/doronium-3g-g1-core-completion-20270102`
 Status values: CONFIRMED / NEEDS REPRODUCTION / DOCUMENTED GAP / SPEC CONFLICT / EXTERNAL CI / MANUAL GATE / FIXED-TEST-PENDING / FIXED-VERIFIED.
 
 | ID | Severity | Type | Area | Finding / reproduction | Required resolution | Status |
