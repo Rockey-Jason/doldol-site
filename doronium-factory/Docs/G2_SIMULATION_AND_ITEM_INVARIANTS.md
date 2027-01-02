@@ -140,3 +140,12 @@ The new G2 branch selectively reuses audited prototype changes rather than mergi
 - rejection of below-ground cargo at physical sales intake.
 
 These are foundational G2 changes, not full G2 completion. Whole-game command replay, global exactly-one-owner runtime reconciliation, complete dense logistics and network acceptance, and end-to-end shipping remain open.
+
+
+### 2.6 Completed-owner delegation for post-production subphases
+
+The live coordinator performs machine output-quality/purity calculation and bounded completion-buffer commit inside the existing production owner handler. These two canonical trace stages occur later in the global stage order, so they cannot be represented as forward delegations without moving live production mutations or executing them twice.
+
+The strict coordinator now opts into `allowCompletedOwnerDelegation`. A delegated stage may refer to an earlier handler only when that exact owner handler exists; the owner has already completed before the later trace stage is reached. Strict preflight still checks the full set before any mutation. If the owner handler fails, the tick throws immediately and no later delegated stage is reported as successful. The default remains forward-only for all other callers.
+
+A focused regression proves the default rejects backward delegation, the explicit opt-in accepts it, and the owner executes exactly once. The live browser regression must still confirm the actual 18-stage trace.
